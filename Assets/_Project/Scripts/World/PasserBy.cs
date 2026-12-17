@@ -43,6 +43,12 @@ namespace MusicWorld.World
         float _listenTimeLeft;
         float _boredom;
         float _patience;
+        float _enjoyedTime;
+
+        /// <summary>While their favourite style is playing, listeners' time runs this much slower.</summary>
+        const float EnjoyingTimeRate = 0.35f;
+        /// <summary>Seconds of enjoying their style before a listener drops an extra tip on leaving.</summary>
+        const float BonusTipAfter = 3f;
         Vector3 _listenSpot;
         float _flashTimer;
 
@@ -143,10 +149,13 @@ namespace MusicWorld.World
                         _rig.StandStill();
                         _rig.Sway(Time.time + _patience);
                     }
-                    _listenTimeLeft -= dt;
+                    // Enjoying their favourite style: they stay much longer.
+                    bool enjoying = _busker.CurrentGenre == PreferredGenre;
+                    _listenTimeLeft -= dt * (enjoying ? EnjoyingTimeRate : 1f);
+                    if (enjoying) _enjoyedTime += dt;
 
                     // Listeners who don't like the current style get bored and drift off.
-                    if (_busker.CurrentGenre != PreferredGenre)
+                    if (!enjoying)
                     {
                         _boredom += dt;
                         if (_boredom > _patience)
@@ -163,8 +172,18 @@ namespace MusicWorld.World
 
                     if (CurrentState == State.Listening && _listenTimeLeft <= 0f)
                     {
-                        if (Random.value < 0.5f)
+                        // Happy listeners who enjoyed their style throw in an extra tip on the way out.
+                        if (_enjoyedTime >= BonusTipAfter)
+                        {
+                            int bonus = Mathf.Max(1, Mathf.RoundToInt(_tipBase * (IsFan ? 1.5f : 1f)));
                             FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.55f, 0.38f), 1.5f, 15);
+                            FloatingText.Popup(transform.position + Vector3.up * 0.3f, "+$" + bonus, Palette.Leaf, 18);
+                            _session.OnBonusTip(bonus);
+                        }
+                        else if (Random.value < 0.5f)
+                        {
+                            FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.55f, 0.38f), 1.5f, 15);
+                        }
                         Leave();
                     }
                     break;
@@ -219,7 +238,8 @@ namespace MusicWorld.World
             CurrentState = State.Listening;
             _barRoot.gameObject.SetActive(false);
 
-            float tip = _tipBase * (liked ? 1.5f : 1f) * (critical ? 2f : 1f);
+            // Their favourite style makes them much more generous.
+            float tip = _tipBase * (liked ? 2.5f : 1f) * (critical ? 2f : 1f);
             int tipAmount = Mathf.Max(1, Mathf.RoundToInt(tip));
             IsFan = critical;
 
@@ -241,7 +261,7 @@ namespace MusicWorld.World
                 : Random.value < 0.5f ? Random.Range(195f, 245f) : Random.Range(295f, 345f)) * Mathf.Deg2Rad;
             float radius = Random.Range(1.3f, 2.4f);
             _listenSpot = _busker.transform.position + new Vector3(Mathf.Cos(angle) * radius * 1.4f, Mathf.Sin(angle) * radius * 0.8f, 0f);
-            _listenTimeLeft = Random.Range(6f, 10f) * (IsFan ? 1.5f : 1f);
+            _listenTimeLeft = Random.Range(6f, 10f) * (IsFan ? 1.5f : 1f) * (liked ? 1.5f : 1f);
 
             _session.OnDefeated(tipAmount, IsFan, liked);
         }

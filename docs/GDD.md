@@ -63,6 +63,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - They say something in a speech bubble, like "That's interesting". **[Prototype]**
 - Defeated by a critical hit: they become a fan and say "I LOVE THIS!". **[Prototype, with a gold ring marker]**
 - Listeners who don't like the current style get bored and walk away ("Not my thing..."). **[Prototype]**
+- Listeners enjoying their favourite style stay much longer (their listening time runs at about a third
+  of the speed), and if they enjoyed it for a while they drop an extra tip when they leave. **[Prototype]**
+- Matching genre tips generously: x2.5 the base tip when won over with their favourite style (x2 more on a crit). **[Prototype]**
 - Not won over in time: they walk straight past and are lost. **[Prototype]**
 - Fans can be fans of more than one performer. **[Later, needs rival buskers]**
 - Returning fans who seek you out at later sets. **[Later]**

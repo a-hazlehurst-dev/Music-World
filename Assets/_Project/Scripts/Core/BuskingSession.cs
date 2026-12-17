@@ -184,6 +184,15 @@ namespace MusicWorld.Core
         }
 
         public void OnWalkedAway() => SetWalkedAway++;
+
+        /// <summary>Extra tip from a listener who enjoyed their favourite style.</summary>
+        public void OnBonusTip(int tip)
+        {
+            if (!IsPlaying) return;
+            SetTips += tip;
+            Career.Cash += tip;
+            _busker.AddCoin();
+        }
         public void OnPassedBy() => SetPassedBy++;
     }
 }
