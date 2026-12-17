@@ -61,11 +61,22 @@ namespace MusicWorld.Core
         public const float PlayXpPerSecond = 1f;
         /// <summary>Extra experience when that style wins someone over.</summary>
         public const float WinXp = 3f;
-        /// <summary>Experience from one lesson (an hour at home).</summary>
-        public const float LessonXp = 90f;
+        /// <summary>Experience to go from this level to the next: each level needs 50% more than the last (80, 120, 180, 270...).</summary>
+        public static float XpToNext(int level) => UnityEngine.Mathf.Round(80f * UnityEngine.Mathf.Pow(1.5f, level - 1));
 
-        /// <summary>Experience to go from this level to the next.</summary>
-        public static float XpToNext(int level) => 60f + 40f * (level - 1);
+        /// <summary>Experience from one lesson (an hour at home): more than a set's worth, and it keeps pace with the level.</summary>
+        public static float LessonXp(Genre genre) => UnityEngine.Mathf.Max(100f, UnityEngine.Mathf.Round(XpToNext(UnityEngine.Mathf.Max(1, GenreLevel(genre))) * 0.6f));
+
+        /// <summary>The busker's best style level: upgrades unlock as this goes up.</summary>
+        public static int BestGenreLevel
+        {
+            get
+            {
+                int best = 0;
+                foreach (var g in Genres.All) best = UnityEngine.Mathf.Max(best, GenreLevel(g));
+                return best;
+            }
+        }
 
         public static float Xp(Genre genre) => GenreXp.TryGetValue(genre, out var xp) ? xp : 0f;
 
@@ -109,14 +120,15 @@ namespace MusicWorld.Core
         public static float GenreDamageMultiplier(Genre genre) => 1f + 0.1f * UnityEngine.Mathf.Max(0, GenreLevel(genre) - 1);
 
         /// <summary>Price of a lesson in a style you already know; goes up with your level.</summary>
-        public static int LessonPrice(Genre genre) => 10 + 5 * GenreLevel(genre);
+        public static int LessonPrice(Genre genre) => 50 + 25 * GenreLevel(genre);
 
         /// <summary>A lesson in a known style: costs money, gives a chunk of experience. (The hour is spent by the caller.)</summary>
         public static bool TryTakeLesson(Genre genre)
         {
             if (!Knows(genre) || GenreLevel(genre) >= MaxGenreLevel || Cash < LessonPrice(genre)) return false;
+            float xp = LessonXp(genre);
             Cash -= LessonPrice(genre);
-            AddGenreXp(genre, LessonXp);
+            AddGenreXp(genre, xp);
             return true;
         }
 
@@ -161,7 +173,7 @@ namespace MusicWorld.Core
         public static bool TryBuy(UpgradeDef def)
         {
             int level = Level(def.Id);
-            if (level >= def.MaxLevel) return false;
+            if (level >= def.MaxLevel || BestGenreLevel < def.SkillNeededFor(level)) return false;
             int cost = def.CostForLevel(level);
             if (Cash < cost) return false;
             Cash -= cost;

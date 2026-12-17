@@ -796,7 +796,7 @@ namespace MusicWorld.UI
                     bool maxed = level >= Career.MaxGenreLevel;
                     int cost = Career.LessonPrice(g);
                     title = $"<b>{g}</b>   <size=17>Lv {level}/{Career.MaxGenreLevel}</size>";
-                    desc = maxed ? "Mastered" : $"{have:0}/{need:0} xp   ·   lesson: +{Career.LessonXp:0} xp, 1 hour   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}%";
+                    desc = maxed ? "Mastered" : $"{have:0}/{need:0} xp   ·   lesson: +{Career.LessonXp(g):0} xp, 1 hour   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}%";
                     enabled = canLesson && !maxed && Career.Cash >= cost;
                     label = maxed ? "Mastered" : $"Lesson ${cost}";
                 }
@@ -820,10 +820,13 @@ namespace MusicWorld.UI
                 int level = Career.Level(def.Id);
                 bool maxed = level >= def.MaxLevel;
                 int cost = def.CostForLevel(level);
-                bool affordable = !maxed && Career.Cash >= cost;
+                int skillNeeded = def.SkillNeededFor(level);
+                bool skilled = Career.BestGenreLevel >= skillNeeded;
+                bool affordable = !maxed && skilled && Career.Cash >= cost;
+                string desc = maxed ? def.Description : $"{def.Description}   ·   next level needs a style at Lv {skillNeeded}";
 
-                if (ShopRow(x, y, w, $"<b>{def.Name}</b>   <size=17>Lv {level}/{def.MaxLevel}</size>", def.Description,
-                        maxed ? "Maxed" : $"Buy ${cost}", affordable ? ButtonTeal : Disabled, affordable))
+                if (ShopRow(x, y, w, $"<b>{def.Name}</b>   <size=17>Lv {level}/{def.MaxLevel}</size>", desc,
+                        maxed ? "Maxed" : !skilled ? $"Style Lv {skillNeeded}" : $"Buy ${cost}", affordable ? ButtonTeal : Disabled, affordable))
                     Career.TryBuy(def);
                 y += RowStep;
             }

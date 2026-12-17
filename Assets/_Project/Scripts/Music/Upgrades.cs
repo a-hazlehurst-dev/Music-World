@@ -22,7 +22,7 @@ namespace MusicWorld.Music
         public string Description;
 
         /// <summary>Price and fans needed for the 2nd, 3rd and 4th style learned.</summary>
-        public static readonly (int cost, int fans)[] Tiers = { (30, 0), (60, 3), (100, 6) };
+        public static readonly (int cost, int fans)[] Tiers = { (100, 0), (200, 3), (350, 6) };
 
         public static readonly GenreLesson[] All =
         {
@@ -49,6 +49,14 @@ namespace MusicWorld.Music
         public int BaseCost;
         public float CostGrowth;
         public int MaxLevel;
+        /// <summary>Style skill level (best style) needed to buy the first level...</summary>
+        public int UnlockSkill;
+        /// <summary>...and how many more skill levels each further level needs.</summary>
+        public float SkillStep = 1f;
+
+        /// <summary>Best style level needed to buy the next level, given the current one.</summary>
+        public int SkillNeededFor(int currentLevel) =>
+            Mathf.Min(10, UnlockSkill + Mathf.CeilToInt(currentLevel * SkillStep));
 
         public int CostForLevel(int currentLevel)
         {
@@ -60,22 +68,26 @@ namespace MusicWorld.Music
             new UpgradeDef
             {
                 Id = UpgradeId.Volume, Name = "Louder Amp",
-                Description = "+25% music power per level", BaseCost = 15, CostGrowth = 1.6f, MaxLevel = 10
+                Description = "+25% music power per level", BaseCost = 15, CostGrowth = 1.6f, MaxLevel = 10,
+                UnlockSkill = 2, SkillStep = 1f
             },
             new UpgradeDef
             {
                 Id = UpgradeId.Strumming, Name = "Faster Strumming",
-                Description = "Play notes 12% faster per level", BaseCost = 20, CostGrowth = 1.7f, MaxLevel = 8
+                Description = "Play notes 12% faster per level", BaseCost = 20, CostGrowth = 1.7f, MaxLevel = 8,
+                UnlockSkill = 2, SkillStep = 1f
             },
             new UpgradeDef
             {
                 Id = UpgradeId.StagePresence, Name = "Stage Presence",
-                Description = "+5% critical chance per level (crits make fans)", BaseCost = 25, CostGrowth = 1.8f, MaxLevel = 8
+                Description = "+5% critical chance per level (crits make fans)", BaseCost = 25, CostGrowth = 1.8f, MaxLevel = 8,
+                UnlockSkill = 3, SkillStep = 1f
             },
             new UpgradeDef
             {
                 Id = UpgradeId.PowerChord, Name = "Power Chord (skill)",
-                Description = "Every few seconds, hit everyone in range at once", BaseCost = 40, CostGrowth = 2.0f, MaxLevel = 5
+                Description = "Every few seconds, hit everyone in range at once", BaseCost = 40, CostGrowth = 2.0f, MaxLevel = 5,
+                UnlockSkill = 4, SkillStep = 1.5f
             },
         };
     }

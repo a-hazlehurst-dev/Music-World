@@ -47,13 +47,18 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - At the start of the game the player picks the style the busker knows (Folk, Pop, Rock or Blues),
     hearing each one before choosing.
   - Music lessons in the shop at home teach the other styles. Each new style costs more
-    than the last: 2nd style $30, 3rd $60 and 3 fans, 4th $100 and 6 fans. Learning takes an hour.
+    than the last: 2nd style $100, 3rd $200 and 3 fans, 4th $350 and 6 fans. Learning takes an hour.
   - **Style skill levels (Lv 1-10):** each known style has experience. Playing a style earns
     1 xp per second of the set (about 60 a set) plus 3 xp each time it wins someone over.
-    Level n to n+1 needs 60 + 40 x (n-1) xp. Each level above 1 makes that style hit 10% harder.
+    Each level needs 50% more xp than the last: 80, 120, 180, 270, 405, 608, 911, 1367, 2050
+    (about 6,000 xp from Lv 1 to Lv 10). Each level above 1 makes that style hit 10% harder.
     **[Prototype]**
-  - **Lessons** in a known style cost $10 + $5 x level and an hour at home, and give 90 xp: faster
-    than playing a set (about 60), but they cost money and no tips come in. **[Prototype]**
+  - **Lessons** in a known style cost $50 + $25 x level and an hour at home, and give 60% of the
+    current level's requirement (at least 100 xp): faster than playing a set (about 60), but
+    expensive and no tips come in. **[Prototype]**
+  - **Powers unlock with skill:** each upgrade level needs a style (your best one) at a certain level:
+    Louder Amp and Faster Strumming from Lv 2 (+1 per upgrade level), Stage Presence from Lv 3
+    (+1 per level), Power Chord from Lv 4 (then 6, 7, 9, 10). **[Prototype]**
   - Levels show on the genre buttons, on the Home screen (xp progress) and in the last-set summary
     (xp earned per style); a level-up pops up over the busker. **[Prototype]**
   - Styles not yet learned show as locked on the genre buttons.
