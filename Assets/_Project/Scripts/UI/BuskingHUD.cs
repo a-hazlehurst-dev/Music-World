@@ -127,6 +127,12 @@ namespace MusicWorld.UI
                 bool selected = _busker.CurrentGenre == g;
                 Color c = Genres.ColorOf(g);
                 var rect = new Rect(x + i * (bw + gap), y - (selected ? 10 : 0), bw, bh);
+                if (!Career.Knows(g))
+                {
+                    // Not learned yet: greyed out, with a hint to take lessons.
+                    Button(rect, $"{g}  (locked)", Disabled, false);
+                    continue;
+                }
                 if (selected)
                 {
                     // Cream outline lifts the current style off the page.
@@ -151,7 +157,7 @@ namespace MusicWorld.UI
 
         void DrawBriefing()
         {
-            var panel = Panel(1120, 880);
+            var panel = Panel(1120, 970);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
 
             GUI.Label(new Rect(x, y, w, 56), "Busking permit", _title);
@@ -170,7 +176,7 @@ namespace MusicWorld.UI
                 "You can't move: your music does the work. Notes fly at passers-by and wear down their " +
                 "resistance. At zero they stop, listen and tip. Win someone over with a critical hit and they become a fan.\n" +
                 "Everyone secretly likes one style. The right one hits harder and keeps listeners around; " +
-                "the wrong one makes them wander off. Your crowd slows down everyone walking past.";
+                "the wrong one makes them wander off. You only know Folk at first: take lessons in the shop to learn more.";
             float hh = _text.CalcHeight(new GUIContent(howTo), w);
             GUI.Label(new Rect(x, y, w, hh), howTo, _text);
             y += hh + 18;
@@ -183,7 +189,7 @@ namespace MusicWorld.UI
 
         void DrawResults()
         {
-            var panel = Panel(1120, 900);
+            var panel = Panel(1120, 970);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
 
             GUI.Label(new Rect(x, y, w, 56), "Time's up on the permit", _title);
@@ -221,8 +227,26 @@ namespace MusicWorld.UI
 
         float DrawShop(float x, float y, float w)
         {
-            GUI.Label(new Rect(x, y, w, 40), $"Upgrades   ·   cash ${Career.Cash}", _statNumberLeft);
-            y += 46;
+            GUI.Label(new Rect(x, y, w, 40), $"Shop   ·   cash ${Career.Cash}", _statNumberLeft);
+            y += 44;
+
+            // Music lessons: learn new styles.
+            foreach (var lesson in GenreLesson.All)
+            {
+                bool known = Career.Knows(lesson.Genre);
+                bool enoughFans = Career.Fans >= lesson.FansNeeded;
+                bool affordable = !known && enoughFans && Career.Cash >= lesson.Cost;
+                string label = known ? "Learned" : !enoughFans ? $"Need {lesson.FansNeeded} fans" : $"Learn ${lesson.Cost}";
+                string desc = lesson.FansNeeded > 0 && !known
+                    ? $"{lesson.Description}   ·   needs {lesson.FansNeeded} fans"
+                    : lesson.Description;
+                if (ShopRow(x, y, w, $"<b>{lesson.Name}</b>", desc, label,
+                        known ? Genres.ColorOf(lesson.Genre) : affordable ? ButtonTeal : Disabled, affordable))
+                    Career.TryLearn(lesson);
+                y += RowStep;
+            }
+            y += 6;
+
             foreach (var def in UpgradeDef.All)
             {
                 int level = Career.Level(def.Id);
@@ -230,16 +254,24 @@ namespace MusicWorld.UI
                 int cost = def.CostForLevel(level);
                 bool affordable = !maxed && Career.Cash >= cost;
 
-                var row = new Rect(x, y, w, 72);
-                Pill(row, Card);
-                GUI.Label(new Rect(row.x + 22, row.y + 6, w - 300, 34), $"<b>{def.Name}</b>   <size=18>Lv {level}/{def.MaxLevel}</size>", _text);
-                GUI.Label(new Rect(row.x + 22, row.y + 38, w - 300, 28), def.Description, _small);
-                var buy = new Rect(row.xMax - 220, row.y + 11, 200, 50);
-                if (Button(buy, maxed ? "Maxed" : $"Buy ${cost}", affordable ? ButtonTeal : Disabled, affordable))
+                if (ShopRow(x, y, w, $"<b>{def.Name}</b>   <size=17>Lv {level}/{def.MaxLevel}</size>", def.Description,
+                        maxed ? "Maxed" : $"Buy ${cost}", affordable ? ButtonTeal : Disabled, affordable))
                     Career.TryBuy(def);
-                y += 82;
+                y += RowStep;
             }
             return y;
+        }
+
+        const float RowHeight = 60f;
+        const float RowStep = 66f;
+
+        bool ShopRow(float x, float y, float w, string title, string description, string buttonLabel, Color buttonColor, bool enabled)
+        {
+            var row = new Rect(x, y, w, RowHeight);
+            Pill(row, Card);
+            GUI.Label(new Rect(row.x + 22, row.y + 3, w - 300, 30), title, _text);
+            GUI.Label(new Rect(row.x + 22, row.y + 31, w - 300, 26), description, _small);
+            return Button(new Rect(row.xMax - 220, row.y + 8, 200, 44), buttonLabel, buttonColor, enabled);
         }
 
         static string VenueLine()

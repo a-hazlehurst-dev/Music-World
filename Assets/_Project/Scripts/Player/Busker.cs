@@ -99,6 +99,7 @@ namespace MusicWorld.Player
 
         public void SetGenre(Genre genre)
         {
+            if (!Career.Knows(genre)) return; // not learned yet
             CurrentGenre = genre;
             Color c = Genres.ColorOf(genre);
             _rangeRing.color = new Color(c.r, c.g, c.b, 0.3f);

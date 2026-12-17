@@ -15,6 +15,20 @@ namespace MusicWorld.Core
 
         static readonly Dictionary<UpgradeId, int> Levels = new Dictionary<UpgradeId, int>();
 
+        /// <summary>The busker starts out knowing only Folk; lessons teach the other styles.</summary>
+        public const Genre StartingGenre = Genre.Folk;
+        static readonly HashSet<Genre> KnownGenres = new HashSet<Genre> { StartingGenre };
+
+        public static bool Knows(Genre genre) => KnownGenres.Contains(genre);
+
+        public static bool TryLearn(GenreLesson lesson)
+        {
+            if (Knows(lesson.Genre) || Cash < lesson.Cost || Fans < lesson.FansNeeded) return false;
+            Cash -= lesson.Cost;
+            KnownGenres.Add(lesson.Genre);
+            return true;
+        }
+
         public static readonly (string name, int fansNeeded)[] Venues =
         {
             ("Market Square", 0),
@@ -45,6 +59,8 @@ namespace MusicWorld.Core
             Fans = 0;
             SetsPlayed = 0;
             Levels.Clear();
+            KnownGenres.Clear();
+            KnownGenres.Add(StartingGenre);
         }
     }
 }

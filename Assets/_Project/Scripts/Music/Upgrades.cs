@@ -10,6 +10,29 @@ namespace MusicWorld.Music
         PowerChord
     }
 
+    /// <summary>
+    /// A music lesson that teaches the busker a new style. The busker starts out only knowing Folk.
+    /// Lessons cost tips, and the harder styles also need a following first.
+    /// </summary>
+    public sealed class GenreLesson
+    {
+        public Genre Genre;
+        public string Name;
+        public int Cost;
+        public int FansNeeded;
+        public string Description;
+
+        public static readonly GenreLesson[] All =
+        {
+            new GenreLesson { Genre = Genre.Pop, Name = "Pop lessons", Cost = 30, FansNeeded = 0,
+                Description = "Learn catchy Pop strumming" },
+            new GenreLesson { Genre = Genre.Blues, Name = "Blues lessons", Cost = 60, FansNeeded = 3,
+                Description = "Learn the twelve-bar shuffle" },
+            new GenreLesson { Genre = Genre.Rock, Name = "Rock lessons", Cost = 100, FansNeeded = 6,
+                Description = "Learn driving power chords" },
+        };
+    }
+
     /// <summary>A purchasable upgrade. Paid for with tips between sets.</summary>
     public sealed class UpgradeDef
     {

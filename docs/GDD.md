@@ -33,7 +33,13 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Static: stands on a pitch and cannot move. **[Prototype]**
 - Instrument: a standard acoustic guitar, plus vocals. **[Prototype, placeholder shapes]**
 - Plays automatically at passers-by within range. **[Prototype]**
-- The player chooses the music style (genre) at any time. **[Prototype: Folk, Pop, Rock, Blues; keys 1-4 or buttons]**
+- The player chooses the music style (genre) at any time, from the styles the busker knows. **[Prototype: keys 1-4 or buttons]**
+- The busker starts out knowing only one style and learns others over time. **[Prototype]**
+  - Starts with Folk (it suits a lone acoustic guitar).
+  - Music lessons in the between-set shop teach new styles for tips; harder styles also need fans first:
+    Pop ($30), Blues ($60, 3 fans), Rock ($100, 6 fans).
+  - Styles not yet learned show as locked on the genre buttons.
+  - More styles (Jazz, Country, Classical, Reggae...) and a skill level per style that grows with practice. **[Later]**
 
 ## Music
 
@@ -100,7 +106,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Prototype scope summary
 
-In: static busker, passers-by spawning and walking past, genre select (4 styles), auto attacks,
+In: static busker, passers-by spawning and walking past, genre select (start with Folk, learn Pop, Blues and Rock via lessons), auto attacks,
 critical hits, tips, fans, speech bubbles, crowd slowing, bored listeners walking off, one timed set
 as the permit slot, end-of-set tally, 4 upgrades including one area skill. Flat pastel shapes generated in code (day and dusk) and
 IMGUI UI; code-generated guitar music; no art, recorded audio or save data.

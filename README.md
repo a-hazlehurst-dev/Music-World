@@ -57,7 +57,8 @@ The design is in [docs/GDD.md](docs/GDD.md).
    `Assets/_Project/Scenes/Busking.unity` (an empty scene with one `Game` object that has the
    `GameBootstrap` component) and adds it to the build settings.
 3. Press **Play**, read the permit and click **Start set**.
-4. Switch music style with the buttons at the bottom or keys **1-4** (Folk, Pop, Rock, Blues).
+4. The busker only knows **Folk** at first. Buy lessons in the shop between sets to learn Pop,
+   Blues and Rock, then switch style with the buttons at the bottom or keys **1-4**.
    You'll hear the busker's guitar change. Turn the backing music on or off with the **Music** button (top right) or **M**, and the attack sounds (melody notes, crits, Power Chord) with the **Effects** button or **N**.
 
 Everything (camera, street, busker, UI) is created at runtime by `GameBootstrap`, so the
