@@ -60,7 +60,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 - Walk along the street past the busker, with a resistance bar (their "defence"). **[Prototype]**
 - Walk by in groups of 1 to 4 (mostly singles and pairs). A group walks together and usually shares a
-  taste: each member has a 75% chance of the group's favourite style. **[Prototype]**
+  taste: each member has a 75% chance of the group's favourite style. They walk at the pace of the
+  slowest member (so a commuter waits for their grandad). **[Prototype]**
 - Groups act together: when one member is won over and stops to listen, the whole group walks over
   and stands with them. The others still have to be won over one by one (they stay hittable while
   waiting), and if everyone listening from the group leaves, the rest leave too. **[Prototype]**

@@ -149,7 +149,7 @@ namespace MusicWorld.World
             switch (CurrentState)
             {
                 case State.Walking:
-                    float speed = _speed * CrowdSlowFactor();
+                    float speed = GroupWalkSpeed();
                     transform.position += new Vector3(_direction * speed * dt, 0f, 0f);
                     _rig.Walk(speed, dt);
                     if (transform.position.x * _direction > BuskingSession.StreetHalfWidth)
@@ -238,6 +238,21 @@ namespace MusicWorld.World
                     if (transform.position.x * _direction > BuskingSession.StreetHalfWidth) Destroy(gameObject);
                     break;
             }
+        }
+
+        /// <summary>
+        /// Groups stick together: everyone still walking goes at the pace of the slowest member
+        /// (including anyone held up by the crowd).
+        /// </summary>
+        float GroupWalkSpeed()
+        {
+            float slowest = _speed * CrowdSlowFactor();
+            foreach (var m in MyGroup.Members)
+            {
+                if (m == null || m == this || m.CurrentState != State.Walking) continue;
+                slowest = Mathf.Min(slowest, m._speed * m.CrowdSlowFactor());
+            }
+            return slowest;
         }
 
         /// <summary>The crowd gets in the way: walkers near listeners slow down.</summary>
