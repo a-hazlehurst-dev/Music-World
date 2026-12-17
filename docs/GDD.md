@@ -136,7 +136,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   (about 1-2 seconds), then the scene or screen opens. **[Prototype]**
 - Going home (the Home pin or the Go home button) opens the **Home screen**: energy bar, Rest 1 hour
   (+20 energy), Sleep until 08:00 (full energy, next day), Head out to the map, and the skills shop
-  (lessons and upgrades). The shop is also on the permit screen before a set. **[Prototype]**
+  (lessons and upgrades). The shop is only at home, never on the permit screen before a set. **[Prototype]**
 - Each venue has its own look, crowd and taste in music: **[Prototype]**
 
 (For now every venue is unlocked from the start, via `Venue.UnlockAll`; the fan counts below come back when it is set to false.)

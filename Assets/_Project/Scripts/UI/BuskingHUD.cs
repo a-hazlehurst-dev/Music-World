@@ -721,7 +721,7 @@ namespace MusicWorld.UI
 
         void DrawBriefing()
         {
-            var panel = Panel(1120, 970);
+            var panel = Panel(1120, 660);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
 
             GUI.Label(new Rect(x, y, w, 56), "Busking permit", _title);
@@ -754,12 +754,12 @@ namespace MusicWorld.UI
                 "You can't move: your music does the work. Notes fly at passers-by and wear down their " +
                 "resistance. At zero they stop, listen and tip. Win someone over with a critical hit and they become a fan.\n" +
                 "Everyone secretly likes one style. The right one hits harder and keeps listeners around; " +
-                "the wrong one makes them wander off. Take lessons in the shop to learn more styles.";
+                "the wrong one makes them wander off. Take lessons at home to learn more styles.";
             float hh = _text.CalcHeight(new GUIContent(howTo), w);
             GUI.Label(new Rect(x, y, w, hh), howTo, _text);
             y += hh + 18;
 
-            y = DrawShop(x, y, w);
+            GUI.Label(new Rect(x, y, w, 30), "Skills and lessons are bought at home.", _small);
 
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back to map", Card, true))
                 _session.ShowMap();
