@@ -20,8 +20,9 @@ namespace MusicWorld.Music
         [Range(0f, 1f)] public float volume = 0.6f;
 
         const string MusicOnKey = "MusicWorld.MusicOn";
+        const string EffectsOnKey = "MusicWorld.EffectsOn";
 
-        /// <summary>Music on/off switch, remembered between sessions.</summary>
+        /// <summary>Backing music (the genre's chords and rhythm) on/off, remembered between sessions.</summary>
         public bool MusicOn
         {
             get => _musicOn;
@@ -32,7 +33,19 @@ namespace MusicWorld.Music
             }
         }
 
+        /// <summary>Attack sounds (melody notes, crit flourishes, Power Chord) on/off, remembered between sessions.</summary>
+        public bool EffectsOn
+        {
+            get => _effectsOn;
+            set
+            {
+                _effectsOn = value;
+                PlayerPrefs.SetInt(EffectsOnKey, value ? 1 : 0);
+            }
+        }
+
         volatile bool _musicOn = true;
+        volatile bool _effectsOn = true;
 
         // ---- Shared with the audio thread ----
         volatile int _requestedGenre;
@@ -58,6 +71,7 @@ namespace MusicWorld.Music
             public float Pan; // 0 left .. 1 right
             public bool Active;
             public bool Releasing;
+            public bool IsEffect; // attack sound rather than backing music
             public float Env;   // 0..1 envelope: short fade-in on pluck, short fade-out on release
             public float Age;
         }
@@ -70,6 +84,7 @@ namespace MusicWorld.Music
             public float Decay;
             public float Brightness;
             public float Pan;
+            public bool IsEffect;
         }
 
         readonly Voice[] _voices = new Voice[MaxVoices];
@@ -91,6 +106,7 @@ namespace MusicWorld.Music
         {
             Instance = this;
             _musicOn = PlayerPrefs.GetInt(MusicOnKey, 1) == 1;
+            _effectsOn = PlayerPrefs.GetInt(EffectsOnKey, 1) == 1;
             _sampleRate = AudioSettings.outputSampleRate;
             for (int i = 0; i < MaxVoices; i++) _voices[i] = new Voice();
 
@@ -119,7 +135,9 @@ namespace MusicWorld.Music
         void OnAudioFilterRead(float[] data, int channels)
         {
             int frames = data.Length / channels;
-            float vol = _musicOn ? volume : 0f;
+            // Two separate mixes: the backing music and the attack effects, each with its own switch.
+            float musicVol = _musicOn ? volume : 0f;
+            float effectsVol = _effectsOn ? volume : 0f;
             bool playing = _playing;
             float stepFade = 1f / (_sampleRate * 0.5f);
             float attackStep = 1f / (_sampleRate * AttackSeconds);
@@ -134,7 +152,7 @@ namespace MusicWorld.Music
 
                 _master = Mathf.MoveTowards(_master, playing ? 1f : 0f, stepFade);
 
-                float left = 0f, right = 0f;
+                float musicL = 0f, musicR = 0f, fxL = 0f, fxR = 0f;
                 for (int v = 0; v < MaxVoices; v++)
                 {
                     var voice = _voices[v];
@@ -164,16 +182,23 @@ namespace MusicWorld.Music
                     }
 
                     float out1 = s * voice.Gain * voice.Env;
-                    left += out1 * (1f - voice.Pan);
-                    right += out1 * voice.Pan;
+                    if (voice.IsEffect)
+                    {
+                        fxL += out1 * (1f - voice.Pan);
+                        fxR += out1 * voice.Pan;
+                    }
+                    else
+                    {
+                        musicL += out1 * (1f - voice.Pan);
+                        musicR += out1 * voice.Pan;
+                    }
 
                     voice.Age += 1f;
                     if (!voice.Releasing && voice.Age > maxRing) voice.Releasing = true;
                 }
 
-                float gain = vol * _master;
-                left = SoftClip(left * gain);
-                right = SoftClip(right * gain);
+                float left = SoftClip((musicL * musicVol + fxL * effectsVol) * _master);
+                float right = SoftClip((musicR * musicVol + fxR * effectsVol) * _master);
 
                 int o = f * channels;
                 if (channels == 1)
@@ -266,7 +291,7 @@ namespace MusicWorld.Music
             Schedule((long)(_sampleRate * 0.006f), high, 0.4f * accent, 0.993f, bright * 0.7f, 0.5f);
         }
 
-        void Strum(int[] chord, bool down, float velocity, float decay, float bright, float spreadSeconds, int maxStrings)
+        void Strum(int[] chord, bool down, float velocity, float decay, float bright, float spreadSeconds, int maxStrings, bool isEffect = false)
         {
             long gap = (long)(_sampleRate * spreadSeconds);
             int played = 0;
@@ -277,7 +302,7 @@ namespace MusicWorld.Music
                 // Up strums only catch the top strings.
                 if (!down && s < 2) continue;
                 float pan = 0.3f + s * 0.08f;
-                Schedule(gap * played, chord[s], velocity * (down ? 1f : 0.8f), decay, bright, pan);
+                Schedule(gap * played, chord[s], velocity * (down ? 1f : 0.8f), decay, bright, pan, isEffect);
                 played++;
             }
         }
@@ -294,28 +319,28 @@ namespace MusicWorld.Music
                         // Wander up and down the scale so attacks sound like a melody.
                         int move = (int)(NextRandom() * 5f) - 2;
                         _melodyPos = Mathf.Clamp(_melodyPos + (move == 0 ? 1 : move), 0, scale.Length - 1);
-                        Schedule(0, scale[_melodyPos], 0.5f, 0.9993f, 0.6f, 0.65f);
+                        Schedule(0, scale[_melodyPos], 0.5f, 0.9993f, 0.6f, 0.65f, true);
                         break;
                     case 1:
                         // Crit: a bright double-stop at the top of the scale.
-                        Schedule(0, scale[scale.Length - 1], 0.55f, 0.9995f, 0.7f, 0.7f);
-                        Schedule((long)(_sampleRate * 0.012f), scale[scale.Length - 3], 0.45f, 0.9995f, 0.7f, 0.6f);
+                        Schedule(0, scale[scale.Length - 1], 0.55f, 0.9995f, 0.7f, 0.7f, true);
+                        Schedule((long)(_sampleRate * 0.012f), scale[scale.Length - 3], 0.45f, 0.9995f, 0.7f, 0.6f, true);
                         break;
                     case 2:
                         var chord = _style.Chords[_bar % _style.Chords.Length];
-                        Strum(chord, true, 0.8f, 0.9992f, 0.75f, 0.006f, 6);
+                        Strum(chord, true, 0.8f, 0.9992f, 0.75f, 0.006f, 6, true);
                         break;
                 }
             }
         }
 
-        void Schedule(long delaySamples, int midi, float velocity, float decay, float brightness, float pan)
+        void Schedule(long delaySamples, int midi, float velocity, float decay, float brightness, float pan, bool isEffect = false)
         {
             if (midi < 0 || _pendingCount >= MaxPending) return;
             _pending[_pendingCount++] = new PendingNote
             {
                 Time = _sampleClock + delaySamples, Midi = midi, Velocity = velocity,
-                Decay = decay, Brightness = brightness, Pan = pan
+                Decay = decay, Brightness = brightness, Pan = pan, IsEffect = isEffect
             };
         }
 
@@ -385,6 +410,7 @@ namespace MusicWorld.Music
             voice.Pan = note.Pan;
             voice.Age = 0f;
             voice.Env = 0f;
+            voice.IsEffect = note.IsEffect;
             voice.Releasing = false;
             voice.Active = true;
         }

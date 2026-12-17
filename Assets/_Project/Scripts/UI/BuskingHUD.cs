@@ -91,7 +91,11 @@ namespace MusicWorld.UI
             float x = _w - 16;
             if (synth != null)
             {
-                var musicRect = new Rect(x - 180, 14, 180, 52);
+                var effectsRect = new Rect(x - 190, 14, 190, 52);
+                if (Button(effectsRect, synth.EffectsOn ? "Effects: On" : "Effects: Off",
+                        synth.EffectsOn ? Palette.Leaf : Disabled, true))
+                    synth.EffectsOn = !synth.EffectsOn;
+                var musicRect = new Rect(effectsRect.x - 10 - 180, 14, 180, 52);
                 if (Button(musicRect, synth.MusicOn ? "Music: On" : "Music: Off",
                         synth.MusicOn ? Palette.Leaf : Disabled, true))
                     synth.MusicOn = !synth.MusicOn;
@@ -136,7 +140,7 @@ namespace MusicWorld.UI
             foreach (var p in PasserBy.All)
                 if (p.CurrentState == PasserBy.State.Listening) listening++;
 
-            string hint = $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Keys 1-4 change style   ·   M: music";
+            string hint = $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Keys 1-4 change style   ·   M: music   ·   N: effects";
             float hw = _small.CalcSize(new GUIContent(hint)).x + 40;
             var hintRect = new Rect((_w - hw) / 2f, _h - 52, hw, 38);
             Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.9f));
