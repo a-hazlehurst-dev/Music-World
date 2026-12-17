@@ -205,6 +205,7 @@ namespace MusicWorld.Core
             int set = Career.SetsPlayed;
             float speed = Random.Range(1.3f, 2.3f) * venue.SpeedMultiplier; // the group walks together
             Genre groupGenre = venue.RollPreferredGenre();
+            var group = new PasserBy.Group();
 
             for (int i = 0; i < size; i++)
             {
@@ -216,7 +217,7 @@ namespace MusicWorld.Core
                 Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
                 float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set);
                 int tip = Mathf.Max(1, Mathf.RoundToInt((Random.Range(1, 4) + set) * venue.TipMultiplier));
-                PasserBy.Spawn(_busker, this, pos, dir, resistance, speed * Random.Range(0.97f, 1.03f), tip, genre);
+                PasserBy.Spawn(_busker, this, pos, dir, resistance, speed * Random.Range(0.97f, 1.03f), tip, genre, group);
             }
             return size;
         }

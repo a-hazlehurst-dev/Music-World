@@ -17,6 +17,7 @@ namespace MusicWorld.World
         {
             Walking,
             Listening,
+            Following, // not won over yet, but stays with friends who are listening
             Leaving
         }
 
@@ -60,16 +61,28 @@ namespace MusicWorld.World
         Busker _busker;
         BuskingSession _session;
 
+        /// <summary>People walking together. They act as one: if one stops to listen, the rest come too.</summary>
+        public sealed class Group
+        {
+            public readonly List<PasserBy> Members = new List<PasserBy>();
+            public bool HasSpot;
+            public Vector3 Spot; // where the group gathers in the crowd
+        }
+
+        public Group MyGroup { get; private set; }
+
         const float BarWidth = 0.8f;
         const float CrowdSlowRadius = 1.8f;
 
         public static PasserBy Spawn(Busker busker, BuskingSession session, Vector3 position, float direction,
-            float resistance, float speed, int tipBase, Genre preferredGenre)
+            float resistance, float speed, int tipBase, Genre preferredGenre, Group group = null)
         {
             var go = new GameObject("PasserBy");
             go.transform.position = position;
             var p = go.AddComponent<PasserBy>();
             p.Init(busker, session, direction, resistance, speed, tipBase, preferredGenre);
+            p.MyGroup = group ?? new Group();
+            p.MyGroup.Members.Add(p);
             return p;
         }
 
@@ -188,6 +201,21 @@ namespace MusicWorld.World
                     }
                     break;
 
+                case State.Following:
+                    // Waiting with friends who are listening; can still be won over.
+                    transform.position = Vector3.MoveTowards(transform.position, _listenSpot, 2.5f * dt);
+                    if ((transform.position - _listenSpot).sqrMagnitude > 0.0004f) _rig.Walk(2.5f, dt);
+                    else _rig.StandStill();
+
+                    if (!AnyGroupMemberListening())
+                    {
+                        // Their friends have gone, so they go too, without being won over.
+                        _barRoot.gameObject.SetActive(false);
+                        _session.OnPassedBy();
+                        Leave();
+                    }
+                    break;
+
                 case State.Leaving:
                     transform.position += new Vector3(_direction * _speed * 1.2f * dt, 0f, 0f);
                     _rig.ResetSway();
@@ -203,14 +231,14 @@ namespace MusicWorld.World
             int nearby = 0;
             foreach (var other in All)
             {
-                if (other.CurrentState != State.Listening) continue;
+                if (other.CurrentState != State.Listening && other.CurrentState != State.Following) continue;
                 if ((other.transform.position - transform.position).sqrMagnitude < CrowdSlowRadius * CrowdSlowRadius)
                     nearby++;
             }
             return Mathf.Max(0.35f, 1f / (1f + 0.2f * nearby));
         }
 
-        public bool CanBeHit => CurrentState == State.Walking;
+        public bool CanBeHit => CurrentState == State.Walking || CurrentState == State.Following;
 
         public void TakeHit(float damage, bool critical, Genre genre)
         {
@@ -257,15 +285,44 @@ namespace MusicWorld.World
             // Gather around the busker's pitch: mostly behind (towards the street, where the crowd
             // slows walkers down), some at the front sides. The front centre stays clear so the
             // busker can be seen.
-            float angle = (Random.value < 0.65f ? Random.Range(15f, 165f)
-                : Random.value < 0.5f ? Random.Range(195f, 245f) : Random.Range(295f, 345f)) * Mathf.Deg2Rad;
-            float radius = Random.Range(1.3f, 2.4f);
-            _listenSpot = _busker.transform.position + new Vector3(Mathf.Cos(angle) * radius * 1.4f, Mathf.Sin(angle) * radius * 0.8f, 0f);
-            // Don't let the crowd wander too far in front (e.g. into the river at Riverside).
-            _listenSpot.y = Mathf.Max(_listenSpot.y, _busker.transform.position.y - 1.4f);
+            // A group gathers together in one spot.
+            var group = MyGroup;
+            if (!group.HasSpot)
+            {
+                float angle = (Random.value < 0.65f ? Random.Range(15f, 165f)
+                    : Random.value < 0.5f ? Random.Range(195f, 245f) : Random.Range(295f, 345f)) * Mathf.Deg2Rad;
+                float radius = Random.Range(1.5f, 2.4f);
+                group.Spot = _busker.transform.position + new Vector3(Mathf.Cos(angle) * radius * 1.4f, Mathf.Sin(angle) * radius * 0.8f, 0f);
+                // Don't let the crowd wander too far in front (e.g. into the river at Riverside).
+                group.Spot.y = Mathf.Max(group.Spot.y, _busker.transform.position.y - 1.4f);
+                group.HasSpot = true;
+            }
+            _listenSpot = SpotInGroup();
+
+            // The rest of the group follows them over, still to be won over one by one.
+            foreach (var friend in group.Members)
+            {
+                if (friend == null || friend == this || friend.CurrentState != State.Walking) continue;
+                friend.CurrentState = State.Following;
+                friend._listenSpot = friend.SpotInGroup();
+            }
             _listenTimeLeft = Random.Range(6f, 10f) * (IsFan ? 1.5f : 1f) * (liked ? 1.5f : 1f);
 
             _session.OnDefeated(tipAmount, IsFan, liked);
+        }
+
+        Vector3 SpotInGroup()
+        {
+            int index = Mathf.Max(0, MyGroup.Members.IndexOf(this));
+            var offset = new Vector3((index % 2 == 0 ? -0.35f : 0.35f) * (MyGroup.Members.Count > 1 ? 1f : 0f), (index / 2) * -0.45f, 0f);
+            return MyGroup.Spot + offset;
+        }
+
+        bool AnyGroupMemberListening()
+        {
+            foreach (var m in MyGroup.Members)
+                if (m != null && m.CurrentState == State.Listening) return true;
+            return false;
         }
 
         void Leave()
