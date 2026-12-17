@@ -72,6 +72,7 @@ namespace MusicWorld.Player
             Color c = Genres.ColorOf(genre);
             _rangeRing.color = new Color(c.r, c.g, c.b, 0.55f);
             _rangeFill.color = new Color(c.r, c.g, c.b, 0.07f);
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetGenre(genre);
         }
 
         void Update()
@@ -91,6 +92,7 @@ namespace MusicWorld.Player
                 if (target != null)
                 {
                     NoteProjectile.Fire(this, target, CurrentGenre);
+                    if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayAttackNote();
                     _attackTimer = AttackInterval;
                     _strumBounce = 1f;
                 }
@@ -115,6 +117,8 @@ namespace MusicWorld.Player
             if (kb.digit2Key.wasPressedThisFrame) SetGenre(Genre.Pop);
             if (kb.digit3Key.wasPressedThisFrame) SetGenre(Genre.Rock);
             if (kb.digit4Key.wasPressedThisFrame) SetGenre(Genre.Blues);
+            if (kb.mKey.wasPressedThisFrame && GuitarSynth.Instance != null)
+                GuitarSynth.Instance.volume = GuitarSynth.Instance.volume > 0f ? 0f : 0.6f;
         }
 
         PasserBy FindNearestTarget()
@@ -142,6 +146,7 @@ namespace MusicWorld.Player
             float genreMult = genre == target.PreferredGenre ? Genres.MatchMultiplier : Genres.MismatchMultiplier;
             float dmg = Damage * damageScale * genreMult * (crit ? critMultiplier : 1f);
             target.TakeHit(dmg, crit, genre);
+            if (crit && GuitarSynth.Instance != null) GuitarSynth.Instance.PlayCritAccent();
         }
 
         void PowerChord()
@@ -156,6 +161,7 @@ namespace MusicWorld.Player
                     ResolveHit(p, scale, CurrentGenre);
             }
             _pulseTime = 0f;
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayPowerChord();
             _strumBounce = 1.5f;
             FloatingText.Popup(transform.position + Vector3.up * 0.6f, "POWER CHORD!", Genres.ColorOf(CurrentGenre), 20);
         }

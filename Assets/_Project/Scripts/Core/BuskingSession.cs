@@ -72,12 +72,14 @@ namespace MusicWorld.Core
             TimeLeft = setDuration;
             _spawnTimer = 0.5f;
             CurrentPhase = Phase.Playing;
+            if (Music.GuitarSynth.Instance != null) Music.GuitarSynth.Instance.SetPlaying(true);
         }
 
         void EndSet()
         {
             CurrentPhase = Phase.Results;
             Career.SetsPlayed++;
+            if (Music.GuitarSynth.Instance != null) Music.GuitarSynth.Instance.SetPlaying(false);
             ClearStreet();
         }
 

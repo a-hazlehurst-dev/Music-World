@@ -1,3 +1,4 @@
+using MusicWorld.Music;
 using MusicWorld.Player;
 using MusicWorld.UI;
 using UnityEngine;
@@ -21,6 +22,11 @@ namespace MusicWorld.Core
             var cam = EnsureCamera();
             EnsureGlobalLight();
             BuildStreet();
+
+            // Code-generated acoustic guitar: no audio files needed.
+            var synthGo = new GameObject("GuitarSynth");
+            synthGo.AddComponent<AudioSource>();
+            synthGo.AddComponent<GuitarSynth>();
 
             var buskerGo = new GameObject("Busker");
             buskerGo.transform.position = new Vector3(0f, -2.4f, 0f);
@@ -48,6 +54,7 @@ namespace MusicWorld.Core
             cam.transform.position = new Vector3(0f, 0.2f, -10f);
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Background;
+            if (FindAnyObjectByType<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
             return cam;
         }
 

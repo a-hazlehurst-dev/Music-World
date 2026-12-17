@@ -104,7 +104,7 @@ namespace MusicWorld.UI
 
             var hint = new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter };
             GUI.Label(new Rect(0, _h - 46, _w, 36),
-                $"Crowd: {listening}   ·   Everyone secretly likes one style: big coloured numbers mean you've found it. Grey means they don't care.",
+                $"Crowd: {listening}   ·   Everyone secretly likes one style: big coloured numbers mean you've found it. Grey means they don't care.   ·   M: mute",
                 hint);
         }
 

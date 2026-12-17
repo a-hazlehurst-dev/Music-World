@@ -31,6 +31,16 @@ planet-defence games) and a simplified management game (in the style of Football
 - Plays automatically at passers-by within range. **[Prototype]**
 - The player chooses the music style (genre) at any time. **[Prototype: Folk, Pop, Rock, Blues; keys 1-4 or buttons]**
 
+## Music
+
+- All music is original and generated in code: a plucked-string (Karplus-Strong) acoustic guitar
+  synth plays it live, so there are no audio files and nothing copyrighted. **[Prototype]**
+- Each genre has its own tempo, chord progression and rhythm: Folk fingerpicking, Pop strumming,
+  Rock palm-muted power chords, Blues twelve-bar shuffle. **[Prototype]**
+- Every note attack plays a melody note from the genre's scale; crits add a bright double-stop and
+  Power Chord plays a big strum. **[Prototype]**
+- Vocals, more instruments, recorded songs, sound effects. **[Later]**
+
 ## Passers-by
 
 - Walk along the street past the busker, with a resistance bar (their "defence"). **[Prototype]**
@@ -89,10 +99,10 @@ planet-defence games) and a simplified management game (in the style of Football
 In: static busker, passers-by spawning and walking past, genre select (4 styles), auto attacks,
 critical hits, tips, fans, speech bubbles, crowd slowing, bored listeners walking off, one timed set
 as the permit slot, end-of-set tally, 4 upgrades including one area skill. Placeholder shapes and
-IMGUI text only; no art, audio or save data.
+IMGUI text only; code-generated guitar music; no art, recorded audio or save data.
 
 Out (later): council office and permit applications, multiple locations and time slots,
-rival buskers, shared fans, venues, equipment, more skills, audio, art, saving.
+rival buskers, shared fans, venues, equipment, more skills, vocals and sound effects, art, saving.
 
 ## Open questions
 
