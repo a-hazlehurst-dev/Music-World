@@ -176,24 +176,49 @@ namespace MusicWorld.Core
             _spawnTimer -= Time.deltaTime;
             if (_spawnTimer <= 0f)
             {
-                SpawnPasserBy();
+                int groupSize = SpawnGroup();
                 // Busier as the slot goes on, and a little busier each set.
                 float progress = 1f - TimeLeft / setDuration;
                 float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / CurrentVenue.SpawnMultiplier;
-                _spawnTimer = interval * Random.Range(0.7f, 1.3f);
+                // Bigger groups mean a longer gap before the next, so the street doesn't flood.
+                _spawnTimer = interval * Random.Range(0.7f, 1.3f) * (1f + 0.6f * (groupSize - 1));
             }
         }
 
-        void SpawnPasserBy()
+        /// <summary>Chance that each extra group member shares the group's favourite style.</summary>
+        const float GroupSharedTasteChance = 0.75f;
+
+        /// <summary>
+        /// Spawns a group of 1-4 people walking together. Groups tend to share a taste in music:
+        /// one roll sets the group's style, and each member usually has it too.
+        /// Returns the group size.
+        /// </summary>
+        int SpawnGroup()
         {
             var venue = CurrentVenue;
+            // Mostly singles and pairs, sometimes threes and fours.
+            float r = Random.value;
+            int size = r < 0.4f ? 1 : r < 0.72f ? 2 : r < 0.9f ? 3 : 4;
+
             float dir = Random.value < 0.5f ? 1f : -1f;
-            var pos = new Vector3(-dir * StreetHalfWidth, Random.Range(StreetMinY + 0.3f, StreetMaxY - 0.3f), 0f);
+            float laneY = Random.Range(StreetMinY + 0.6f, StreetMaxY - 0.6f);
             int set = Career.SetsPlayed;
-            float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set);
-            float speed = Random.Range(1.3f, 2.3f) * venue.SpeedMultiplier;
-            int tip = Mathf.Max(1, Mathf.RoundToInt((Random.Range(1, 4) + set) * venue.TipMultiplier));
-            PasserBy.Spawn(_busker, this, pos, dir, resistance, speed, tip, venue.RollPreferredGenre());
+            float speed = Random.Range(1.3f, 2.3f) * venue.SpeedMultiplier; // the group walks together
+            Genre groupGenre = venue.RollPreferredGenre();
+
+            for (int i = 0; i < size; i++)
+            {
+                // Bunched up: side by side in two rows, a little apart along the street.
+                float back = (i / 2) * 0.75f + Random.Range(0f, 0.2f);
+                float side = (i % 2 == 0 ? -0.3f : 0.3f) * (size > 1 ? 1f : 0f) + Random.Range(-0.1f, 0.1f);
+                var pos = new Vector3(-dir * (StreetHalfWidth + back), Mathf.Clamp(laneY + side, StreetMinY + 0.2f, StreetMaxY - 0.2f), 0f);
+
+                Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
+                float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set);
+                int tip = Mathf.Max(1, Mathf.RoundToInt((Random.Range(1, 4) + set) * venue.TipMultiplier));
+                PasserBy.Spawn(_busker, this, pos, dir, resistance, speed * Random.Range(0.97f, 1.03f), tip, genre);
+            }
+            return size;
         }
 
         void ClearStreet()

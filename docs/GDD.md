@@ -55,6 +55,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 ## Passers-by
 
 - Walk along the street past the busker, with a resistance bar (their "defence"). **[Prototype]**
+- Walk by in groups of 1 to 4 (mostly singles and pairs). A group walks together and usually shares a
+  taste: each member has a 75% chance of the group's favourite style. **[Prototype]**
 - Each one has a hidden favourite genre. The player has to work it out. **[Prototype]**
   - Matching genre: music hits harder (x1.5). Other genres: weaker (x0.7). **[Prototype]**
   - Feedback: big coloured damage numbers mean a match, small grey numbers mean no interest. **[Prototype]**

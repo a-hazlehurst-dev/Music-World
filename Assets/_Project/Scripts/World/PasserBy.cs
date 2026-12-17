@@ -131,7 +131,7 @@ namespace MusicWorld.World
                     float speed = _speed * CrowdSlowFactor();
                     transform.position += new Vector3(_direction * speed * dt, 0f, 0f);
                     _rig.Walk(speed, dt);
-                    if (Mathf.Abs(transform.position.x) > BuskingSession.StreetHalfWidth)
+                    if (transform.position.x * _direction > BuskingSession.StreetHalfWidth)
                     {
                         _session.OnPassedBy();
                         Destroy(gameObject);
@@ -192,7 +192,7 @@ namespace MusicWorld.World
                     transform.position += new Vector3(_direction * _speed * 1.2f * dt, 0f, 0f);
                     _rig.ResetSway();
                     _rig.Walk(_speed * 1.2f, dt);
-                    if (Mathf.Abs(transform.position.x) > BuskingSession.StreetHalfWidth) Destroy(gameObject);
+                    if (transform.position.x * _direction > BuskingSession.StreetHalfWidth) Destroy(gameObject);
                     break;
             }
         }
