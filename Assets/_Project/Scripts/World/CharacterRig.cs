@@ -4,8 +4,11 @@ using UnityEngine;
 namespace MusicWorld.World
 {
     /// <summary>
-    /// Builds a person in the flat vector style: round head with hair, rounded shirt, two dark legs
-    /// and a soft shadow. About one tile tall. Handles the walk bob and hit flash.
+    /// Builds a person in the flat vector style: round head with hair, rounded top, two dark legs
+    /// and a soft shadow. About one tile tall. Gender and age change the look:
+    /// women have longer hair and sometimes a dress; men have short hair and sometimes a beard;
+    /// teens are smaller; older people go grey, and the oldest are shorter and carry a walking stick.
+    /// Also handles the walk bob, sway and hit flash.
     /// </summary>
     public class CharacterRig
     {
@@ -20,9 +23,25 @@ namespace MusicWorld.World
 
         const float LegY = 0.17f;
 
-        public static CharacterRig Build(Transform parent, Color shirt, Color skin, Color hair, float scale = 1f)
+        static readonly Color[] GreyHair = { new Color(0.78f, 0.78f, 0.8f), new Color(0.92f, 0.91f, 0.9f), new Color(0.62f, 0.62f, 0.66f) };
+
+        public static CharacterRig Build(Transform parent, Color shirt, Color skin, Color hair, float scale,
+            Gender gender, int age, int seed)
         {
+            var rng = new System.Random(seed);
             var rig = new CharacterRig { Root = parent, ShirtColor = shirt };
+
+            // Age: teens are smaller, the oldest a little shorter; hair greys from the late 50s.
+            if (age < 18) scale *= 0.85f;
+            else if (age >= 75) scale *= 0.94f;
+            if (age >= 58 && rng.NextDouble() < Mathf.Clamp01((age - 50) / 25f))
+                hair = GreyHair[rng.Next(GreyHair.Length)];
+
+            bool female = gender == Gender.Female;
+            bool dress = female && age >= 16 && rng.NextDouble() < 0.4;
+            bool beard = !female && age >= 25 && rng.NextDouble() < 0.3;
+            bool balding = !female && age >= 50 && rng.NextDouble() < 0.45;
+            bool walkingStick = age >= 72;
 
             PlaceholderArt.CreateShape("Shadow", PlaceholderArt.Circle, Palette.Shadow, parent,
                 Vector3.zero, new Vector2(0.62f, 0.18f) * scale, 0);
@@ -37,17 +56,64 @@ namespace MusicWorld.World
             rig.LegRight = PlaceholderArt.CreateRounded("LegR", 0.07f, Palette.Ink, body,
                 new Vector3(0.09f, LegY, 0f), new Vector2(0.14f, 0.34f), 1).transform;
 
-            rig.Shirt = PlaceholderArt.CreateRounded("Shirt", 0.14f, shirt, body,
-                new Vector3(0f, 0.5f, 0f), new Vector2(0.46f, 0.42f), 2);
+            if (dress)
+            {
+                // Longer top that flares out over the legs.
+                rig.Shirt = PlaceholderArt.CreateRounded("Dress", 0.14f, shirt, body,
+                    new Vector3(0f, 0.43f, 0f), new Vector2(0.48f, 0.56f), 2);
+                PlaceholderArt.CreateShape("Skirt", PlaceholderArt.HalfCircle, shirt, body,
+                    new Vector3(0f, 0.36f, 0f), new Vector2(0.62f, -0.36f), 2);
+            }
+            else
+            {
+                // Women's tops are a touch narrower at the shoulders.
+                rig.Shirt = PlaceholderArt.CreateRounded("Shirt", 0.14f, shirt, body,
+                    new Vector3(0f, 0.5f, 0f), new Vector2(female ? 0.42f : 0.48f, 0.42f), 2);
+            }
+
+            // Long hair falls behind the head and over the shoulders.
+            if (female)
+            {
+                // From the crown down to somewhere between the chin and the shoulders.
+                float top = 0.96f;
+                float bottom = age >= 60 ? 0.74f : 0.58f + (float)rng.NextDouble() * 0.1f;
+                PlaceholderArt.CreateRounded("HairBack", 0.18f, hair, body,
+                    new Vector3(0f, (top + bottom) / 2f, 0f), new Vector2(0.5f, top - bottom), 2);
+            }
 
             PlaceholderArt.CreateShape("Head", PlaceholderArt.Circle, skin, body,
                 new Vector3(0f, 0.9f, 0f), Vector2.one * 0.42f, 3);
-            PlaceholderArt.CreateShape("Hair", PlaceholderArt.HalfCircle, hair, body,
-                new Vector3(0f, 0.93f, 0f), new Vector2(0.45f, 0.45f), 4);
+
+            if (balding)
+            {
+                // Hair only round the sides.
+                PlaceholderArt.CreateShape("HairL", PlaceholderArt.Circle, hair, body, new Vector3(-0.19f, 0.9f, 0f), new Vector2(0.1f, 0.2f), 4);
+                PlaceholderArt.CreateShape("HairR", PlaceholderArt.Circle, hair, body, new Vector3(0.19f, 0.9f, 0f), new Vector2(0.1f, 0.2f), 4);
+            }
+            else
+            {
+                PlaceholderArt.CreateShape("Hair", PlaceholderArt.HalfCircle, hair, body,
+                    new Vector3(0f, 0.93f, 0f), new Vector2(0.45f, female ? 0.48f : 0.42f), 4);
+            }
+
+            if (beard)
+            {
+                PlaceholderArt.CreateShape("Beard", PlaceholderArt.HalfCircle, hair, body,
+                    new Vector3(0f, 0.84f, 0f), new Vector2(0.36f, -0.24f), 4);
+            }
+
             PlaceholderArt.CreateShape("EyeL", PlaceholderArt.Circle, Palette.Ink, body,
                 new Vector3(-0.07f, 0.86f, 0f), Vector2.one * 0.045f, 5);
             PlaceholderArt.CreateShape("EyeR", PlaceholderArt.Circle, Palette.Ink, body,
                 new Vector3(0.07f, 0.86f, 0f), Vector2.one * 0.045f, 5);
+
+            if (walkingStick)
+            {
+                PlaceholderArt.CreateRounded("Stick", 0.03f, Palette.GuitarNeck, body,
+                    new Vector3(0.3f, 0.27f, 0f), new Vector2(0.06f, 0.56f), 6);
+                PlaceholderArt.CreateRounded("StickHandle", 0.03f, Palette.GuitarNeck, body,
+                    new Vector3(0.25f, 0.54f, 0f), new Vector2(0.14f, 0.06f), 6);
+            }
 
             return rig;
         }

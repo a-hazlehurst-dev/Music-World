@@ -180,7 +180,10 @@ namespace MusicWorld.UI
             {
                 bool on = Career.BuskerGender == genders[i].g;
                 if (Button(new Rect(x + 620 + i * 150, y + 2, 140, 50), genders[i].label, on ? Palette.Butter : Card, true))
+                {
                     Career.BuskerGender = genders[i].g;
+                    _busker.RebuildLook();
+                }
             }
             y += 62;
             GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}: just starting out, with a second-hand acoustic guitar.", _small);

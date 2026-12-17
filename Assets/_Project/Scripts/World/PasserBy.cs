@@ -108,7 +108,7 @@ namespace MusicWorld.World
 
             // Clothes and looks are random and say nothing about their taste.
             _rig = CharacterRig.Build(transform, Palette.Pick(Palette.Shirts), Palette.Pick(Palette.Skin),
-                Palette.Pick(Palette.Hair), Random.Range(0.92f, 1.05f));
+                Palette.Pick(Palette.Hair), Random.Range(0.92f, 1.05f), Profile.Gender, Profile.Age, Random.Range(0, int.MaxValue));
 
             // Fans wear a little heart above their head.
             _fanMarker = PlaceholderArt.CreateShape("FanHeart", PlaceholderArt.Heart, Palette.Heart, _rig.Body,

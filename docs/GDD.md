@@ -31,7 +31,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 ## The busker (hero)
 
 - The player names the busker and picks their gender (female or male) at the start.
-  Every busker starts at 18. **[Prototype; gender doesn't change the look yet]**
+  Every busker starts at 18. **[Prototype]**
 - Static: stands on a pitch and cannot move. **[Prototype]**
 - Instrument: a standard acoustic guitar, plus vocals. **[Prototype, placeholder shapes]**
 - Plays automatically at passers-by within range. **[Prototype]**
@@ -88,6 +88,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   player, shown in the Unity Hierarchy for testing]**
   - Agenda changes behaviour: commuters walk fast and have little patience for the wrong style;
     sightseers and strollers walk slowly and are patient. People over 70 walk a little slower.
+- Gender and age change how people look (busker included): women have longer hair and sometimes a
+  dress; men have short hair and sometimes a beard or, when older, a balding head; teens are smaller;
+  hair greys from the late 50s; people over 72 are a little shorter and carry a walking stick. **[Prototype]**
 - Revealing profiles (e.g. on fans), music critics, agendas with goals (a date, a party booking). **[Later]**
 
 ## The crowd

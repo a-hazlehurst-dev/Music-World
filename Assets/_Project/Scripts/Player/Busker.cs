@@ -62,8 +62,31 @@ namespace MusicWorld.Player
                 Vector3.zero, new Vector2(0.26f, 0.2f), 29000);
             _focusMarker.enabled = _focusArrow.enabled = false;
 
+            RebuildLook();
+
+            // Open guitar case in front, collecting coins.
+            var guitarCase = new GameObject("GuitarCase").transform;
+            guitarCase.SetParent(transform, false);
+            guitarCase.localPosition = new Vector3(0f, -0.75f, 0f);
+            PlaceholderArt.CreateRounded("Case", 0.2f, Palette.Ink, guitarCase, Vector3.zero, new Vector2(1.15f, 0.42f), 10);
+            PlaceholderArt.CreateRounded("Lining", 0.14f, Palette.CaseLining, guitarCase, Vector3.zero, new Vector2(0.98f, 0.28f), 11);
+            _coinParent = guitarCase;
+
+            SetGenre(CurrentGenre);
+        }
+
+        Transform _look;
+
+        /// <summary>Rebuilds the busker's body and guitar, e.g. after the player picks a gender.</summary>
+        public void RebuildLook()
+        {
             // The busker: same style as everyone else, in a bright yellow top with a ginger mop.
-            var rig = CharacterRig.Build(transform, Palette.BuskerShirt, Palette.Skin[0], Palette.Hair[0], 1.1f);
+            // Gender changes the look; buskers are always 18.
+            if (_look != null) Destroy(_look.gameObject);
+            _look = new GameObject("Look").transform;
+            _look.SetParent(transform, false);
+            var rig = CharacterRig.Build(_look, Palette.BuskerShirt, Palette.Skin[0], Palette.Hair[0], 1.1f,
+                Career.BuskerGender, Career.BuskerAge, 1234);
 
             // Acoustic guitar held across the body.
             PlaceholderArt.CreateRounded("Neck", 0.03f, Palette.GuitarNeck, rig.Body,
@@ -78,15 +101,6 @@ namespace MusicWorld.Player
             PlaceholderArt.CreateShape("SoundHole", PlaceholderArt.Circle, Palette.Ink, _guitar,
                 new Vector3(-0.04f, 0.04f, 0f), Vector2.one * 0.08f, 9);
 
-            // Open guitar case in front, collecting coins.
-            var guitarCase = new GameObject("GuitarCase").transform;
-            guitarCase.SetParent(transform, false);
-            guitarCase.localPosition = new Vector3(0f, -0.75f, 0f);
-            PlaceholderArt.CreateRounded("Case", 0.2f, Palette.Ink, guitarCase, Vector3.zero, new Vector2(1.15f, 0.42f), 10);
-            PlaceholderArt.CreateRounded("Lining", 0.14f, Palette.CaseLining, guitarCase, Vector3.zero, new Vector2(0.98f, 0.28f), 11);
-            _coinParent = guitarCase;
-
-            SetGenre(CurrentGenre);
         }
 
         /// <summary>A coin lands in the guitar case for each tip (up to a handful).</summary>
