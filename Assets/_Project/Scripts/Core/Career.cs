@@ -13,7 +13,8 @@ namespace MusicWorld.Core
         public static int Fans;
         public static int SetsPlayed;
 
-        static readonly Dictionary<UpgradeId, int> Levels = new Dictionary<UpgradeId, int>();
+        /// <summary>Powers are bought per style: each style has its own skill tree.</summary>
+        static readonly Dictionary<(Genre, UpgradeId), int> Levels = new Dictionary<(Genre, UpgradeId), int>();
 
         /// <summary>
         /// The busker knows one style, picked by the player at the start; lessons teach the others.
@@ -165,31 +166,30 @@ namespace MusicWorld.Core
         public static string BuskerName = "Sam";
         public static World.Gender BuskerGender = World.Gender.Male;
 
-        public static int Level(UpgradeId id)
-        {
-            return Levels.TryGetValue(id, out var level) ? level : 0;
-        }
-
         /// <summary>
-        /// Powers belong to the style: an upgrade level only works while playing a style that has reached
-        /// the level it needs. E.g. Power Chord bought at Rock Lv 3 works for Rock, but not for Pop at Lv 1.
+        /// A power's level in one style's skill tree. Every power can be had in every style, but each is
+        /// bought separately: Power Chord for Rock once Rock is high enough, and again for Pop later.
         /// </summary>
-        public static int ActiveLevel(UpgradeId id, Genre genre)
+        public static int Level(UpgradeId id, Genre genre)
         {
-            var def = UpgradeDef.For(id);
-            int owned = Level(id), skill = GenreLevel(genre), active = 0;
-            while (active < owned && def.SkillNeededFor(active) <= skill) active++;
-            return active;
+            return Levels.TryGetValue((genre, id), out var level) ? level : 0;
         }
 
-        public static bool TryBuy(UpgradeDef def)
+        /// <summary>Can the next level of this power be bought for this style (level reached, not maxed)?</summary>
+        public static bool CanUnlock(UpgradeDef def, Genre genre)
         {
-            int level = Level(def.Id);
-            if (level >= def.MaxLevel || BestGenreLevel < def.SkillNeededFor(level)) return false;
+            int level = Level(def.Id, genre);
+            return Knows(genre) && level < def.MaxLevel && GenreLevel(genre) >= def.SkillNeededFor(level);
+        }
+
+        public static bool TryBuy(UpgradeDef def, Genre genre)
+        {
+            if (!CanUnlock(def, genre)) return false;
+            int level = Level(def.Id, genre);
             int cost = def.CostForLevel(level);
             if (Cash < cost) return false;
             Cash -= cost;
-            Levels[def.Id] = level + 1;
+            Levels[(genre, def.Id)] = level + 1;
             return true;
         }
 

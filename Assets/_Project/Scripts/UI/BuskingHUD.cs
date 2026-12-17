@@ -157,9 +157,9 @@ namespace MusicWorld.UI
             foreach (var p in PasserBy.All)
                 if (p.CurrentState == PasserBy.State.Listening) listening++;
 
-            string power = Career.Level(UpgradeId.PowerChord) > 0
-                ? (Career.ActiveLevel(UpgradeId.PowerChord, _busker.CurrentGenre) > 0 ? "Power Chord: on   ·   " : $"Power Chord: off for {_busker.CurrentGenre} (needs Lv {UpgradeDef.For(UpgradeId.PowerChord).SkillNeededFor(0)})   ·   ")
-                : "";
+            string power = Career.Level(UpgradeId.PowerChord, _busker.CurrentGenre) > 0
+                ? "Power Chord: on   ·   "
+                : $"No Power Chord for {_busker.CurrentGenre} yet   ·   ";
             string hint = power + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   Keys 1-4: style   ·   M: music   ·   N: effects";
             float hw = _small.CalcSize(new GUIContent(hint)).x + 40;
             var hintRect = new Rect((_w - hw) / 2f, _h - 52, hw, 38);
@@ -750,31 +750,32 @@ namespace MusicWorld.UI
             if (need > 0) Pill(new Rect(bar.x, bar.y, bar.width * have / need, bar.height), Genres.ColorOf(g));
             y += 136;
 
-            GUI.Label(new Rect(x, y, w, 36), $"<b>Powers with {g}</b>   <size=17>(bought in the shop; each level works once {g} reaches the level shown)</size>", _text);
+            GUI.Label(new Rect(x, y, w, 36), $"<b>{g} skill tree</b>   <size=17>(each power level unlocks when {g} reaches the level shown; buy it for {g})</size>", _text);
             y += 42;
             foreach (var def in UpgradeDef.All)
             {
-                int owned = Career.Level(def.Id);
-                int active = Career.ActiveLevel(def.Id, g);
+                int owned = Career.Level(def.Id, g);
+                bool maxed = owned >= def.MaxLevel;
+                int cost = def.CostForLevel(owned);
+                int needLvNext = def.SkillNeededFor(owned);
+                bool unlocked = Career.CanUnlock(def, g);
+                bool affordable = unlocked && Career.Cash >= cost;
                 var row = new Rect(x, y, w, 76);
                 Pill(row, Card);
-                string status = owned == 0 ? "Not bought yet"
-                    : active == owned ? $"Working: all {owned} level{(owned == 1 ? "" : "s")}"
-                    : active == 0 ? $"Not working yet: needs {g} Lv {def.SkillNeededFor(0)}"
-                    : $"Working: {active} of {owned} levels (next needs {g} Lv {def.SkillNeededFor(active)})";
-                string statusHex = owned > 0 && active > 0 ? "338C61" : "737887";
-                GUI.Label(new Rect(row.x + 22, row.y + 6, w * 0.4f, 32), $"<b>{def.Name}</b>", _text);
-                GUI.Label(new Rect(row.x + w * 0.4f, row.y + 6, w * 0.6f - 22, 32), $"<color=#{statusHex}>{status}</color>", _textRight);
+                GUI.Label(new Rect(row.x + 22, row.y + 6, w - 300, 32), $"<b>{def.Name}</b>   <size=17>Lv {owned}/{def.MaxLevel} for {g}</size>", _text);
 
-                // The ladder: the style level each power level needs, in bold once reached.
-                var ladder = new System.Text.StringBuilder($"{def.Description}   ·   levels unlock at {g} Lv ");
+                // The tree: the style level each power level needs, in bold once reached.
+                var ladder = new System.Text.StringBuilder($"{def.Description}   ·   unlocks at {g} Lv ");
                 for (int k = 0; k < def.MaxLevel; k++)
                 {
                     int needLv = def.SkillNeededFor(k);
                     if (k > 0) ladder.Append(", ");
                     ladder.Append(needLv <= level ? $"<b>{needLv}</b>" : needLv.ToString());
                 }
-                GUI.Label(new Rect(row.x + 22, row.y + 40, w - 44, 30), ladder.ToString(), _small);
+                GUI.Label(new Rect(row.x + 22, row.y + 40, w - 300, 30), ladder.ToString(), _small);
+                string label = maxed ? "Maxed" : !unlocked ? $"Needs Lv {needLvNext}" : $"Buy ${cost}";
+                if (Button(new Rect(row.xMax - 240, row.y + 14, 220, 48), label, affordable ? Genres.ColorOf(g) : Disabled, affordable))
+                    Career.TryBuy(def, g);
                 y += 84;
             }
         }
@@ -874,30 +875,8 @@ namespace MusicWorld.UI
                 y += RowStep;
             }
             y += 6;
-
-            foreach (var def in UpgradeDef.All)
-            {
-                int level = Career.Level(def.Id);
-                bool maxed = level >= def.MaxLevel;
-                int cost = def.CostForLevel(level);
-                int skillNeeded = def.SkillNeededFor(level);
-                bool skilled = Career.BestGenreLevel >= skillNeeded;
-                bool affordable = !maxed && skilled && Career.Cash >= cost;
-                // Which styles each power works with, given their levels.
-                var on = new System.Text.StringBuilder();
-                foreach (var g in Genres.All)
-                {
-                    int active = Career.Knows(g) ? Career.ActiveLevel(def.Id, g) : 0;
-                    if (active > 0) on.Append(on.Length == 0 ? "" : ", ").Append(active < level ? $"{g} (Lv {active})" : g.ToString());
-                }
-                string desc = (level > 0 ? (on.Length > 0 ? $"Works with: {on}" : "Not working with any style yet") : def.Description) +
-                              (maxed ? "" : $"   ·   next needs a style at Lv {skillNeeded}");
-
-                if (ShopRow(x, y, w, $"<b>{def.Name}</b>   <size=17>Lv {level}/{def.MaxLevel}</size>", desc,
-                        maxed ? "Maxed" : !skilled ? $"Style Lv {skillNeeded}" : $"Buy ${cost}", affordable ? ButtonTeal : Disabled, affordable))
-                    Career.TryBuy(def);
-                y += RowStep;
-            }
+            GUI.Label(new Rect(x, y, w, 30), "Powers are bought per style: click a learned style to open its skill tree.", _small);
+            y += 34;
             return y;
         }
 
