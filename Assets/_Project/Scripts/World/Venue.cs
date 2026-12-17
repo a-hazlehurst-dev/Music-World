@@ -22,6 +22,7 @@ namespace MusicWorld.World
         public string Blurb;
         public Vector2 MapPosition;     // 0..1 across the town map, (0,0) top-left
         public float TipMultiplier = 1f;
+        public int PermitPrice = 5;        // at the Town Hall
         public float SpawnMultiplier = 1f;  // how busy it is
         public float SpeedMultiplier = 1f;  // how fast people walk past
         public Genre[] FavouredGenres = new Genre[0]; // more of the crowd likes these
@@ -44,7 +45,7 @@ namespace MusicWorld.World
             {
                 Name = "Station Underpass", Theme = VenueTheme.StationUnderpass, FansNeeded = 5,
                 Blurb = "Very busy, but commuters hurry. Likes Pop and Rock.",
-                MapPosition = new Vector2(0.78f, 0.24f),
+                MapPosition = new Vector2(0.78f, 0.24f), PermitPrice = 8,
                 // Open whenever the trains run; quieter at weekends.
                 Hours = new[] { (6, 23), (6, 23), (6, 23), (6, 23), (6, 24), (8, 24), (8, 22) },
                 SpawnMultiplier = 1.5f, SpeedMultiplier = 1.35f, TipMultiplier = 0.9f,
@@ -54,7 +55,7 @@ namespace MusicWorld.World
             {
                 Name = "Park Bandstand", Theme = VenueTheme.ParkBandstand, FansNeeded = 12,
                 Blurb = "Relaxed strollers who take their time. Likes Folk and Blues.",
-                MapPosition = new Vector2(0.18f, 0.7f),
+                MapPosition = new Vector2(0.18f, 0.7f), PermitPrice = 10,
                 // Closed Mondays for upkeep; open until dusk.
                 Hours = new[] { (0, 0), (10, 20), (10, 20), (10, 20), (10, 20), (9, 21), (9, 21) },
                 SpawnMultiplier = 0.85f, SpeedMultiplier = 0.75f, TipMultiplier = 1.2f,
@@ -64,7 +65,7 @@ namespace MusicWorld.World
             {
                 Name = "Riverside", Theme = VenueTheme.Riverside, FansNeeded = 25,
                 Blurb = "Pub-goers by the river with money to spend. Likes Blues and Rock.",
-                MapPosition = new Vector2(0.7f, 0.8f),
+                MapPosition = new Vector2(0.7f, 0.82f), PermitPrice = 15,
                 // Pub evenings, Wednesday to Sunday, from lunchtime at weekends.
                 Hours = new[] { (0, 0), (0, 0), (16, 23), (16, 23), (16, 24), (12, 24), (12, 22) },
                 SpawnMultiplier = 1.1f, SpeedMultiplier = 0.9f, TipMultiplier = 1.5f,

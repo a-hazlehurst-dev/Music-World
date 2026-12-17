@@ -57,7 +57,9 @@ The design is in [docs/GDD.md](docs/GDD.md).
    `Assets/_Project/Scenes/Busking.unity` (an empty scene with one `Game` object that has the
    `GameBootstrap` component) and adds it to the build settings.
 3. Press **Play**, pick the style your busker knows (click a card to hear it), then click a
-   venue on the town map, read the permit and click **Start set**. More fans open more venues.
+   **Town Hall** on the town map (open Mon-Fri 09-17, Sat 10-13) and buy a permit for a venue and
+   hour. Back on the map, click that venue, read the permit and click **Start set**. When the set
+   ends you're straight back on the map with a summary.
 4. Buy lessons in the shop between sets to learn the other styles, then switch style with the
    buttons at the bottom or keys **1-4**.
    You'll hear the busker's guitar change. Turn the backing music on or off with the **Music** button (top right) or **M**, and the attack sounds (melody notes, crits, Power Chord) with the **Effects** button or **N**.

@@ -8,8 +8,8 @@ namespace MusicWorld.Core
 {
     /// <summary>
     /// Runs one busking set: the permit's time slot, spawning passers-by and the tally.
-    /// Flow: ChooseStyle (once) -> Map (pick a venue) -> Briefing (read permit, shop) -> Playing (timed set)
-    /// -> Results -> Map...
+    /// Flow: ChooseStyle (once) -> Map -> TownHall (buy permits) -> Map -> venue with a permit -> Briefing (shop)
+    /// -> Playing (timed set) -> straight back to the Map, with a summary of the set...
     /// Picking a venue on the map rebuilds the busking spot for that venue.
     /// </summary>
     public class BuskingSession : MonoBehaviour
@@ -18,9 +18,9 @@ namespace MusicWorld.Core
         {
             ChooseStyle,
             Map,
+            TownHall,
             Briefing,
-            Playing,
-            Results
+            Playing
         }
 
         /// <summary>Passers-by spawn just beyond this x and are removed past it.</summary>
@@ -44,15 +44,24 @@ namespace MusicWorld.Core
         public int SetPassedBy { get; private set; }
 
         public Venue CurrentVenue => Venue.All[Mathf.Clamp(Career.VenueIndex, 0, Venue.All.Length - 1)];
-        public string LocationName => CurrentVenue.Name;
+        public string LocationName => Career.Location == Career.Home ? "Home"
+            : Career.Location == Career.AtTownHall ? TownHall.Name
+            : CurrentVenue.Name;
         /// <summary>Dusk look from 6pm, following the in-game clock.</summary>
         public bool IsEvening => GameClock.IsEvening;
 
-        /// <summary>The permit's time slot: the next hour from now.</summary>
-        public string PermitSlot => $"{GameClock.Format(_setStartMinute)} - {GameClock.Format(_setStartMinute + GameClock.SetMinutes)}";
+        /// <summary>The permit being used at the current venue (set on arrival).</summary>
+        public Permit ActivePermit { get; private set; }
 
-        int _setStartMinute => IsPlaying ? _playingStartMinute : GameClock.MinuteOfDay;
+        /// <summary>The permit's time slot, e.g. "14:00 - 15:00".</summary>
+        public string PermitSlot => ActivePermit != null
+            ? $"{GameClock.Format(ActivePermit.StartHour * 60)} - {GameClock.Format(ActivePermit.StartHour * 60 + GameClock.SetMinutes)}"
+            : GameClock.TimeText;
+
         int _playingStartMinute;
+
+        /// <summary>True after a set until the player dismisses the summary on the map.</summary>
+        public bool ShowLastSetSummary { get; set; }
 
         /// <summary>In-game clock shown during the set, e.g. "12:35".</summary>
         public string Clock
@@ -65,18 +74,61 @@ namespace MusicWorld.Core
             }
         }
 
-        /// <summary>Is this venue open long enough for a set if we went there now (including travel)?</summary>
-        public bool CanPlayAt(int venueIndex)
+        public int TravelTo(int location) => location == Career.Location ? 0 : GameClock.TravelMinutes;
+
+        /// <summary>
+        /// The permit you'd use if you went to this venue now: the earliest one for today that hasn't started
+        /// by the time you arrive. Arriving early is fine: the set starts at the permit's time.
+        /// </summary>
+        public Permit UsablePermit(int venueIndex)
         {
-            var venue = Venue.All[venueIndex];
-            if (!venue.IsOpen(Career.Fans)) return false;
-            int travel = venueIndex == Career.VenueIndex ? 0 : GameClock.TravelMinutes;
-            int start = GameClock.Minutes + travel;
-            int weekday = (start / GameClock.MinutesPerDay) % 7;
-            return venue.IsOpenFor(weekday, start % GameClock.MinutesPerDay, GameClock.SetMinutes);
+            int arrival = GameClock.Minutes + TravelTo(venueIndex);
+            Permit best = null;
+            foreach (var p in Career.Permits)
+            {
+                if (p.VenueIndex != venueIndex || p.Day != arrival / GameClock.MinutesPerDay) continue;
+                if (p.StartMinutes < arrival) continue;
+                if (best == null || p.StartMinutes < best.StartMinutes) best = p;
+            }
+            return best;
         }
 
-        public bool NeedsTravel(int venueIndex) => venueIndex != Career.VenueIndex;
+        /// <summary>Can we go and play here now? Needs the venue unlocked and a permit for later today.</summary>
+        public bool CanPlayAt(int venueIndex) =>
+            Venue.All[venueIndex].IsOpen(Career.Fans) && UsablePermit(venueIndex) != null;
+
+        /// <summary>Is the Town Hall open when we'd get there?</summary>
+        public bool CanVisitTownHall() =>
+            Career.Location == Career.AtTownHall
+                ? TownHall.IsOpenAt(GameClock.Minutes)
+                : TownHall.IsOpenAt(GameClock.Minutes + GameClock.TravelMinutes);
+
+        /// <summary>Go to the Town Hall to buy permits.</summary>
+        public void VisitTownHall()
+        {
+            if (!CanVisitTownHall()) return;
+            GameClock.Advance(TravelTo(Career.AtTownHall));
+            Career.Location = Career.AtTownHall;
+            RefreshTimeOfDay();
+            CurrentPhase = Phase.TownHall;
+        }
+
+        public bool TryBuyPermit(int venueIndex, int day, int hour)
+        {
+            var venue = Venue.All[venueIndex];
+            if (Career.Cash < venue.PermitPrice || HasPermit(venueIndex, day, hour)) return false;
+            if (!TownHall.AvailableHours(venueIndex, day).Contains(hour)) return false;
+            Career.Cash -= venue.PermitPrice;
+            Career.Permits.Add(new Permit { VenueIndex = venueIndex, Day = day, StartHour = hour });
+            return true;
+        }
+
+        public static bool HasPermit(int venueIndex, int day, int hour) =>
+            Career.Permits.Exists(p => p.VenueIndex == venueIndex && p.Day == day && p.StartHour == hour);
+
+        /// <summary>Throws away permits whose time has passed.</summary>
+        public static void DropExpiredPermits() =>
+            Career.Permits.RemoveAll(p => p.StartMinutes < GameClock.Minutes);
 
         /// <summary>Kill an hour before the next gig.</summary>
         public void WaitAnHour()
@@ -90,6 +142,7 @@ namespace MusicWorld.Core
         public void GoHomeAndSleep()
         {
             GameClock.SleepUntilMorning();
+            Career.Location = Career.Home;
             RefreshTimeOfDay();
         }
 
@@ -135,7 +188,9 @@ namespace MusicWorld.Core
         {
             var venue = Venue.All[index];
             if (!CanPlayAt(index)) return;
-            if (NeedsTravel(index)) GameClock.Advance(GameClock.TravelMinutes);
+            ActivePermit = UsablePermit(index);
+            GameClock.Advance(TravelTo(index));
+            Career.Location = index;
             Career.VenueIndex = index;
             ClearStreet();
             _busker.ClearCoins();
@@ -146,6 +201,7 @@ namespace MusicWorld.Core
         public void ShowMap()
         {
             CurrentPhase = Phase.Map;
+            DropExpiredPermits();
             if (_scene != null) _scene.ApplyTimeOfDay(IsEvening);
         }
 
@@ -173,6 +229,11 @@ namespace MusicWorld.Core
 
         public void StartSet()
         {
+            if (ActivePermit == null) return;
+            // Arrived early? Wait for the permit's slot.
+            if (GameClock.Minutes < ActivePermit.StartMinutes) GameClock.AdvanceTo(ActivePermit.StartMinutes);
+            Career.Permits.Remove(ActivePermit);
+            RefreshTimeOfDay();
             ClearStreet();
             SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = 0;
             TimeLeft = setDuration;
@@ -185,11 +246,14 @@ namespace MusicWorld.Core
 
         void EndSet()
         {
-            CurrentPhase = Phase.Results;
             Career.SetsPlayed++;
             GameClock.Advance(GameClock.SetMinutes);
+            ActivePermit = null;
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
             ClearStreet();
+            // Straight back to the map, with a short summary of how it went.
+            ShowLastSetSummary = true;
+            ShowMap();
         }
 
 

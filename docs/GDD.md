@@ -22,11 +22,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Core loop
 
-1. Get a permit for a location, day and time slot. **[Prototype: one fixed permit]**
+1. Buy a permit for a location, day and time slot at the Town Hall. **[Prototype]**
 2. Play the set. Passers-by walk past; your music "attacks" them. **[Prototype]**
 3. Win them over for tips and fans. **[Prototype]**
 4. Spend tips on upgrades; fan count opens new venues and better equipment. **[Prototype: upgrades. Later: venues and equipment]**
-5. Apply for the next permit. **[Prototype: "next set" button]**
+5. When the set ends, go straight back to the town map (with a short summary of the set) and plan the next one. **[Prototype]**
 
 ## The busker (hero)
 
@@ -119,8 +119,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Venues and the town map
 
-- Between sets the player picks where to busk on a clickable town map; clicking an open venue loads
-  that venue's scene and shows its permit. **[Prototype]**
+- Between sets the player picks where to busk on a clickable town map; clicking a venue you hold a
+  permit for (today, not yet started) loads that venue's scene and shows the permit. **[Prototype]**
+- Each venue pin shows your permit time, or "No permit" with today's hours. **[Prototype]**
 - Each venue has its own look, crowd and taste in music: **[Prototype]**
 
 (For now every venue is unlocked from the start, via `Venue.UnlockAll`; the fan counts below come back when it is set to false.)
@@ -136,8 +137,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Time and the calendar
 
-- An in-game clock tracks the day number, weekday and time. The game starts on Monday, day 1, at 09:00. **[Prototype]**
-- Time only moves between gigs: a set takes 1 hour, going to a different venue takes 30 minutes,
+- An in-game clock tracks the day number, weekday and time. The game starts on Monday, day 1, at 08:30, at home, with $20. **[Prototype]**
+- Time only moves between gigs: a set takes 1 hour, going anywhere (a venue or the Town Hall) takes 30 minutes,
   the player can wait an hour, and going home to sleep skips to 08:00 the next day. After 23:00 the
   busker has to go home. **[Prototype]**
 - Venues have opening hours per weekday; a set can only start if the venue stays open for the whole hour: **[Prototype]**
@@ -152,32 +153,41 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Busy times: the Underpass at rush hour (07-10, 16-19), the Market at lunchtime, the Park in the
   afternoon, the Riverside late evening. **[Prototype]**
 - From 18:00 venues switch to the dusk look. **[Prototype]** (This replaces alternating midday/evening permits.)
-- The town map has a Calendar view showing the week ahead's opening hours, starting from today. **[Prototype]**
-- Booking permits ahead at the council office, rival buskers' bookings, fully booked slots. **[Later]**
+- The town map has a Calendar view showing the week ahead's opening hours, starting from today,
+  with your permits marked in coral and a row for the Town Hall's hours. **[Prototype]**
+- Rival buskers' bookings, fully booked slots. **[Later]**
 - More venues, venue reputation, and venue-specific events. **[Later]**
 - Equipment: better guitars, amps, a mic, a hat for tips. **[Later]**
 - Progress is saved between sessions. **[Later; prototype keeps progress until Play mode stops]**
 
 ## Management layer
 
-- **Permits** are applied for at the local council office. **[Later]**
-  - Each permit is for one location, one day and one time slot. **[Prototype: the next hour at the chosen venue]**
+- **Permits** are bought at the **Town Hall**, a pin on the town map with its own opening hours. **[Prototype]**
+
+| Town Hall | Mon-Fri | Sat | Sun |
+|---|---|---|---|
+| Opening hours | 09-17 | 10-13 | closed |
+
+  - The permit desk: pick a venue, a day (today plus up to 6 days ahead) and an hour-long slot
+    when the venue is open for the whole hour. You can hold several permits. **[Prototype]**
+  - Prices per slot: Market Square $5, Station Underpass $8, Park Bandstand $10, Riverside $15. **[Prototype]**
+  - Arrive early and starting the set waits until the permit's time. Arrive after it has started
+    and the permit is lost; past permits are thrown away. **[Prototype]**
   - The permit's slot is the set length. **[Prototype: a 60-second set shown as one in-game hour]**
   - Time of day matters: rush hour is busy but people hurry; evenings are slower but more generous. **[Later]**
   - The council limits how many buskers each area allows; areas can be fully booked. **[Later]**
 - **Rival buskers** (AI) also get permits and play nearby, competing for the same passers-by in a
   tug-of-war. **[Later]**
-- Calendar / weekly planner for permits, in the spirit of a Football Manager fixture list. **[Later]**
+- Calendar / weekly planner for permits, in the spirit of a Football Manager fixture list. **[Prototype: Calendar view on the map]**
 
 ## Prototype scope summary
 
 In: static busker, passers-by spawning and walking past, genre select (pick a starting style, learn the rest via lessons), auto attacks,
 critical hits, tips, fans, speech bubbles, crowd slowing, bored listeners walking off, one timed set
-as the permit slot, end-of-set tally, 4 upgrades including one area skill. Flat pastel shapes generated in code (day and dusk) and
+as the permit slot, end-of-set summary on the map, Town Hall permits, venues with opening hours, a clock and calendar, 4 upgrades including one area skill. Flat pastel shapes generated in code (day and dusk) and
 IMGUI UI; code-generated guitar music; no art, recorded audio or save data.
 
-Out (later): council office and permit applications, multiple locations and time slots,
-rival buskers, shared fans, venues, equipment, more skills, vocals and sound effects, art, saving.
+Out (later): rival buskers, shared fans, fully booked slots, equipment, more skills, vocals and sound effects, art, saving.
 
 ## Open questions
 

@@ -37,9 +37,14 @@ namespace MusicWorld.Core
 
         public static bool IsBedtime => Hour >= BedtimeHour || Hour < WakeUpHour - 2;
 
-        public static void Reset() => Minutes = WakeUpHour * 60 + 60; // Monday 09:00
+        public static void Reset() => Minutes = WakeUpHour * 60 + 30; // Monday 08:30, at home
 
         public static void Advance(int minutes) => Minutes += minutes;
+
+        public static void AdvanceTo(int absoluteMinutes)
+        {
+            if (absoluteMinutes > Minutes) Minutes = absoluteMinutes;
+        }
 
         /// <summary>Go home and sleep: the next morning at 08:00.</summary>
         public static void SleepUntilMorning()

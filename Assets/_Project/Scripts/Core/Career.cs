@@ -9,7 +9,7 @@ namespace MusicWorld.Core
     /// </summary>
     public static class Career
     {
-        public static int Cash;
+        public static int Cash = StartingCash;
         public static int Fans;
         public static int SetsPlayed;
 
@@ -55,6 +55,17 @@ namespace MusicWorld.Core
         /// <summary>Index into Venue.All of where the next permit is for.</summary>
         public static int VenueIndex;
 
+        /// <summary>Where the busker is: a venue index, or Home / AtTownHall.</summary>
+        public const int Home = -2;
+        public const int AtTownHall = -1;
+        public static int Location = Home;
+
+        /// <summary>Permits bought at the Town Hall and not used yet.</summary>
+        public static readonly List<World.Permit> Permits = new List<World.Permit>();
+
+        /// <summary>Enough to buy a first permit.</summary>
+        public const int StartingCash = 20;
+
         // The busker. Everyone starts out at 18.
         public const int BuskerAge = 18;
         public static string BuskerName = "Sam";
@@ -78,7 +89,9 @@ namespace MusicWorld.Core
 
         public static void Reset()
         {
-            Cash = 0;
+            Cash = StartingCash;
+            Location = Home;
+            Permits.Clear();
             Fans = 0;
             SetsPlayed = 0;
             VenueIndex = 0;
