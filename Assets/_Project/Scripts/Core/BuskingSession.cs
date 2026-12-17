@@ -168,6 +168,7 @@ namespace MusicWorld.Core
 
         Busker _busker;
         VenueScene _scene;
+        public VenueScene Scene => _scene;
         UnityEngine.Rendering.Universal.Light2D _globalLight;
         Vector3 _buskerPosition;
         float _spawnTimer;

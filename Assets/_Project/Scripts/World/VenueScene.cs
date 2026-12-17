@@ -29,6 +29,9 @@ namespace MusicWorld.World
         System.Random _rng;
 
         public Venue Venue { get; private set; }
+
+        /// <summary>Shop and pub doors along the top of the street (world position of the doorstep).</summary>
+        public readonly List<Vector3> Doors = new List<Vector3>();
         public bool IsEvening { get; private set; }
 
         public static VenueScene Create(Venue venue, Light2D globalLight, Vector3 buskerPosition)
@@ -97,6 +100,7 @@ namespace MusicWorld.World
             Window(shop, new Vector3(-width * 0.22f, 0.62f, 0f), new Vector2(width * 0.34f, 0.6f), 0.1f);
             PlaceholderArt.CreateRounded("Door", 0.07f, Palette.Ink, shop,
                 new Vector3(width * 0.12f, 0.55f, 0f), new Vector2(0.55f, 1.1f), BackdropOrder + 2);
+            Doors.Add(basePos + new Vector3(width * 0.12f, 0f, 0f));
             if (awning) Awning(shop, width, 1.42f, Palette.AwningRed, Palette.Cream);
         }
 
@@ -309,6 +313,7 @@ namespace MusicWorld.World
             Window(pub, new Vector3(-width * 0.25f, 0.62f, 0f), new Vector2(width * 0.3f, 0.6f), 0.08f);
             Window(pub, new Vector3(width * 0.32f, 0.62f, 0f), new Vector2(width * 0.2f, 0.6f), 0.08f);
             PlaceholderArt.CreateRounded("Door", 0.07f, Palette.Ink, pub, new Vector3(width * 0.05f, 0.55f, 0f), new Vector2(0.55f, 1.1f), BackdropOrder + 2);
+            Doors.Add(basePos + new Vector3(width * 0.05f, 0f, 0f));
             if (sign)
             {
                 PlaceholderArt.CreateRounded("SignBoard", 0.08f, Palette.Wood, pub, new Vector3(0f, 1.6f, 0f), new Vector2(width * 0.55f, 0.38f), BackdropOrder + 3);

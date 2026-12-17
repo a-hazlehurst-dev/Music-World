@@ -94,6 +94,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   player, shown in the Unity Hierarchy for testing]**
   - Agenda changes behaviour: commuters walk fast and have little patience for the wrong style;
     sightseers and strollers walk slowly and are patient. People over 70 walk a little slower.
+  - Where the street has doors (the Market's shops, the Riverside's pubs), people on a lunch break,
+    errands or shopping often (60%) head for a door further along and go inside, vanishing from the
+    street (counted as walked past). Friends meeting up sometimes do (20%), others rarely, commuters
+    never. The group goes in together; winning them over first stops them. **[Prototype]**
 - Gender and age change how people look (busker included): women have longer hair and sometimes a
   dress; men have short hair and sometimes a beard or, when older, a balding head; teens are smaller;
   hair greys from the late 50s; people over 72 are a little shorter and carry a walking stick. **[Prototype]**

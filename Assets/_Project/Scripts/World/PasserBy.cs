@@ -18,7 +18,8 @@ namespace MusicWorld.World
             Walking,
             Listening,
             Following, // not won over yet, but stays with friends who are listening
-            Leaving
+            Leaving,
+            GoingInside // stepping through a shop door, then gone
         }
 
         public static readonly List<PasserBy> All = new List<PasserBy>();
@@ -73,7 +74,15 @@ namespace MusicWorld.World
             public readonly List<PasserBy> Members = new List<PasserBy>();
             public bool HasSpot;
             public Vector3 Spot; // where the group gathers in the crowd
+            public bool HasDoor;
+            public Vector3 Door;  // the shop or pub door the group is heading for
         }
+
+        /// <summary>How far before the door (along the street) walkers start turning towards it.</summary>
+        const float DoorTurnDistance = 2.2f;
+        const float GoInsideTime = 0.35f;
+        float _doorOffset;
+        float _insideTimer;
 
         public Group MyGroup { get; private set; }
 
@@ -88,7 +97,10 @@ namespace MusicWorld.World
             var p = go.AddComponent<PasserBy>();
             p.Init(busker, session, direction, resistance, speed, tipBase, preferredGenre);
             p.MyGroup = group ?? new Group();
+            // The first in the group decides where they're going: lunch, errands and shopping often mean a shop door.
+            if (p.MyGroup.Members.Count == 0) p.PickDoor();
             p.MyGroup.Members.Add(p);
+            p._doorOffset = Random.Range(-0.2f, 0.2f);
             return p;
         }
 
@@ -150,7 +162,22 @@ namespace MusicWorld.World
             {
                 case State.Walking:
                     float speed = GroupWalkSpeed();
-                    transform.position += new Vector3(_direction * speed * dt, 0f, 0f);
+                    if (MyGroup.HasDoor && (MyGroup.Door.x - transform.position.x) * _direction < DoorTurnDistance)
+                    {
+                        // Turn off the street towards the door.
+                        var doorstep = MyGroup.Door + new Vector3(_doorOffset, -0.05f, 0f);
+                        transform.position = Vector3.MoveTowards(transform.position, doorstep, speed * dt);
+                        if ((transform.position - doorstep).sqrMagnitude < 0.0025f)
+                        {
+                            CurrentState = State.GoingInside;
+                            _barRoot.gameObject.SetActive(false);
+                            _insideTimer = GoInsideTime;
+                        }
+                    }
+                    else
+                    {
+                        transform.position += new Vector3(_direction * speed * dt, 0f, 0f);
+                    }
                     _rig.Walk(speed, dt);
                     if (transform.position.x * _direction > BuskingSession.StreetHalfWidth)
                     {
@@ -231,6 +258,18 @@ namespace MusicWorld.World
                     }
                     break;
 
+                case State.GoingInside:
+                    // Shrink into the doorway, then they're gone (counted as walking past).
+                    _insideTimer -= dt;
+                    float s = Mathf.Clamp01(_insideTimer / GoInsideTime);
+                    transform.localScale = new Vector3(s, s, 1f);
+                    if (_insideTimer <= 0f)
+                    {
+                        _session.OnPassedBy();
+                        Destroy(gameObject);
+                    }
+                    break;
+
                 case State.Leaving:
                     transform.position += new Vector3(_direction * _speed * 1.2f * dt, 0f, 0f);
                     _rig.ResetSway();
@@ -238,6 +277,23 @@ namespace MusicWorld.World
                     if (transform.position.x * _direction > BuskingSession.StreetHalfWidth) Destroy(gameObject);
                     break;
             }
+        }
+
+        /// <summary>Maybe head for a shop or pub door further along the street, depending on their agenda.</summary>
+        void PickDoor()
+        {
+            var scene = _session != null ? _session.Scene : null;
+            if (scene == null || scene.Doors.Count == 0 || Random.value >= Profile.GoesIndoorsChance) return;
+            // Only doors ahead of them, far enough in that the busker gets a chance to play to them.
+            var ahead = new List<Vector3>();
+            foreach (var d in scene.Doors)
+            {
+                float along = (d.x - transform.position.x) * _direction;
+                if (along > 5f && Mathf.Abs(d.x) < BuskingSession.StreetHalfWidth - 1f) ahead.Add(d);
+            }
+            if (ahead.Count == 0) return;
+            MyGroup.HasDoor = true;
+            MyGroup.Door = ahead[Random.Range(0, ahead.Count)];
         }
 
         /// <summary>

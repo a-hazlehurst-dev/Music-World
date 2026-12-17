@@ -97,6 +97,23 @@ namespace MusicWorld.World
             }
         }
 
+        /// <summary>Chance they're heading into a shop or pub on this street (where there are doors).</summary>
+        public float GoesIndoorsChance
+        {
+            get
+            {
+                switch (Agenda)
+                {
+                    case Agenda.LunchBreak:
+                    case Agenda.Errands:
+                    case Agenda.Shopping: return 0.6f;
+                    case Agenda.MeetingFriends: return 0.2f;
+                    case Agenda.Commuting: return 0f;
+                    default: return 0.05f;
+                }
+            }
+        }
+
         public override string ToString() => $"{Name}, {Age}, {Agenda}";
 
         static string Pick(string[] names) => names[UnityEngine.Random.Range(0, names.Length)];
