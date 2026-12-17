@@ -118,7 +118,7 @@ namespace MusicWorld.Player
             if (kb.digit3Key.wasPressedThisFrame) SetGenre(Genre.Rock);
             if (kb.digit4Key.wasPressedThisFrame) SetGenre(Genre.Blues);
             if (kb.mKey.wasPressedThisFrame && GuitarSynth.Instance != null)
-                GuitarSynth.Instance.volume = GuitarSynth.Instance.volume > 0f ? 0f : 0.6f;
+                GuitarSynth.Instance.MusicOn = !GuitarSynth.Instance.MusicOn;
         }
 
         PasserBy FindNearestTarget()

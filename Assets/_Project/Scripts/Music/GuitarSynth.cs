@@ -19,6 +19,21 @@ namespace MusicWorld.Music
 
         [Range(0f, 1f)] public float volume = 0.6f;
 
+        const string MusicOnKey = "MusicWorld.MusicOn";
+
+        /// <summary>Music on/off switch, remembered between sessions.</summary>
+        public bool MusicOn
+        {
+            get => _musicOn;
+            set
+            {
+                _musicOn = value;
+                PlayerPrefs.SetInt(MusicOnKey, value ? 1 : 0);
+            }
+        }
+
+        volatile bool _musicOn = true;
+
         // ---- Shared with the audio thread ----
         volatile int _requestedGenre;
         volatile bool _playing;
@@ -69,6 +84,7 @@ namespace MusicWorld.Music
         void Awake()
         {
             Instance = this;
+            _musicOn = PlayerPrefs.GetInt(MusicOnKey, 1) == 1;
             _sampleRate = AudioSettings.outputSampleRate;
             for (int i = 0; i < MaxVoices; i++) _voices[i] = new Voice();
 
@@ -97,7 +113,7 @@ namespace MusicWorld.Music
         void OnAudioFilterRead(float[] data, int channels)
         {
             int frames = data.Length / channels;
-            float vol = volume;
+            float vol = _musicOn ? volume : 0f;
             bool playing = _playing;
             float stepFade = 1f / (_sampleRate * 0.5f);
 

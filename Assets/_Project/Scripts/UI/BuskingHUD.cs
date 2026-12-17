@@ -75,7 +75,16 @@ namespace MusicWorld.UI
 
             var right = new GUIStyle(_label) { alignment = TextAnchor.MiddleRight };
             string setPart = _session.IsPlaying ? $"Tips this set ${_session.SetTips}    " : "";
-            GUI.Label(new Rect(_w - 820, 10, 800, 44),
+            var synth = GuitarSynth.Instance;
+            if (synth != null)
+            {
+                GUI.backgroundColor = synth.MusicOn ? new Color(0.5f, 0.9f, 0.5f) : new Color(0.6f, 0.6f, 0.6f);
+                if (GUI.Button(new Rect(_w - 210, 8, 195, 48), synth.MusicOn ? "Music: On" : "Music: Off", _button))
+                    synth.MusicOn = !synth.MusicOn;
+                GUI.backgroundColor = Color.white;
+            }
+
+            GUI.Label(new Rect(_w - 1030, 10, 800, 44),
                 $"{setPart}Cash ${Career.Cash}    Fans {Career.Fans}", right);
         }
 
@@ -104,7 +113,7 @@ namespace MusicWorld.UI
 
             var hint = new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter };
             GUI.Label(new Rect(0, _h - 46, _w, 36),
-                $"Crowd: {listening}   ·   Everyone secretly likes one style: big coloured numbers mean you've found it. Grey means they don't care.   ·   M: mute",
+                $"Crowd: {listening}   ·   Everyone secretly likes one style: big coloured numbers mean you've found it. Grey means they don't care.   ·   M: music on/off",
                 hint);
         }
 

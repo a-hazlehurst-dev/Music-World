@@ -58,7 +58,7 @@ The design is in [docs/GDD.md](docs/GDD.md).
    `GameBootstrap` component) and adds it to the build settings.
 3. Press **Play**, read the permit and click **Start set**.
 4. Switch music style with the buttons at the bottom or keys **1-4** (Folk, Pop, Rock, Blues).
-   You'll hear the busker's guitar change; press **M** to mute.
+   You'll hear the busker's guitar change. Turn music on or off with the **Music** button (top right) or **M**.
 
 Everything (camera, street, busker, UI) is created at runtime by `GameBootstrap`, so the
 scene itself stays tiny. Scripts live in `Assets/_Project/Scripts/`.
