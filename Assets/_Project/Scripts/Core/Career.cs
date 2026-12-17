@@ -170,6 +170,18 @@ namespace MusicWorld.Core
             return Levels.TryGetValue(id, out var level) ? level : 0;
         }
 
+        /// <summary>
+        /// Powers belong to the style: an upgrade level only works while playing a style that has reached
+        /// the level it needs. E.g. Power Chord bought at Rock Lv 3 works for Rock, but not for Pop at Lv 1.
+        /// </summary>
+        public static int ActiveLevel(UpgradeId id, Genre genre)
+        {
+            var def = UpgradeDef.For(id);
+            int owned = Level(id), skill = GenreLevel(genre), active = 0;
+            while (active < owned && def.SkillNeededFor(active) <= skill) active++;
+            return active;
+        }
+
         public static bool TryBuy(UpgradeDef def)
         {
             int level = Level(def.Id);

@@ -56,9 +56,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - **Lessons** in a known style cost $50 + $25 x level and an hour at home, and give 60% of the
     current level's requirement (at least 100 xp): faster than playing a set (about 60), but
     expensive and no tips come in. **[Prototype]**
-  - **Powers unlock with skill:** each upgrade level needs a style (your best one) at a certain level:
+  - **Powers belong to the style:** each upgrade level needs a style at a certain level, both to buy it
+    (with any style) and for it to work: it only works while playing a style that has reached that level.
     Louder Amp and Faster Strumming from Lv 2 (+1 per upgrade level), Stage Presence from Lv 3
-    (+1 per level), Power Chord from Lv 4 (then 6, 7, 9, 10). **[Prototype]**
+    (+1 per level), Power Chord from Lv 3 (then 5, 6, 8, 9). E.g. at Rock Lv 3 and Pop Lv 1, Power
+    Chord fires while playing Rock but not Pop. The shop lists which styles each power works with,
+    and the in-set hint says whether Power Chord is on for the current style. **[Prototype]**
   - Levels show on the genre buttons, on the Home screen (xp progress) and in the last-set summary
     (xp earned per style); a level-up pops up over the busker. **[Prototype]**
   - Styles not yet learned show as locked on the genre buttons.

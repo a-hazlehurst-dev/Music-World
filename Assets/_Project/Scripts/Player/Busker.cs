@@ -23,11 +23,12 @@ namespace MusicWorld.Player
 
         public Genre CurrentGenre { get; private set; } = Genre.Folk;
 
-        public float Damage => baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume));
+        // Upgrades only work as far as the current style's skill level allows (powers belong to the style).
+        public float Damage => baseDamage * (1f + 0.25f * Career.ActiveLevel(UpgradeId.Volume, CurrentGenre));
         /// <summary>Faster with the Strumming upgrade; slower when the busker is tired.</summary>
-        public float AttackInterval => baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming)) / Career.TiredFactor;
-        public float CritChance => Mathf.Min(0.9f, baseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence));
-        public int PowerChordLevel => Career.Level(UpgradeId.PowerChord);
+        public float AttackInterval => baseAttackInterval * Mathf.Pow(0.88f, Career.ActiveLevel(UpgradeId.Strumming, CurrentGenre)) / Career.TiredFactor;
+        public float CritChance => Mathf.Min(0.9f, baseCritChance + 0.05f * Career.ActiveLevel(UpgradeId.StagePresence, CurrentGenre));
+        public int PowerChordLevel => Career.ActiveLevel(UpgradeId.PowerChord, CurrentGenre);
 
         BuskingSession _session;
         SpriteRenderer _rangeRing;

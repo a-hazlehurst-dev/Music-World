@@ -54,7 +54,15 @@ namespace MusicWorld.Music
         /// <summary>...and how many more skill levels each further level needs.</summary>
         public float SkillStep = 1f;
 
-        /// <summary>Best style level needed to buy the next level, given the current one.</summary>
+        public static UpgradeDef For(UpgradeId id)
+        {
+            foreach (var d in All)
+                if (d.Id == id) return d;
+            return null;
+        }
+
+        /// <summary>Style level needed for the next level, given the current one: to buy it (with your best
+        /// style) and for it to work while playing a style.</summary>
         public int SkillNeededFor(int currentLevel) =>
             Mathf.Min(10, UnlockSkill + Mathf.CeilToInt(currentLevel * SkillStep));
 
@@ -87,7 +95,7 @@ namespace MusicWorld.Music
             {
                 Id = UpgradeId.PowerChord, Name = "Power Chord (skill)",
                 Description = "Every few seconds, hit everyone in range at once", BaseCost = 40, CostGrowth = 2.0f, MaxLevel = 5,
-                UnlockSkill = 4, SkillStep = 1.5f
+                UnlockSkill = 3, SkillStep = 1.5f
             },
         };
     }

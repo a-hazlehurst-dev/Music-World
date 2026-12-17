@@ -157,7 +157,10 @@ namespace MusicWorld.UI
             foreach (var p in PasserBy.All)
                 if (p.CurrentState == PasserBy.State.Listening) listening++;
 
-            string hint = $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   Keys 1-4: style   ·   M: music   ·   N: effects";
+            string power = Career.Level(UpgradeId.PowerChord) > 0
+                ? (Career.ActiveLevel(UpgradeId.PowerChord, _busker.CurrentGenre) > 0 ? "Power Chord: on   ·   " : $"Power Chord: off for {_busker.CurrentGenre} (needs Lv {UpgradeDef.For(UpgradeId.PowerChord).SkillNeededFor(0)})   ·   ")
+                : "";
+            string hint = power + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   Keys 1-4: style   ·   M: music   ·   N: effects";
             float hw = _small.CalcSize(new GUIContent(hint)).x + 40;
             var hintRect = new Rect((_w - hw) / 2f, _h - 52, hw, 38);
             Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.9f));
@@ -823,7 +826,15 @@ namespace MusicWorld.UI
                 int skillNeeded = def.SkillNeededFor(level);
                 bool skilled = Career.BestGenreLevel >= skillNeeded;
                 bool affordable = !maxed && skilled && Career.Cash >= cost;
-                string desc = maxed ? def.Description : $"{def.Description}   ·   next level needs a style at Lv {skillNeeded}";
+                // Which styles each power works with, given their levels.
+                var on = new System.Text.StringBuilder();
+                foreach (var g in Genres.All)
+                {
+                    int active = Career.Knows(g) ? Career.ActiveLevel(def.Id, g) : 0;
+                    if (active > 0) on.Append(on.Length == 0 ? "" : ", ").Append(active < level ? $"{g} (Lv {active})" : g.ToString());
+                }
+                string desc = (level > 0 ? (on.Length > 0 ? $"Works with: {on}" : "Not working with any style yet") : def.Description) +
+                              (maxed ? "" : $"   ·   next needs a style at Lv {skillNeeded}");
 
                 if (ShopRow(x, y, w, $"<b>{def.Name}</b>   <size=17>Lv {level}/{def.MaxLevel}</size>", desc,
                         maxed ? "Maxed" : !skilled ? $"Style Lv {skillNeeded}" : $"Buy ${cost}", affordable ? ButtonTeal : Disabled, affordable))
