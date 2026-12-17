@@ -1,0 +1,245 @@
+using System.Collections.Generic;
+using MusicWorld.Core;
+using MusicWorld.Music;
+using MusicWorld.Player;
+using MusicWorld.UI;
+using UnityEngine;
+
+namespace MusicWorld.World
+{
+    /// <summary>
+    /// Someone walking past the busker. The music wears down their resistance;
+    /// at zero they stop to listen and tip. Beaten with a critical hit, they become a fan.
+    /// </summary>
+    public class PasserBy : MonoBehaviour
+    {
+        public enum State
+        {
+            Walking,
+            Listening,
+            Leaving
+        }
+
+        public static readonly List<PasserBy> All = new List<PasserBy>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => All.Clear();
+
+        static readonly string[] InterestedLines = { "That's interesting", "Oh, nice!", "Hmm, not bad", "I'll stop a minute" };
+        static readonly string[] FanLines = { "I LOVE THIS!", "AMAZING!", "WOW!!", "Best busker ever!" };
+        static readonly string[] BoredLines = { "Not my thing...", "Meh.", "I'm off.", "Not my style" };
+        static readonly string[] HappyLeaveLines = { "Cheers!", "Lovely, thanks!", "Keep it up!" };
+
+        // Hidden from the player: they find out by watching the hits.
+        public Genre PreferredGenre { get; private set; }
+        public State CurrentState { get; private set; } = State.Walking;
+        public bool IsFan { get; private set; }
+        public float Resistance { get; private set; }
+
+        float _maxResistance;
+        float _speed;
+        float _direction; // +1 walks right, -1 walks left
+        int _tipBase;
+        float _listenTimeLeft;
+        float _boredom;
+        float _patience;
+        Vector3 _listenSpot;
+        float _flashTimer;
+        Color _bodyColor;
+
+        SpriteRenderer _body;
+        SpriteRenderer _fanMarker;
+        Transform _barRoot;
+        Transform _barFill;
+
+        Busker _busker;
+        BuskingSession _session;
+
+        const float BarWidth = 0.8f;
+        const float CrowdSlowRadius = 1.8f;
+
+        public static PasserBy Spawn(Busker busker, BuskingSession session, Vector3 position, float direction,
+            float resistance, float speed, int tipBase)
+        {
+            var go = new GameObject("PasserBy");
+            go.transform.position = position;
+            var p = go.AddComponent<PasserBy>();
+            p.Init(busker, session, direction, resistance, speed, tipBase);
+            return p;
+        }
+
+        void Init(Busker busker, BuskingSession session, float direction, float resistance, float speed, int tipBase)
+        {
+            _busker = busker;
+            _session = session;
+            _direction = direction;
+            _maxResistance = resistance;
+            Resistance = resistance;
+            _speed = speed;
+            _tipBase = tipBase;
+            PreferredGenre = Genres.All[Random.Range(0, Genres.All.Length)];
+            _patience = Random.Range(1.5f, 3f);
+
+            // Clothing colour is random and says nothing about their taste.
+            _bodyColor = Color.HSVToRGB(Random.value, Random.Range(0.15f, 0.45f), Random.Range(0.55f, 0.85f));
+            _body = PlaceholderArt.CreateShape("Body", PlaceholderArt.Circle, _bodyColor, transform,
+                Vector3.zero, new Vector2(0.55f, 0.55f), 10);
+            PlaceholderArt.CreateShape("Head", PlaceholderArt.Circle, new Color(0.96f, 0.82f, 0.68f), transform,
+                new Vector3(0f, 0.05f, 0f), new Vector2(0.28f, 0.28f), 11);
+            _fanMarker = PlaceholderArt.CreateShape("FanRing", PlaceholderArt.Ring, new Color(1f, 0.85f, 0.2f), transform,
+                Vector3.zero, new Vector2(0.8f, 0.8f), 9);
+            _fanMarker.enabled = false;
+
+            _barRoot = new GameObject("ResistanceBar").transform;
+            _barRoot.SetParent(transform, false);
+            _barRoot.localPosition = new Vector3(0f, 0.5f, 0f);
+            PlaceholderArt.CreateShape("Back", PlaceholderArt.Square, new Color(0f, 0f, 0f, 0.6f), _barRoot,
+                Vector3.zero, new Vector2(BarWidth + 0.06f, 0.14f), 20);
+            _barFill = PlaceholderArt.CreateShape("Fill", PlaceholderArt.Square, new Color(0.95f, 0.95f, 0.95f), _barRoot,
+                Vector3.zero, new Vector2(BarWidth, 0.09f), 21).transform;
+
+            All.Add(this);
+        }
+
+        void OnDestroy()
+        {
+            All.Remove(this);
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+
+            if (_flashTimer > 0f)
+            {
+                _flashTimer -= dt;
+                _body.color = _flashTimer > 0f ? Color.white : _bodyColor;
+            }
+
+            switch (CurrentState)
+            {
+                case State.Walking:
+                    transform.position += new Vector3(_direction * _speed * CrowdSlowFactor() * dt, 0f, 0f);
+                    if (Mathf.Abs(transform.position.x) > BuskingSession.StreetHalfWidth)
+                    {
+                        _session.OnPassedBy();
+                        Destroy(gameObject);
+                    }
+                    break;
+
+                case State.Listening:
+                    transform.position = Vector3.MoveTowards(transform.position, _listenSpot, 2.5f * dt);
+                    _listenTimeLeft -= dt;
+
+                    // Listeners who don't like the current style get bored and drift off.
+                    if (_busker.CurrentGenre != PreferredGenre)
+                    {
+                        _boredom += dt;
+                        if (_boredom > _patience)
+                        {
+                            FloatingText.Bubble(transform, Pick(BoredLines), new Color(0.4f, 0.4f, 0.4f), 1.6f, 15);
+                            _session.OnWalkedAway();
+                            Leave();
+                        }
+                    }
+                    else
+                    {
+                        _boredom = Mathf.Max(0f, _boredom - dt);
+                    }
+
+                    if (CurrentState == State.Listening && _listenTimeLeft <= 0f)
+                    {
+                        if (Random.value < 0.5f)
+                            FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.5f, 0.2f), 1.5f, 15);
+                        Leave();
+                    }
+                    break;
+
+                case State.Leaving:
+                    transform.position += new Vector3(_direction * _speed * 1.2f * dt, 0f, 0f);
+                    if (Mathf.Abs(transform.position.x) > BuskingSession.StreetHalfWidth) Destroy(gameObject);
+                    break;
+            }
+        }
+
+        /// <summary>The crowd gets in the way: walkers near listeners slow down.</summary>
+        float CrowdSlowFactor()
+        {
+            int nearby = 0;
+            foreach (var other in All)
+            {
+                if (other.CurrentState != State.Listening) continue;
+                if ((other.transform.position - transform.position).sqrMagnitude < CrowdSlowRadius * CrowdSlowRadius)
+                    nearby++;
+            }
+            return Mathf.Max(0.35f, 1f / (1f + 0.2f * nearby));
+        }
+
+        public bool CanBeHit => CurrentState == State.Walking;
+
+        public void TakeHit(float damage, bool critical, Genre genre)
+        {
+            if (!CanBeHit) return;
+
+            Resistance -= damage;
+            _flashTimer = 0.08f;
+
+            bool liked = genre == PreferredGenre;
+            string label = Mathf.CeilToInt(damage).ToString();
+            if (critical) label = "CRIT " + label;
+            Color color = critical ? new Color(1f, 0.85f, 0.2f) : liked ? Genres.ColorOf(genre) : new Color(0.75f, 0.75f, 0.75f);
+            FloatingText.Popup(transform.position, label, color, critical ? 20 : liked ? 17 : 13);
+
+            if (Resistance <= 0f)
+            {
+                Resistance = 0f;
+                Defeat(critical, liked);
+            }
+            UpdateBar();
+        }
+
+        void Defeat(bool critical, bool liked)
+        {
+            CurrentState = State.Listening;
+            _barRoot.gameObject.SetActive(false);
+
+            float tip = _tipBase * (liked ? 1.5f : 1f) * (critical ? 2f : 1f);
+            int tipAmount = Mathf.Max(1, Mathf.RoundToInt(tip));
+            IsFan = critical;
+
+            if (IsFan)
+            {
+                _fanMarker.enabled = true;
+                FloatingText.Bubble(transform, Pick(FanLines), new Color(0.85f, 0.1f, 0.45f), 2.6f, 22);
+            }
+            else
+            {
+                FloatingText.Bubble(transform, Pick(InterestedLines), new Color(0.15f, 0.15f, 0.15f), 2f, 16);
+            }
+            FloatingText.Popup(transform.position + Vector3.down * 0.4f, "+$" + tipAmount, new Color(0.4f, 1f, 0.4f), 18);
+
+            // Gather in a loose half-circle in front of the busker.
+            float angle = Random.Range(20f, 160f) * Mathf.Deg2Rad;
+            float radius = Random.Range(1.3f, 2.4f);
+            _listenSpot = _busker.transform.position + new Vector3(Mathf.Cos(angle) * radius * 1.4f, Mathf.Sin(angle) * radius * 0.8f, 0f);
+            _listenTimeLeft = Random.Range(6f, 10f) * (IsFan ? 1.5f : 1f);
+
+            _session.OnDefeated(tipAmount, IsFan, liked);
+        }
+
+        void Leave()
+        {
+            CurrentState = State.Leaving;
+            _direction = transform.position.x >= 0f ? 1f : -1f;
+        }
+
+        void UpdateBar()
+        {
+            float pct = _maxResistance > 0f ? Resistance / _maxResistance : 0f;
+            _barFill.localScale = new Vector3(BarWidth * pct, _barFill.localScale.y, 1f);
+            _barFill.localPosition = new Vector3(-BarWidth * (1f - pct) * 0.5f, 0f, 0f);
+        }
+
+        static string Pick(string[] lines) => lines[Random.Range(0, lines.Length)];
+    }
+}

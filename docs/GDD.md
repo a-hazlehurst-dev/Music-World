@@ -1,0 +1,102 @@
+# Music World: Game Design Document (first draft)
+
+**Status:** first draft, December 2026. Items marked **[Prototype]** are in the first playable
+prototype. Items marked **[Later]** are planned but not built yet.
+
+## Pitch
+
+You are a street musician with an acoustic guitar. You can't move: your music does the
+fighting. People walk past, and your playing wears down their resistance until they stop,
+listen and drop a tip. Win them over with a moment of brilliance and they become fans.
+Between sets you manage a career: buying upgrades, applying for busking permits and
+competing with rival buskers for the best pitches.
+
+**Genre:** a hybrid of an incremental auto-battler (in the style of Vampire Survivors or
+planet-defence games) and a simplified management game (in the style of Football Manager).
+
+**View:** top-down 2D (Unity 6, Universal 2D URP).
+
+## Core loop
+
+1. Get a permit for a location, day and time slot. **[Prototype: one fixed permit]**
+2. Play the set. Passers-by walk past; your music "attacks" them. **[Prototype]**
+3. Win them over for tips and fans. **[Prototype]**
+4. Spend tips on upgrades; fan count opens new venues and better equipment. **[Prototype: upgrades. Later: venues and equipment]**
+5. Apply for the next permit. **[Prototype: "next set" button]**
+
+## The busker (hero)
+
+- Static: stands on a pitch and cannot move. **[Prototype]**
+- Instrument: a standard acoustic guitar, plus vocals. **[Prototype, placeholder shapes]**
+- Plays automatically at passers-by within range. **[Prototype]**
+- The player chooses the music style (genre) at any time. **[Prototype: Folk, Pop, Rock, Blues; keys 1-4 or buttons]**
+
+## Passers-by
+
+- Walk along the street past the busker, with a resistance bar (their "defence"). **[Prototype]**
+- Each one has a hidden favourite genre. The player has to work it out. **[Prototype]**
+  - Matching genre: music hits harder (x1.5). Other genres: weaker (x0.7). **[Prototype]**
+  - Feedback: big coloured damage numbers mean a match, small grey numbers mean no interest. **[Prototype]**
+- Resistance reaches zero, so they're "defeated":
+  - They stop and join the crowd to listen, and give a tip. **[Prototype]**
+  - They say something in a speech bubble, like "That's interesting". **[Prototype]**
+- Defeated by a critical hit: they become a fan and say "I LOVE THIS!". **[Prototype, with a gold ring marker]**
+- Listeners who don't like the current style get bored and walk away ("Not my thing..."). **[Prototype]**
+- Not won over in time: they walk straight past and are lost. **[Prototype]**
+- Fans can be fans of more than one performer. **[Later, needs rival buskers]**
+- Returning fans who seek you out at later sets. **[Later]**
+- Varied people: commuters in a hurry, tourists, kids, music critics. **[Later]**
+
+## The crowd
+
+- Listeners gather in a half-circle in front of the busker. **[Prototype]**
+- The crowd slows down people walking past it, giving the music more time to win them over. **[Prototype]**
+- Bigger crowds attract more attention (bonus tips, more passers-by stopping). **[Later]**
+
+## Skills and attacks
+
+| Skill | What it does | Status |
+|---|---|---|
+| Single note | Auto-fires at the nearest passer-by in range | **[Prototype]** |
+| Power Chord (area) | Every few seconds, hits everyone in range | **[Prototype, as an upgrade]** |
+| Slow | Mesmerising riff that slows passers-by | **[Later]** |
+| Chain | A melody that jumps from one passer-by to the next | **[Later]** |
+| Focused solo | Heavy single-target hit on the toughest passer-by | **[Later]** |
+
+## Economy and upgrades
+
+- **Tips** (cash) pay for upgrades. **[Prototype]**
+  - Prototype upgrades: Louder Amp (power), Faster Strumming (attack speed), Stage Presence
+    (critical chance, so more fans), Power Chord (area skill).
+- **Fans** unlock better venues and better equipment. **[Later; prototype shows venue thresholds as a preview]**
+  - Prototype thresholds: Market Square (0), Station Underpass (10), Park Bandstand (25), Riverside Pub (50).
+- Equipment: better guitars, amps, a mic, a hat for tips. **[Later]**
+- Progress is saved between sessions. **[Later; prototype keeps progress until Play mode stops]**
+
+## Management layer
+
+- **Permits** are applied for at the local council office. **[Later]**
+  - Each permit is for one location, one day and one time slot. **[Prototype: fixed "Market Square, 12:00-13:00", the day advances each set]**
+  - The permit's slot is the set length. **[Prototype: a 60-second set shown as a 12:00-13:00 clock]**
+  - Time of day matters: rush hour is busy but people hurry; evenings are slower but more generous. **[Later]**
+  - The council limits how many buskers each area allows; areas can be fully booked. **[Later]**
+- **Rival buskers** (AI) also get permits and play nearby, competing for the same passers-by in a
+  tug-of-war. **[Later]**
+- Calendar / weekly planner for permits, in the spirit of a Football Manager fixture list. **[Later]**
+
+## Prototype scope summary
+
+In: static busker, passers-by spawning and walking past, genre select (4 styles), auto attacks,
+critical hits, tips, fans, speech bubbles, crowd slowing, bored listeners walking off, one timed set
+as the permit slot, end-of-set tally, 4 upgrades including one area skill. Placeholder shapes and
+IMGUI text only; no art, audio or save data.
+
+Out (later): council office and permit applications, multiple locations and time slots,
+rival buskers, shared fans, venues, equipment, more skills, audio, art, saving.
+
+## Open questions
+
+- Should the genre switch have a cooldown or cost, so it's a decision rather than spam?
+- Should passers-by give hints about their taste (clothing, walk speed, a thought bubble)?
+- Is a fan only made by a critical hit, or also by a run of matching-genre hits?
+- How do rival buskers "steal" a passer-by mid-way: shared resistance bar, or separate ones?

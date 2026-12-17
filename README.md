@@ -47,6 +47,21 @@ it next to the repo and then move it in.
    `git status` should never show `Library/`, `Temp/`, `Logs/` or `UserSettings/`.
    If it does, the `.gitignore` isn't at the project root.
 
+## Play the prototype
+
+The first playable prototype is the core busking loop, built from placeholder shapes.
+The design is in [docs/GDD.md](docs/GDD.md).
+
+1. Open the project in Unity and wait for scripts to compile.
+2. In the menu bar, choose **Music World > Create Busking Scene**. This creates and opens
+   `Assets/_Project/Scenes/Busking.unity` (an empty scene with one `Game` object that has the
+   `GameBootstrap` component) and adds it to the build settings.
+3. Press **Play**, read the permit and click **Start set**.
+4. Switch music style with the buttons at the bottom or keys **1-4** (Folk, Pop, Rock, Blues).
+
+Everything (camera, street, busker, UI) is created at runtime by `GameBootstrap`, so the
+scene itself stays tiny. Scripts live in `Assets/_Project/Scripts/`.
+
 ## Folder layout
 
 All of our own content lives under `Assets/_Project/` so it stays separate from the

@@ -1,0 +1,149 @@
+using MusicWorld.Player;
+using MusicWorld.UI;
+using MusicWorld.World;
+using UnityEngine;
+
+namespace MusicWorld.Core
+{
+    /// <summary>
+    /// Runs one busking set: the permit's time slot, spawning passers-by and the tally.
+    /// Flow: Briefing (read permit, buy upgrades) -> Playing (timed set) -> Results -> Briefing...
+    /// </summary>
+    public class BuskingSession : MonoBehaviour
+    {
+        public enum Phase
+        {
+            Briefing,
+            Playing,
+            Results
+        }
+
+        /// <summary>Passers-by spawn just beyond this x and are removed past it.</summary>
+        public const float StreetHalfWidth = 10.5f;
+        public const float StreetMinY = -0.6f;
+        public const float StreetMaxY = 3.4f;
+
+        static readonly string[] Days = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
+
+        [Tooltip("Real seconds per set (the permit's time slot).")]
+        public float setDuration = 60f;
+        public int permitStartHour = 12;
+        public int permitLengthHours = 1;
+
+        public Phase CurrentPhase { get; private set; } = Phase.Briefing;
+        public bool IsPlaying => CurrentPhase == Phase.Playing;
+        public float TimeLeft { get; private set; }
+
+        // This set's tally.
+        public int SetTips { get; private set; }
+        public int SetNewFans { get; private set; }
+        public int SetListeners { get; private set; }
+        public int SetLikedIt { get; private set; }
+        public int SetWalkedAway { get; private set; }
+        public int SetPassedBy { get; private set; }
+
+        public string LocationName => Career.Venues[0].name;
+        public string DayName => Days[Career.SetsPlayed % Days.Length];
+        public string PermitSlot => $"{permitStartHour:00}:00 - {permitStartHour + permitLengthHours:00}:00";
+
+        /// <summary>In-game clock shown during the set, e.g. "12:35".</summary>
+        public string Clock
+        {
+            get
+            {
+                float elapsed01 = 1f - Mathf.Clamp01(TimeLeft / setDuration);
+                int minutes = Mathf.FloorToInt(elapsed01 * permitLengthHours * 60f);
+                return $"{permitStartHour + minutes / 60:00}:{minutes % 60:00}";
+            }
+        }
+
+        Busker _busker;
+        float _spawnTimer;
+
+        public void Init(Busker busker)
+        {
+            _busker = busker;
+        }
+
+        public void StartSet()
+        {
+            ClearStreet();
+            SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = 0;
+            TimeLeft = setDuration;
+            _spawnTimer = 0.5f;
+            CurrentPhase = Phase.Playing;
+        }
+
+        void EndSet()
+        {
+            CurrentPhase = Phase.Results;
+            Career.SetsPlayed++;
+            ClearStreet();
+        }
+
+        public void BackToBriefing()
+        {
+            CurrentPhase = Phase.Briefing;
+        }
+
+        void Update()
+        {
+            FloatingText.Tick(Time.deltaTime);
+            if (!IsPlaying) return;
+
+            TimeLeft -= Time.deltaTime;
+            if (TimeLeft <= 0f)
+            {
+                TimeLeft = 0f;
+                EndSet();
+                return;
+            }
+
+            _spawnTimer -= Time.deltaTime;
+            if (_spawnTimer <= 0f)
+            {
+                SpawnPasserBy();
+                // Busier as the slot goes on, and a little busier each set.
+                float progress = 1f - TimeLeft / setDuration;
+                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed);
+                _spawnTimer = interval * Random.Range(0.7f, 1.3f);
+            }
+        }
+
+        void SpawnPasserBy()
+        {
+            float dir = Random.value < 0.5f ? 1f : -1f;
+            var pos = new Vector3(-dir * StreetHalfWidth, Random.Range(StreetMinY + 0.3f, StreetMaxY - 0.3f), 0f);
+            int set = Career.SetsPlayed;
+            float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set);
+            float speed = Random.Range(1.3f, 2.3f);
+            int tip = Random.Range(1, 4) + set;
+            PasserBy.Spawn(_busker, this, pos, dir, resistance, speed, tip);
+        }
+
+        void ClearStreet()
+        {
+            foreach (var p in PasserBy.All.ToArray())
+                if (p != null) Destroy(p.gameObject);
+            // Notes in flight destroy themselves once their target is gone.
+            FloatingText.Clear();
+        }
+
+        // Called by passers-by.
+        public void OnDefeated(int tip, bool becameFan, bool likedGenre)
+        {
+            SetTips += tip;
+            Career.Cash += tip;
+            SetListeners++;
+            if (likedGenre) SetLikedIt++;
+            if (becameFan)
+            {
+                SetNewFans++;
+                Career.Fans++;
+            }
+        }
+
+        public void OnWalkedAway() => SetWalkedAway++;
+        public void OnPassedBy() => SetPassedBy++;
+    }
+}
