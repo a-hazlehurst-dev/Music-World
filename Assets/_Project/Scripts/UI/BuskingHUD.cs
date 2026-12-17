@@ -719,12 +719,64 @@ namespace MusicWorld.UI
                 _session.GoHomeAndSleep();
             bool late = GameClock.Hour >= GameClock.BedtimeHour;
             if (Button(new Rect(x + (bw + 12) * 2, y, bw, 66), "Head out to the map", late ? Disabled : Palette.Coral, !late))
+            {
+                _homeGenre = null;
                 _session.ShowMap();
+            }
             y += 76;
             GUI.Label(new Rect(x, y, w, 30), late ? "It's late: time for bed." : "Sleeping fills your energy and starts the next day. Spend your tips on skills below.", _small);
             y += 44;
 
-            DrawShop(x, y, w);
+            if (_homeGenre.HasValue && Career.Knows(_homeGenre.Value)) DrawGenreDetails(_homeGenre.Value, x, y, w);
+            else DrawShop(x, y, w);
+        }
+
+        Genre? _homeGenre;
+
+        /// <summary>A learned style's page at home: level, experience and which powers work with it.</summary>
+        void DrawGenreDetails(Genre g, float x, float y, float w)
+        {
+            int level = Career.GenreLevel(g);
+            var (have, need) = Career.GenreProgress(g);
+            var head = new Rect(x, y, w, 120);
+            Pill(head, Color.Lerp(Genres.ColorOf(g), Palette.Cream, 0.45f));
+            GUI.Label(new Rect(head.x + 24, head.y + 10, w - 300, 44), $"<size=30><b>{g}</b></size>   Lv {level}/{Career.MaxGenreLevel}", _text);
+            if (Button(new Rect(head.xMax - 24 - 160, head.y + 12, 160, 44), "Back", Card, true))
+                _homeGenre = null;
+            string sub = level >= Career.MaxGenreLevel ? "Mastered" : $"{have:0}/{need:0} xp to Lv {level + 1}";
+            GUI.Label(new Rect(head.x + 24, head.y + 56, w - 48, 26), $"{sub}   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}% with {g}   ·   lesson ${Career.LessonPrice(g)}: +{Career.LessonXp(g):0} xp", _small);
+            var bar = new Rect(head.x + 24, head.y + 90, w - 48, 14);
+            Pill(bar, Palette.Cream);
+            if (need > 0) Pill(new Rect(bar.x, bar.y, bar.width * have / need, bar.height), Genres.ColorOf(g));
+            y += 136;
+
+            GUI.Label(new Rect(x, y, w, 36), $"<b>Powers with {g}</b>   <size=17>(bought in the shop; each level works once {g} reaches the level shown)</size>", _text);
+            y += 42;
+            foreach (var def in UpgradeDef.All)
+            {
+                int owned = Career.Level(def.Id);
+                int active = Career.ActiveLevel(def.Id, g);
+                var row = new Rect(x, y, w, 76);
+                Pill(row, Card);
+                string status = owned == 0 ? "Not bought yet"
+                    : active == owned ? $"Working: all {owned} level{(owned == 1 ? "" : "s")}"
+                    : active == 0 ? $"Not working yet: needs {g} Lv {def.SkillNeededFor(0)}"
+                    : $"Working: {active} of {owned} levels (next needs {g} Lv {def.SkillNeededFor(active)})";
+                string statusHex = owned > 0 && active > 0 ? "338C61" : "737887";
+                GUI.Label(new Rect(row.x + 22, row.y + 6, w * 0.4f, 32), $"<b>{def.Name}</b>", _text);
+                GUI.Label(new Rect(row.x + w * 0.4f, row.y + 6, w * 0.6f - 22, 32), $"<color=#{statusHex}>{status}</color>", _textRight);
+
+                // The ladder: the style level each power level needs, in bold once reached.
+                var ladder = new System.Text.StringBuilder($"{def.Description}   ·   levels unlock at {g} Lv ");
+                for (int k = 0; k < def.MaxLevel; k++)
+                {
+                    int needLv = def.SkillNeededFor(k);
+                    if (k > 0) ladder.Append(", ");
+                    ladder.Append(needLv <= level ? $"<b>{needLv}</b>" : needLv.ToString());
+                }
+                GUI.Label(new Rect(row.x + 22, row.y + 40, w - 44, 30), ladder.ToString(), _small);
+                y += 84;
+            }
         }
 
         void DrawBriefing()
@@ -812,8 +864,13 @@ namespace MusicWorld.UI
                     enabled = canLesson && price != null && enoughFans && Career.Cash >= cost;
                     label = !enoughFans ? $"Need {fans} fans" : $"Learn ${cost}";
                 }
+                if (known) title += "   <size=16>(click for details)</size>";
                 if (ShopRow(x, y, w, title, desc, label, enabled ? (known ? Genres.ColorOf(g) : ButtonTeal) : Disabled, enabled))
                     _session.TakeLesson(lesson);
+                // Click a learned style to see its level and which powers work with it.
+                if (known && _session.CurrentPhase == BuskingSession.Phase.Home && !Travelling &&
+                    GUI.Button(new Rect(x, y, w - 240, RowHeight), GUIContent.none, GUIStyle.none))
+                    _homeGenre = g;
                 y += RowStep;
             }
             y += 6;

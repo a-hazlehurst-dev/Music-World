@@ -62,6 +62,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     (+1 per level), Power Chord from Lv 3 (then 5, 6, 8, 9). E.g. at Rock Lv 3 and Pop Lv 1, Power
     Chord fires while playing Rock but not Pop. The shop lists which styles each power works with,
     and the in-set hint says whether Power Chord is on for the current style. **[Prototype]**
+  - At home, clicking a learned style opens its page: level, xp bar, damage bonus, lesson price, and
+    each power with whether it works with that style, and the style levels its levels unlock at. **[Prototype]**
   - Levels show on the genre buttons, on the Home screen (xp progress) and in the last-set summary
     (xp earned per style); a level-up pops up over the busker. **[Prototype]**
   - Styles not yet learned show as locked on the genre buttons.
