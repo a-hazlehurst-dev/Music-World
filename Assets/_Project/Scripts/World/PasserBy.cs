@@ -30,6 +30,8 @@ namespace MusicWorld.World
         static readonly string[] FanLines = { "I LOVE THIS!", "AMAZING!", "WOW!!", "Best busker ever!" };
         static readonly string[] BoredLines = { "Not my thing...", "Meh.", "I'm off.", "Not my style" };
         static readonly string[] GroupBoredLines = { "I've had enough", "Let's go", "Come on, let's go", "Bored now..." };
+        static readonly string[] FanStayLines = { "I'm going to stay and watch", "I'm staying!", "You go, I'm staying", "I want to hear more!" };
+        static readonly string[] FriendByeLines = { "See ya!", "Suit yourself!", "Bye then!", "Catch you later!" };
         static readonly string[] HappyLeaveLines = { "Cheers!", "Lovely, thanks!", "Keep it up!" };
 
         // Hidden from the player: they find out by watching the hits.
@@ -203,6 +205,8 @@ namespace MusicWorld.World
                         {
                             FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.55f, 0.38f), 1.5f, 15);
                         }
+                        // Leaving a fan friend behind? They have a quick chat.
+                        SayGoodbyeToFans(this, 0.8f);
                         Leave();
                     }
                     break;
@@ -332,9 +336,10 @@ namespace MusicWorld.World
             return n + (CurrentState == State.Leaving ? 1 : 0);
         }
 
-        /// <summary>A bored member takes their friends with them.</summary>
+        /// <summary>A bored member takes their friends with them (fans stay, and say so).</summary>
         void LeaveWithGroup()
         {
+            SayGoodbyeToFans(this, 1.4f);
             foreach (var m in MyGroup.Members)
             {
                 if (m == null || m == this || m.IsFan) continue; // fans stay put
@@ -350,6 +355,19 @@ namespace MusicWorld.World
                     m.Leave();
                 }
             }
+        }
+
+        /// <summary>
+        /// When friends leave a fan behind: the fan says they're staying, and a leaving friend says bye.
+        /// </summary>
+        void SayGoodbyeToFans(PasserBy leaver, float delay)
+        {
+            PasserBy fan = null;
+            foreach (var m in MyGroup.Members)
+                if (m != null && m != leaver && m.IsFan && m.CurrentState == State.Listening) { fan = m; break; }
+            if (fan == null) return;
+            FloatingText.Bubble(fan.transform, Pick(FanStayLines), Palette.Heart, 2.2f, 15, false, delay);
+            FloatingText.Bubble(leaver.transform, Pick(FriendByeLines), new Color(0.2f, 0.55f, 0.38f), 1.8f, 15, false, delay + 1.3f);
         }
 
         bool AnyGroupMemberListening()

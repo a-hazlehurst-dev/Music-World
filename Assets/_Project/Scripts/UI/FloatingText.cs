@@ -37,12 +37,14 @@ namespace MusicWorld.UI
         static void ResetStatics() => Entries.Clear();
 
         /// <summary>A speech bubble that follows a character, e.g. "I LOVE THIS!".</summary>
-        public static void Bubble(Transform follow, string text, Color textColor, float life = 2.2f, int fontSize = 18, bool heart = false)
+        /// <param name="delay">Seconds before it appears, for back-and-forth conversations.</param>
+        public static void Bubble(Transform follow, string text, Color textColor, float life = 2.2f, int fontSize = 18,
+            bool heart = false, float delay = 0f)
         {
             Entries.Add(new Entry
             {
                 Follow = follow, Position = follow.position, Text = text, Color = textColor,
-                Life = life, IsBubble = true, Heart = heart, FontSize = fontSize
+                Life = life, IsBubble = true, Heart = heart, FontSize = fontSize, Age = -delay
             });
         }
 
@@ -77,6 +79,7 @@ namespace MusicWorld.UI
 
             foreach (var e in Entries)
             {
+                if (e.Age < 0f) continue; // not said yet
                 float t = e.Age / e.Life;
                 Vector3 world = e.Position + Vector3.up * (e.IsBubble ? BubbleHeight : PopupHeight + t * 0.8f);
                 Vector3 screen = cam.WorldToScreenPoint(world);
