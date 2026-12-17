@@ -11,26 +11,33 @@ namespace MusicWorld.Music
     }
 
     /// <summary>
-    /// A music lesson that teaches the busker a new style. The busker starts out only knowing Folk.
-    /// Lessons cost tips, and the harder styles also need a following first.
+    /// A music lesson that teaches the busker a new style. The player picks one style to know at the
+    /// start; the rest are learned here. Each new style costs more than the last, and the later ones
+    /// also need a following first.
     /// </summary>
     public sealed class GenreLesson
     {
         public Genre Genre;
         public string Name;
-        public int Cost;
-        public int FansNeeded;
         public string Description;
+
+        /// <summary>Price and fans needed for the 2nd, 3rd and 4th style learned.</summary>
+        public static readonly (int cost, int fans)[] Tiers = { (30, 0), (60, 3), (100, 6) };
 
         public static readonly GenreLesson[] All =
         {
-            new GenreLesson { Genre = Genre.Pop, Name = "Pop lessons", Cost = 30, FansNeeded = 0,
-                Description = "Learn catchy Pop strumming" },
-            new GenreLesson { Genre = Genre.Blues, Name = "Blues lessons", Cost = 60, FansNeeded = 3,
-                Description = "Learn the twelve-bar shuffle" },
-            new GenreLesson { Genre = Genre.Rock, Name = "Rock lessons", Cost = 100, FansNeeded = 6,
-                Description = "Learn driving power chords" },
+            new GenreLesson { Genre = Genre.Folk, Name = "Folk lessons", Description = "Gentle fingerpicking" },
+            new GenreLesson { Genre = Genre.Pop, Name = "Pop lessons", Description = "Catchy, bouncy strumming" },
+            new GenreLesson { Genre = Genre.Rock, Name = "Rock lessons", Description = "Driving power chords" },
+            new GenreLesson { Genre = Genre.Blues, Name = "Blues lessons", Description = "The twelve-bar shuffle" },
         };
+
+        public static GenreLesson For(Genre genre)
+        {
+            foreach (var l in All)
+                if (l.Genre == genre) return l;
+            return null;
+        }
     }
 
     /// <summary>A purchasable upgrade. Paid for with tips between sets.</summary>

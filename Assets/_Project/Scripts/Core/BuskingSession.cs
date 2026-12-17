@@ -1,3 +1,4 @@
+using MusicWorld.Music;
 using MusicWorld.Player;
 using MusicWorld.UI;
 using MusicWorld.World;
@@ -13,6 +14,7 @@ namespace MusicWorld.Core
     {
         public enum Phase
         {
+            ChooseStyle,
             Briefing,
             Playing,
             Results
@@ -31,7 +33,7 @@ namespace MusicWorld.Core
         public int eveningStartHour = 18;
         public int permitLengthHours = 1;
 
-        public Phase CurrentPhase { get; private set; } = Phase.Briefing;
+        public Phase CurrentPhase { get; private set; } = Phase.ChooseStyle;
         public bool IsPlaying => CurrentPhase == Phase.Playing;
         public float TimeLeft { get; private set; }
 
@@ -71,6 +73,30 @@ namespace MusicWorld.Core
             _busker = busker;
             _square = square;
             _square.ApplyTimeOfDay(IsEvening);
+            if (Career.HasChosenStartingGenre) CurrentPhase = Phase.Briefing;
+            else PreviewStyle(Genre.Folk);
+        }
+
+        /// <summary>On the start screen: play a style so the player can hear it before choosing.</summary>
+        public void PreviewStyle(Genre genre)
+        {
+            PreviewGenre = genre;
+            if (GuitarSynth.Instance != null)
+            {
+                GuitarSynth.Instance.SetGenre(genre);
+                GuitarSynth.Instance.SetPlaying(true);
+            }
+        }
+
+        public Genre PreviewGenre { get; private set; } = Genre.Folk;
+
+        /// <summary>Locks in the style the busker knows at the start.</summary>
+        public void ChooseStartingStyle(Genre genre)
+        {
+            Career.ChooseStartingGenre(genre);
+            _busker.SetGenre(genre);
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
+            CurrentPhase = Phase.Briefing;
         }
 
         public void StartSet()
@@ -81,14 +107,14 @@ namespace MusicWorld.Core
             _busker.ClearCoins();
             _spawnTimer = 0.5f;
             CurrentPhase = Phase.Playing;
-            if (Music.GuitarSynth.Instance != null) Music.GuitarSynth.Instance.SetPlaying(true);
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(true);
         }
 
         void EndSet()
         {
             CurrentPhase = Phase.Results;
             Career.SetsPlayed++;
-            if (Music.GuitarSynth.Instance != null) Music.GuitarSynth.Instance.SetPlaying(false);
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
             ClearStreet();
         }
 

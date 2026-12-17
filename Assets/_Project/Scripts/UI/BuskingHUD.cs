@@ -56,6 +56,9 @@ namespace MusicWorld.UI
                 case BuskingSession.Phase.Playing:
                     DrawGenreButtons();
                     break;
+                case BuskingSession.Phase.ChooseStyle:
+                    DrawChooseStyle();
+                    break;
                 case BuskingSession.Phase.Briefing:
                     DrawBriefing();
                     break;
@@ -155,6 +158,45 @@ namespace MusicWorld.UI
 
         // ---------- Panels ----------
 
+        void DrawChooseStyle()
+        {
+            var panel = Panel(1180, 720);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
+
+            GUI.Label(new Rect(x, y, w, 56), "What do you play?", _title);
+            y += 62;
+            GUI.Label(new Rect(x, y, w, 60),
+                "Pick the style your busker knows at the start. You can learn the others later with lessons. " +
+                "Click a style to hear it.", _text);
+            y += 84;
+
+            const float gap = 20;
+            float cw = (w - gap * 3) / 4f, ch = 300;
+            for (int i = 0; i < Genres.All.Length; i++)
+            {
+                var g = Genres.All[i];
+                var style = GenreStyle.For(g);
+                bool selected = _session.PreviewGenre == g;
+                var card = new Rect(x + i * (cw + gap), y, cw, ch);
+                Color c = Genres.ColorOf(g);
+                if (selected) Pill(new Rect(card.x - 7, card.y - 7, card.width + 14, card.height + 14), Palette.Ink);
+                Pill(card, selected ? c : Color.Lerp(c, Palette.Cream, 0.55f));
+                GUI.Label(new Rect(card.x, card.y + 26, card.width, 50), g.ToString(), _bigCentre);
+                var lesson = GenreLesson.For(g);
+                GUI.Label(new Rect(card.x + 18, card.y + 96, card.width - 36, 80), lesson != null ? lesson.Description : "", _textCentre);
+                GUI.Label(new Rect(card.x + 18, card.y + 190, card.width - 36, 40), $"{Mathf.RoundToInt(style.Bpm)} bpm", Centred(_small));
+                if (selected)
+                    GUI.Label(new Rect(card.x, card.y + ch - 64, card.width, 40), "Playing...", Centred(_small));
+                if (GUI.Button(card, GUIContent.none, GUIStyle.none))
+                    _session.PreviewStyle(g);
+            }
+            y += ch + 40;
+
+            if (Button(new Rect(panel.x + 44, panel.yMax - 100, panel.width - 88, 66),
+                    $"Start busking with {_session.PreviewGenre}", Palette.Coral, true))
+                _session.ChooseStartingStyle(_session.PreviewGenre);
+        }
+
         void DrawBriefing()
         {
             var panel = Panel(1120, 970);
@@ -176,7 +218,7 @@ namespace MusicWorld.UI
                 "You can't move: your music does the work. Notes fly at passers-by and wear down their " +
                 "resistance. At zero they stop, listen and tip. Win someone over with a critical hit and they become a fan.\n" +
                 "Everyone secretly likes one style. The right one hits harder and keeps listeners around; " +
-                "the wrong one makes them wander off. You only know Folk at first: take lessons in the shop to learn more.";
+                "the wrong one makes them wander off. Take lessons in the shop to learn more styles.";
             float hh = _text.CalcHeight(new GUIContent(howTo), w);
             GUI.Label(new Rect(x, y, w, hh), howTo, _text);
             y += hh + 18;
@@ -230,16 +272,17 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 40), $"Shop   ·   cash ${Career.Cash}", _statNumberLeft);
             y += 44;
 
-            // Music lessons: learn new styles.
+            // Music lessons for the styles the busker doesn't know yet. Each one costs more than the last.
+            var price = Career.NextLessonPrice();
             foreach (var lesson in GenreLesson.All)
             {
+                if (lesson.Genre == Career.StartingGenre) continue; // they already play this one
                 bool known = Career.Knows(lesson.Genre);
-                bool enoughFans = Career.Fans >= lesson.FansNeeded;
-                bool affordable = !known && enoughFans && Career.Cash >= lesson.Cost;
-                string label = known ? "Learned" : !enoughFans ? $"Need {lesson.FansNeeded} fans" : $"Learn ${lesson.Cost}";
-                string desc = lesson.FansNeeded > 0 && !known
-                    ? $"{lesson.Description}   ·   needs {lesson.FansNeeded} fans"
-                    : lesson.Description;
+                int cost = price?.cost ?? 0, fans = price?.fans ?? 0;
+                bool enoughFans = Career.Fans >= fans;
+                bool affordable = !known && price != null && enoughFans && Career.Cash >= cost;
+                string label = known ? "Learned" : !enoughFans ? $"Need {fans} fans" : $"Learn ${cost}";
+                string desc = !known && fans > 0 ? $"{lesson.Description}   ·   needs {fans} fans" : lesson.Description;
                 if (ShopRow(x, y, w, $"<b>{lesson.Name}</b>", desc, label,
                         known ? Genres.ColorOf(lesson.Genre) : affordable ? ButtonTeal : Disabled, affordable))
                     Career.TryLearn(lesson);

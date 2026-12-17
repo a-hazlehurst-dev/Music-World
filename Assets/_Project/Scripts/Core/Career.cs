@@ -15,16 +15,39 @@ namespace MusicWorld.Core
 
         static readonly Dictionary<UpgradeId, int> Levels = new Dictionary<UpgradeId, int>();
 
-        /// <summary>The busker starts out knowing only Folk; lessons teach the other styles.</summary>
-        public const Genre StartingGenre = Genre.Folk;
-        static readonly HashSet<Genre> KnownGenres = new HashSet<Genre> { StartingGenre };
+        /// <summary>
+        /// The busker knows one style, picked by the player at the start; lessons teach the others.
+        /// Folk is the fallback until a choice is made.
+        /// </summary>
+        static readonly HashSet<Genre> KnownGenres = new HashSet<Genre> { Genre.Folk };
+
+        public static bool HasChosenStartingGenre { get; private set; }
+        public static Genre StartingGenre { get; private set; } = Genre.Folk;
 
         public static bool Knows(Genre genre) => KnownGenres.Contains(genre);
 
+        public static void ChooseStartingGenre(Genre genre)
+        {
+            StartingGenre = genre;
+            HasChosenStartingGenre = true;
+            KnownGenres.Clear();
+            KnownGenres.Add(genre);
+        }
+
+        /// <summary>Cost and fans needed for the next style to learn (null once all are known).</summary>
+        public static (int cost, int fans)? NextLessonPrice()
+        {
+            int tier = KnownGenres.Count - 1;
+            if (tier < 0 || tier >= GenreLesson.Tiers.Length) return null;
+            return GenreLesson.Tiers[tier];
+        }
+
         public static bool TryLearn(GenreLesson lesson)
         {
-            if (Knows(lesson.Genre) || Cash < lesson.Cost || Fans < lesson.FansNeeded) return false;
-            Cash -= lesson.Cost;
+            var price = NextLessonPrice();
+            if (Knows(lesson.Genre) || price == null) return false;
+            if (Cash < price.Value.cost || Fans < price.Value.fans) return false;
+            Cash -= price.Value.cost;
             KnownGenres.Add(lesson.Genre);
             return true;
         }
@@ -60,7 +83,9 @@ namespace MusicWorld.Core
             SetsPlayed = 0;
             Levels.Clear();
             KnownGenres.Clear();
-            KnownGenres.Add(StartingGenre);
+            KnownGenres.Add(Genre.Folk);
+            StartingGenre = Genre.Folk;
+            HasChosenStartingGenre = false;
         }
     }
 }

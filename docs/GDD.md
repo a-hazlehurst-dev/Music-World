@@ -35,9 +35,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Plays automatically at passers-by within range. **[Prototype]**
 - The player chooses the music style (genre) at any time, from the styles the busker knows. **[Prototype: keys 1-4 or buttons]**
 - The busker starts out knowing only one style and learns others over time. **[Prototype]**
-  - Starts with Folk (it suits a lone acoustic guitar).
-  - Music lessons in the between-set shop teach new styles for tips; harder styles also need fans first:
-    Pop ($30), Blues ($60, 3 fans), Rock ($100, 6 fans).
+  - At the start of the game the player picks the style the busker knows (Folk, Pop, Rock or Blues),
+    hearing each one before choosing.
+  - Music lessons in the between-set shop teach the other styles for tips. Each new style costs more
+    than the last: 2nd style $30, 3rd $60 and 3 fans, 4th $100 and 6 fans.
   - Styles not yet learned show as locked on the genre buttons.
   - More styles (Jazz, Country, Classical, Reggae...) and a skill level per style that grows with practice. **[Later]**
 
@@ -106,7 +107,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Prototype scope summary
 
-In: static busker, passers-by spawning and walking past, genre select (start with Folk, learn Pop, Blues and Rock via lessons), auto attacks,
+In: static busker, passers-by spawning and walking past, genre select (pick a starting style, learn the rest via lessons), auto attacks,
 critical hits, tips, fans, speech bubbles, crowd slowing, bored listeners walking off, one timed set
 as the permit slot, end-of-set tally, 4 upgrades including one area skill. Flat pastel shapes generated in code (day and dusk) and
 IMGUI UI; code-generated guitar music; no art, recorded audio or save data.
