@@ -21,6 +21,7 @@ namespace MusicWorld.UI
 
         GUIStyle _text, _textCentre, _textRight, _small, _bigCentre, _title, _statNumber, _statLabel, _buttonText, _box;
         Texture2D _heart;
+        Texture2D _circle;
         float _scale;
         float _w, _h;
 
@@ -58,6 +59,9 @@ namespace MusicWorld.UI
                     break;
                 case BuskingSession.Phase.ChooseStyle:
                     DrawChooseStyle();
+                    break;
+                case BuskingSession.Phase.Map:
+                    DrawMap();
                     break;
                 case BuskingSession.Phase.Briefing:
                     DrawBriefing();
@@ -197,6 +201,108 @@ namespace MusicWorld.UI
                 _session.ChooseStartingStyle(_session.PreviewGenre);
         }
 
+        // ---------- Town map ----------
+
+        static readonly Color MapGrass = new Color(0.82f, 0.91f, 0.76f);
+        static readonly Color MapRoad = new Color(0.98f, 0.96f, 0.91f);
+        static readonly Color MapRiver = new Color(0.62f, 0.83f, 0.89f);
+        static readonly Color MapPark = new Color(0.66f, 0.85f, 0.6f);
+
+        static Color VenueColor(VenueTheme theme)
+        {
+            switch (theme)
+            {
+                case VenueTheme.StationUnderpass: return Palette.Teal;
+                case VenueTheme.ParkBandstand: return Palette.Leaf;
+                case VenueTheme.Riverside: return Palette.Lavender;
+                default: return Palette.Coral;
+            }
+        }
+
+        void DrawMap()
+        {
+            var panel = Panel(1500, 960);
+            float x = panel.x + 40, w = panel.width - 80, y = panel.y + 28;
+            GUI.Label(new Rect(x, y, w, 56), "Town map", _title);
+            GUI.Label(new Rect(x + 290, y + 4, w - 290, 56),
+                "Click a venue to apply for a permit there. More fans open more venues.", _text);
+            y += 70;
+
+            var map = new Rect(x, y, w, panel.yMax - y - 30);
+            Pill(map, MapGrass);
+
+            // Scenery: river, park, roads and blocks of buildings. Positions are fractions of the map.
+            Pill(Sub(map, 0f, 0.88f, 1f, 0.1f), MapRiver);
+            Pill(Sub(map, 0.04f, 0.55f, 0.3f, 0.3f), MapPark);
+            for (int i = 0; i < 7; i++)
+                Dot(Sub(map, 0.06f + (i % 4) * 0.065f, 0.58f + (i / 4) * 0.12f, 0.05f, 0.08f), Palette.Leaf);
+            Pill(Sub(map, 0.0f, 0.4f, 1f, 0.05f), MapRoad);
+            Pill(Sub(map, 0.4f, 0.0f, 0.04f, 0.9f), MapRoad);
+            Pill(Sub(map, 0.76f, 0.0f, 0.04f, 0.9f), MapRoad);
+            Pill(Sub(map, 0.4f, 0.74f, 0.6f, 0.04f), MapRoad);
+            Pill(Sub(map, 0.55f, 0.82f, 0.05f, 0.18f), MapRoad); // bridge
+            Color[] blocks = { Palette.Coral, Palette.Butter, Palette.Teal, Palette.Lavender, Palette.Peach };
+            Rect[] blockRects =
+            {
+                Sub(map, 0.05f, 0.06f, 0.14f, 0.12f), Sub(map, 0.22f, 0.06f, 0.15f, 0.12f), Sub(map, 0.05f, 0.22f, 0.32f, 0.13f),
+                Sub(map, 0.47f, 0.06f, 0.25f, 0.13f), Sub(map, 0.47f, 0.24f, 0.11f, 0.11f), Sub(map, 0.61f, 0.24f, 0.11f, 0.11f),
+                Sub(map, 0.84f, 0.48f, 0.13f, 0.22f), Sub(map, 0.47f, 0.5f, 0.25f, 0.2f), Sub(map, 0.83f, 0.06f, 0.14f, 0.1f),
+            };
+            for (int i = 0; i < blockRects.Length; i++)
+                Pill(blockRects[i], Color.Lerp(blocks[i % blocks.Length], Palette.Cream, 0.35f));
+
+            // Venue pins.
+            Venue hovered = null;
+            for (int i = 0; i < Venue.All.Length; i++)
+            {
+                var v = Venue.All[i];
+                bool open = v.IsOpen(Career.Fans);
+                var centre = new Vector2(map.x + v.MapPosition.x * map.width, map.y + v.MapPosition.y * map.height);
+                bool hover = new Rect(centre.x - 90, centre.y - 50, 180, 120).Contains(Event.current.mousePosition);
+                if (hover) hovered = v;
+                float size = hover && open ? 80 : 68;
+                Color c = open ? VenueColor(v.Theme) : Disabled;
+
+                Dot(new Rect(centre.x - size / 2 + 3, centre.y - size / 2 + 6, size, size), new Color(0.24f, 0.26f, 0.34f, 0.2f));
+                Dot(new Rect(centre.x - size / 2 - 5, centre.y - size / 2 - 5, size + 10, size + 10), Palette.Cream);
+                Dot(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), c);
+                GUI.Label(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), open ? (i + 1).ToString() : "?", _bigCentre);
+
+                string status = open ? (i == Career.VenueIndex ? "Last played" : "Open") : $"Needs {v.FansNeeded} fans";
+                string label = $"<b>{v.Name}</b>\n<size=17>{status}</size>";
+                float lw = Mathf.Max(_text.CalcSize(new GUIContent(v.Name)).x + 40, 170);
+                var labelRect = new Rect(centre.x - lw / 2, centre.y + size / 2 + 10, lw, 62);
+                Pill(labelRect, Palette.Cream);
+                GUI.Label(labelRect, label, _textCentre);
+
+                if (open && GUI.Button(new Rect(centre.x - 90, centre.y - 50, 180, 130), GUIContent.none, GUIStyle.none))
+                    _session.SelectVenue(i);
+            }
+
+            // Info card for the venue under the mouse.
+            if (hovered != null)
+            {
+                var info = new Rect(map.x + 16, map.y + 16, 450, 150);
+                Pill(info, Palette.Cream);
+                GUI.Label(new Rect(info.x + 20, info.y + 10, info.width - 40, 36), $"<b>{hovered.Name}</b>", _text);
+                GUI.Label(new Rect(info.x + 20, info.y + 44, info.width - 40, 56), hovered.Blurb, _small);
+                string stats = $"Crowd x{hovered.SpawnMultiplier:0.#}   ·   Tips x{hovered.TipMultiplier:0.#}" +
+                               (hovered.IsOpen(Career.Fans) ? "" : $"   ·   {hovered.FansNeeded - Career.Fans} more fans");
+                GUI.Label(new Rect(info.x + 20, info.y + 106, info.width - 40, 30), stats, _small);
+            }
+        }
+
+        static Rect Sub(Rect r, float x, float y, float w, float h) =>
+            new Rect(r.x + x * r.width, r.y + y * r.height, w * r.width, h * r.height);
+
+        void Dot(Rect rect, Color color)
+        {
+            var old = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, _circle);
+            GUI.color = old;
+        }
+
         void DrawBriefing()
         {
             var panel = Panel(1120, 970);
@@ -204,6 +310,8 @@ namespace MusicWorld.UI
 
             GUI.Label(new Rect(x, y, w, 56), "Busking permit", _title);
             y += 62;
+            GUI.Label(new Rect(x, y, w, 30), _session.CurrentVenue.Blurb, _small);
+            y += 32;
             string slot = $"{_session.LocationName}, {_session.DayName} {_session.TimeOfDayName.ToLower()}, {_session.PermitSlot}";
             GUI.Label(new Rect(x, y, w, 40), slot, _statNumber);
             y += 44;
@@ -225,7 +333,9 @@ namespace MusicWorld.UI
 
             y = DrawShop(x, y, w);
 
-            if (Button(new Rect(panel.x + 44, panel.yMax - 100, panel.width - 88, 66), "Start set", Palette.Coral, true))
+            if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back to map", Card, true))
+                _session.ShowMap();
+            if (Button(new Rect(panel.x + 44 + 280, panel.yMax - 100, panel.width - 88 - 280, 66), "Start set", Palette.Coral, true))
                 _session.StartSet();
         }
 
@@ -258,13 +368,13 @@ namespace MusicWorld.UI
             }
             y += 126;
 
-            GUI.Label(new Rect(x, y, w, 30), VenueLine(), _small);
+            GUI.Label(new Rect(x, y, w, 30), NextVenueLine(), _small);
             y += 42;
 
             y = DrawShop(x, y, w);
 
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, panel.width - 88, 66), "Apply for the next permit", Palette.Coral, true))
-                _session.BackToBriefing();
+                _session.ShowMap();
         }
 
         float DrawShop(float x, float y, float w)
@@ -317,16 +427,12 @@ namespace MusicWorld.UI
             return Button(new Rect(row.xMax - 220, row.y + 8, 200, 44), buttonLabel, buttonColor, enabled);
         }
 
-        static string VenueLine()
+        static string NextVenueLine()
         {
-            var sb = new System.Text.StringBuilder("Venues:   ");
-            foreach (var (name, fans) in Career.Venues)
-            {
-                bool open = Career.Fans >= fans;
-                sb.Append(open ? $"{name} (open)     " : $"{name} ({fans} fans)     ");
-            }
-            sb.Append("· preview only");
-            return sb.ToString();
+            foreach (var v in Venue.All)
+                if (!v.IsOpen(Career.Fans))
+                    return $"Next venue: {v.Name} opens at {v.FansNeeded} fans (you have {Career.Fans}).";
+            return "Every venue in town is open to you.";
         }
 
         // ---------- Drawing helpers ----------
@@ -393,6 +499,7 @@ namespace MusicWorld.UI
             _box.normal.background = PlaceholderArt.RoundedTexture(48, 18);
 
             _heart = PlaceholderArt.Heart.texture;
+            _circle = PlaceholderArt.Circle.texture;
         }
     }
 }

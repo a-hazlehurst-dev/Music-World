@@ -29,15 +29,12 @@ namespace MusicWorld.Core
             synthGo.AddComponent<GuitarSynth>();
 
             var buskerPosition = new Vector3(0f, -2.4f, 0f);
-            var square = new GameObject("MarketSquare").AddComponent<MarketSquare>();
-            square.Build(globalLight, buskerPosition);
-
             var buskerGo = new GameObject("Busker");
             buskerGo.transform.position = buskerPosition;
             var busker = buskerGo.AddComponent<Busker>();
 
             var session = new GameObject("BuskingSession").AddComponent<BuskingSession>();
-            session.Init(busker, square);
+            session.Init(busker, globalLight, buskerPosition);
             busker.Init(session);
 
             var hud = new GameObject("HUD").AddComponent<BuskingHUD>();

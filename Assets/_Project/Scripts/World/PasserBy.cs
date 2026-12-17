@@ -64,16 +64,16 @@ namespace MusicWorld.World
         const float CrowdSlowRadius = 1.8f;
 
         public static PasserBy Spawn(Busker busker, BuskingSession session, Vector3 position, float direction,
-            float resistance, float speed, int tipBase)
+            float resistance, float speed, int tipBase, Genre preferredGenre)
         {
             var go = new GameObject("PasserBy");
             go.transform.position = position;
             var p = go.AddComponent<PasserBy>();
-            p.Init(busker, session, direction, resistance, speed, tipBase);
+            p.Init(busker, session, direction, resistance, speed, tipBase, preferredGenre);
             return p;
         }
 
-        void Init(Busker busker, BuskingSession session, float direction, float resistance, float speed, int tipBase)
+        void Init(Busker busker, BuskingSession session, float direction, float resistance, float speed, int tipBase, Genre preferredGenre)
         {
             _busker = busker;
             _session = session;
@@ -82,7 +82,7 @@ namespace MusicWorld.World
             Resistance = resistance;
             _speed = speed;
             _tipBase = tipBase;
-            PreferredGenre = Genres.All[Random.Range(0, Genres.All.Length)];
+            PreferredGenre = preferredGenre;
             _patience = Random.Range(1.5f, 3f);
 
             // Clothes and looks are random and say nothing about their taste.
@@ -261,6 +261,8 @@ namespace MusicWorld.World
                 : Random.value < 0.5f ? Random.Range(195f, 245f) : Random.Range(295f, 345f)) * Mathf.Deg2Rad;
             float radius = Random.Range(1.3f, 2.4f);
             _listenSpot = _busker.transform.position + new Vector3(Mathf.Cos(angle) * radius * 1.4f, Mathf.Sin(angle) * radius * 0.8f, 0f);
+            // Don't let the crowd wander too far in front (e.g. into the river at Riverside).
+            _listenSpot.y = Mathf.Max(_listenSpot.y, _busker.transform.position.y - 1.4f);
             _listenTimeLeft = Random.Range(6f, 10f) * (IsFan ? 1.5f : 1f) * (liked ? 1.5f : 1f);
 
             _session.OnDefeated(tipAmount, IsFan, liked);

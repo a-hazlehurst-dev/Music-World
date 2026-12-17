@@ -52,13 +52,8 @@ namespace MusicWorld.Core
             return true;
         }
 
-        public static readonly (string name, int fansNeeded)[] Venues =
-        {
-            ("Market Square", 0),
-            ("Station Underpass", 10),
-            ("Park Bandstand", 25),
-            ("Riverside Pub", 50),
-        };
+        /// <summary>Index into Venue.All of where the next permit is for.</summary>
+        public static int VenueIndex;
 
         public static int Level(UpgradeId id)
         {
@@ -81,6 +76,7 @@ namespace MusicWorld.Core
             Cash = 0;
             Fans = 0;
             SetsPlayed = 0;
+            VenueIndex = 0;
             Levels.Clear();
             KnownGenres.Clear();
             KnownGenres.Add(Genre.Folk);

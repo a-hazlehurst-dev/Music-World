@@ -8,13 +8,16 @@ namespace MusicWorld.Core
 {
     /// <summary>
     /// Runs one busking set: the permit's time slot, spawning passers-by and the tally.
-    /// Flow: Briefing (read permit, buy upgrades) -> Playing (timed set) -> Results -> Briefing...
+    /// Flow: ChooseStyle (once) -> Map (pick a venue) -> Briefing (read permit, shop) -> Playing (timed set)
+    /// -> Results -> Map...
+    /// Picking a venue on the map rebuilds the busking spot for that venue.
     /// </summary>
     public class BuskingSession : MonoBehaviour
     {
         public enum Phase
         {
             ChooseStyle,
+            Map,
             Briefing,
             Playing,
             Results
@@ -45,7 +48,8 @@ namespace MusicWorld.Core
         public int SetWalkedAway { get; private set; }
         public int SetPassedBy { get; private set; }
 
-        public string LocationName => Career.Venues[0].name;
+        public Venue CurrentVenue => Venue.All[Mathf.Clamp(Career.VenueIndex, 0, Venue.All.Length - 1)];
+        public string LocationName => CurrentVenue.Name;
         public string DayName => Days[Career.SetsPlayed % Days.Length];
         /// <summary>Permits alternate between a midday slot and an evening slot (dusk).</summary>
         public bool IsEvening => Career.SetsPlayed % 2 == 1;
@@ -65,16 +69,53 @@ namespace MusicWorld.Core
         }
 
         Busker _busker;
-        MarketSquare _square;
+        VenueScene _scene;
+        UnityEngine.Rendering.Universal.Light2D _globalLight;
+        Vector3 _buskerPosition;
         float _spawnTimer;
 
-        public void Init(Busker busker, MarketSquare square)
+        public void Init(Busker busker, UnityEngine.Rendering.Universal.Light2D globalLight, Vector3 buskerPosition)
         {
             _busker = busker;
-            _square = square;
-            _square.ApplyTimeOfDay(IsEvening);
-            if (Career.HasChosenStartingGenre) CurrentPhase = Phase.Briefing;
+            _globalLight = globalLight;
+            _buskerPosition = buskerPosition;
+            LoadVenue(CurrentVenue);
+            if (Career.HasChosenStartingGenre) CurrentPhase = Phase.Map;
             else PreviewStyle(Genre.Folk);
+        }
+
+        /// <summary>Builds the busking spot for a venue, replacing the previous one.</summary>
+        void LoadVenue(Venue venue)
+        {
+            if (_scene != null)
+            {
+                if (_scene.Venue == venue)
+                {
+                    _scene.ApplyTimeOfDay(IsEvening);
+                    return;
+                }
+                Destroy(_scene.gameObject);
+            }
+            _scene = VenueScene.Create(venue, _globalLight, _buskerPosition);
+            _scene.ApplyTimeOfDay(IsEvening);
+        }
+
+        /// <summary>Clicked a venue on the map: load its scene and show the permit.</summary>
+        public void SelectVenue(int index)
+        {
+            var venue = Venue.All[index];
+            if (!venue.IsOpen(Career.Fans)) return;
+            Career.VenueIndex = index;
+            ClearStreet();
+            _busker.ClearCoins();
+            LoadVenue(venue);
+            CurrentPhase = Phase.Briefing;
+        }
+
+        public void ShowMap()
+        {
+            CurrentPhase = Phase.Map;
+            if (_scene != null) _scene.ApplyTimeOfDay(IsEvening);
         }
 
         /// <summary>On the start screen: play a style so the player can hear it before choosing.</summary>
@@ -96,7 +137,7 @@ namespace MusicWorld.Core
             Career.ChooseStartingGenre(genre);
             _busker.SetGenre(genre);
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
-            CurrentPhase = Phase.Briefing;
+            CurrentPhase = Phase.Map;
         }
 
         public void StartSet()
@@ -118,12 +159,6 @@ namespace MusicWorld.Core
             ClearStreet();
         }
 
-        public void BackToBriefing()
-        {
-            CurrentPhase = Phase.Briefing;
-            // Show the next permit's time of day while planning.
-            _square.ApplyTimeOfDay(IsEvening);
-        }
 
         void Update()
         {
@@ -144,20 +179,21 @@ namespace MusicWorld.Core
                 SpawnPasserBy();
                 // Busier as the slot goes on, and a little busier each set.
                 float progress = 1f - TimeLeft / setDuration;
-                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed);
+                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / CurrentVenue.SpawnMultiplier;
                 _spawnTimer = interval * Random.Range(0.7f, 1.3f);
             }
         }
 
         void SpawnPasserBy()
         {
+            var venue = CurrentVenue;
             float dir = Random.value < 0.5f ? 1f : -1f;
             var pos = new Vector3(-dir * StreetHalfWidth, Random.Range(StreetMinY + 0.3f, StreetMaxY - 0.3f), 0f);
             int set = Career.SetsPlayed;
             float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set);
-            float speed = Random.Range(1.3f, 2.3f);
-            int tip = Random.Range(1, 4) + set;
-            PasserBy.Spawn(_busker, this, pos, dir, resistance, speed, tip);
+            float speed = Random.Range(1.3f, 2.3f) * venue.SpeedMultiplier;
+            int tip = Mathf.Max(1, Mathf.RoundToInt((Random.Range(1, 4) + set) * venue.TipMultiplier));
+            PasserBy.Spawn(_busker, this, pos, dir, resistance, speed, tip, venue.RollPreferredGenre());
         }
 
         void ClearStreet()

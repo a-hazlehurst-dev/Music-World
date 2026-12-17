@@ -92,8 +92,23 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - **Tips** (cash) pay for upgrades. **[Prototype]**
   - Prototype upgrades: Louder Amp (power), Faster Strumming (attack speed), Stage Presence
     (critical chance, so more fans), Power Chord (area skill).
-- **Fans** unlock better venues and better equipment. **[Later; prototype shows venue thresholds as a preview]**
-  - Prototype thresholds: Market Square (0), Station Underpass (10), Park Bandstand (25), Riverside Pub (50).
+- **Fans** unlock better venues **[Prototype]** and better equipment **[Later]**.
+
+## Venues and the town map
+
+- Between sets the player picks where to busk on a clickable town map; clicking an open venue loads
+  that venue's scene and shows its permit. **[Prototype]**
+- Each venue has its own look, crowd and taste in music: **[Prototype]**
+
+| Venue | Opens at | Crowd | Tips | Favoured styles |
+|---|---|---|---|---|
+| Market Square | 0 fans | normal | x1 | none, every taste |
+| Station Underpass | 5 fans | very busy, people hurry | x0.9 | Pop, Rock |
+| Park Bandstand | 12 fans | quieter, people stroll | x1.2 | Folk, Blues |
+| Riverside | 25 fans | busy-ish, relaxed | x1.5 | Blues, Rock |
+
+- Favoured styles are twice as likely to be a passer-by's hidden favourite there.
+- More venues, venue reputation, and venue-specific events. **[Later]**
 - Equipment: better guitars, amps, a mic, a hat for tips. **[Later]**
 - Progress is saved between sessions. **[Later; prototype keeps progress until Play mode stops]**
 
