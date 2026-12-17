@@ -19,23 +19,30 @@ namespace MusicWorld.UI
             public float Age;
             public float Life;
             public bool IsBubble;
+            public bool Heart;
             public int FontSize;
         }
 
         static readonly List<Entry> Entries = new List<Entry>();
         static GUIStyle _bubbleStyle;
         static GUIStyle _popupStyle;
+        static GUIStyle _plainStyle;
+        static Texture2D _tail;
+        static Texture2D _heart;
+
+        const float BubbleHeight = 1.75f; // world units above a character's feet
+        const float PopupHeight = 1.15f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Entries.Clear();
 
         /// <summary>A speech bubble that follows a character, e.g. "I LOVE THIS!".</summary>
-        public static void Bubble(Transform follow, string text, Color textColor, float life = 2.2f, int fontSize = 18)
+        public static void Bubble(Transform follow, string text, Color textColor, float life = 2.2f, int fontSize = 18, bool heart = false)
         {
             Entries.Add(new Entry
             {
                 Follow = follow, Position = follow.position, Text = text, Color = textColor,
-                Life = life, IsBubble = true, FontSize = fontSize
+                Life = life, IsBubble = true, Heart = heart, FontSize = fontSize
             });
         }
 
@@ -71,7 +78,7 @@ namespace MusicWorld.UI
             foreach (var e in Entries)
             {
                 float t = e.Age / e.Life;
-                Vector3 world = e.Position + Vector3.up * (e.IsBubble ? 0.75f : 0.5f + t * 0.8f);
+                Vector3 world = e.Position + Vector3.up * (e.IsBubble ? BubbleHeight : PopupHeight + t * 0.8f);
                 Vector3 screen = cam.WorldToScreenPoint(world);
                 if (screen.z < 0f) continue;
 
@@ -82,28 +89,51 @@ namespace MusicWorld.UI
                 style.fontSize = Mathf.RoundToInt(e.FontSize * uiScale);
                 var content = new GUIContent(e.Text);
                 Vector2 size = style.CalcSize(content);
-                var rect = new Rect(guiPos.x - size.x * 0.5f, guiPos.y - size.y, size.x, size.y);
+                float heartSize = e.Heart ? size.y * 0.6f : 0f;
+                float width = size.x + (e.Heart ? heartSize + 4f * uiScale : 0f);
+                // Pop in: a quick scale-up over the first tenth of a second.
+                float pop = e.IsBubble ? Mathf.Clamp01(e.Age / 0.1f) : 1f;
+                var rect = new Rect(guiPos.x - width * 0.5f, guiPos.y - size.y, width, size.y);
 
                 var old = GUI.color;
+                var oldMatrix = GUI.matrix;
                 if (e.IsBubble)
                 {
+                    GUIUtility.ScaleAroundPivot(new Vector2(pop, pop), new Vector2(guiPos.x, guiPos.y + 10f * uiScale));
                     GUI.color = new Color(1f, 1f, 1f, alpha);
-                    // Little tail under the bubble.
-                    GUI.DrawTexture(new Rect(guiPos.x - 4 * uiScale, rect.yMax - 2, 8 * uiScale, 8 * uiScale), PlaceholderArt.White);
+                    // Tail pointing down at the speaker.
+                    float tail = 12f * uiScale;
+                    GUI.DrawTexture(new Rect(guiPos.x - tail * 0.5f - 6f * uiScale, rect.yMax - 1f, tail, tail), _tail);
                     style.normal.textColor = e.Color;
-                    GUI.Label(rect, content, style);
+                    if (e.Heart)
+                    {
+                        // Bubble background, then the text on the left and a heart after it.
+                        GUI.Box(rect, GUIContent.none, _bubbleStyle);
+                        _plainStyle.fontSize = style.fontSize;
+                        _plainStyle.normal.textColor = e.Color;
+                        var textRect = new Rect(rect.x, rect.y, size.x, size.y);
+                        GUI.Label(textRect, content, _plainStyle);
+                        GUI.DrawTexture(new Rect(textRect.xMax - 10f, rect.y + (size.y - heartSize) / 2f, heartSize, heartSize), _heart);
+                    }
+                    else
+                    {
+                        GUI.Label(rect, content, style);
+                    }
                 }
                 else
                 {
-                    // Cheap outline: draw the text offset in black first.
-                    style.normal.textColor = new Color(0f, 0f, 0f, alpha * 0.8f);
+                    // Soft outline: draw the text offset in ink first.
+                    style.normal.textColor = new Color(Palette.Ink.r, Palette.Ink.g, Palette.Ink.b, alpha * 0.85f);
                     GUI.Label(new Rect(rect.x + 1.5f, rect.y + 1.5f, rect.width, rect.height), content, style);
                     style.normal.textColor = new Color(e.Color.r, e.Color.g, e.Color.b, alpha);
                     GUI.Label(rect, content, style);
                 }
                 GUI.color = old;
+                GUI.matrix = oldMatrix;
             }
         }
+
+        static Texture2D SpriteToTexture(Sprite sprite) => sprite.texture;
 
         static void EnsureStyles()
         {
@@ -112,10 +142,15 @@ namespace MusicWorld.UI
             {
                 alignment = TextAnchor.MiddleCenter,
                 fontStyle = FontStyle.Bold,
-                padding = new RectOffset(10, 10, 5, 5),
+                padding = new RectOffset(14, 14, 7, 7),
+                border = new RectOffset(14, 14, 14, 14),
                 wordWrap = false
             };
-            _bubbleStyle.normal.background = PlaceholderArt.White;
+            _bubbleStyle.normal.background = PlaceholderArt.RoundedTexture(32, 14);
+            _plainStyle = new GUIStyle(_bubbleStyle);
+            _plainStyle.normal.background = null;
+            _tail = SpriteToTexture(PlaceholderArt.Triangle);
+            _heart = SpriteToTexture(PlaceholderArt.Heart);
             _popupStyle = new GUIStyle(GUI.skin.label)
             {
                 alignment = TextAnchor.MiddleCenter,

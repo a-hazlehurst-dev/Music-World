@@ -31,7 +31,9 @@ namespace MusicWorld.Player
         BuskingSession _session;
         SpriteRenderer _rangeRing;
         SpriteRenderer _rangeFill;
-        SpriteRenderer _guitar;
+        Transform _guitar;
+        Transform _coinParent;
+        readonly System.Collections.Generic.List<GameObject> _coins = new System.Collections.Generic.List<GameObject>();
         SpriteRenderer _pulse;
         float _attackTimer;
         float _chordTimer;
@@ -42,37 +44,71 @@ namespace MusicWorld.Player
         {
             _session = session;
 
-            _rangeFill = PlaceholderArt.CreateShape("RangeFill", PlaceholderArt.Circle, Color.white, transform,
-                Vector3.zero, Vector2.one * range * 2f, 1);
-            _rangeRing = PlaceholderArt.CreateShape("RangeRing", PlaceholderArt.Ring, Color.white, transform,
-                Vector3.zero, Vector2.one * range * 2f, 2);
-            _pulse = PlaceholderArt.CreateShape("PowerChordPulse", PlaceholderArt.Ring, Color.white, transform,
-                Vector3.zero, Vector2.one, 3);
+            // Range indicator lives on the ground, under everyone, so it isn't a child of the busker.
+            var ground = new GameObject("BuskerRange").transform;
+            ground.position = transform.position;
+            _rangeFill = PlaceholderArt.CreateShape("RangeFill", PlaceholderArt.Circle, Color.white, ground,
+                Vector3.zero, Vector2.one * range * 2f, -1880);
+            _rangeRing = PlaceholderArt.CreateShape("RangeRing", PlaceholderArt.Ring, Color.white, ground,
+                Vector3.zero, Vector2.one * range * 2f, -1870);
+            _pulse = PlaceholderArt.CreateShape("PowerChordPulse", PlaceholderArt.ThickRing, Color.white, ground,
+                Vector3.zero, Vector2.one, -1860);
             _pulse.enabled = false;
 
-            PlaceholderArt.CreateShape("Mat", PlaceholderArt.Square, new Color(0.55f, 0.2f, 0.2f), transform,
-                new Vector3(0f, -0.1f, 0f), new Vector2(1.6f, 1.1f), 5);
-            PlaceholderArt.CreateShape("GuitarCase", PlaceholderArt.Square, new Color(0.15f, 0.12f, 0.1f), transform,
-                new Vector3(1.1f, -0.35f, 0f), new Vector2(0.5f, 0.3f), 6);
-            PlaceholderArt.CreateShape("Body", PlaceholderArt.Circle, new Color(0.25f, 0.3f, 0.45f), transform,
-                Vector3.zero, new Vector2(0.75f, 0.75f), 10);
-            PlaceholderArt.CreateShape("Head", PlaceholderArt.Circle, new Color(0.96f, 0.82f, 0.68f), transform,
-                new Vector3(0f, 0.1f, 0f), new Vector2(0.38f, 0.38f), 12);
-            _guitar = PlaceholderArt.CreateShape("Guitar", PlaceholderArt.Circle, new Color(0.8f, 0.55f, 0.25f), transform,
-                new Vector3(0.15f, -0.2f, 0f), new Vector2(0.45f, 0.35f), 11);
-            PlaceholderArt.CreateShape("Neck", PlaceholderArt.Square, new Color(0.35f, 0.22f, 0.1f), transform,
-                new Vector3(-0.25f, -0.05f, 0f), new Vector2(0.5f, 0.07f), 11).transform.localRotation = Quaternion.Euler(0, 0, 20f);
+            // The busker: same style as everyone else, in a bright yellow top with a ginger mop.
+            var rig = CharacterRig.Build(transform, Palette.BuskerShirt, Palette.Skin[0], Palette.Hair[0], 1.1f);
+
+            // Acoustic guitar held across the body.
+            PlaceholderArt.CreateRounded("Neck", 0.03f, Palette.GuitarNeck, rig.Body,
+                new Vector3(-0.2f, 0.62f, 0f), new Vector2(0.62f, 0.07f), 7).transform.localRotation = Quaternion.Euler(0f, 0f, -28f);
+            _guitar = new GameObject("Guitar").transform;
+            _guitar.SetParent(rig.Body, false);
+            _guitar.localPosition = new Vector3(0.13f, 0.45f, 0f);
+            PlaceholderArt.CreateShape("Lower", PlaceholderArt.Circle, Palette.Guitar, _guitar,
+                Vector3.zero, Vector2.one * 0.34f, 8);
+            PlaceholderArt.CreateShape("Upper", PlaceholderArt.Circle, Palette.Guitar, _guitar,
+                new Vector3(-0.1f, 0.1f, 0f), Vector2.one * 0.26f, 8);
+            PlaceholderArt.CreateShape("SoundHole", PlaceholderArt.Circle, Palette.Ink, _guitar,
+                new Vector3(-0.04f, 0.04f, 0f), Vector2.one * 0.08f, 9);
+
+            // Open guitar case in front, collecting coins.
+            var guitarCase = new GameObject("GuitarCase").transform;
+            guitarCase.SetParent(transform, false);
+            guitarCase.localPosition = new Vector3(0f, -0.75f, 0f);
+            PlaceholderArt.CreateRounded("Case", 0.2f, Palette.Ink, guitarCase, Vector3.zero, new Vector2(1.15f, 0.42f), 10);
+            PlaceholderArt.CreateRounded("Lining", 0.14f, Palette.CaseLining, guitarCase, Vector3.zero, new Vector2(0.98f, 0.28f), 11);
+            _coinParent = guitarCase;
 
             SetGenre(CurrentGenre);
+        }
+
+        /// <summary>A coin lands in the guitar case for each tip (up to a handful).</summary>
+        public void AddCoin()
+        {
+            if (_coins.Count >= 16) return;
+            var coin = PlaceholderArt.CreateShape("Coin", PlaceholderArt.Circle, Palette.Coin, _coinParent,
+                new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(-0.08f, 0.08f), 0f), Vector2.one * 0.1f, 12);
+            _coins.Add(coin.gameObject);
+        }
+
+        public void ClearCoins()
+        {
+            foreach (var c in _coins) Destroy(c);
+            _coins.Clear();
         }
 
         public void SetGenre(Genre genre)
         {
             CurrentGenre = genre;
             Color c = Genres.ColorOf(genre);
-            _rangeRing.color = new Color(c.r, c.g, c.b, 0.55f);
-            _rangeFill.color = new Color(c.r, c.g, c.b, 0.07f);
+            _rangeRing.color = new Color(c.r, c.g, c.b, 0.3f);
+            _rangeFill.color = new Color(c.r, c.g, c.b, 0.05f);
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetGenre(genre);
+        }
+
+        void Start()
+        {
+            YSort.Add(gameObject, true);
         }
 
         void Update()
@@ -80,7 +116,7 @@ namespace MusicWorld.Player
             ReadGenreKeys();
 
             _strumBounce = Mathf.MoveTowards(_strumBounce, 0f, Time.deltaTime * 4f);
-            _guitar.transform.localScale = new Vector3(0.45f, 0.35f, 1f) * (1f + _strumBounce * 0.25f);
+            _guitar.localScale = Vector3.one * (1f + _strumBounce * 0.15f);
             UpdatePulse();
 
             if (_session == null || !_session.IsPlaying) return;
@@ -163,7 +199,7 @@ namespace MusicWorld.Player
             _pulseTime = 0f;
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayPowerChord();
             _strumBounce = 1.5f;
-            FloatingText.Popup(transform.position + Vector3.up * 0.6f, "POWER CHORD!", Genres.ColorOf(CurrentGenre), 20);
+            FloatingText.Popup(transform.position + Vector3.up * 0.8f, "POWER CHORD!", Genres.ColorOf(CurrentGenre), 20);
         }
 
         void UpdatePulse()

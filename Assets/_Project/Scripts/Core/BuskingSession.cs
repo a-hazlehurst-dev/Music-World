@@ -27,7 +27,8 @@ namespace MusicWorld.Core
 
         [Tooltip("Real seconds per set (the permit's time slot).")]
         public float setDuration = 60f;
-        public int permitStartHour = 12;
+        public int middayStartHour = 12;
+        public int eveningStartHour = 18;
         public int permitLengthHours = 1;
 
         public Phase CurrentPhase { get; private set; } = Phase.Briefing;
@@ -44,7 +45,11 @@ namespace MusicWorld.Core
 
         public string LocationName => Career.Venues[0].name;
         public string DayName => Days[Career.SetsPlayed % Days.Length];
-        public string PermitSlot => $"{permitStartHour:00}:00 - {permitStartHour + permitLengthHours:00}:00";
+        /// <summary>Permits alternate between a midday slot and an evening slot (dusk).</summary>
+        public bool IsEvening => Career.SetsPlayed % 2 == 1;
+        public int StartHour => IsEvening ? eveningStartHour : middayStartHour;
+        public string TimeOfDayName => IsEvening ? "Evening" : "Midday";
+        public string PermitSlot => $"{StartHour:00}:00 - {StartHour + permitLengthHours:00}:00";
 
         /// <summary>In-game clock shown during the set, e.g. "12:35".</summary>
         public string Clock
@@ -53,16 +58,19 @@ namespace MusicWorld.Core
             {
                 float elapsed01 = 1f - Mathf.Clamp01(TimeLeft / setDuration);
                 int minutes = Mathf.FloorToInt(elapsed01 * permitLengthHours * 60f);
-                return $"{permitStartHour + minutes / 60:00}:{minutes % 60:00}";
+                return $"{StartHour + minutes / 60:00}:{minutes % 60:00}";
             }
         }
 
         Busker _busker;
+        MarketSquare _square;
         float _spawnTimer;
 
-        public void Init(Busker busker)
+        public void Init(Busker busker, MarketSquare square)
         {
             _busker = busker;
+            _square = square;
+            _square.ApplyTimeOfDay(IsEvening);
         }
 
         public void StartSet()
@@ -70,6 +78,7 @@ namespace MusicWorld.Core
             ClearStreet();
             SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = 0;
             TimeLeft = setDuration;
+            _busker.ClearCoins();
             _spawnTimer = 0.5f;
             CurrentPhase = Phase.Playing;
             if (Music.GuitarSynth.Instance != null) Music.GuitarSynth.Instance.SetPlaying(true);
@@ -86,6 +95,8 @@ namespace MusicWorld.Core
         public void BackToBriefing()
         {
             CurrentPhase = Phase.Briefing;
+            // Show the next permit's time of day while planning.
+            _square.ApplyTimeOfDay(IsEvening);
         }
 
         void Update()
@@ -134,6 +145,7 @@ namespace MusicWorld.Core
         // Called by passers-by.
         public void OnDefeated(int tip, bool becameFan, bool likedGenre)
         {
+            _busker.AddCoin();
             SetTips += tip;
             Career.Cash += tip;
             SetListeners++;

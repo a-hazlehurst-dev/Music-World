@@ -18,16 +18,21 @@ namespace MusicWorld.Music
         public static void Fire(Busker busker, PasserBy target, Genre genre)
         {
             var go = new GameObject("Note");
-            go.transform.position = busker.transform.position + new Vector3(0.15f, 0.1f, 0f);
+            go.transform.position = busker.transform.position + new Vector3(0.2f, 0.75f, 0f);
             var note = go.AddComponent<NoteProjectile>();
             note._busker = busker;
             note._target = target;
             note._genre = genre;
             note._wobble = Random.Range(0f, 10f);
 
+            // A quaver: tilted oval head, stem and flag, drawn above everything else.
             Color c = Genres.ColorOf(genre);
-            PlaceholderArt.CreateShape("Head", PlaceholderArt.Circle, c, go.transform, Vector3.zero, new Vector2(0.22f, 0.18f), 30);
-            PlaceholderArt.CreateShape("Stem", PlaceholderArt.Square, c, go.transform, new Vector3(0.09f, 0.15f, 0f), new Vector2(0.04f, 0.3f), 30);
+            const int order = 30000;
+            PlaceholderArt.CreateShape("Head", PlaceholderArt.Circle, c, go.transform, Vector3.zero, new Vector2(0.24f, 0.18f), order)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, 20f);
+            PlaceholderArt.CreateRounded("Stem", 0.02f, c, go.transform, new Vector3(0.1f, 0.2f, 0f), new Vector2(0.045f, 0.4f), order);
+            PlaceholderArt.CreateShape("Flag", PlaceholderArt.Triangle, c, go.transform, new Vector3(0.18f, 0.32f, 0f), new Vector2(0.18f, 0.2f), order)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, 120f);
         }
 
         void Update()
@@ -38,7 +43,7 @@ namespace MusicWorld.Music
                 return;
             }
 
-            Vector3 to = _target.transform.position - transform.position;
+            Vector3 to = _target.transform.position + new Vector3(0f, 0.6f, 0f) - transform.position;
             float step = Speed * Time.deltaTime;
             if (to.magnitude <= step + 0.15f)
             {

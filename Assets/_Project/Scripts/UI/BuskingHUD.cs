@@ -7,8 +7,9 @@ using UnityEngine;
 namespace MusicWorld.UI
 {
     /// <summary>
-    /// Placeholder UI drawn with IMGUI (no Canvas or prefabs needed):
-    /// the in-set HUD, genre buttons, permit briefing, end-of-set tally and upgrade shop.
+    /// The game's UI, drawn with IMGUI (no Canvas or prefabs needed) in the flat pastel style:
+    /// cream rounded pills and panels, ink text, pastel buttons. Covers the in-set HUD, genre
+    /// buttons, permit briefing, end-of-set tally and upgrade shop.
     /// </summary>
     public class BuskingHUD : MonoBehaviour
     {
@@ -18,9 +19,15 @@ namespace MusicWorld.UI
         Busker _busker;
         Camera _cam;
 
-        GUIStyle _label, _big, _title, _small, _button, _panel;
+        GUIStyle _text, _textCentre, _textRight, _small, _bigCentre, _title, _statNumber, _statLabel, _buttonText, _box;
+        Texture2D _heart;
         float _scale;
         float _w, _h;
+
+        static readonly Color PanelShadow = new Color(0.24f, 0.26f, 0.34f, 0.18f);
+        static readonly Color Card = new Color(0.95f, 0.92f, 0.86f);
+        static readonly Color ButtonTeal = new Color(0.35f, 0.66f, 0.70f);
+        static readonly Color Disabled = new Color(0.82f, 0.80f, 0.77f);
 
         public void Init(BuskingSession session, Busker busker, Camera cam)
         {
@@ -58,162 +65,255 @@ namespace MusicWorld.UI
             }
         }
 
+        // ---------- HUD ----------
+
         void DrawTopBar()
         {
-            GUI.color = new Color(0f, 0f, 0f, 0.55f);
-            GUI.DrawTexture(new Rect(0, 0, _w, 64), PlaceholderArt.White);
-            GUI.color = Color.white;
+            // Left: where and when.
+            string where = $"{_session.LocationName}  ·  {_session.DayName} {_session.TimeOfDayName}  ·  {_session.PermitSlot}";
+            float leftWidth = _text.CalcSize(new GUIContent(where)).x + 44;
+            Pill(new Rect(16, 14, leftWidth, 52), Palette.Cream);
+            GUI.Label(new Rect(38, 14, leftWidth, 52), where, _text);
 
-            GUI.Label(new Rect(20, 10, 700, 44),
-                $"{_session.LocationName}  ·  {_session.DayName}  ·  Permit {_session.PermitSlot}", _label);
-
+            // Centre: the clock and how much of the permit is left.
             if (_session.IsPlaying)
             {
-                var centre = new GUIStyle(_big) { alignment = TextAnchor.MiddleCenter };
-                GUI.Label(new Rect(_w / 2 - 150, 4, 300, 56), _session.Clock, centre);
+                var clockRect = new Rect(_w / 2 - 110, 14, 220, 66);
+                Pill(clockRect, Palette.Cream);
+                GUI.Label(new Rect(clockRect.x, clockRect.y, clockRect.width, 52), _session.Clock, _bigCentre);
+                float left01 = _session.TimeLeft / _session.setDuration;
+                Pill(new Rect(clockRect.x + 30, clockRect.yMax - 16, clockRect.width - 60, 8), Palette.PavingTile);
+                Pill(new Rect(clockRect.x + 30, clockRect.yMax - 16, (clockRect.width - 60) * left01, 8), Palette.Coral);
             }
 
-            var right = new GUIStyle(_label) { alignment = TextAnchor.MiddleRight };
-            string setPart = _session.IsPlaying ? $"Tips this set ${_session.SetTips}    " : "";
+            // Right: music toggle, then money and fans.
             var synth = GuitarSynth.Instance;
+            float x = _w - 16;
             if (synth != null)
             {
-                GUI.backgroundColor = synth.MusicOn ? new Color(0.5f, 0.9f, 0.5f) : new Color(0.6f, 0.6f, 0.6f);
-                if (GUI.Button(new Rect(_w - 210, 8, 195, 48), synth.MusicOn ? "Music: On" : "Music: Off", _button))
+                var musicRect = new Rect(x - 180, 14, 180, 52);
+                if (Button(musicRect, synth.MusicOn ? "Music: On" : "Music: Off",
+                        synth.MusicOn ? Palette.Leaf : Disabled, true))
                     synth.MusicOn = !synth.MusicOn;
-                GUI.backgroundColor = Color.white;
+                x = musicRect.x - 12;
             }
 
-            GUI.Label(new Rect(_w - 1030, 10, 800, 44),
-                $"{setPart}Cash ${Career.Cash}    Fans {Career.Fans}", right);
+            string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   " : $"Cash ${Career.Cash}   ·   ";
+            string fans = $"{Career.Fans} fans";
+            float moneyW = _text.CalcSize(new GUIContent(money)).x;
+            float fansW = _text.CalcSize(new GUIContent(fans)).x;
+            float pillW = moneyW + fansW + 34 + 44;
+            var pill = new Rect(x - pillW, 14, pillW, 52);
+            Pill(pill, Palette.Cream);
+            GUI.Label(new Rect(pill.x + 22, pill.y, moneyW, 52), money, _text);
+            GUI.DrawTexture(new Rect(pill.x + 22 + moneyW, pill.y + 15, 24, 24), _heart);
+            GUI.Label(new Rect(pill.x + 22 + moneyW + 30, pill.y, fansW + 10, 52), fans, _text);
         }
 
         void DrawGenreButtons()
         {
-            const float bw = 190, bh = 64, gap = 14;
+            const float bw = 200, bh = 66, gap = 16;
             float total = Genres.All.Length * bw + (Genres.All.Length - 1) * gap;
             float x = (_w - total) / 2f;
-            float y = _h - bh - 56;
+            float y = _h - bh - 70;
 
             for (int i = 0; i < Genres.All.Length; i++)
             {
                 var g = Genres.All[i];
                 bool selected = _busker.CurrentGenre == g;
                 Color c = Genres.ColorOf(g);
-                GUI.backgroundColor = selected ? c : Color.Lerp(c, Color.gray, 0.6f);
-                var rect = new Rect(x + i * (bw + gap), y - (selected ? 8 : 0), bw, bh);
-                if (GUI.Button(rect, selected ? $"> [{i + 1}] {g} <" : $"[{i + 1}] {g}", _button))
+                var rect = new Rect(x + i * (bw + gap), y - (selected ? 10 : 0), bw, bh);
+                if (selected)
+                {
+                    // Cream outline lifts the current style off the page.
+                    Pill(new Rect(rect.x - 6, rect.y - 6, rect.width + 12, rect.height + 12), Palette.Cream);
+                }
+                if (Button(rect, $"{i + 1}   {g}", selected ? c : Color.Lerp(c, Palette.Cream, 0.45f), true))
                     _busker.SetGenre(g);
             }
-            GUI.backgroundColor = Color.white;
 
             int listening = 0;
             foreach (var p in PasserBy.All)
                 if (p.CurrentState == PasserBy.State.Listening) listening++;
 
-            var hint = new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter };
-            GUI.Label(new Rect(0, _h - 46, _w, 36),
-                $"Crowd: {listening}   ·   Everyone secretly likes one style: big coloured numbers mean you've found it. Grey means they don't care.   ·   M: music on/off",
-                hint);
+            string hint = $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Keys 1-4 change style   ·   M: music";
+            float hw = _small.CalcSize(new GUIContent(hint)).x + 40;
+            var hintRect = new Rect((_w - hw) / 2f, _h - 52, hw, 38);
+            Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.9f));
+            GUI.Label(hintRect, hint, Centred(_small));
         }
+
+        // ---------- Panels ----------
 
         void DrawBriefing()
         {
-            var rect = CentredPanel(1100, 840);
-            GUILayout.BeginArea(rect, _panel);
-            GUILayout.Label("Busking permit", _title);
-            GUILayout.Label($"{_session.LocationName}, {_session.DayName}, {_session.PermitSlot}", _big);
-            GUILayout.Space(8);
-            GUILayout.Label(
+            var panel = Panel(1120, 880);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
+
+            GUI.Label(new Rect(x, y, w, 56), "Busking permit", _title);
+            y += 62;
+            string slot = $"{_session.LocationName}, {_session.DayName} {_session.TimeOfDayName.ToLower()}, {_session.PermitSlot}";
+            GUI.Label(new Rect(x, y, w, 40), slot, _statNumber);
+            y += 44;
+            if (_session.IsEvening)
+            {
+                GUI.Label(new Rect(x, y, w, 30), "Evening slot: the lamps are on and the square glows at dusk.", _small);
+                y += 34;
+            }
+            y += 6;
+
+            const string howTo =
                 "You can't move: your music does the work. Notes fly at passers-by and wear down their " +
-                "resistance. When it hits zero they stop to listen and tip you. Beat someone with a " +
-                "critical hit and they become a fan.\n\n" +
-                "Pick the style with the buttons or keys 1-4. Each passer-by likes one style: the right " +
-                "one hits harder and keeps listeners around, the wrong one makes them wander off. " +
-                "Your crowd slows down everyone walking past.", _label);
-            GUILayout.Space(10);
-            DrawShop();
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Start set", _button, GUILayout.Height(70)))
+                "resistance. At zero they stop, listen and tip. Win someone over with a critical hit and they become a fan.\n" +
+                "Everyone secretly likes one style. The right one hits harder and keeps listeners around; " +
+                "the wrong one makes them wander off. Your crowd slows down everyone walking past.";
+            float hh = _text.CalcHeight(new GUIContent(howTo), w);
+            GUI.Label(new Rect(x, y, w, hh), howTo, _text);
+            y += hh + 18;
+
+            y = DrawShop(x, y, w);
+
+            if (Button(new Rect(panel.x + 44, panel.yMax - 100, panel.width - 88, 66), "Start set", Palette.Coral, true))
                 _session.StartSet();
-            GUILayout.EndArea();
         }
 
         void DrawResults()
         {
-            var rect = CentredPanel(1100, 880);
-            GUILayout.BeginArea(rect, _panel);
-            GUILayout.Label("Set over: time's up on the permit", _title);
-            GUILayout.Label(
-                $"Tips earned:  ${_session.SetTips}\n" +
-                $"Stopped to listen:  {_session.SetListeners}  ({_session.SetLikedIt} loved the style)\n" +
-                $"New fans:  {_session.SetNewFans}   (total {Career.Fans})\n" +
-                $"Walked off bored:  {_session.SetWalkedAway}\n" +
-                $"Walked straight past:  {_session.SetPassedBy}", _big);
-            GUILayout.Space(6);
-            GUILayout.Label(VenueLine(), _small);
-            GUILayout.Space(10);
-            DrawShop();
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Apply for the next permit", _button, GUILayout.Height(70)))
+            var panel = Panel(1120, 900);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
+
+            GUI.Label(new Rect(x, y, w, 56), "Time's up on the permit", _title);
+            y += 70;
+
+            // Stat cards.
+            (string value, string label)[] stats =
+            {
+                ($"${_session.SetTips}", "tips"),
+                ($"{_session.SetListeners}", "stopped to listen"),
+                ($"{_session.SetLikedIt}", "loved the style"),
+                ($"{_session.SetNewFans}", "new fans"),
+                ($"{_session.SetWalkedAway}", "wandered off"),
+                ($"{_session.SetPassedBy}", "walked past"),
+            };
+            const float gap = 12;
+            float cw = (w - gap * (stats.Length - 1)) / stats.Length;
+            for (int i = 0; i < stats.Length; i++)
+            {
+                var r = new Rect(x + i * (cw + gap), y, cw, 110);
+                Pill(r, Card);
+                GUI.Label(new Rect(r.x, r.y + 14, r.width, 48), stats[i].value, _statNumber);
+                GUI.Label(new Rect(r.x + 6, r.y + 64, r.width - 12, 36), stats[i].label, _statLabel);
+            }
+            y += 126;
+
+            GUI.Label(new Rect(x, y, w, 30), VenueLine(), _small);
+            y += 42;
+
+            y = DrawShop(x, y, w);
+
+            if (Button(new Rect(panel.x + 44, panel.yMax - 100, panel.width - 88, 66), "Apply for the next permit", Palette.Coral, true))
                 _session.BackToBriefing();
-            GUILayout.EndArea();
         }
 
-        void DrawShop()
+        float DrawShop(float x, float y, float w)
         {
-            GUILayout.Label($"Upgrades (cash ${Career.Cash})", _big);
+            GUI.Label(new Rect(x, y, w, 40), $"Upgrades   ·   cash ${Career.Cash}", _statNumberLeft);
+            y += 46;
             foreach (var def in UpgradeDef.All)
             {
                 int level = Career.Level(def.Id);
                 bool maxed = level >= def.MaxLevel;
                 int cost = def.CostForLevel(level);
-                GUILayout.BeginHorizontal();
-                GUILayout.Label($"{def.Name}  (Lv {level})\n<size={Mathf.RoundToInt(_small.fontSize)}>{def.Description}</size>",
-                    _label, GUILayout.Width(760));
-                GUI.enabled = !maxed && Career.Cash >= cost;
-                if (GUILayout.Button(maxed ? "Maxed" : $"Buy ${cost}", _button, GUILayout.Width(220), GUILayout.Height(56)))
+                bool affordable = !maxed && Career.Cash >= cost;
+
+                var row = new Rect(x, y, w, 72);
+                Pill(row, Card);
+                GUI.Label(new Rect(row.x + 22, row.y + 6, w - 300, 34), $"<b>{def.Name}</b>   <size=18>Lv {level}/{def.MaxLevel}</size>", _text);
+                GUI.Label(new Rect(row.x + 22, row.y + 38, w - 300, 28), def.Description, _small);
+                var buy = new Rect(row.xMax - 220, row.y + 11, 200, 50);
+                if (Button(buy, maxed ? "Maxed" : $"Buy ${cost}", affordable ? ButtonTeal : Disabled, affordable))
                     Career.TryBuy(def);
-                GUI.enabled = true;
-                GUILayout.EndHorizontal();
-                GUILayout.Space(4);
+                y += 82;
             }
+            return y;
         }
 
         static string VenueLine()
         {
-            var sb = new System.Text.StringBuilder("Venues:  ");
+            var sb = new System.Text.StringBuilder("Venues:   ");
             foreach (var (name, fans) in Career.Venues)
             {
                 bool open = Career.Fans >= fans;
-                sb.Append(open ? $"{name} (open)   " : $"{name} ({fans} fans)   ");
+                sb.Append(open ? $"{name} (open)     " : $"{name} ({fans} fans)     ");
             }
-            sb.Append("\nNew venues are just a preview for now.");
+            sb.Append("· preview only");
             return sb.ToString();
         }
 
-        Rect CentredPanel(float width, float height)
+        // ---------- Drawing helpers ----------
+
+        Rect Panel(float width, float height)
         {
             width = Mathf.Min(width, _w - 40);
-            return new Rect((_w - width) / 2f, 84 + (_h - 84 - height) / 2f, width, height);
+            height = Mathf.Min(height, _h - 110);
+            var rect = new Rect((_w - width) / 2f, 84 + (_h - 84 - height) / 2f, width, height);
+            Pill(new Rect(rect.x + 6, rect.y + 10, rect.width, rect.height), PanelShadow);
+            Pill(rect, Palette.Cream);
+            return rect;
         }
+
+        void Pill(Rect rect, Color color)
+        {
+            if (rect.width <= 0f) return;
+            var old = GUI.backgroundColor;
+            GUI.backgroundColor = color;
+            GUI.Box(rect, GUIContent.none, _box);
+            GUI.backgroundColor = old;
+        }
+
+        bool Button(Rect rect, string label, Color color, bool enabled)
+        {
+            bool hover = enabled && rect.Contains(Event.current.mousePosition);
+            Color fill = hover ? Color.Lerp(color, Color.white, 0.18f) : color;
+            Pill(new Rect(rect.x, rect.y + 4, rect.width, rect.height), new Color(0.24f, 0.26f, 0.34f, 0.18f));
+            Pill(rect, fill);
+            GUI.Label(rect, label, _buttonText);
+            if (!enabled) return false;
+            // Invisible button on top does the clicking.
+            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+        }
+
+        static GUIStyle Centred(GUIStyle s) => new GUIStyle(s) { alignment = TextAnchor.MiddleCenter };
+
+        GUIStyle _statNumberLeft;
 
         void EnsureStyles()
         {
-            if (_label != null) return;
-            _label = new GUIStyle(GUI.skin.label) { fontSize = 24, wordWrap = true, richText = true };
-            _label.normal.textColor = Color.white;
-            _small = new GUIStyle(_label) { fontSize = 19 };
-            _small.normal.textColor = new Color(0.85f, 0.85f, 0.85f);
-            _big = new GUIStyle(_label) { fontSize = 30, fontStyle = FontStyle.Bold };
-            _title = new GUIStyle(_label) { fontSize = 44, fontStyle = FontStyle.Bold };
-            _title.normal.textColor = new Color(1f, 0.85f, 0.35f);
-            _button = new GUIStyle(GUI.skin.button) { fontSize = 26, fontStyle = FontStyle.Bold };
-            _panel = new GUIStyle(GUI.skin.box) { padding = new RectOffset(36, 36, 28, 28) };
-            var bg = new Texture2D(1, 1);
-            bg.SetPixel(0, 0, new Color(0.08f, 0.08f, 0.12f, 0.92f));
-            bg.Apply();
-            _panel.normal.background = bg;
+            if (_text != null) return;
+
+            _text = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 22, wordWrap = true, richText = true, alignment = TextAnchor.MiddleLeft,
+                padding = new RectOffset(0, 0, 0, 0)
+            };
+            _text.normal.textColor = Palette.Ink;
+            _textCentre = new GUIStyle(_text) { alignment = TextAnchor.MiddleCenter };
+            _textRight = new GUIStyle(_text) { alignment = TextAnchor.MiddleRight };
+            _small = new GUIStyle(_text) { fontSize = 18 };
+            _small.normal.textColor = new Color(0.42f, 0.44f, 0.52f);
+            _bigCentre = new GUIStyle(_text) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _title = new GUIStyle(_text) { fontSize = 44, fontStyle = FontStyle.Bold };
+            _title.normal.textColor = Palette.Coral;
+            _statNumber = new GUIStyle(_text) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _statNumberLeft = new GUIStyle(_statNumber) { alignment = TextAnchor.MiddleLeft, fontSize = 26 };
+            _statLabel = new GUIStyle(_small) { alignment = TextAnchor.UpperCenter };
+            _buttonText = new GUIStyle(_text) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            _buttonText.normal.textColor = Palette.Ink;
+
+            _box = new GUIStyle { border = new RectOffset(18, 18, 18, 18) };
+            _box.normal.background = PlaceholderArt.RoundedTexture(48, 18);
+
+            _heart = PlaceholderArt.Heart.texture;
         }
     }
 }

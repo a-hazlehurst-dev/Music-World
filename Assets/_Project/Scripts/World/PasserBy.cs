@@ -45,9 +45,8 @@ namespace MusicWorld.World
         float _patience;
         Vector3 _listenSpot;
         float _flashTimer;
-        Color _bodyColor;
 
-        SpriteRenderer _body;
+        CharacterRig _rig;
         SpriteRenderer _fanMarker;
         Transform _barRoot;
         Transform _barFill;
@@ -80,23 +79,27 @@ namespace MusicWorld.World
             PreferredGenre = Genres.All[Random.Range(0, Genres.All.Length)];
             _patience = Random.Range(1.5f, 3f);
 
-            // Clothing colour is random and says nothing about their taste.
-            _bodyColor = Color.HSVToRGB(Random.value, Random.Range(0.15f, 0.45f), Random.Range(0.55f, 0.85f));
-            _body = PlaceholderArt.CreateShape("Body", PlaceholderArt.Circle, _bodyColor, transform,
-                Vector3.zero, new Vector2(0.55f, 0.55f), 10);
-            PlaceholderArt.CreateShape("Head", PlaceholderArt.Circle, new Color(0.96f, 0.82f, 0.68f), transform,
-                new Vector3(0f, 0.05f, 0f), new Vector2(0.28f, 0.28f), 11);
-            _fanMarker = PlaceholderArt.CreateShape("FanRing", PlaceholderArt.Ring, new Color(1f, 0.85f, 0.2f), transform,
-                Vector3.zero, new Vector2(0.8f, 0.8f), 9);
+            // Clothes and looks are random and say nothing about their taste.
+            _rig = CharacterRig.Build(transform, Palette.Pick(Palette.Shirts), Palette.Pick(Palette.Skin),
+                Palette.Pick(Palette.Hair), Random.Range(0.92f, 1.05f));
+
+            // Fans wear a little heart above their head.
+            _fanMarker = PlaceholderArt.CreateShape("FanHeart", PlaceholderArt.Heart, Palette.Heart, _rig.Body,
+                new Vector3(0f, 1.32f, 0f), Vector2.one * 0.26f, 6);
             _fanMarker.enabled = false;
 
             _barRoot = new GameObject("ResistanceBar").transform;
             _barRoot.SetParent(transform, false);
-            _barRoot.localPosition = new Vector3(0f, 0.5f, 0f);
-            PlaceholderArt.CreateShape("Back", PlaceholderArt.Square, new Color(0f, 0f, 0f, 0.6f), _barRoot,
-                Vector3.zero, new Vector2(BarWidth + 0.06f, 0.14f), 20);
-            _barFill = PlaceholderArt.CreateShape("Fill", PlaceholderArt.Square, new Color(0.95f, 0.95f, 0.95f), _barRoot,
-                Vector3.zero, new Vector2(BarWidth, 0.09f), 21).transform;
+            _barRoot.localPosition = new Vector3(0f, 1.3f, 0f);
+            PlaceholderArt.CreateRounded("Back", 0.06f, new Color(Palette.Ink.r, Palette.Ink.g, Palette.Ink.b, 0.75f), _barRoot,
+                Vector3.zero, new Vector2(BarWidth + 0.08f, 0.13f), 20);
+            _barFill = new GameObject("FillPivot").transform;
+            _barFill.SetParent(_barRoot, false);
+            _barFill.localPosition = new Vector3(-BarWidth / 2f, 0f, 0f);
+            PlaceholderArt.CreateRounded("Fill", 0.03f, Palette.Cream, _barFill,
+                new Vector3(BarWidth / 2f, 0f, 0f), new Vector2(BarWidth, 0.06f), 21);
+
+            YSort.Add(gameObject, false);
 
             All.Add(this);
         }
@@ -113,13 +116,15 @@ namespace MusicWorld.World
             if (_flashTimer > 0f)
             {
                 _flashTimer -= dt;
-                _body.color = _flashTimer > 0f ? Color.white : _bodyColor;
+                _rig.SetFlash(_flashTimer > 0f);
             }
 
             switch (CurrentState)
             {
                 case State.Walking:
-                    transform.position += new Vector3(_direction * _speed * CrowdSlowFactor() * dt, 0f, 0f);
+                    float speed = _speed * CrowdSlowFactor();
+                    transform.position += new Vector3(_direction * speed * dt, 0f, 0f);
+                    _rig.Walk(speed, dt);
                     if (Mathf.Abs(transform.position.x) > BuskingSession.StreetHalfWidth)
                     {
                         _session.OnPassedBy();
@@ -129,6 +134,15 @@ namespace MusicWorld.World
 
                 case State.Listening:
                     transform.position = Vector3.MoveTowards(transform.position, _listenSpot, 2.5f * dt);
+                    if ((transform.position - _listenSpot).sqrMagnitude > 0.0004f)
+                    {
+                        _rig.Walk(2.5f, dt);
+                    }
+                    else
+                    {
+                        _rig.StandStill();
+                        _rig.Sway(Time.time + _patience);
+                    }
                     _listenTimeLeft -= dt;
 
                     // Listeners who don't like the current style get bored and drift off.
@@ -137,7 +151,7 @@ namespace MusicWorld.World
                         _boredom += dt;
                         if (_boredom > _patience)
                         {
-                            FloatingText.Bubble(transform, Pick(BoredLines), new Color(0.4f, 0.4f, 0.4f), 1.6f, 15);
+                            FloatingText.Bubble(transform, Pick(BoredLines), new Color(0.45f, 0.47f, 0.55f), 1.6f, 15);
                             _session.OnWalkedAway();
                             Leave();
                         }
@@ -150,13 +164,15 @@ namespace MusicWorld.World
                     if (CurrentState == State.Listening && _listenTimeLeft <= 0f)
                     {
                         if (Random.value < 0.5f)
-                            FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.5f, 0.2f), 1.5f, 15);
+                            FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.55f, 0.38f), 1.5f, 15);
                         Leave();
                     }
                     break;
 
                 case State.Leaving:
                     transform.position += new Vector3(_direction * _speed * 1.2f * dt, 0f, 0f);
+                    _rig.ResetSway();
+                    _rig.Walk(_speed * 1.2f, dt);
                     if (Mathf.Abs(transform.position.x) > BuskingSession.StreetHalfWidth) Destroy(gameObject);
                     break;
             }
@@ -187,7 +203,7 @@ namespace MusicWorld.World
             bool liked = genre == PreferredGenre;
             string label = Mathf.CeilToInt(damage).ToString();
             if (critical) label = "CRIT " + label;
-            Color color = critical ? new Color(1f, 0.85f, 0.2f) : liked ? Genres.ColorOf(genre) : new Color(0.75f, 0.75f, 0.75f);
+            Color color = critical ? Palette.Coin : liked ? Genres.ColorOf(genre) : new Color(0.82f, 0.8f, 0.78f);
             FloatingText.Popup(transform.position, label, color, critical ? 20 : liked ? 17 : 13);
 
             if (Resistance <= 0f)
@@ -210,16 +226,19 @@ namespace MusicWorld.World
             if (IsFan)
             {
                 _fanMarker.enabled = true;
-                FloatingText.Bubble(transform, Pick(FanLines), new Color(0.85f, 0.1f, 0.45f), 2.6f, 22);
+                FloatingText.Bubble(transform, Pick(FanLines), Palette.Heart, 2.6f, 22, true);
             }
             else
             {
-                FloatingText.Bubble(transform, Pick(InterestedLines), new Color(0.15f, 0.15f, 0.15f), 2f, 16);
+                FloatingText.Bubble(transform, Pick(InterestedLines), Palette.Ink, 2f, 16);
             }
-            FloatingText.Popup(transform.position + Vector3.down * 0.4f, "+$" + tipAmount, new Color(0.4f, 1f, 0.4f), 18);
+            FloatingText.Popup(transform.position + Vector3.up * 0.3f, "+$" + tipAmount, Palette.Leaf, 18);
 
-            // Gather in a loose half-circle in front of the busker.
-            float angle = Random.Range(20f, 160f) * Mathf.Deg2Rad;
+            // Gather around the busker's pitch: mostly behind (towards the street, where the crowd
+            // slows walkers down), some at the front sides. The front centre stays clear so the
+            // busker can be seen.
+            float angle = (Random.value < 0.65f ? Random.Range(15f, 165f)
+                : Random.value < 0.5f ? Random.Range(195f, 245f) : Random.Range(295f, 345f)) * Mathf.Deg2Rad;
             float radius = Random.Range(1.3f, 2.4f);
             _listenSpot = _busker.transform.position + new Vector3(Mathf.Cos(angle) * radius * 1.4f, Mathf.Sin(angle) * radius * 0.8f, 0f);
             _listenTimeLeft = Random.Range(6f, 10f) * (IsFan ? 1.5f : 1f);
@@ -236,8 +255,8 @@ namespace MusicWorld.World
         void UpdateBar()
         {
             float pct = _maxResistance > 0f ? Resistance / _maxResistance : 0f;
-            _barFill.localScale = new Vector3(BarWidth * pct, _barFill.localScale.y, 1f);
-            _barFill.localPosition = new Vector3(-BarWidth * (1f - pct) * 0.5f, 0f, 0f);
+            // The fill is pinned at its left end, so scaling shrinks it towards the left.
+            _barFill.localScale = new Vector3(Mathf.Max(0.001f, pct), 1f, 1f);
         }
 
         static string Pick(string[] lines) => lines[Random.Range(0, lines.Length)];

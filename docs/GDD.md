@@ -16,6 +16,10 @@ planet-defence games) and a simplified management game (in the style of Football
 
 **View:** top-down 2D (Unity 6, Universal 2D URP).
 
+**Art style:** clean flat vector shapes in a bright pastel palette for daytime, and a muted purple
+dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 unit (128 px, PPU 128).
+**[Prototype: drawn from code-generated shapes; midday and evening permits alternate]**
+
 ## Core loop
 
 1. Get a permit for a location, day and time slot. **[Prototype: one fixed permit]**
@@ -98,8 +102,8 @@ planet-defence games) and a simplified management game (in the style of Football
 
 In: static busker, passers-by spawning and walking past, genre select (4 styles), auto attacks,
 critical hits, tips, fans, speech bubbles, crowd slowing, bored listeners walking off, one timed set
-as the permit slot, end-of-set tally, 4 upgrades including one area skill. Placeholder shapes and
-IMGUI text only; code-generated guitar music; no art, recorded audio or save data.
+as the permit slot, end-of-set tally, 4 upgrades including one area skill. Flat pastel shapes generated in code (day and dusk) and
+IMGUI UI; code-generated guitar music; no art, recorded audio or save data.
 
 Out (later): council office and permit applications, multiple locations and time slots,
 rival buskers, shared fans, venues, equipment, more skills, vocals and sound effects, art, saving.
