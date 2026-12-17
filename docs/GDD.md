@@ -36,7 +36,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - **Energy (fatigue):** the busker has 100 energy. A set uses 35, drained over the set, and a set
   can only start with at least 35, so a fresh busker manages two gigs before needing a rest.
   Below 40 energy they're tired and strum more slowly (down to 70% speed when empty).
-  Resting at home for an hour (plus travel) gives back 20; going home to sleep fills it up.
+  On the Home screen, resting for an hour gives back 20; sleeping fills it up.
   Energy shows in the top bar and on the permit screen. **[Prototype]**
 - Instrument: a standard acoustic guitar, plus vocals. **[Prototype, placeholder shapes]**
 - Plays automatically at passers-by within range. **[Prototype]**
@@ -133,7 +133,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Each venue pin shows your permit time, or "No permit" with today's hours. **[Prototype]**
 - A little figure of the busker stands above the pin where they are (a venue, the Town Hall or
   Home, a house pin on the map). Clicking somewhere else walks the figure across the map first
-  (about 1-2 seconds), then the scene or screen opens. Rest and Sleep walk them home. **[Prototype]**
+  (about 1-2 seconds), then the scene or screen opens. **[Prototype]**
+- Going home (the Home pin or the Go home button) opens the **Home screen**: energy bar, Rest 1 hour
+  (+20 energy), Sleep until 08:00 (full energy, next day), Head out to the map, and the skills shop
+  (lessons and upgrades). The shop is also on the permit screen before a set. **[Prototype]**
 - Each venue has its own look, crowd and taste in music: **[Prototype]**
 
 (For now every venue is unlocked from the start, via `Venue.UnlockAll`; the fan counts below come back when it is set to false.)

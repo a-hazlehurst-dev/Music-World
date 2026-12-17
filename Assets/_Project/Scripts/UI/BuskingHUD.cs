@@ -69,6 +69,9 @@ namespace MusicWorld.UI
                 case BuskingSession.Phase.TownHall:
                     DrawTownHall();
                     break;
+                case BuskingSession.Phase.Home:
+                    DrawHome();
+                    break;
             }
         }
 
@@ -256,17 +259,14 @@ namespace MusicWorld.UI
             bool late = GameClock.Hour >= GameClock.BedtimeHour;
             if (Button(new Rect(panel.xMax - 40 - 190, y + 2, 190, 52), _showCalendar ? "Map" : "Calendar", Card, true))
                 _showCalendar = !_showCalendar;
-            if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200, y + 2, 200, 52), "Go home, sleep", Palette.Lavender, true))
-                TravelThen(Career.Home, _session.GoHomeAndSleep);
+            if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200, y + 2, 200, 52), "Go home", Palette.Lavender, true))
+                TravelThen(Career.Home, _session.GoHome);
             if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200 - 12 - 180, y + 2, 180, 52), "Wait 1 hour", late ? Disabled : ButtonTeal, !late))
                 _session.WaitAnHour();
-            bool canRest = _session.CanRest;
-            if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200 - 12 - 180 - 12 - 240, y + 2, 240, 52), $"Rest at home +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
-                TravelThen(Career.Home, _session.RestAtHome);
             y += 64;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + (late
                 ? "It's late. Time to go home and sleep."
-                : !Career.CanGig ? $"You're worn out (energy {Career.EnergyShown}). A gig needs {Career.GigEnergyCost:0}: rest at home for an hour, or sleep."
+                : !Career.CanGig ? $"You're worn out (energy {Career.EnergyShown}). A gig needs {Career.GigEnergyCost:0}: go home to rest or sleep."
                 : $"Buy permits at the Town Hall, then click a venue with a permit for today. A set takes 1 hour; travelling takes {GameClock.TravelMinutes} min."), _small);
             y += 36;
 
@@ -409,6 +409,9 @@ namespace MusicWorld.UI
             var labelRect = new Rect(centre.x - 80, body.yMax + 12, 160, 56);
             Pill(labelRect, Palette.Cream);
             GUI.Label(labelRect, $"<b>Home</b>\n<size=17>{status}</size>", _textCentre);
+
+            if (!Travelling && GUI.Button(new Rect(centre.x - 80, centre.y - 50, 160, 160), GUIContent.none, GUIStyle.none))
+                TravelThen(Career.Home, _session.GoHome);
         }
 
         /// <summary>The busker as a little figure standing above the pin where they are, walking when travelling.</summary>
@@ -680,6 +683,40 @@ namespace MusicWorld.UI
 
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, panel.width - 88, 66), "Back to map", Palette.Coral, true))
                 _session.ShowMap();
+        }
+
+        /// <summary>Home: rest for an hour, sleep until morning, and learn skills.</summary>
+        void DrawHome()
+        {
+            var panel = Panel(1120, 970);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
+
+            GUI.Label(new Rect(x, y, w, 56), "Home", _title);
+            y += 62;
+            GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   energy {Career.EnergyShown}/{Career.MaxEnergy:0}" +
+                (Career.CanGig ? "" : $"   ·   too tired to play (a set needs {Career.GigEnergyCost:0})"), _text);
+            y += 38;
+            // Energy bar.
+            var bar = new Rect(x, y, w, 18);
+            Pill(bar, Card);
+            Pill(new Rect(bar.x, bar.y, bar.width * Career.Energy / Career.MaxEnergy, bar.height),
+                Career.Energy < Career.TiredThreshold ? Palette.Coral : Palette.Leaf);
+            y += 34;
+
+            bool canRest = _session.CanRest;
+            float bw = (w - 24) / 3;
+            if (Button(new Rect(x, y, bw, 66), $"Rest 1 hour  +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
+                _session.RestAtHome();
+            if (Button(new Rect(x + bw + 12, y, bw, 66), $"Sleep until {GameClock.Format(GameClock.WakeUpHour * 60)}", Palette.Lavender, true))
+                _session.GoHomeAndSleep();
+            bool late = GameClock.Hour >= GameClock.BedtimeHour;
+            if (Button(new Rect(x + (bw + 12) * 2, y, bw, 66), "Head out to the map", late ? Disabled : Palette.Coral, !late))
+                _session.ShowMap();
+            y += 76;
+            GUI.Label(new Rect(x, y, w, 30), late ? "It's late: time for bed." : "Sleeping fills your energy and starts the next day. Spend your tips on skills below.", _small);
+            y += 44;
+
+            DrawShop(x, y, w);
         }
 
         void DrawBriefing()

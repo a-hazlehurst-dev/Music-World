@@ -19,6 +19,7 @@ namespace MusicWorld.Core
             ChooseStyle,
             Map,
             TownHall,
+            Home,
             Briefing,
             Playing
         }
@@ -136,6 +137,16 @@ namespace MusicWorld.Core
             if (GameClock.Hour >= GameClock.BedtimeHour) return;
             GameClock.Advance(60);
             RefreshTimeOfDay();
+        }
+
+        /// <summary>Go home: rest, sleep and learn skills there.</summary>
+        public void GoHome()
+        {
+            GameClock.Advance(TravelTo(Career.Home));
+            Career.Location = Career.Home;
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+            CurrentPhase = Phase.Home;
         }
 
         public bool CanRest => GameClock.Hour < GameClock.BedtimeHour && Career.Energy < Career.MaxEnergy;
