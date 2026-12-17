@@ -2,10 +2,12 @@
 
 Outputs (next to --out):
   environment_tilesheet_template.png  actual size guide to paint over (tinted slots, grid, edge hints)
+  environment_tilesheet_template.svg  vector version: locked guide and label layers, empty "Your art" layer
   environment_tilesheet_blank.png     same size, fully transparent, ready to paint on
-  environment_tilesheet_guide.png     4x preview with every slot named, to keep open beside you
+  environment_tilesheet_guide.png     preview with every slot named, to keep open beside you
+  tile_list.txt                       every slot as col,row,width,height,name
 
-Usage:  python make_tilesheet_template.py --tile 32 --out ../Assets/_Project/Sprites/Environment
+Usage:  python Tools/make_tilesheet_template.py --out Art/Tilesheets   (--tile 128 is the default)
 Needs Pillow (pip install pillow).
 """
 import argparse
@@ -15,16 +17,18 @@ from PIL import Image, ImageDraw, ImageFont
 
 COLS, ROWS = 16, 16
 
-# Sections: name, tint (RGB), top-left (col,row), size in tiles.
+# Section tints follow the bright pastel art style (the vector-mood-1-pastel mockup).
 SECTIONS = [
-    ("PAVEMENT", (150, 150, 160), (0, 0), (8, 4)),
-    ("GRASS", (90, 160, 80), (8, 0), (8, 4)),
-    ("COBBLES (market square)", (190, 160, 110), (0, 4), (8, 4)),
-    ("ROAD", (70, 70, 80), (8, 4), (8, 4)),
-    ("BUILDINGS", (170, 90, 70), (0, 8), (8, 4)),
-    ("PROPS", (140, 100, 170), (8, 8), (8, 4)),
-    ("SPARE (your own tiles)", (120, 120, 120), (0, 12), (16, 4)),
+    ("PAVEMENT", (226, 207, 186), (0, 0), (8, 4)),
+    ("GRASS", (92, 186, 132), (8, 0), (8, 4)),
+    ("COBBLES (market square)", (255, 208, 128), (0, 4), (8, 4)),
+    ("ROAD", (122, 180, 196), (8, 4), (8, 4)),
+    ("BUILDINGS", (245, 133, 107), (0, 8), (8, 4)),
+    ("PROPS", (187, 171, 208), (8, 8), (8, 4)),
+    ("SPARE (your own tiles)", (200, 190, 174), (0, 12), (16, 4)),
 ]
+NAVY = (75, 80, 100)
+CREAM = (255, 247, 230)
 
 # Edge hints: the sides of a tile where the surface ends and the neighbour begins.
 N, E, S, W = "N", "E", "S", "W"
@@ -33,7 +37,7 @@ N, E, S, W = "N", "E", "S", "W"
 def edge_set(ox, oy, surface):
     """3x3 edge block, 2x2 inner corners and 4 variants for a ground surface."""
     s = surface.lower()
-    slots = [
+    return [
         (f"{s}_edge_top_left", ox + 0, oy + 0, 1, 1, {N, W}),
         (f"{s}_edge_top", ox + 1, oy + 0, 1, 1, {N}),
         (f"{s}_edge_top_right", ox + 2, oy + 0, 1, 1, {N, E}),
@@ -53,7 +57,6 @@ def edge_set(ox, oy, surface):
         (f"{s}_fill_variant_3", ox + 5, oy + 1, 1, 1, set()),
         (f"{s}_fill_variant_4", ox + 6, oy + 1, 1, 1, set()),
     ]
-    return slots
 
 
 def build_slots():
@@ -148,44 +151,50 @@ def shade(rgb, f):
     return tuple(max(0, min(255, int(c * f))) for c in rgb)
 
 
+def edge_rects(edges, x0, y0, sw, sh, band):
+    """Rectangles (x, y, w, h) for the edge hints of one slot."""
+    rects = []
+    if N in edges:
+        rects.append((x0, y0, sw, band))
+    if S in edges:
+        rects.append((x0, y0 + sh - band, sw, band))
+    if W in edges:
+        rects.append((x0, y0, band, sh))
+    if E in edges:
+        rects.append((x0 + sw - band, y0, band, sh))
+    for corner in edges & {"NW", "NE", "SW", "SE"}:
+        rects.append((x0 if "W" in corner else x0 + sw - band,
+                      y0 if "N" in corner else y0 + sh - band, band, band))
+    return rects
+
+
 def draw_template(t, slots):
     img = Image.new("RGBA", (COLS * t, ROWS * t), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
+    band = max(2, t // 8)
+    dash = max(4, t // 16)
     used = set()
     for name, c, r, w, h, edges in slots:
         _, tint = section_of(c, r)
-        x0, y0, x1, y1 = c * t, r * t, (c + w) * t - 1, (r + h) * t - 1
-        d.rectangle([x0, y0, x1, y1], fill=tint + (110,))
-        band = max(2, t // 8)
-        dark = shade(tint, 0.45) + (200,)
-        if N in edges:
-            d.rectangle([x0, y0, x1, y0 + band - 1], fill=dark)
-        if S in edges:
-            d.rectangle([x0, y1 - band + 1, x1, y1], fill=dark)
-        if W in edges:
-            d.rectangle([x0, y0, x0 + band - 1, y1], fill=dark)
-        if E in edges:
-            d.rectangle([x1 - band + 1, y0, x1, y1], fill=dark)
-        for corner in edges & {"NW", "NE", "SW", "SE"}:
-            cx = x0 if "W" in corner else x1 - band + 1
-            cy = y0 if "N" in corner else y1 - band + 1
-            d.rectangle([cx, cy, cx + band - 1, cy + band - 1], fill=dark)
+        x0, y0, sw, sh = c * t, r * t, w * t, h * t
+        x1, y1 = x0 + sw - 1, y0 + sh - 1
+        d.rectangle([x0, y0, x1, y1], fill=tint + (150,))
+        for x, y, rw, rh in edge_rects(edges, x0, y0, sw, sh, band):
+            d.rectangle([x, y, x + rw - 1, y + rh - 1], fill=shade(tint, 0.6) + (230,))
         # Multi-tile slots: dashed inner lines show the tile cuts.
         for i in range(1, w):
-            for y in range(y0, y1, 4):
-                d.point((x0 + i * t, y), fill=(255, 255, 255, 140))
+            for y in range(y0, y1, dash * 2):
+                d.line([(x0 + i * t, y), (x0 + i * t, y + dash - 1)], fill=NAVY + (160,))
         for j in range(1, h):
-            for x in range(x0, x1, 4):
-                d.point((x, y0 + j * t), fill=(255, 255, 255, 140))
-        d.rectangle([x0, y0, x1, y1], outline=(255, 255, 255, 200))
-        for i in range(w):
-            for j in range(h):
-                used.add((c + i, r + j))
+            for x in range(x0, x1, dash * 2):
+                d.line([(x, y0 + j * t), (x + dash - 1, y0 + j * t)], fill=NAVY + (160,))
+        d.rectangle([x0, y0, x1, y1], outline=NAVY + (200,), width=max(1, t // 64))
+        used |= {(c + i, r + j) for i in range(w) for j in range(h)}
     # Spare cells: faint grid only.
     for c in range(COLS):
         for r in range(ROWS):
             if (c, r) not in used:
-                d.rectangle([c * t, r * t, (c + 1) * t - 1, (r + 1) * t - 1], outline=(200, 200, 200, 70))
+                d.rectangle([c * t, r * t, (c + 1) * t - 1, (r + 1) * t - 1], outline=NAVY + (70,))
     return img
 
 
@@ -203,64 +212,122 @@ def wrap(text, font, width, d):
     return lines
 
 
-def draw_guide(template, t, slots, scale=4):
+def draw_guide(template, t, slots, scale=1):
     big = template.resize((template.width * scale, template.height * scale), Image.NEAREST)
-    head = 70
-    img = Image.new("RGBA", (big.width, big.height + head + 170), (32, 32, 38, 255))
+    head = 90
+    img = Image.new("RGBA", (big.width, big.height + head + 220), CREAM + (255,))
     img.alpha_composite(big, (0, head))
     d = ImageDraw.Draw(img)
     font_dir = "/usr/share/fonts/truetype/dejavu/"
     try:
-        f_small = ImageFont.truetype(font_dir + "DejaVuSans.ttf", 15)
-        f_sec = ImageFont.truetype(font_dir + "DejaVuSans-Bold.ttf", 18)
-        f_title = ImageFont.truetype(font_dir + "DejaVuSans-Bold.ttf", 30)
+        f_small = ImageFont.truetype(font_dir + "DejaVuSans.ttf", 19)
+        f_sec = ImageFont.truetype(font_dir + "DejaVuSans-Bold.ttf", 24)
+        f_title = ImageFont.truetype(font_dir + "DejaVuSans-Bold.ttf", 40)
     except OSError:
         f_small = f_sec = f_title = ImageFont.load_default()
     T = t * scale
-    d.text((16, 18), f"Music World: environment tilesheet  ({COLS}x{ROWS} tiles of {t}x{t} px = {COLS*t}x{ROWS*t} px)",
-           font=f_title, fill=(240, 240, 240))
+    d.text((16, 18), f"Music World: environment tilesheet  ({COLS}x{ROWS} tiles of {t}x{t} px = "
+                     f"{COLS * t}x{ROWS * t} px, Pixels Per Unit {t})", font=f_title, fill=NAVY)
     for name, c, r, w, h, _ in slots:
         x0, y0 = c * T, r * T + head
-        lines = wrap(name, f_small, w * T - 10, d)
-        ty = y0 + (h * T - len(lines) * 18) / 2
+        lines = wrap(name, f_small, w * T - 12, d)
+        ty = y0 + (h * T - len(lines) * 23) / 2
+        if any((c, r) == origin for _, _, origin, _ in SECTIONS):
+            ty += 18  # clear the section heading
         for ln in lines:
-            tw = d.textlength(ln, font=f_small)
-            x = x0 + (w * T - tw) / 2
-            d.text((x + 1, ty + 1), ln, font=f_small, fill=(0, 0, 0))
-            d.text((x, ty), ln, font=f_small, fill=(255, 255, 255))
-            ty += 18
-    for name, tint, (sx, sy), (sw, sh) in SECTIONS:
-        x, y = sx * T + 4, sy * T + head + 4
+            x = x0 + (w * T - d.textlength(ln, font=f_small)) / 2
+            d.text((x, ty), ln, font=f_small, fill=NAVY, stroke_width=2, stroke_fill=CREAM)
+            ty += 23
+    for name, tint, (sx, sy), _ in SECTIONS:
+        x, y = sx * T + 6, sy * T + head + 6
         tw = d.textlength(name, font=f_sec)
-        d.rectangle([x, y, x + tw + 10, y + 24], fill=shade(tint, 0.5) + (255,))
-        d.text((x + 5, y + 2), name, font=f_sec, fill=(255, 255, 255))
+        d.rectangle([x, y, x + tw + 10, y + 32], fill=NAVY)
+        d.text((x + 5, y + 2), name, font=f_sec, fill=CREAM)
     ly = big.height + head + 16
     legend = [
-        "Dark band on a side = that edge meets a different surface (kerb, grass verge, road). Paint the transition there.",
+        "Dark band on a side = that edge meets a different surface (kerb, grass verge, road). Draw the transition there.",
         "Small dark square in a corner = inner corner: the other surface only pokes into that corner.",
-        "Dashed lines inside a big slot = where Unity cuts it into tiles. Draw the object across them.",
-        "Grey grid with no tint = spare slots for anything else. Names here match the tile list in docs/Tilesheet.md.",
-        "Paint on the blank PNG (or a new layer over the template), keep pixels inside their slot, export as PNG.",
+        "Dashed lines inside a big slot = where Unity cuts it into tiles. Draw the object straight across them.",
+        "Grey grid with no tint = spare slots for anything else. Names match tile_list.txt and docs/Tilesheet.md.",
+        "Draw on the 'Your art' layer of the SVG (or a layer above the PNG template), keep shapes inside their slot.",
+        "Clean flat vector style: flat pastel fills, soft rounded shapes, navy for darks. Dusk is a tint in Unity, not new art.",
     ]
     for ln in legend:
-        d.text((16, ly), "\u2022 " + ln, font=f_small, fill=(220, 220, 220))
-        ly += 28
+        d.text((16, ly), "\u2022 " + ln, font=f_small, fill=NAVY)
+        ly += 30
     return img
+
+
+def esc(text):
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def hexc(rgb):
+    return "#%02x%02x%02x" % rgb
+
+
+def draw_svg(t, slots):
+    """Vector template for Inkscape / Illustrator / Affinity: guide and label layers plus an empty art layer."""
+    W, H = COLS * t, ROWS * t
+    band = max(2, t // 8)
+    navy = hexc(NAVY)
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" '
+        f'xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" '
+        f'xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" '
+        f'width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
+        '<g id="guide" inkscape:groupmode="layer" inkscape:label="Guide (hide before export)" '
+        'sodipodi:insensitive="true" opacity="0.6">',
+    ]
+    used = set()
+    for name, c, r, w, h, edges in slots:
+        _, tint = section_of(c, r)
+        x0, y0, sw, sh = c * t, r * t, w * t, h * t
+        out.append(f'<rect x="{x0}" y="{y0}" width="{sw}" height="{sh}" fill="{hexc(tint)}" '
+                   f'stroke="{navy}" stroke-width="{max(1, t // 64)}"/>')
+        for x, y, rw, rh in edge_rects(edges, x0, y0, sw, sh, band):
+            out.append(f'<rect x="{x}" y="{y}" width="{rw}" height="{rh}" fill="{hexc(shade(tint, 0.6))}"/>')
+        dash = f'stroke="{navy}" stroke-width="2" stroke-dasharray="{max(4, t // 16)}"'
+        for i in range(1, w):
+            out.append(f'<line x1="{x0 + i * t}" y1="{y0}" x2="{x0 + i * t}" y2="{y0 + sh}" {dash}/>')
+        for j in range(1, h):
+            out.append(f'<line x1="{x0}" y1="{y0 + j * t}" x2="{x0 + sw}" y2="{y0 + j * t}" {dash}/>')
+        used |= {(c + i, r + j) for i in range(w) for j in range(h)}
+    for c in range(COLS):
+        for r in range(ROWS):
+            if (c, r) not in used:
+                out.append(f'<rect x="{c * t}" y="{r * t}" width="{t}" height="{t}" fill="none" '
+                           f'stroke="{navy}" stroke-opacity="0.3"/>')
+    out.append('</g>')
+    out.append(f'<g id="labels" inkscape:groupmode="layer" inkscape:label="Labels (hide before export)" '
+               f'sodipodi:insensitive="true" font-family="DejaVu Sans, Arial, sans-serif" fill="{navy}" '
+               f'text-anchor="middle" font-size="{max(6, t // 10)}">')
+    for name, c, r, w, h, _ in slots:
+        out.append(f'<text x="{(c + w / 2) * t}" y="{(r + h / 2) * t}">{esc(name.replace("_", " "))}</text>')
+    for name, _, (sx, sy), _ in SECTIONS:
+        out.append(f'<text x="{sx * t + 6}" y="{sy * t + t // 6}" text-anchor="start" font-weight="bold" '
+                   f'font-size="{max(7, t // 7)}">{esc(name)}</text>')
+    out.append('</g>')
+    out.append('<g id="art" inkscape:groupmode="layer" inkscape:label="Your art"></g>')
+    out.append('</svg>')
+    return "\n".join(out) + "\n"
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tile", type=int, default=32, help="tile size in pixels (16, 32, 48, 64...)")
+    ap.add_argument("--tile", type=int, default=128, help="tile size in pixels (128 for the vector style)")
     ap.add_argument("--out", default=".", help="output folder")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     slots = build_slots()
     tpl = draw_template(a.tile, slots)
     tpl.save(os.path.join(a.out, "environment_tilesheet_template.png"))
+    with open(os.path.join(a.out, "environment_tilesheet_template.svg"), "w", encoding="utf-8") as f:
+        f.write(draw_svg(a.tile, slots))
     Image.new("RGBA", tpl.size, (0, 0, 0, 0)).save(os.path.join(a.out, "environment_tilesheet_blank.png"))
     draw_guide(tpl, a.tile, slots, scale=max(1, 128 // a.tile)).save(
         os.path.join(a.out, "environment_tilesheet_guide.png"))
-    with open(os.path.join(a.out, "tile_list.txt"), "w") as f:
+    with open(os.path.join(a.out, "tile_list.txt"), "w", encoding="utf-8") as f:
         f.write("col,row,width,height,name   (col/row count from the top-left, in tiles)\n")
         for name, c, r, w, h, _ in slots:
             f.write(f"{c},{r},{w},{h},{name}\n")
