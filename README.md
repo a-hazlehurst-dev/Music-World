@@ -60,7 +60,7 @@ The design is in [docs/GDD.md](docs/GDD.md).
    **Town Hall** on the town map (open Mon-Fri 09-17, Sat 10-13) and buy a permit for a venue and
    hour. Back on the map, click that venue, read the permit and click **Start set**. When the set
    ends you're straight back on the map with a summary.
-4. Buy lessons in the shop between sets to learn the other styles, then switch style with the
+4. Go home to buy lessons and upgrades to learn the other styles, then switch style with the
    buttons at the bottom or keys **1-4**.
    You'll hear the busker's guitar change. Turn the backing music on or off with the **Music** button (top right) or **M**, and the attack sounds (melody notes, crits, Power Chord) with the **Effects** button or **N**.
 
