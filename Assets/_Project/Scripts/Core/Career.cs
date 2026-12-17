@@ -82,6 +82,7 @@ namespace MusicWorld.Core
             Fans = 0;
             SetsPlayed = 0;
             VenueIndex = 0;
+            GameClock.Reset();
             BuskerName = "Sam";
             BuskerGender = World.Gender.Male;
             Levels.Clear();

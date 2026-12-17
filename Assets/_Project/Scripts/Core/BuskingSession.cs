@@ -28,13 +28,8 @@ namespace MusicWorld.Core
         public const float StreetMinY = -0.6f;
         public const float StreetMaxY = 3.4f;
 
-        static readonly string[] Days = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
-
         [Tooltip("Real seconds per set (the permit's time slot).")]
         public float setDuration = 60f;
-        public int middayStartHour = 12;
-        public int eveningStartHour = 18;
-        public int permitLengthHours = 1;
 
         public Phase CurrentPhase { get; private set; } = Phase.ChooseStyle;
         public bool IsPlaying => CurrentPhase == Phase.Playing;
@@ -50,22 +45,57 @@ namespace MusicWorld.Core
 
         public Venue CurrentVenue => Venue.All[Mathf.Clamp(Career.VenueIndex, 0, Venue.All.Length - 1)];
         public string LocationName => CurrentVenue.Name;
-        public string DayName => Days[Career.SetsPlayed % Days.Length];
-        /// <summary>Permits alternate between a midday slot and an evening slot (dusk).</summary>
-        public bool IsEvening => Career.SetsPlayed % 2 == 1;
-        public int StartHour => IsEvening ? eveningStartHour : middayStartHour;
-        public string TimeOfDayName => IsEvening ? "Evening" : "Midday";
-        public string PermitSlot => $"{StartHour:00}:00 - {StartHour + permitLengthHours:00}:00";
+        /// <summary>Dusk look from 6pm, following the in-game clock.</summary>
+        public bool IsEvening => GameClock.IsEvening;
+
+        /// <summary>The permit's time slot: the next hour from now.</summary>
+        public string PermitSlot => $"{GameClock.Format(_setStartMinute)} - {GameClock.Format(_setStartMinute + GameClock.SetMinutes)}";
+
+        int _setStartMinute => IsPlaying ? _playingStartMinute : GameClock.MinuteOfDay;
+        int _playingStartMinute;
 
         /// <summary>In-game clock shown during the set, e.g. "12:35".</summary>
         public string Clock
         {
             get
             {
+                if (!IsPlaying) return GameClock.TimeText;
                 float elapsed01 = 1f - Mathf.Clamp01(TimeLeft / setDuration);
-                int minutes = Mathf.FloorToInt(elapsed01 * permitLengthHours * 60f);
-                return $"{StartHour + minutes / 60:00}:{minutes % 60:00}";
+                return GameClock.Format(_playingStartMinute + Mathf.FloorToInt(elapsed01 * GameClock.SetMinutes));
             }
+        }
+
+        /// <summary>Is this venue open long enough for a set if we went there now (including travel)?</summary>
+        public bool CanPlayAt(int venueIndex)
+        {
+            var venue = Venue.All[venueIndex];
+            if (!venue.IsOpen(Career.Fans)) return false;
+            int travel = venueIndex == Career.VenueIndex ? 0 : GameClock.TravelMinutes;
+            int start = GameClock.Minutes + travel;
+            int weekday = (start / GameClock.MinutesPerDay) % 7;
+            return venue.IsOpenFor(weekday, start % GameClock.MinutesPerDay, GameClock.SetMinutes);
+        }
+
+        public bool NeedsTravel(int venueIndex) => venueIndex != Career.VenueIndex;
+
+        /// <summary>Kill an hour before the next gig.</summary>
+        public void WaitAnHour()
+        {
+            if (GameClock.Hour >= GameClock.BedtimeHour) return;
+            GameClock.Advance(60);
+            RefreshTimeOfDay();
+        }
+
+        /// <summary>Head home, sleep, and start again the next morning.</summary>
+        public void GoHomeAndSleep()
+        {
+            GameClock.SleepUntilMorning();
+            RefreshTimeOfDay();
+        }
+
+        void RefreshTimeOfDay()
+        {
+            if (_scene != null) _scene.ApplyTimeOfDay(IsEvening);
         }
 
         Busker _busker;
@@ -104,7 +134,8 @@ namespace MusicWorld.Core
         public void SelectVenue(int index)
         {
             var venue = Venue.All[index];
-            if (!venue.IsOpen(Career.Fans)) return;
+            if (!CanPlayAt(index)) return;
+            if (NeedsTravel(index)) GameClock.Advance(GameClock.TravelMinutes);
             Career.VenueIndex = index;
             ClearStreet();
             _busker.ClearCoins();
@@ -145,6 +176,7 @@ namespace MusicWorld.Core
             ClearStreet();
             SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = 0;
             TimeLeft = setDuration;
+            _playingStartMinute = GameClock.MinuteOfDay;
             _busker.ClearCoins();
             _spawnTimer = 0.5f;
             CurrentPhase = Phase.Playing;
@@ -155,6 +187,7 @@ namespace MusicWorld.Core
         {
             CurrentPhase = Phase.Results;
             Career.SetsPlayed++;
+            GameClock.Advance(GameClock.SetMinutes);
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
             ClearStreet();
         }
@@ -179,7 +212,7 @@ namespace MusicWorld.Core
                 int groupSize = SpawnGroup();
                 // Busier as the slot goes on, and a little busier each set.
                 float progress = 1f - TimeLeft / setDuration;
-                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / CurrentVenue.SpawnMultiplier;
+                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / (CurrentVenue.SpawnMultiplier * CurrentVenue.CrowdAt(GameClock.Hour));
                 // Bigger groups mean a longer gap before the next, so the street doesn't flood.
                 _spawnTimer = interval * Random.Range(0.7f, 1.3f) * (1f + 0.6f * (groupSize - 1));
             }

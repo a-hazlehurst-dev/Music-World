@@ -77,7 +77,7 @@ namespace MusicWorld.UI
         void DrawTopBar()
         {
             // Left: where and when.
-            string where = $"{Career.BuskerName}, {Career.BuskerAge}  ·  {_session.LocationName}  ·  {_session.DayName} {_session.TimeOfDayName}  ·  {_session.PermitSlot}";
+            string where = $"{Career.BuskerName}, {Career.BuskerAge}  ·  {_session.LocationName}  ·  {GameClock.DateText}  ·  {(_session.IsPlaying ? _session.PermitSlot : GameClock.TimeText)}";
             float leftWidth = _text.CalcSize(new GUIContent(where)).x + 44;
             Pill(new Rect(16, 14, leftWidth, 52), Palette.Cream);
             GUI.Label(new Rect(38, 14, leftWidth, 52), where, _text);
@@ -250,11 +250,28 @@ namespace MusicWorld.UI
             var panel = Panel(1500, 960);
             float x = panel.x + 40, w = panel.width - 80, y = panel.y + 28;
             GUI.Label(new Rect(x, y, w, 56), "Town map", _title);
-            GUI.Label(new Rect(x + 290, y + 4, w - 290, 56),
-                "Click a venue to apply for a permit there. More fans open more venues.", _text);
-            y += 70;
+            GUI.Label(new Rect(x + 290, y, 520, 56), $"<b>{GameClock.DateText}  ·  {GameClock.TimeText}</b>", _text);
+
+            // Time controls.
+            bool late = GameClock.Hour >= GameClock.BedtimeHour;
+            if (Button(new Rect(panel.xMax - 40 - 190, y + 2, 190, 52), _showCalendar ? "Map" : "Calendar", Card, true))
+                _showCalendar = !_showCalendar;
+            if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200, y + 2, 200, 52), "Go home, sleep", Palette.Lavender, true))
+                _session.GoHomeAndSleep();
+            if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200 - 12 - 180, y + 2, 180, 52), "Wait 1 hour", late ? Disabled : ButtonTeal, !late))
+                _session.WaitAnHour();
+            y += 64;
+            GUI.Label(new Rect(x, y, w, 30), late
+                ? "It's late. Time to go home and sleep."
+                : $"Click an open venue to apply for a permit. A set takes 1 hour; going to a different venue takes {GameClock.TravelMinutes} minutes.", _small);
+            y += 36;
 
             var map = new Rect(x, y, w, panel.yMax - y - 30);
+            if (_showCalendar)
+            {
+                DrawCalendar(map);
+                return;
+            }
             Pill(map, MapGrass);
 
             // Scenery: river, park, roads and blocks of buildings. Positions are fractions of the map.
@@ -282,7 +299,7 @@ namespace MusicWorld.UI
             for (int i = 0; i < Venue.All.Length; i++)
             {
                 var v = Venue.All[i];
-                bool open = v.IsOpen(Career.Fans);
+                bool open = _session.CanPlayAt(i);
                 var centre = new Vector2(map.x + v.MapPosition.x * map.width, map.y + v.MapPosition.y * map.height);
                 bool hover = new Rect(centre.x - 90, centre.y - 50, 180, 120).Contains(Event.current.mousePosition);
                 if (hover) hovered = v;
@@ -294,7 +311,9 @@ namespace MusicWorld.UI
                 Dot(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), c);
                 GUI.Label(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), open ? (i + 1).ToString() : "?", _bigCentre);
 
-                string status = open ? (i == Career.VenueIndex ? "Last played" : "Open") : $"Needs {v.FansNeeded} fans";
+                string status = !v.IsOpen(Career.Fans) ? $"Needs {v.FansNeeded} fans"
+                    : open ? (i == Career.VenueIndex ? "Open · you're here" : $"Open · {GameClock.TravelMinutes} min away")
+                    : v.IsClosedAllDay(GameClock.Weekday) ? "Closed today" : $"Closed · today {v.HoursText(GameClock.Weekday)}";
                 string label = $"<b>{v.Name}</b>\n<size=17>{status}</size>";
                 float lw = Mathf.Max(_text.CalcSize(new GUIContent(v.Name)).x + 40, 170);
                 var labelRect = new Rect(centre.x - lw / 2, centre.y + size / 2 + 10, lw, 62);
@@ -312,10 +331,56 @@ namespace MusicWorld.UI
                 Pill(info, Palette.Cream);
                 GUI.Label(new Rect(info.x + 20, info.y + 10, info.width - 40, 36), $"<b>{hovered.Name}</b>", _text);
                 GUI.Label(new Rect(info.x + 20, info.y + 44, info.width - 40, 56), hovered.Blurb, _small);
-                string stats = $"Crowd x{hovered.SpawnMultiplier:0.#}   ·   Tips x{hovered.TipMultiplier:0.#}" +
+                string stats = $"Today {hovered.HoursText(GameClock.Weekday)}   ·   Crowd x{hovered.SpawnMultiplier * hovered.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{hovered.TipMultiplier:0.#}" +
                                (hovered.IsOpen(Career.Fans) ? "" : $"   ·   {hovered.FansNeeded - Career.Fans} more fans");
                 GUI.Label(new Rect(info.x + 20, info.y + 106, info.width - 40, 30), stats, _small);
             }
+        }
+
+        bool _showCalendar;
+
+        /// <summary>The week ahead: which venues are open when, with today highlighted.</summary>
+        void DrawCalendar(Rect area)
+        {
+            Pill(area, Card);
+            float labelW = 260f;
+            float colW = (area.width - labelW - 40f) / 7f;
+            float rowH = 92f;
+            float top = area.y + 24f;
+            int today = GameClock.Weekday;
+
+            // Days across the top, starting from today.
+            for (int d = 0; d < 7; d++)
+            {
+                int weekday = (today + d) % 7;
+                var col = new Rect(area.x + 20 + labelW + d * colW, top, colW - 8, 60);
+                Pill(col, d == 0 ? Palette.Butter : Palette.Cream);
+                string label = d == 0 ? $"<b>Today</b>\n<size=16>{GameClock.ShortDayNames[weekday]}, day {GameClock.DayNumber}</size>"
+                    : $"<b>{GameClock.ShortDayNames[weekday]}</b>\n<size=16>day {GameClock.DayNumber + d}</size>";
+                GUI.Label(col, label, _textCentre);
+            }
+
+            for (int i = 0; i < Venue.All.Length; i++)
+            {
+                var v = Venue.All[i];
+                float y = top + 76 + i * rowH;
+                var name = new Rect(area.x + 20, y, labelW - 12, rowH - 12);
+                Pill(name, Color.Lerp(VenueColor(v.Theme), Palette.Cream, 0.3f));
+                GUI.Label(new Rect(name.x + 18, name.y, name.width - 24, name.height), $"<b>{v.Name}</b>", _text);
+
+                for (int d = 0; d < 7; d++)
+                {
+                    int weekday = (today + d) % 7;
+                    bool closed = v.IsClosedAllDay(weekday);
+                    var cell = new Rect(area.x + 20 + labelW + d * colW, y, colW - 8, rowH - 12);
+                    Pill(cell, closed ? Disabled : Color.Lerp(VenueColor(v.Theme), Palette.Cream, 0.6f));
+                    GUI.Label(cell, v.HoursText(weekday), Centred(closed ? _small : _text));
+                }
+            }
+
+            GUI.Label(new Rect(area.x + 24, top + 76 + Venue.All.Length * rowH + 4, area.width - 48, 60),
+                "Opening hours for the week ahead. Busy times: the Underpass at rush hour (7-10, 16-19), the Market at lunchtime, " +
+                "the Park in the afternoon and the Riverside late in the evening.", _small);
         }
 
         static Rect Sub(Rect r, float x, float y, float w, float h) =>
@@ -338,12 +403,12 @@ namespace MusicWorld.UI
             y += 62;
             GUI.Label(new Rect(x, y, w, 30), _session.CurrentVenue.Blurb, _small);
             y += 32;
-            string slot = $"{_session.LocationName}, {_session.DayName} {_session.TimeOfDayName.ToLower()}, {_session.PermitSlot}";
+            string slot = $"{_session.LocationName}, {GameClock.DateText}, {_session.PermitSlot}";
             GUI.Label(new Rect(x, y, w, 40), slot, _statNumber);
             y += 44;
             if (_session.IsEvening)
             {
-                GUI.Label(new Rect(x, y, w, 30), "Evening slot: the lamps are on and the square glows at dusk.", _small);
+                GUI.Label(new Rect(x, y, w, 30), "Evening slot: the lamps are on and the street glows at dusk.", _small);
                 y += 34;
             }
             y += 6;

@@ -132,6 +132,27 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Riverside | 25 fans | busy-ish, relaxed | x1.5 | Blues, Rock |
 
 - Favoured styles are twice as likely to be a passer-by's hidden favourite there.
+
+## Time and the calendar
+
+- An in-game clock tracks the day number, weekday and time. The game starts on Monday, day 1, at 09:00. **[Prototype]**
+- Time only moves between gigs: a set takes 1 hour, going to a different venue takes 30 minutes,
+  the player can wait an hour, and going home to sleep skips to 08:00 the next day. After 23:00 the
+  busker has to go home. **[Prototype]**
+- Venues have opening hours per weekday; a set can only start if the venue stays open for the whole hour: **[Prototype]**
+
+| Venue | Mon | Tue | Wed | Thu | Fri | Sat | Sun |
+|---|---|---|---|---|---|---|---|
+| Market Square | 08-18 | 08-18 | 08-18 | 08-18 | 08-18 | 08-18 | 10-16 |
+| Station Underpass | 06-23 | 06-23 | 06-23 | 06-23 | 06-00 | 08-00 | 08-22 |
+| Park Bandstand | closed | 10-20 | 10-20 | 10-20 | 10-20 | 09-21 | 09-21 |
+| Riverside | closed | closed | 16-23 | 16-23 | 16-00 | 12-00 | 12-22 |
+
+- Busy times: the Underpass at rush hour (07-10, 16-19), the Market at lunchtime, the Park in the
+  afternoon, the Riverside late evening. **[Prototype]**
+- From 18:00 venues switch to the dusk look. **[Prototype]** (This replaces alternating midday/evening permits.)
+- The town map has a Calendar view showing the week ahead's opening hours, starting from today. **[Prototype]**
+- Booking permits ahead at the council office, rival buskers' bookings, fully booked slots. **[Later]**
 - More venues, venue reputation, and venue-specific events. **[Later]**
 - Equipment: better guitars, amps, a mic, a hat for tips. **[Later]**
 - Progress is saved between sessions. **[Later; prototype keeps progress until Play mode stops]**
@@ -139,8 +160,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 ## Management layer
 
 - **Permits** are applied for at the local council office. **[Later]**
-  - Each permit is for one location, one day and one time slot. **[Prototype: fixed "Market Square, 12:00-13:00", the day advances each set]**
-  - The permit's slot is the set length. **[Prototype: a 60-second set shown as a 12:00-13:00 clock]**
+  - Each permit is for one location, one day and one time slot. **[Prototype: the next hour at the chosen venue]**
+  - The permit's slot is the set length. **[Prototype: a 60-second set shown as one in-game hour]**
   - Time of day matters: rush hour is busy but people hurry; evenings are slower but more generous. **[Later]**
   - The council limits how many buskers each area allows; areas can be fully booked. **[Later]**
 - **Rival buskers** (AI) also get permits and play nearby, competing for the same passers-by in a
