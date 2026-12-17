@@ -68,7 +68,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Resistance reaches zero, so they're "defeated":
   - They stop and join the crowd to listen, and give a tip. **[Prototype]**
   - They say something in a speech bubble, like "That's interesting". **[Prototype]**
-- Defeated by a critical hit: they become a fan and say "I LOVE THIS!". **[Prototype, with a gold ring marker]**
+- Defeated by a critical hit: they become a fan and say "I LOVE THIS!". **[Prototype, with a heart marker]**
+- Fans stay until the end of the set, never get bored, and stay even if their group wanders off. **[Prototype]**
 - Listeners who don't like the current style get bored and walk away ("Not my thing..."). **[Prototype]**
 - Listeners enjoying their favourite style stay much longer (their listening time runs at about a third
   of the speed), and if they enjoyed it for a while they drop an extra tip when they leave. **[Prototype]**

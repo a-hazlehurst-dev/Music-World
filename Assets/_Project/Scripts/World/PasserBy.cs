@@ -165,11 +165,12 @@ namespace MusicWorld.World
                     }
                     // Enjoying their favourite style: they stay much longer.
                     bool enjoying = _busker.CurrentGenre == PreferredGenre;
-                    _listenTimeLeft -= dt * (enjoying ? EnjoyingTimeRate : 1f);
+                    // Fans stay until the end of the set, whatever is playing.
+                    if (!IsFan) _listenTimeLeft -= dt * (enjoying ? EnjoyingTimeRate : 1f);
                     if (enjoying) _enjoyedTime += dt;
 
                     // Listeners who don't like the current style get bored and drift off.
-                    if (!enjoying)
+                    if (!enjoying && !IsFan)
                     {
                         _boredom += dt;
                         if (_boredom > _patience)
@@ -336,7 +337,7 @@ namespace MusicWorld.World
         {
             foreach (var m in MyGroup.Members)
             {
-                if (m == null || m == this) continue;
+                if (m == null || m == this || m.IsFan) continue; // fans stay put
                 if (m.CurrentState == State.Listening)
                 {
                     _session.OnWalkedAway();
