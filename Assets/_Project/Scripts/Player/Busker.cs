@@ -265,7 +265,7 @@ namespace MusicWorld.Player
             if (target == null || !target.CanBeHit) return;
             bool crit = Random.value < CritChance;
             float genreMult = genre == target.PreferredGenre ? Genres.MatchMultiplier : Genres.MismatchMultiplier;
-            float dmg = Damage * damageScale * genreMult * (crit ? critMultiplier : 1f);
+            float dmg = Damage * damageScale * genreMult * Career.GenreDamageMultiplier(genre) * (crit ? critMultiplier : 1f);
             target.TakeHit(dmg, crit, genre);
             if (crit && GuitarSynth.Instance != null) GuitarSynth.Instance.PlayCritAccent();
         }

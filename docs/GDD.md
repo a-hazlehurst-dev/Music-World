@@ -46,10 +46,18 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - The busker starts out knowing only one style and learns others over time. **[Prototype]**
   - At the start of the game the player picks the style the busker knows (Folk, Pop, Rock or Blues),
     hearing each one before choosing.
-  - Music lessons in the shop at home teach the other styles for tips. Each new style costs more
-    than the last: 2nd style $30, 3rd $60 and 3 fans, 4th $100 and 6 fans.
+  - Music lessons in the shop at home teach the other styles. Each new style costs more
+    than the last: 2nd style $30, 3rd $60 and 3 fans, 4th $100 and 6 fans. Learning takes an hour.
+  - **Style skill levels (Lv 1-10):** each known style has experience. Playing a style earns
+    1 xp per second of the set (about 60 a set) plus 3 xp each time it wins someone over.
+    Level n to n+1 needs 60 + 40 x (n-1) xp. Each level above 1 makes that style hit 10% harder.
+    **[Prototype]**
+  - **Lessons** in a known style cost $10 + $5 x level and an hour at home, and give 90 xp: faster
+    than playing a set (about 60), but they cost money and no tips come in. **[Prototype]**
+  - Levels show on the genre buttons, on the Home screen (xp progress) and in the last-set summary
+    (xp earned per style); a level-up pops up over the busker. **[Prototype]**
   - Styles not yet learned show as locked on the genre buttons.
-  - More styles (Jazz, Country, Classical, Reggae...) and a skill level per style that grows with practice. **[Later]**
+  - More styles (Jazz, Country, Classical, Reggae...). **[Later]**
 
 ## Music
 

@@ -43,6 +43,33 @@ namespace MusicWorld.Core
         public int SetLikedIt { get; private set; }
         public int SetWalkedAway { get; private set; }
         public int SetPassedBy { get; private set; }
+        /// <summary>Experience earned per style this set.</summary>
+        public readonly System.Collections.Generic.Dictionary<Genre, float> SetXp = new System.Collections.Generic.Dictionary<Genre, float>();
+
+        void EarnXp(Genre genre, float xp)
+        {
+            if (!Career.Knows(genre)) return;
+            SetXp[genre] = (SetXp.TryGetValue(genre, out var had) ? had : 0f) + xp;
+            if (Career.AddGenreXp(genre, xp) > 0)
+                FloatingText.Popup(_busker.transform.position + new Vector3(0f, 2.2f, 0f),
+                    $"{genre} level {Career.GenreLevel(genre)}!", Genres.ColorOf(genre), 24);
+        }
+
+        /// <summary>
+        /// Lessons at home: learn a new style, or practise a known one with a teacher.
+        /// Either way it costs money and an hour.
+        /// </summary>
+        public bool CanTakeLesson => CurrentPhase == Phase.Home && GameClock.Hour < GameClock.BedtimeHour;
+
+        public bool TakeLesson(GenreLesson lesson)
+        {
+            if (!CanTakeLesson) return false;
+            bool ok = Career.Knows(lesson.Genre) ? Career.TryTakeLesson(lesson.Genre) : Career.TryLearn(lesson);
+            if (!ok) return false;
+            GameClock.Advance(60);
+            RefreshTimeOfDay();
+            return true;
+        }
 
         public Venue CurrentVenue => Venue.All[Mathf.Clamp(Career.VenueIndex, 0, Venue.All.Length - 1)];
         public string LocationName => Career.Location == Career.Home ? "Home"
@@ -263,6 +290,7 @@ namespace MusicWorld.Core
             RefreshTimeOfDay();
             ClearStreet();
             SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = 0;
+            SetXp.Clear();
             TimeLeft = setDuration;
             _playingStartMinute = GameClock.MinuteOfDay;
             _busker.ClearCoins();
@@ -292,6 +320,8 @@ namespace MusicWorld.Core
             TimeLeft -= Time.deltaTime;
             // Playing is tiring: a full set uses up GigEnergyCost.
             Career.Energy = Mathf.Max(0f, Career.Energy - Career.GigEnergyCost * Time.deltaTime / setDuration);
+            // Practice makes perfect: time spent playing a style builds its skill.
+            EarnXp(_busker.CurrentGenre, Career.PlayXpPerSecond * Time.deltaTime);
             if (TimeLeft <= 0f)
             {
                 TimeLeft = 0f;
@@ -364,6 +394,7 @@ namespace MusicWorld.Core
             Career.Cash += tip;
             SetListeners++;
             if (likedGenre) SetLikedIt++;
+            EarnXp(_busker.CurrentGenre, Career.WinXp);
             if (becameFan)
             {
                 SetNewFans++;

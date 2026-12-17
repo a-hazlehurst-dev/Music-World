@@ -127,7 +127,7 @@ namespace MusicWorld.UI
 
         void DrawGenreButtons()
         {
-            const float bw = 200, bh = 66, gap = 16;
+            const float bw = 230, bh = 66, gap = 16;
             float total = Genres.All.Length * bw + (Genres.All.Length - 1) * gap;
             float x = (_w - total) / 2f;
             float y = _h - bh - 70;
@@ -149,7 +149,7 @@ namespace MusicWorld.UI
                     // Cream outline lifts the current style off the page.
                     Pill(new Rect(rect.x - 6, rect.y - 6, rect.width + 12, rect.height + 12), Palette.Cream);
                 }
-                if (Button(rect, $"{i + 1}   {g}", selected ? c : Color.Lerp(c, Palette.Cream, 0.45f), true))
+                if (Button(rect, $"{i + 1}   {g}  <size=17>Lv {Career.GenreLevel(g)}</size>", selected ? c : Color.Lerp(c, Palette.Cream, 0.45f), true))
                     _busker.SetGenre(g);
             }
 
@@ -566,7 +566,7 @@ namespace MusicWorld.UI
 
         void DrawSetSummary(Rect map)
         {
-            var card = new Rect(map.x + 16, map.y + 16, 500, 236);
+            var card = new Rect(map.x + 16, map.y + 16, 500, 272);
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
@@ -588,6 +588,11 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(r.x, r.y + 4, r.width, 34), stats[i].value, _statNumber);
                 GUI.Label(new Rect(r.x, r.y + 38, r.width, 26), stats[i].label, _statLabel);
             }
+            // Experience earned per style.
+            var xp = new System.Text.StringBuilder();
+            foreach (var kv in _session.SetXp)
+                xp.Append(xp.Length == 0 ? "" : "   ·   ").Append($"{kv.Key} +{kv.Value:0} xp (Lv {Career.GenreLevel(kv.Key)})");
+            GUI.Label(new Rect(card.x + 22, card.y + 204, card.width - 44, 56), xp.Length > 0 ? xp.ToString() : "No experience this set", _small);
             if (Button(new Rect(card.xMax - 22 - 120, card.y + 8, 120, 40), "OK", ButtonTeal, true))
                 _session.ShowLastSetSummary = false;
         }
@@ -774,20 +779,38 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 40), $"Shop   ·   cash ${Career.Cash}", _statNumberLeft);
             y += 44;
 
-            // Music lessons for the styles the busker doesn't know yet. Each one costs more than the last.
+            // Lessons, one row per style: learn a new style, or practise a known one for experience.
+            // Every lesson costs money and an hour.
             var price = Career.NextLessonPrice();
+            bool canLesson = _session.CanTakeLesson;
             foreach (var lesson in GenreLesson.All)
             {
-                if (lesson.Genre == Career.StartingGenre) continue; // they already play this one
-                bool known = Career.Knows(lesson.Genre);
-                int cost = price?.cost ?? 0, fans = price?.fans ?? 0;
-                bool enoughFans = Career.Fans >= fans;
-                bool affordable = !known && price != null && enoughFans && Career.Cash >= cost;
-                string label = known ? "Learned" : !enoughFans ? $"Need {fans} fans" : $"Learn ${cost}";
-                string desc = !known && fans > 0 ? $"{lesson.Description}   ·   needs {fans} fans" : lesson.Description;
-                if (ShopRow(x, y, w, $"<b>{lesson.Name}</b>", desc, label,
-                        known ? Genres.ColorOf(lesson.Genre) : affordable ? ButtonTeal : Disabled, affordable))
-                    Career.TryLearn(lesson);
+                var g = lesson.Genre;
+                bool known = Career.Knows(g);
+                int level = Career.GenreLevel(g);
+                string title, desc, label;
+                bool enabled;
+                if (known)
+                {
+                    var (have, need) = Career.GenreProgress(g);
+                    bool maxed = level >= Career.MaxGenreLevel;
+                    int cost = Career.LessonPrice(g);
+                    title = $"<b>{g}</b>   <size=17>Lv {level}/{Career.MaxGenreLevel}</size>";
+                    desc = maxed ? "Mastered" : $"{have:0}/{need:0} xp   ·   lesson: +{Career.LessonXp:0} xp, 1 hour   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}%";
+                    enabled = canLesson && !maxed && Career.Cash >= cost;
+                    label = maxed ? "Mastered" : $"Lesson ${cost}";
+                }
+                else
+                {
+                    int cost = price?.cost ?? 0, fans = price?.fans ?? 0;
+                    bool enoughFans = Career.Fans >= fans;
+                    title = $"<b>{g}</b>   <size=17>not learned</size>";
+                    desc = $"{lesson.Description}   ·   first lesson teaches it, 1 hour" + (fans > 0 ? $"   ·   needs {fans} fans" : "");
+                    enabled = canLesson && price != null && enoughFans && Career.Cash >= cost;
+                    label = !enoughFans ? $"Need {fans} fans" : $"Learn ${cost}";
+                }
+                if (ShopRow(x, y, w, title, desc, label, enabled ? (known ? Genres.ColorOf(g) : ButtonTeal) : Disabled, enabled))
+                    _session.TakeLesson(lesson);
                 y += RowStep;
             }
             y += 6;

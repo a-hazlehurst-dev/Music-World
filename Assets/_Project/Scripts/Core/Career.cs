@@ -52,6 +52,74 @@ namespace MusicWorld.Core
             return true;
         }
 
+        // ---------- Style skill levels ----------
+        // Each known style has experience. Playing it earns experience; lessons at home earn more, faster.
+
+        static readonly Dictionary<Genre, float> GenreXp = new Dictionary<Genre, float>();
+        public const int MaxGenreLevel = 10;
+        /// <summary>Experience for each real second spent playing a style in a set (a full set is about 60).</summary>
+        public const float PlayXpPerSecond = 1f;
+        /// <summary>Extra experience when that style wins someone over.</summary>
+        public const float WinXp = 3f;
+        /// <summary>Experience from one lesson (an hour at home).</summary>
+        public const float LessonXp = 90f;
+
+        /// <summary>Experience to go from this level to the next.</summary>
+        public static float XpToNext(int level) => 60f + 40f * (level - 1);
+
+        public static float Xp(Genre genre) => GenreXp.TryGetValue(genre, out var xp) ? xp : 0f;
+
+        /// <summary>0 if the style isn't known yet; otherwise 1..MaxGenreLevel.</summary>
+        public static int GenreLevel(Genre genre)
+        {
+            if (!Knows(genre)) return 0;
+            float xp = Xp(genre);
+            int level = 1;
+            while (level < MaxGenreLevel && xp >= XpToNext(level))
+            {
+                xp -= XpToNext(level);
+                level++;
+            }
+            return level;
+        }
+
+        /// <summary>Progress into the current level: (experience so far, experience needed). Needed is 0 at max level.</summary>
+        public static (float have, float need) GenreProgress(Genre genre)
+        {
+            float xp = Xp(genre);
+            int level = 1;
+            while (level < MaxGenreLevel && xp >= XpToNext(level))
+            {
+                xp -= XpToNext(level);
+                level++;
+            }
+            return level >= MaxGenreLevel ? (0f, 0f) : (xp, XpToNext(level));
+        }
+
+        /// <summary>Adds experience to a known style; returns how many levels it went up.</summary>
+        public static int AddGenreXp(Genre genre, float xp)
+        {
+            if (!Knows(genre) || GenreLevel(genre) >= MaxGenreLevel) return 0;
+            int before = GenreLevel(genre);
+            GenreXp[genre] = Xp(genre) + xp;
+            return GenreLevel(genre) - before;
+        }
+
+        /// <summary>Each level above 1 makes that style hit 10% harder.</summary>
+        public static float GenreDamageMultiplier(Genre genre) => 1f + 0.1f * UnityEngine.Mathf.Max(0, GenreLevel(genre) - 1);
+
+        /// <summary>Price of a lesson in a style you already know; goes up with your level.</summary>
+        public static int LessonPrice(Genre genre) => 10 + 5 * GenreLevel(genre);
+
+        /// <summary>A lesson in a known style: costs money, gives a chunk of experience. (The hour is spent by the caller.)</summary>
+        public static bool TryTakeLesson(Genre genre)
+        {
+            if (!Knows(genre) || GenreLevel(genre) >= MaxGenreLevel || Cash < LessonPrice(genre)) return false;
+            Cash -= LessonPrice(genre);
+            AddGenreXp(genre, LessonXp);
+            return true;
+        }
+
         /// <summary>Index into Venue.All of where the next permit is for.</summary>
         public static int VenueIndex;
 
@@ -114,6 +182,7 @@ namespace MusicWorld.Core
             BuskerName = "Sam";
             BuskerGender = World.Gender.Male;
             Levels.Clear();
+            GenreXp.Clear();
             KnownGenres.Clear();
             KnownGenres.Add(Genre.Folk);
             StartingGenre = Genre.Folk;
