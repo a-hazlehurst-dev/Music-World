@@ -29,6 +29,7 @@ namespace MusicWorld.World
         static readonly string[] InterestedLines = { "That's interesting", "Oh, nice!", "Hmm, not bad", "I'll stop a minute" };
         static readonly string[] FanLines = { "I LOVE THIS!", "AMAZING!", "WOW!!", "Best busker ever!" };
         static readonly string[] BoredLines = { "Not my thing...", "Meh.", "I'm off.", "Not my style" };
+        static readonly string[] GroupBoredLines = { "I've had enough", "Let's go", "Come on, let's go", "Bored now..." };
         static readonly string[] HappyLeaveLines = { "Cheers!", "Lovely, thanks!", "Keep it up!" };
 
         // Hidden from the player: they find out by watching the hits.
@@ -173,9 +174,13 @@ namespace MusicWorld.World
                         _boredom += dt;
                         if (_boredom > _patience)
                         {
-                            FloatingText.Bubble(transform, Pick(BoredLines), new Color(0.45f, 0.47f, 0.55f), 1.6f, 15);
+                            bool inGroup = GroupSize() > 1;
+                            FloatingText.Bubble(transform, Pick(inGroup ? GroupBoredLines : BoredLines),
+                                new Color(0.45f, 0.47f, 0.55f), 1.6f, 15);
                             _session.OnWalkedAway();
                             Leave();
+                            // The whole group wanders off with them.
+                            if (inGroup) LeaveWithGroup();
                         }
                     }
                     else
@@ -316,6 +321,34 @@ namespace MusicWorld.World
             int index = Mathf.Max(0, MyGroup.Members.IndexOf(this));
             var offset = new Vector3((index % 2 == 0 ? -0.35f : 0.35f) * (MyGroup.Members.Count > 1 ? 1f : 0f), (index / 2) * -0.45f, 0f);
             return MyGroup.Spot + offset;
+        }
+
+        int GroupSize()
+        {
+            int n = 0;
+            foreach (var m in MyGroup.Members)
+                if (m != null && m.CurrentState != State.Leaving) n++;
+            return n + (CurrentState == State.Leaving ? 1 : 0);
+        }
+
+        /// <summary>A bored member takes their friends with them.</summary>
+        void LeaveWithGroup()
+        {
+            foreach (var m in MyGroup.Members)
+            {
+                if (m == null || m == this) continue;
+                if (m.CurrentState == State.Listening)
+                {
+                    _session.OnWalkedAway();
+                    m.Leave();
+                }
+                else if (m.CurrentState == State.Following)
+                {
+                    m._barRoot.gameObject.SetActive(false);
+                    _session.OnPassedBy();
+                    m.Leave();
+                }
+            }
         }
 
         bool AnyGroupMemberListening()

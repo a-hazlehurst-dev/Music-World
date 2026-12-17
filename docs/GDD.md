@@ -60,6 +60,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Groups act together: when one member is won over and stops to listen, the whole group walks over
   and stands with them. The others still have to be won over one by one (they stay hittable while
   waiting), and if everyone listening from the group leaves, the rest leave too. **[Prototype]**
+- If any listening member of a group gets bored with the style, the whole group wanders off together,
+  and the bored one says something like "I've had enough" or "Let's go". **[Prototype]**
 - Each one has a hidden favourite genre. The player has to work it out. **[Prototype]**
   - Matching genre: music hits harder (x1.5). Other genres: weaker (x0.7). **[Prototype]**
   - Feedback: big coloured damage numbers mean a match, small grey numbers mean no interest. **[Prototype]**
