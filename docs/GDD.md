@@ -131,6 +131,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Between sets the player picks where to busk on a clickable town map; clicking a venue you hold a
   permit for (today, not yet started) loads that venue's scene and shows the permit. **[Prototype]**
 - Each venue pin shows your permit time, or "No permit" with today's hours. **[Prototype]**
+- A little figure of the busker stands above the pin where they are (a venue, the Town Hall or
+  Home, a house pin on the map). Clicking somewhere else walks the figure across the map first
+  (about 1-2 seconds), then the scene or screen opens. Rest and Sleep walk them home. **[Prototype]**
 - Each venue has its own look, crowd and taste in music: **[Prototype]**
 
 (For now every venue is unlocked from the start, via `Venue.UnlockAll`; the fan counts below come back when it is set to false.)

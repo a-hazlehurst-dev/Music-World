@@ -257,12 +257,12 @@ namespace MusicWorld.UI
             if (Button(new Rect(panel.xMax - 40 - 190, y + 2, 190, 52), _showCalendar ? "Map" : "Calendar", Card, true))
                 _showCalendar = !_showCalendar;
             if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200, y + 2, 200, 52), "Go home, sleep", Palette.Lavender, true))
-                _session.GoHomeAndSleep();
+                TravelThen(Career.Home, _session.GoHomeAndSleep);
             if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200 - 12 - 180, y + 2, 180, 52), "Wait 1 hour", late ? Disabled : ButtonTeal, !late))
                 _session.WaitAnHour();
             bool canRest = _session.CanRest;
             if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200 - 12 - 180 - 12 - 240, y + 2, 240, 52), $"Rest at home +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
-                _session.RestAtHome();
+                TravelThen(Career.Home, _session.RestAtHome);
             y += 64;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + (late
                 ? "It's late. Time to go home and sleep."
@@ -325,11 +325,16 @@ namespace MusicWorld.UI
                 Pill(labelRect, Palette.Cream);
                 GUI.Label(labelRect, label, _textCentre);
 
-                if (open && GUI.Button(new Rect(centre.x - 90, centre.y - 50, 180, 130), GUIContent.none, GUIStyle.none))
-                    _session.SelectVenue(i);
+                if (open && !Travelling && GUI.Button(new Rect(centre.x - 90, centre.y - 50, 180, 130), GUIContent.none, GUIStyle.none))
+                {
+                    int venueIndex = i;
+                    TravelThen(venueIndex, () => _session.SelectVenue(venueIndex));
+                }
             }
 
             DrawTownHallPin(map);
+            DrawHomePin(map);
+            DrawHero(map);
 
             // How the last set went, until dismissed.
             if (_session.ShowLastSetSummary)
@@ -352,6 +357,95 @@ namespace MusicWorld.UI
         }
 
         bool _showCalendar;
+
+        // ---------- The hero on the map ----------
+
+        /// <summary>Where home is on the town map (fractions of the map, like venues).</summary>
+        static readonly Vector2 HomeMapPosition = new Vector2(0.9f, 0.58f);
+
+        static Vector2 MapPositionOf(int location) =>
+            location == Career.Home ? HomeMapPosition
+            : location == Career.AtTownHall ? TownHall.MapPosition
+            : Venue.All[Mathf.Clamp(location, 0, Venue.All.Length - 1)].MapPosition;
+
+        bool Travelling => _travelArrive != null;
+        Vector2 _travelFrom, _travelTo;
+        float _travelStart, _travelDuration;
+        System.Action _travelArrive;
+
+        /// <summary>Walks the little busker across the map to a location, then runs the action on arrival.</summary>
+        void TravelThen(int location, System.Action arrive)
+        {
+            if (Travelling) return;
+            if (location == Career.Location)
+            {
+                arrive();
+                return;
+            }
+            _travelFrom = MapPositionOf(Career.Location);
+            _travelTo = MapPositionOf(location);
+            _travelStart = Time.unscaledTime;
+            _travelDuration = Mathf.Clamp(0.6f + (_travelTo - _travelFrom).magnitude * 1.6f, 0.8f, 1.8f);
+            _travelArrive = arrive;
+        }
+
+        /// <summary>A small house pin for home (not clickable: use Rest or Sleep).</summary>
+        void DrawHomePin(Rect map)
+        {
+            var centre = new Vector2(map.x + HomeMapPosition.x * map.width, map.y + HomeMapPosition.y * map.height);
+            const float size = 56;
+            var body = new Rect(centre.x - size / 2, centre.y - size / 2 + 8, size, size - 8);
+            Pill(new Rect(body.x + 3, body.y + 6, body.width, body.height), new Color(0.24f, 0.26f, 0.34f, 0.2f));
+            Pill(new Rect(body.x - 5, body.y - 5, body.width + 10, body.height + 10), Palette.Cream);
+            Pill(body, Palette.Peach);
+            var old = GUI.color;
+            GUI.color = Palette.AwningRed;
+            // The triangle texture points down, so draw it flipped for a roof.
+            GUI.DrawTextureWithTexCoords(new Rect(centre.x - size / 2 - 8, centre.y - size / 2 - 18, size + 16, 30), PlaceholderArt.Triangle.texture, new Rect(0f, 1f, 1f, -1f));
+            GUI.color = old;
+            Pill(new Rect(centre.x - 9, body.yMax - 24, 18, 24), Palette.Ink); // door
+
+            string status = Career.Location == Career.Home ? "You're here" : $"{GameClock.TravelMinutes} min away";
+            var labelRect = new Rect(centre.x - 80, body.yMax + 12, 160, 56);
+            Pill(labelRect, Palette.Cream);
+            GUI.Label(labelRect, $"<b>Home</b>\n<size=17>{status}</size>", _textCentre);
+        }
+
+        /// <summary>The busker as a little figure standing above the pin where they are, walking when travelling.</summary>
+        void DrawHero(Rect map)
+        {
+            Vector2 at;
+            float bob = 0f;
+            bool arrived = false;
+            if (Travelling)
+            {
+                float t = Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration);
+                float eased = t * t * (3f - 2f * t);
+                at = Vector2.Lerp(_travelFrom, _travelTo, eased);
+                bob = Mathf.Abs(Mathf.Sin((Time.unscaledTime - _travelStart) * 16f)) * 6f;
+                arrived = t >= 1f;
+            }
+            else
+            {
+                at = MapPositionOf(Career.Location);
+            }
+
+            // Feet just above the pin.
+            var feet = new Vector2(map.x + at.x * map.width, map.y + at.y * map.height - 46 - bob);
+            Dot(new Rect(feet.x - 22, feet.y + bob - 6, 44, 12), new Color(0.24f, 0.26f, 0.34f, 0.25f)); // shadow
+            Dot(new Rect(feet.x - 30, feet.y - 62, 60, 60), Palette.Cream);                              // badge
+            Pill(new Rect(feet.x - 12, feet.y - 30, 24, 28), Palette.BuskerShirt);                      // body
+            Dot(new Rect(feet.x + 2, feet.y - 24, 20, 20), Palette.Wood);                                // guitar
+            Dot(new Rect(feet.x - 11, feet.y - 52, 22, 22), Palette.Skin[0]);                             // head
+            Pill(new Rect(feet.x - 12, feet.y - 54, 24, 10), Palette.Hair[0]);                            // hair
+
+            if (arrived && Event.current.type == EventType.Repaint)
+            {
+                var arrive = _travelArrive;
+                _travelArrive = null;
+                arrive();
+            }
+        }
 
         /// <summary>The week ahead: which venues are open when, with today highlighted.</summary>
         void DrawCalendar(Rect area)
@@ -463,8 +557,8 @@ namespace MusicWorld.UI
             Pill(labelRect, Palette.Cream);
             GUI.Label(labelRect, label, _textCentre);
 
-            if (canGo && GUI.Button(hit, GUIContent.none, GUIStyle.none))
-                _session.VisitTownHall();
+            if (canGo && !Travelling && GUI.Button(hit, GUIContent.none, GUIStyle.none))
+                TravelThen(Career.AtTownHall, _session.VisitTownHall);
         }
 
         void DrawSetSummary(Rect map)
@@ -716,7 +810,7 @@ namespace MusicWorld.UI
             Pill(new Rect(rect.x, rect.y + 4, rect.width, rect.height), new Color(0.24f, 0.26f, 0.34f, 0.18f));
             Pill(rect, fill);
             GUI.Label(rect, label, _buttonText);
-            if (!enabled) return false;
+            if (!enabled || Travelling) return false;
             // Invisible button on top does the clicking.
             return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
