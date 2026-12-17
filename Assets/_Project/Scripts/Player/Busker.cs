@@ -55,6 +55,13 @@ namespace MusicWorld.Player
                 Vector3.zero, Vector2.one, -1860);
             _pulse.enabled = false;
 
+            // Marks the clicked passer-by: a ring on the ground and an arrow above their head.
+            _focusMarker = PlaceholderArt.CreateShape("FocusRing", PlaceholderArt.ThickRing, Palette.Coral, null,
+                Vector3.zero, new Vector2(0.95f, 0.38f), -1850);
+            _focusArrow = PlaceholderArt.CreateShape("FocusArrow", PlaceholderArt.Triangle, Palette.Coral, null,
+                Vector3.zero, new Vector2(0.26f, 0.2f), 29000);
+            _focusMarker.enabled = _focusArrow.enabled = false;
+
             // The busker: same style as everyone else, in a bright yellow top with a ginger mop.
             var rig = CharacterRig.Build(transform, Palette.BuskerShirt, Palette.Skin[0], Palette.Hair[0], 1.1f);
 
@@ -115,6 +122,8 @@ namespace MusicWorld.Player
         void Update()
         {
             ReadGenreKeys();
+            if (_session != null && _session.IsPlaying) ReadMouseFocus();
+            UpdateFocusMarker();
 
             _strumBounce = Mathf.MoveTowards(_strumBounce, 0f, Time.deltaTime * 4f);
             _guitar.localScale = Vector3.one * (1f + _strumBounce * 0.15f);
@@ -160,8 +169,66 @@ namespace MusicWorld.Player
                 GuitarSynth.Instance.EffectsOn = !GuitarSynth.Instance.EffectsOn;
         }
 
+        /// <summary>The passer-by the player clicked on; attacks go to them while they're in range.</summary>
+        public PasserBy Focus { get; private set; }
+
+        SpriteRenderer _focusMarker;
+        SpriteRenderer _focusArrow;
+
+        bool FocusInRange => Focus != null && Focus.CanBeHit &&
+                             (Focus.transform.position - transform.position).sqrMagnitude <= range * range;
+
+        /// <summary>Click a passer-by to focus attacks on them; click empty ground to go back to automatic.</summary>
+        void ReadMouseFocus()
+        {
+            var mouse = Mouse.current;
+            var cam = Camera.main;
+            if (mouse == null || cam == null || !mouse.leftButton.wasPressedThisFrame) return;
+
+            // Ignore clicks on the top bar and the genre buttons at the bottom.
+            Vector2 screen = mouse.position.ReadValue();
+            float uiScale = Screen.height / 1080f;
+            if (screen.y > Screen.height - 90f * uiScale || screen.y < 170f * uiScale) return;
+
+            Vector3 world = cam.ScreenToWorldPoint(new Vector3(screen.x, screen.y, -cam.transform.position.z));
+            PasserBy best = null;
+            float bestSqr = 0.65f * 0.65f; // how close to a person's body the click must be
+            foreach (var p in PasserBy.All)
+            {
+                if (!p.CanBeHit) continue;
+                // Aim at the middle of the body, not the feet.
+                Vector3 body = p.transform.position + new Vector3(0f, 0.55f, 0f);
+                float dx = body.x - world.x, dy = (body.y - world.y) * 0.8f;
+                float sqr = dx * dx + dy * dy;
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = p;
+                }
+            }
+            Focus = best;
+        }
+
+        void UpdateFocusMarker()
+        {
+            if (Focus != null && !Focus.CanBeHit) Focus = null; // won over or gone
+            bool show = Focus != null && _session != null && _session.IsPlaying;
+            _focusMarker.enabled = show;
+            _focusArrow.enabled = show;
+            if (!show) return;
+
+            _focusMarker.transform.position = Focus.transform.position;
+            _focusArrow.transform.position = Focus.transform.position + new Vector3(0f, 1.65f + Mathf.Sin(Time.time * 6f) * 0.05f, 0f);
+            // Bright while in range, faded while out of range.
+            float alpha = FocusInRange ? 1f : 0.35f;
+            var c = new Color(Palette.Coral.r, Palette.Coral.g, Palette.Coral.b, alpha);
+            _focusMarker.color = c;
+            _focusArrow.color = c;
+        }
+
         PasserBy FindNearestTarget()
         {
+            if (FocusInRange) return Focus;
             PasserBy best = null;
             float bestSqr = range * range;
             foreach (var p in PasserBy.All)

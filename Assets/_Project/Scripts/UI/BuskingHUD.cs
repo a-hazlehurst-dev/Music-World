@@ -153,7 +153,7 @@ namespace MusicWorld.UI
             foreach (var p in PasserBy.All)
                 if (p.CurrentState == PasserBy.State.Listening) listening++;
 
-            string hint = $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Keys 1-4 change style   ·   M: music   ·   N: effects";
+            string hint = $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   Keys 1-4: style   ·   M: music   ·   N: effects";
             float hw = _small.CalcSize(new GUIContent(hint)).x + 40;
             var hintRect = new Rect((_w - hw) / 2f, _h - 52, hw, 38);
             Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.9f));

@@ -33,6 +33,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Static: stands on a pitch and cannot move. **[Prototype]**
 - Instrument: a standard acoustic guitar, plus vocals. **[Prototype, placeholder shapes]**
 - Plays automatically at passers-by within range. **[Prototype]**
+- The player can click a passer-by to focus attacks on them while they're in range (a coral ring and
+  arrow mark them; faded when out of range). Clicking empty ground goes back to automatic targeting. **[Prototype]**
 - The player chooses the music style (genre) at any time, from the styles the busker knows. **[Prototype: keys 1-4 or buttons]**
 - The busker starts out knowing only one style and learns others over time. **[Prototype]**
   - At the start of the game the player picks the style the busker knows (Folk, Pop, Rock or Blues),
