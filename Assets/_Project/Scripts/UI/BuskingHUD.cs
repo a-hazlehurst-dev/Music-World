@@ -109,7 +109,8 @@ namespace MusicWorld.UI
                 x = musicRect.x - 12;
             }
 
-            string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   " : $"Cash ${Career.Cash}   ·   ";
+            string energy = Career.Energy < Career.TiredThreshold ? $"<color=#D9675B>Energy {Career.EnergyShown}</color>" : $"Energy {Career.EnergyShown}";
+            string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   {energy}   ·   " : $"Cash ${Career.Cash}   ·   {energy}   ·   ";
             string fans = $"{Career.Fans} fans";
             float moneyW = _text.CalcSize(new GUIContent(money)).x;
             float fansW = _text.CalcSize(new GUIContent(fans)).x;
@@ -250,7 +251,6 @@ namespace MusicWorld.UI
             var panel = Panel(1500, 960);
             float x = panel.x + 40, w = panel.width - 80, y = panel.y + 28;
             GUI.Label(new Rect(x, y, w, 56), "Town map", _title);
-            GUI.Label(new Rect(x + 290, y, 520, 56), $"<b>{GameClock.DateText}  ·  {GameClock.TimeText}</b>", _text);
 
             // Time controls.
             bool late = GameClock.Hour >= GameClock.BedtimeHour;
@@ -260,10 +260,14 @@ namespace MusicWorld.UI
                 _session.GoHomeAndSleep();
             if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200 - 12 - 180, y + 2, 180, 52), "Wait 1 hour", late ? Disabled : ButtonTeal, !late))
                 _session.WaitAnHour();
+            bool canRest = _session.CanRest;
+            if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200 - 12 - 180 - 12 - 240, y + 2, 240, 52), $"Rest at home +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
+                _session.RestAtHome();
             y += 64;
-            GUI.Label(new Rect(x, y, w, 30), late
+            GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + (late
                 ? "It's late. Time to go home and sleep."
-                : $"Buy permits at the Town Hall, then click a venue with a permit for today. A set takes 1 hour; travelling anywhere takes {GameClock.TravelMinutes} minutes.", _small);
+                : !Career.CanGig ? $"You're worn out (energy {Career.EnergyShown}). A gig needs {Career.GigEnergyCost:0}: rest at home for an hour, or sleep."
+                : $"Buy permits at the Town Hall, then click a venue with a permit for today. A set takes 1 hour; travelling takes {GameClock.TravelMinutes} min."), _small);
             y += 36;
 
             var map = new Rect(x, y, w, panel.yMax - y - 30);
@@ -596,6 +600,11 @@ namespace MusicWorld.UI
             string slot = $"{_session.LocationName}, {GameClock.DateText}, {_session.PermitSlot}";
             GUI.Label(new Rect(x, y, w, 40), slot, _statNumber);
             y += 44;
+            bool tooTired = !Career.CanGig;
+            GUI.Label(new Rect(x, y, w, 30), tooTired
+                ? $"<color=#D9675B><b>Too tired to play.</b></color> Energy {Career.EnergyShown}, a set needs {Career.GigEnergyCost:0}. Go home and rest."
+                : $"Energy {Career.EnergyShown}: this set will use about {Career.GigEnergyCost:0}." + (Career.Energy < Career.TiredThreshold ? " You're tired, so you'll strum more slowly." : ""), _small);
+            y += 34;
             var permit = _session.ActivePermit;
             bool early = permit != null && GameClock.Minutes < permit.StartMinutes;
             if (early)
@@ -624,7 +633,8 @@ namespace MusicWorld.UI
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back to map", Card, true))
                 _session.ShowMap();
             if (Button(new Rect(panel.x + 44 + 280, panel.yMax - 100, panel.width - 88 - 280, 66),
-                    early ? $"Wait until {GameClock.Format(permit.StartHour * 60)} and start" : "Start set", Palette.Coral, true))
+                    tooTired ? "Too tired" : early ? $"Wait until {GameClock.Format(permit.StartHour * 60)} and start" : "Start set",
+                    tooTired ? Disabled : Palette.Coral, !tooTired))
                 _session.StartSet();
         }
 

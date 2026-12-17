@@ -33,6 +33,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - The player names the busker and picks their gender (female or male) at the start.
   Every busker starts at 18. **[Prototype]**
 - Static: stands on a pitch and cannot move. **[Prototype]**
+- **Energy (fatigue):** the busker has 100 energy. A set uses 35, drained over the set, and a set
+  can only start with at least 35, so a fresh busker manages two gigs before needing a rest.
+  Below 40 energy they're tired and strum more slowly (down to 70% speed when empty).
+  Resting at home for an hour (plus travel) gives back 20; going home to sleep fills it up.
+  Energy shows in the top bar and on the permit screen. **[Prototype]**
 - Instrument: a standard acoustic guitar, plus vocals. **[Prototype, placeholder shapes]**
 - Plays automatically at passers-by within range. **[Prototype]**
 - The player can click a passer-by to focus attacks on them while they're in range (a coral ring and

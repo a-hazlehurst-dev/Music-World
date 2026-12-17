@@ -66,6 +66,20 @@ namespace MusicWorld.Core
         /// <summary>Enough to buy a first permit.</summary>
         public const int StartingCash = 20;
 
+        // Fatigue: each gig tires the busker out; resting at home brings the energy back.
+        public const float MaxEnergy = 100f;
+        /// <summary>Energy a full set uses up. You need this much to start one.</summary>
+        public const float GigEnergyCost = 35f;
+        /// <summary>Energy back from an hour's rest at home. A night's sleep fills it up.</summary>
+        public const float NapEnergy = 20f;
+        /// <summary>Below this the busker is worn out and strums more slowly.</summary>
+        public const float TiredThreshold = 40f;
+        public static float Energy = MaxEnergy;
+        public static bool CanGig => Energy >= GigEnergyCost;
+        public static int EnergyShown => UnityEngine.Mathf.RoundToInt(Energy);
+        /// <summary>1 when fresh; down to 0.7 when exhausted (attacks come more slowly).</summary>
+        public static float TiredFactor => Energy >= TiredThreshold ? 1f : UnityEngine.Mathf.Lerp(0.7f, 1f, Energy / TiredThreshold);
+
         // The busker. Everyone starts out at 18.
         public const int BuskerAge = 18;
         public static string BuskerName = "Sam";
@@ -91,6 +105,7 @@ namespace MusicWorld.Core
         {
             Cash = StartingCash;
             Location = Home;
+            Energy = MaxEnergy;
             Permits.Clear();
             Fans = 0;
             SetsPlayed = 0;

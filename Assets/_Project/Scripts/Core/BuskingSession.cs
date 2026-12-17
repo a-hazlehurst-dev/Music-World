@@ -138,11 +138,26 @@ namespace MusicWorld.Core
             RefreshTimeOfDay();
         }
 
-        /// <summary>Head home, sleep, and start again the next morning.</summary>
+        public bool CanRest => GameClock.Hour < GameClock.BedtimeHour && Career.Energy < Career.MaxEnergy;
+
+        /// <summary>Go home (if not there already) and rest for an hour to get some energy back.</summary>
+        public void RestAtHome()
+        {
+            if (!CanRest) return;
+            GameClock.Advance(TravelTo(Career.Home) + 60);
+            Career.Location = Career.Home;
+            Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Career.NapEnergy);
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+        }
+
+        /// <summary>Head home, sleep, and start again the next morning, fully rested.</summary>
         public void GoHomeAndSleep()
         {
             GameClock.SleepUntilMorning();
             Career.Location = Career.Home;
+            Career.Energy = Career.MaxEnergy;
+            DropExpiredPermits();
             RefreshTimeOfDay();
         }
 
@@ -229,7 +244,7 @@ namespace MusicWorld.Core
 
         public void StartSet()
         {
-            if (ActivePermit == null) return;
+            if (ActivePermit == null || !Career.CanGig) return;
             // Arrived early? Wait for the permit's slot.
             if (GameClock.Minutes < ActivePermit.StartMinutes) GameClock.AdvanceTo(ActivePermit.StartMinutes);
             Career.Permits.Remove(ActivePermit);
@@ -263,6 +278,8 @@ namespace MusicWorld.Core
             if (!IsPlaying) return;
 
             TimeLeft -= Time.deltaTime;
+            // Playing is tiring: a full set uses up GigEnergyCost.
+            Career.Energy = Mathf.Max(0f, Career.Energy - Career.GigEnergyCost * Time.deltaTime / setDuration);
             if (TimeLeft <= 0f)
             {
                 TimeLeft = 0f;
