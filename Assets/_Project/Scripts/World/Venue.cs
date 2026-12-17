@@ -60,7 +60,11 @@ namespace MusicWorld.World
             },
         };
 
-        public bool IsOpen(int fans) => fans >= FansNeeded;
+        /// <summary>Opens every venue regardless of fans, for now while we try the game out.
+        /// Set to false to bring the fan requirements back.</summary>
+        public static bool UnlockAll = true;
+
+        public bool IsOpen(int fans) => UnlockAll || fans >= FansNeeded;
 
         /// <summary>Pick a passer-by's hidden favourite: favoured styles are twice as likely.</summary>
         public Genre RollPreferredGenre()

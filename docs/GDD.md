@@ -122,6 +122,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   that venue's scene and shows its permit. **[Prototype]**
 - Each venue has its own look, crowd and taste in music: **[Prototype]**
 
+(For now every venue is unlocked from the start, via `Venue.UnlockAll`; the fan counts below come back when it is set to false.)
+
 | Venue | Opens at | Crowd | Tips | Favoured styles |
 |---|---|---|---|---|
 | Market Square | 0 fans | normal | x1 | none, every taste |
