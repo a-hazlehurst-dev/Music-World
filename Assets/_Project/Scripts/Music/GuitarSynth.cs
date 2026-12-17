@@ -40,7 +40,11 @@ namespace MusicWorld.Music
         readonly ConcurrentQueue<int> _melodyRequests = new ConcurrentQueue<int>(); // 0 note, 1 crit, 2 power chord
 
         // ---- Audio-thread state ----
-        const int MaxVoices = 32;
+        const int MaxVoices = 48;      // pool size
+        const int MaxSounding = 28;    // beyond this, the oldest notes fade out
+        const float AttackSeconds = 0.002f;
+        const float ReleaseSeconds = 0.03f;
+        const float MaxRingSeconds = 2.5f;
         const int MaxPending = 64;
         const int MaxDelay = 2048;
 
@@ -53,6 +57,8 @@ namespace MusicWorld.Music
             public float Gain;
             public float Pan; // 0 left .. 1 right
             public bool Active;
+            public bool Releasing;
+            public float Env;   // 0..1 envelope: short fade-in on pluck, short fade-out on release
             public float Age;
         }
 
@@ -116,6 +122,9 @@ namespace MusicWorld.Music
             float vol = _musicOn ? volume : 0f;
             bool playing = _playing;
             float stepFade = 1f / (_sampleRate * 0.5f);
+            float attackStep = 1f / (_sampleRate * AttackSeconds);
+            float releaseStep = 1f / (_sampleRate * ReleaseSeconds);
+            float maxRing = _sampleRate * MaxRingSeconds;
 
             for (int f = 0; f < frames; f++)
             {
@@ -138,13 +147,28 @@ namespace MusicWorld.Music
                     voice.Buffer[i] = (s + voice.Buffer[next]) * 0.5f * voice.Decay;
                     voice.Index = next;
 
-                    float out1 = s * voice.Gain;
+                    // Fade in over a couple of milliseconds (no click on the pluck), and fade
+                    // out smoothly when a note is released or stolen (no click on the cut).
+                    if (voice.Releasing)
+                    {
+                        voice.Env -= releaseStep;
+                        if (voice.Env <= 0f)
+                        {
+                            voice.Active = false;
+                            continue;
+                        }
+                    }
+                    else if (voice.Env < 1f)
+                    {
+                        voice.Env = Mathf.Min(1f, voice.Env + attackStep);
+                    }
+
+                    float out1 = s * voice.Gain * voice.Env;
                     left += out1 * (1f - voice.Pan);
                     right += out1 * voice.Pan;
 
                     voice.Age += 1f;
-                    if (voice.Age > _sampleRate * 0.2f && Mathf.Abs(s) < 0.0005f && Mathf.Abs(voice.Buffer[next]) < 0.0005f)
-                        voice.Active = false;
+                    if (!voice.Releasing && voice.Age > maxRing) voice.Releasing = true;
                 }
 
                 float gain = vol * _master;
@@ -270,16 +294,16 @@ namespace MusicWorld.Music
                         // Wander up and down the scale so attacks sound like a melody.
                         int move = (int)(NextRandom() * 5f) - 2;
                         _melodyPos = Mathf.Clamp(_melodyPos + (move == 0 ? 1 : move), 0, scale.Length - 1);
-                        Schedule(0, scale[_melodyPos], 0.5f, 0.9993f, 0.85f, 0.65f);
+                        Schedule(0, scale[_melodyPos], 0.5f, 0.9993f, 0.6f, 0.65f);
                         break;
                     case 1:
                         // Crit: a bright double-stop at the top of the scale.
-                        Schedule(0, scale[scale.Length - 1], 0.6f, 0.9995f, 1f, 0.7f);
-                        Schedule((long)(_sampleRate * 0.012f), scale[scale.Length - 3], 0.5f, 0.9995f, 1f, 0.6f);
+                        Schedule(0, scale[scale.Length - 1], 0.55f, 0.9995f, 0.7f, 0.7f);
+                        Schedule((long)(_sampleRate * 0.012f), scale[scale.Length - 3], 0.45f, 0.9995f, 0.7f, 0.6f);
                         break;
                     case 2:
                         var chord = _style.Chords[_bar % _style.Chords.Length];
-                        Strum(chord, true, 0.8f, 0.9992f, 1f, 0.006f, 6);
+                        Strum(chord, true, 0.8f, 0.9992f, 0.75f, 0.006f, 6);
                         break;
                 }
             }
@@ -307,27 +331,52 @@ namespace MusicWorld.Music
 
         void Pluck(PendingNote note)
         {
-            // Reuse a free voice, or steal the oldest.
+            // Too many notes ringing: let the oldest fade out rather than cutting it dead.
+            int sounding = 0;
+            Voice oldestSounding = null;
+            foreach (var v in _voices)
+            {
+                if (!v.Active || v.Releasing) continue;
+                sounding++;
+                if (oldestSounding == null || v.Age > oldestSounding.Age) oldestSounding = v;
+            }
+            if (sounding >= MaxSounding && oldestSounding != null) oldestSounding.Releasing = true;
+
+            // Take a free voice; if none, the quietest fading one.
             Voice voice = null;
-            float oldest = -1f;
+            float lowestEnv = float.MaxValue;
             foreach (var v in _voices)
             {
                 if (!v.Active) { voice = v; break; }
-                if (v.Age > oldest) { oldest = v.Age; voice = v; }
+                if (v.Releasing && v.Env < lowestEnv) { lowestEnv = v.Env; voice = v; }
             }
+            if (voice == null) voice = oldestSounding;
+            if (voice == null) return;
 
             float freq = 440f * Mathf.Pow(2f, (note.Midi - 69) / 12f);
             int length = Mathf.Clamp(Mathf.RoundToInt(_sampleRate / freq - 0.5f), 2, MaxDelay);
 
-            // Fill the string with a burst of noise; a low-pass on it sets how bright the pluck sounds.
-            float smooth = Mathf.Lerp(0.85f, 0.1f, note.Brightness);
-            float prev = 0f;
+            // Fill the string with a burst of noise, softened by a two-pole low-pass so the
+            // pluck sounds like a finger or pick rather than a hiss. Brightness sets the tone.
+            float smooth = Mathf.Lerp(0.9f, 0.55f, note.Brightness);
+            float p1 = 0f, p2 = 0f, sum = 0f, peak = 0f;
             for (int i = 0; i < length; i++)
             {
                 float noise = NextRandom() * 2f - 1f;
-                prev = prev * smooth + noise * (1f - smooth);
-                voice.Buffer[i] = prev;
+                p1 = p1 * smooth + noise * (1f - smooth);
+                p2 = p2 * smooth + p1 * (1f - smooth);
+                voice.Buffer[i] = p2;
+                sum += p2;
             }
+            // Remove any DC offset (it causes thumps) and normalise the level.
+            float mean = sum / length;
+            for (int i = 0; i < length; i++)
+            {
+                voice.Buffer[i] -= mean;
+                peak = Mathf.Max(peak, Mathf.Abs(voice.Buffer[i]));
+            }
+            float norm = peak > 0.0001f ? 0.5f / peak : 0f;
+            for (int i = 0; i < length; i++) voice.Buffer[i] *= norm;
 
             voice.Length = length;
             voice.Index = 0;
@@ -335,6 +384,8 @@ namespace MusicWorld.Music
             voice.Gain = note.Velocity * 1.5f;
             voice.Pan = note.Pan;
             voice.Age = 0f;
+            voice.Env = 0f;
+            voice.Releasing = false;
             voice.Active = true;
         }
 

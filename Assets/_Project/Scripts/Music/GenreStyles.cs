@@ -78,20 +78,20 @@ namespace MusicWorld.Music
         // Bright, bouncy strumming.
         public static readonly GenreStyle Pop = new GenreStyle
         {
-            Name = "Pop", Bpm = 116f, Swing = 0.5f, Brightness = 0.8f,
+            Name = "Pop", Bpm = 116f, Swing = 0.5f, Brightness = 0.65f,
             Chords = new[] { C, Am, F, G, C, Em, F, G },
             Pattern = new[]
             {
                 StepAction.StrumDown, StepAction.Rest, StepAction.StrumDown, StepAction.StrumUp,
                 StepAction.Rest, StepAction.StrumUp, StepAction.StrumDown, StepAction.StrumUp
             },
-            MelodyScale = new[] { 72, 74, 76, 79, 81, 84, 86, 88 } // C major pentatonic
+            MelodyScale = new[] { 64, 67, 69, 72, 74, 76, 79, 81 } // C major pentatonic
         };
 
         // Driving power chords, palm-muted with open accents.
         public static readonly GenreStyle Rock = new GenreStyle
         {
-            Name = "Rock", Bpm = 132f, Swing = 0.5f, Brightness = 0.9f,
+            Name = "Rock", Bpm = 132f, Swing = 0.5f, Brightness = 0.7f,
             Chords = new[] { E5, E5, G5, A5, E5, E5, D5, C5 },
             Pattern = new[]
             {
