@@ -30,6 +30,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## The busker (hero)
 
+- The player names the busker and picks their gender (female, male or non-binary) at the start.
+  Every busker starts at 18. **[Prototype; gender doesn't change the look yet]**
 - Static: stands on a pitch and cannot move. **[Prototype]**
 - Instrument: a standard acoustic guitar, plus vocals. **[Prototype, placeholder shapes]**
 - Plays automatically at passers-by within range. **[Prototype]**
@@ -81,7 +83,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Not won over in time: they walk straight past and are lost. **[Prototype]**
 - Fans can be fans of more than one performer. **[Later, needs rival buskers]**
 - Returning fans who seek you out at later sets. **[Later]**
-- Varied people: commuters in a hurry, tourists, kids, music critics. **[Later]**
+- Every passer-by has a hidden name, age, gender and agenda (commuting, shopping, lunch break,
+  sightseeing, meeting friends, errands, dog walk, afternoon stroll). **[Prototype: hidden from the
+  player, shown in the Unity Hierarchy for testing]**
+  - Agenda changes behaviour: commuters walk fast and have little patience for the wrong style;
+    sightseers and strollers walk slowly and are patient. People over 70 walk a little slower.
+- Revealing profiles (e.g. on fans), music critics, agendas with goals (a date, a party booking). **[Later]**
 
 ## The crowd
 

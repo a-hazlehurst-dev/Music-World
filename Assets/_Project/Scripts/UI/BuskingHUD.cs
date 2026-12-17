@@ -77,7 +77,7 @@ namespace MusicWorld.UI
         void DrawTopBar()
         {
             // Left: where and when.
-            string where = $"{_session.LocationName}  ·  {_session.DayName} {_session.TimeOfDayName}  ·  {_session.PermitSlot}";
+            string where = $"{Career.BuskerName}, {Career.BuskerAge}  ·  {_session.LocationName}  ·  {_session.DayName} {_session.TimeOfDayName}  ·  {_session.PermitSlot}";
             float leftWidth = _text.CalcSize(new GUIContent(where)).x + 44;
             Pill(new Rect(16, 14, leftWidth, 52), Palette.Cream);
             GUI.Label(new Rect(38, 14, leftWidth, 52), where, _text);
@@ -164,8 +164,27 @@ namespace MusicWorld.UI
 
         void DrawChooseStyle()
         {
-            var panel = Panel(1180, 720);
+            var panel = Panel(1180, 900);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
+
+            // Who the busker is.
+            GUI.Label(new Rect(x, y, w, 56), "Your busker", _title);
+            y += 66;
+            GUI.Label(new Rect(x, y, 120, 54), "<b>Name</b>", _text);
+            Pill(new Rect(x + 110, y, 360, 54), Card);
+            string name = GUI.TextField(new Rect(x + 128, y, 330, 54), Career.BuskerName, 16, _field);
+            Career.BuskerName = name;
+            GUI.Label(new Rect(x + 500, y, 130, 54), "<b>Gender</b>", _text);
+            (World.Gender g, string label)[] genders = { (World.Gender.Female, "Female"), (World.Gender.Male, "Male"), (World.Gender.NonBinary, "Non-binary") };
+            for (int i = 0; i < genders.Length; i++)
+            {
+                bool on = Career.BuskerGender == genders[i].g;
+                if (Button(new Rect(x + 620 + i * 150, y + 2, 140, 50), genders[i].label, on ? Palette.Butter : Card, true))
+                    Career.BuskerGender = genders[i].g;
+            }
+            y += 62;
+            GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}: just starting out, with a second-hand acoustic guitar.", _small);
+            y += 50;
 
             GUI.Label(new Rect(x, y, w, 56), "What do you play?", _title);
             y += 62;
@@ -196,9 +215,13 @@ namespace MusicWorld.UI
             }
             y += ch + 40;
 
+            bool named = !string.IsNullOrWhiteSpace(Career.BuskerName);
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, panel.width - 88, 66),
-                    $"Start busking with {_session.PreviewGenre}", Palette.Coral, true))
+                    named ? $"Start busking with {_session.PreviewGenre}" : "Give your busker a name", named ? Palette.Coral : Disabled, named))
+            {
+                Career.BuskerName = Career.BuskerName.Trim();
                 _session.ChooseStartingStyle(_session.PreviewGenre);
+            }
         }
 
         // ---------- Town map ----------
@@ -471,6 +494,7 @@ namespace MusicWorld.UI
         static GUIStyle Centred(GUIStyle s) => new GUIStyle(s) { alignment = TextAnchor.MiddleCenter };
 
         GUIStyle _statNumberLeft;
+        GUIStyle _field;
 
         void EnsureStyles()
         {
@@ -495,6 +519,9 @@ namespace MusicWorld.UI
             _buttonText = new GUIStyle(_text) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false };
             _buttonText.normal.textColor = Palette.Ink;
 
+            _field = new GUIStyle(_text) { fontSize = 26, alignment = TextAnchor.MiddleLeft, wordWrap = false };
+            _field.focused.textColor = Palette.Ink;
+            _field.hover.textColor = Palette.Ink;
             _box = new GUIStyle { border = new RectOffset(18, 18, 18, 18) };
             _box.normal.background = PlaceholderArt.RoundedTexture(48, 18);
 

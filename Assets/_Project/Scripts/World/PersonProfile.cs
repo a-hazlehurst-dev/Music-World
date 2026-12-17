@@ -1,0 +1,110 @@
+using UnityEngine;
+
+namespace MusicWorld.World
+{
+    public enum Gender
+    {
+        Male,
+        Female,
+        NonBinary
+    }
+
+    /// <summary>Why a passer-by is out today. Hidden from the player; it shapes how they walk and listen.</summary>
+    public enum Agenda
+    {
+        Commuting,      // in a hurry, little patience
+        Shopping,
+        LunchBreak,
+        Sightseeing,    // strolls slowly, happy to stop
+        MeetingFriends,
+        Errands,        // a bit rushed
+        DogWalk,
+        AfternoonStroll // in no rush at all
+    }
+
+    /// <summary>
+    /// Who a passer-by is: name, age, gender and agenda. None of it is shown to the player for now;
+    /// it's visible in the Unity Hierarchy (the object's name) for testing.
+    /// </summary>
+    public sealed class PersonProfile
+    {
+        public string Name;
+        public int Age;
+        public Gender Gender;
+        public Agenda Agenda;
+
+        static readonly string[] MaleNames =
+        {
+            "Tom", "Raj", "Owen", "Marcus", "Leo", "Sam", "Ibrahim", "Callum", "Theo", "Kwame",
+            "Danny", "Finn", "Arjun", "Reggie", "Hugo", "Malik", "Joe", "Stefan", "Ollie", "Ewan"
+        };
+
+        static readonly string[] FemaleNames =
+        {
+            "Amira", "Chloe", "Priya", "Grace", "Zoe", "Hannah", "Nia", "Ellie", "Sofia", "Maya",
+            "Jess", "Aisha", "Rosie", "Lena", "Freya", "Imani", "Kate", "Yasmin", "Beth", "Ruby"
+        };
+
+        static readonly string[] NeutralNames = { "Alex", "Jamie", "Robin", "Charlie", "Sky", "Jordan", "Riley", "Quinn" };
+
+        public static PersonProfile Random()
+        {
+            var p = new PersonProfile();
+            float g = UnityEngine.Random.value;
+            p.Gender = g < 0.47f ? Gender.Male : g < 0.94f ? Gender.Female : Gender.NonBinary;
+            p.Name = p.Gender == Gender.Male ? Pick(MaleNames)
+                : p.Gender == Gender.Female ? Pick(FemaleNames)
+                : Pick(NeutralNames);
+
+            // Mostly adults; a few teens and older folk.
+            float a = UnityEngine.Random.value;
+            p.Age = a < 0.12f ? UnityEngine.Random.Range(14, 18)
+                : a < 0.8f ? UnityEngine.Random.Range(18, 55)
+                : UnityEngine.Random.Range(55, 86);
+
+            p.Agenda = (Agenda)UnityEngine.Random.Range(0, System.Enum.GetValues(typeof(Agenda)).Length);
+            return p;
+        }
+
+        /// <summary>How fast they walk compared to normal.</summary>
+        public float SpeedFactor
+        {
+            get
+            {
+                float f;
+                switch (Agenda)
+                {
+                    case Agenda.Commuting: f = 1.3f; break;
+                    case Agenda.Errands: f = 1.15f; break;
+                    case Agenda.Sightseeing: f = 0.8f; break;
+                    case Agenda.AfternoonStroll: f = 0.75f; break;
+                    case Agenda.DogWalk: f = 0.9f; break;
+                    default: f = 1f; break;
+                }
+                if (Age >= 70) f *= 0.85f;
+                return f;
+            }
+        }
+
+        /// <summary>How long they put up with a style they don't like, compared to normal.</summary>
+        public float PatienceFactor
+        {
+            get
+            {
+                switch (Agenda)
+                {
+                    case Agenda.Commuting: return 0.6f;
+                    case Agenda.Errands: return 0.8f;
+                    case Agenda.Sightseeing: return 1.5f;
+                    case Agenda.AfternoonStroll: return 1.4f;
+                    case Agenda.LunchBreak: return 1.2f;
+                    default: return 1f;
+                }
+            }
+        }
+
+        public override string ToString() => $"{Name}, {Age}, {Agenda}";
+
+        static string Pick(string[] names) => names[UnityEngine.Random.Range(0, names.Length)];
+    }
+}

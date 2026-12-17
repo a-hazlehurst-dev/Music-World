@@ -38,6 +38,9 @@ namespace MusicWorld.World
         public Genre PreferredGenre { get; private set; }
         public State CurrentState { get; private set; } = State.Walking;
         public bool IsFan { get; private set; }
+
+        /// <summary>Hidden from the player: name, age, gender and why they're out today.</summary>
+        public PersonProfile Profile { get; private set; }
         public float Resistance { get; private set; }
 
         float _maxResistance;
@@ -96,10 +99,12 @@ namespace MusicWorld.World
             _direction = direction;
             _maxResistance = resistance;
             Resistance = resistance;
-            _speed = speed;
+            Profile = PersonProfile.Random();
+            gameObject.name = $"PasserBy: {Profile}";
+            _speed = speed * Profile.SpeedFactor;
             _tipBase = tipBase;
             PreferredGenre = preferredGenre;
-            _patience = Random.Range(1.5f, 3f);
+            _patience = Random.Range(1.5f, 3f) * Profile.PatienceFactor;
 
             // Clothes and looks are random and say nothing about their taste.
             _rig = CharacterRig.Build(transform, Palette.Pick(Palette.Shirts), Palette.Pick(Palette.Skin),

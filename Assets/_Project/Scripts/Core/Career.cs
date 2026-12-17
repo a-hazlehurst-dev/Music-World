@@ -55,6 +55,11 @@ namespace MusicWorld.Core
         /// <summary>Index into Venue.All of where the next permit is for.</summary>
         public static int VenueIndex;
 
+        // The busker. Everyone starts out at 18.
+        public const int BuskerAge = 18;
+        public static string BuskerName = "Sam";
+        public static World.Gender BuskerGender = World.Gender.NonBinary;
+
         public static int Level(UpgradeId id)
         {
             return Levels.TryGetValue(id, out var level) ? level : 0;
@@ -77,6 +82,8 @@ namespace MusicWorld.Core
             Fans = 0;
             SetsPlayed = 0;
             VenueIndex = 0;
+            BuskerName = "Sam";
+            BuskerGender = World.Gender.NonBinary;
             Levels.Clear();
             KnownGenres.Clear();
             KnownGenres.Add(Genre.Folk);
