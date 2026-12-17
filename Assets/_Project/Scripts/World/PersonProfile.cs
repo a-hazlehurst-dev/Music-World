@@ -5,8 +5,7 @@ namespace MusicWorld.World
     public enum Gender
     {
         Male,
-        Female,
-        NonBinary
+        Female
     }
 
     /// <summary>Why a passer-by is out today. Hidden from the player; it shapes how they walk and listen.</summary>
@@ -45,16 +44,11 @@ namespace MusicWorld.World
             "Jess", "Aisha", "Rosie", "Lena", "Freya", "Imani", "Kate", "Yasmin", "Beth", "Ruby"
         };
 
-        static readonly string[] NeutralNames = { "Alex", "Jamie", "Robin", "Charlie", "Sky", "Jordan", "Riley", "Quinn" };
-
         public static PersonProfile Random()
         {
             var p = new PersonProfile();
-            float g = UnityEngine.Random.value;
-            p.Gender = g < 0.47f ? Gender.Male : g < 0.94f ? Gender.Female : Gender.NonBinary;
-            p.Name = p.Gender == Gender.Male ? Pick(MaleNames)
-                : p.Gender == Gender.Female ? Pick(FemaleNames)
-                : Pick(NeutralNames);
+            p.Gender = UnityEngine.Random.value < 0.5f ? Gender.Male : Gender.Female;
+            p.Name = p.Gender == Gender.Male ? Pick(MaleNames) : Pick(FemaleNames);
 
             // Mostly adults; a few teens and older folk.
             float a = UnityEngine.Random.value;

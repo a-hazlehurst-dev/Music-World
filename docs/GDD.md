@@ -30,7 +30,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## The busker (hero)
 
-- The player names the busker and picks their gender (female, male or non-binary) at the start.
+- The player names the busker and picks their gender (female or male) at the start.
   Every busker starts at 18. **[Prototype; gender doesn't change the look yet]**
 - Static: stands on a pitch and cannot move. **[Prototype]**
 - Instrument: a standard acoustic guitar, plus vocals. **[Prototype, placeholder shapes]**

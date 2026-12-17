@@ -58,7 +58,7 @@ namespace MusicWorld.Core
         // The busker. Everyone starts out at 18.
         public const int BuskerAge = 18;
         public static string BuskerName = "Sam";
-        public static World.Gender BuskerGender = World.Gender.NonBinary;
+        public static World.Gender BuskerGender = World.Gender.Male;
 
         public static int Level(UpgradeId id)
         {
@@ -83,7 +83,7 @@ namespace MusicWorld.Core
             SetsPlayed = 0;
             VenueIndex = 0;
             BuskerName = "Sam";
-            BuskerGender = World.Gender.NonBinary;
+            BuskerGender = World.Gender.Male;
             Levels.Clear();
             KnownGenres.Clear();
             KnownGenres.Add(Genre.Folk);

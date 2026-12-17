@@ -175,7 +175,7 @@ namespace MusicWorld.UI
             string name = GUI.TextField(new Rect(x + 128, y, 330, 54), Career.BuskerName, 16, _field);
             Career.BuskerName = name;
             GUI.Label(new Rect(x + 500, y, 130, 54), "<b>Gender</b>", _text);
-            (World.Gender g, string label)[] genders = { (World.Gender.Female, "Female"), (World.Gender.Male, "Male"), (World.Gender.NonBinary, "Non-binary") };
+            (World.Gender g, string label)[] genders = { (World.Gender.Female, "Female"), (World.Gender.Male, "Male") };
             for (int i = 0; i < genders.Length; i++)
             {
                 bool on = Career.BuskerGender == genders[i].g;
