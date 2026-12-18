@@ -172,6 +172,8 @@ namespace MusicWorld.World
             _barFill.localPosition = new Vector3(-BarWidth / 2f, 0f, 0f);
             PlaceholderArt.CreateRounded("Fill", 0.03f, Palette.Cream, _barFill,
                 new Vector3(BarWidth / 2f, 0f, 0f), new Vector2(BarWidth, 0.06f), 21);
+            // Hidden until the music first hits them.
+            _barRoot.gameObject.SetActive(false);
 
             YSort.Add(gameObject, false);
 
@@ -542,6 +544,7 @@ namespace MusicWorld.World
                 Resistance = 0f;
                 Defeat(critical, liked);
             }
+            else _barRoot.gameObject.SetActive(true); // the bar appears once they've been hit
             UpdateBar();
         }
 

@@ -93,7 +93,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Passers-by
 
-- Walk along the street past the busker, with a resistance bar (their "defence"). **[Prototype]**
+- Walk along the street past the busker. Each has a resistance bar (their "defence") that only shows above their head once your music first hits them. **[Prototype]**
 - Walk by in groups of 1 to 4 (mostly singles and pairs). A group walks together and usually shares a
   taste: each member has a 75% chance of the group's favourite style. They walk at the pace of the
   slowest member (so a commuter waits for their grandad). **[Prototype]**
