@@ -233,12 +233,17 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 |---|---|---|---|
 | Opening hours | 09-17 | 10-13 | closed |
 
-  - The permit desk: pick a venue, a day (today plus up to 6 days ahead) and an hour-long slot
-    when the venue is open for the whole hour. You can hold several permits. **[Prototype]**
-  - Prices per slot: Market Square $5, Station Underpass $8, Park Bandstand $10, Riverside $15. **[Prototype]**
-  - Arrive early and starting the set waits until the permit's time. Arrive after it has started
-    and the permit is lost; past permits are thrown away. **[Prototype]**
-  - The permit's slot is the set length. **[Prototype: a 60-second set shown as one in-game hour]**
+  - The permit desk: pick a venue, a day (today plus up to 6 days ahead), a length and a start time.
+    Lengths are **1 hour, 2 hours, 4 hours or all day**; the venue must be open for the whole window.
+    You can hold several permits, but not two that overlap at the same venue. **[Prototype]**
+  - Base price per hour: Market Square $5, Station Underpass $8, Park Bandstand $10, Riverside $15.
+    Longer permits are cheaper per hour: 2 hours costs 1.8x, 4 hours 3.2x, and all day 0.7x per hour.
+    All day runs from opening (or the next whole hour, if bought today) to closing, and needs at least 2 hours. **[Prototype]**
+  - Each set takes one hour of the permit window. After a set you're back on the map; the venue's pin
+    still shows the permit while an hour is left, so click it to play again (no travel, you're already there).
+    Breaks are fine, but a permit is thrown away once there isn't a full hour left on it. **[Prototype]**
+  - Arrive early and starting the set waits until the permit's start time. **[Prototype]**
+  - A set is one hour. **[Prototype: a 60-second set shown as one in-game hour]**
   - Time of day matters: rush hour is busy but people hurry; evenings are slower but more generous. **[Later]**
   - The council limits how many buskers each area allows; areas can be fully booked. **[Later]**
 - **Rival buskers** (AI) also get permits and play nearby, competing for the same passers-by in a

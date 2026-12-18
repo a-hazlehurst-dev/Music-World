@@ -4,16 +4,25 @@ using UnityEngine;
 
 namespace MusicWorld.World
 {
-    /// <summary>A busking permit: one venue, one day, one hour-long slot.</summary>
+    /// <summary>
+    /// A busking permit: one venue, one day, a window of 1, 2 or 4 hours, or all day. Each set takes an
+    /// hour, so a longer permit means several sets (with breaks if you like) until it runs out.
+    /// </summary>
     public sealed class Permit
     {
         public int VenueIndex;
         public int Day;        // GameClock.DayIndex
         public int StartHour;
+        public int Hours = 1;
+        public bool AllDay;
 
         public int StartMinutes => Day * GameClock.MinutesPerDay + StartHour * 60;
+        public int EndMinutes => StartMinutes + Hours * 60;
+        /// <summary>Is there still room for a full set (an hour) at or after this time?</summary>
+        public bool HasRoomForSetAt(int absoluteMinutes) => System.Math.Max(absoluteMinutes, StartMinutes) + GameClock.SetMinutes <= EndMinutes;
         public Venue Venue => Venue.All[VenueIndex];
-        public string SlotText => $"{GameClock.Format(StartHour * 60)}-{GameClock.Format(StartHour * 60 + GameClock.SetMinutes)}";
+        public string SlotText => $"{GameClock.Format(StartHour * 60)}-{GameClock.Format(StartHour * 60 + Hours * 60)}";
+        public string LengthText => AllDay ? "all day" : Hours == 1 ? "1 hour" : $"{Hours} hours";
         public string DayText => Day == GameClock.DayIndex ? "Today"
             : Day == GameClock.DayIndex + 1 ? "Tomorrow"
             : GameClock.DayNames[Day % 7];
@@ -49,21 +58,41 @@ namespace MusicWorld.World
             return open == close ? "Closed" : $"{open:00}:00-{close:00}:00";
         }
 
-        public static int PriceFor(Venue venue) => venue.PermitPrice;
+        /// <summary>Permit lengths on sale, in hours (0 = all day).</summary>
+        public static readonly int[] Lengths = { 1, 2, 4, 0 };
 
-        /// <summary>Slots that can still be bought for a venue on a day: open for the whole hour and not already past.</summary>
-        public static List<int> AvailableHours(int venueIndex, int day)
+        /// <summary>Longer permits are cheaper per hour: 2 hours for 1.8x, 4 hours for 3.2x, all day 0.7x per hour.</summary>
+        public static int PriceFor(Venue venue, int hours, bool allDay)
+        {
+            float factor = allDay ? 0.7f * hours : hours == 1 ? 1f : hours == 2 ? 1.8f : hours == 4 ? 3.2f : hours;
+            return System.Math.Max(venue.PermitPrice, (int)System.Math.Round(venue.PermitPrice * factor));
+        }
+
+        /// <summary>Start hours that can still be bought for a venue on a day: open for the whole window and not already past.</summary>
+        public static List<int> AvailableHours(int venueIndex, int day, int hoursLong = 1)
         {
             var hours = new List<int>();
             var venue = Venue.All[venueIndex];
             int weekday = day % 7;
             for (int h = 0; h < 24; h++)
             {
-                if (!venue.IsOpenFor(weekday, h * 60, GameClock.SetMinutes)) continue;
+                if (!venue.IsOpenFor(weekday, h * 60, hoursLong * 60)) continue;
                 if (day * GameClock.MinutesPerDay + h * 60 < GameClock.Minutes) continue; // already started
                 hours.Add(h);
             }
             return hours;
+        }
+
+        /// <summary>The all-day window for a venue on a day: from opening (or the next whole hour, today) to closing.</summary>
+        public static bool AllDayWindow(int venueIndex, int day, out int startHour, out int hours)
+        {
+            var venue = Venue.All[venueIndex];
+            var (open, close) = venue.Hours[day % 7];
+            startHour = open;
+            if (day == GameClock.DayIndex)
+                startHour = System.Math.Max(open, GameClock.Hour + (GameClock.Minute > 0 ? 1 : 0));
+            hours = close - startHour;
+            return open != close && hours >= 2;
         }
     }
 }

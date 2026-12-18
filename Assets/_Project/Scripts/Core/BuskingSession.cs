@@ -83,7 +83,7 @@ namespace MusicWorld.Core
 
         /// <summary>The permit's time slot, e.g. "14:00 - 15:00".</summary>
         public string PermitSlot => ActivePermit != null
-            ? $"{GameClock.Format(ActivePermit.StartHour * 60)} - {GameClock.Format(ActivePermit.StartHour * 60 + GameClock.SetMinutes)}"
+            ? ActivePermit.SlotText
             : GameClock.TimeText;
 
         int _playingStartMinute;
@@ -115,7 +115,7 @@ namespace MusicWorld.Core
             foreach (var p in Career.Permits)
             {
                 if (p.VenueIndex != venueIndex || p.Day != arrival / GameClock.MinutesPerDay) continue;
-                if (p.StartMinutes < arrival) continue;
+                if (!p.HasRoomForSetAt(arrival)) continue;
                 if (best == null || p.StartMinutes < best.StartMinutes) best = p;
             }
             return best;
@@ -141,22 +141,28 @@ namespace MusicWorld.Core
             CurrentPhase = Phase.TownHall;
         }
 
-        public bool TryBuyPermit(int venueIndex, int day, int hour)
+        /// <summary>Buys a permit of 1, 2 or 4 hours from the given hour, or (allDay) the venue's whole day.</summary>
+        public bool TryBuyPermit(int venueIndex, int day, int hour, int hours = 1, bool allDay = false)
         {
             var venue = Venue.All[venueIndex];
-            if (Career.Cash < venue.PermitPrice || HasPermit(venueIndex, day, hour)) return false;
-            if (!TownHall.AvailableHours(venueIndex, day).Contains(hour)) return false;
-            Career.Cash -= venue.PermitPrice;
-            Career.Permits.Add(new Permit { VenueIndex = venueIndex, Day = day, StartHour = hour });
+            if (allDay && !TownHall.AllDayWindow(venueIndex, day, out hour, out hours)) return false;
+            if (!allDay && !TownHall.AvailableHours(venueIndex, day, hours).Contains(hour)) return false;
+            if (Overlaps(venueIndex, day, hour, hours)) return false;
+            int price = TownHall.PriceFor(venue, hours, allDay);
+            if (Career.Cash < price) return false;
+            Career.Cash -= price;
+            Career.Permits.Add(new Permit { VenueIndex = venueIndex, Day = day, StartHour = hour, Hours = hours, AllDay = allDay });
             return true;
         }
 
-        public static bool HasPermit(int venueIndex, int day, int hour) =>
-            Career.Permits.Exists(p => p.VenueIndex == venueIndex && p.Day == day && p.StartHour == hour);
+        /// <summary>Do we already hold a permit for this venue covering any of these hours?</summary>
+        public static bool Overlaps(int venueIndex, int day, int hour, int hours) =>
+            Career.Permits.Exists(p => p.VenueIndex == venueIndex && p.Day == day &&
+                                       hour < p.StartHour + p.Hours && p.StartHour < hour + hours);
 
-        /// <summary>Throws away permits whose time has passed.</summary>
+        /// <summary>Throws away permits with no room left for a full set.</summary>
         public static void DropExpiredPermits() =>
-            Career.Permits.RemoveAll(p => p.StartMinutes < GameClock.Minutes);
+            Career.Permits.RemoveAll(p => !p.HasRoomForSetAt(GameClock.Minutes));
 
         /// <summary>Kill an hour before the next gig.</summary>
         public void WaitAnHour()
@@ -293,10 +299,9 @@ namespace MusicWorld.Core
 
         public void StartSet()
         {
-            if (ActivePermit == null || !Career.CanGig) return;
-            // Arrived early? Wait for the permit's slot.
+            if (ActivePermit == null || !Career.CanGig || !ActivePermit.HasRoomForSetAt(GameClock.Minutes)) return;
+            // Arrived early? Wait for the permit's slot. (The permit stays until there's no hour left on it.)
             if (GameClock.Minutes < ActivePermit.StartMinutes) GameClock.AdvanceTo(ActivePermit.StartMinutes);
-            Career.Permits.Remove(ActivePermit);
             RefreshTimeOfDay();
             ClearStreet();
             SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = 0;

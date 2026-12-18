@@ -378,7 +378,7 @@ namespace MusicWorld.UI
                 Pill(info, Palette.Cream);
                 GUI.Label(new Rect(info.x + 20, info.y + 10, info.width - 40, 36), $"<b>{hovered.Name}</b>", _text);
                 GUI.Label(new Rect(info.x + 20, info.y + 44, info.width - 40, 56), hovered.Blurb, _small);
-                string stats = $"Today {hovered.HoursText(GameClock.Weekday)}   ·   Permit ${hovered.PermitPrice}   ·   Crowd x{hovered.SpawnMultiplier * hovered.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{hovered.TipMultiplier:0.#}" +
+                string stats = $"Today {hovered.HoursText(GameClock.Weekday)}   ·   Permit from ${hovered.PermitPrice}/h   ·   Crowd x{hovered.SpawnMultiplier * hovered.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{hovered.TipMultiplier:0.#}" +
                                (hovered.IsOpen(Career.Fans) ? "" : $"   ·   {hovered.FansNeeded - Career.Fans} more fans");
                 GUI.Label(new Rect(info.x + 20, info.y + 106, info.width - 40, 30), stats, _small);
             }
@@ -623,7 +623,7 @@ namespace MusicWorld.UI
                     var slots = new System.Text.StringBuilder();
                     foreach (var p in Career.Permits)
                         if (p.VenueIndex == i && p.Day == GameClock.DayIndex + d)
-                            slots.Append(slots.Length == 0 ? "" : ", ").Append(GameClock.Format(p.StartHour * 60));
+                            slots.Append(slots.Length == 0 ? "" : ", ").Append(p.Hours == 1 ? GameClock.Format(p.StartHour * 60) : $"{p.StartHour}-{p.StartHour + p.Hours}");
                     if (slots.Length > 0)
                     {
                         GUI.Label(new Rect(cell.x, cell.y + 4, cell.width, 34), v.HoursText(weekday), Centred(_small));
@@ -732,6 +732,7 @@ namespace MusicWorld.UI
 
         int _deskVenue;
         int _deskDay; // days from today
+        int _deskLength; // index into TownHall.Lengths
 
         /// <summary>The Town Hall's permit desk: pick a venue and a day, then buy hour-long slots.</summary>
         void DrawTownHall()
@@ -746,7 +747,7 @@ namespace MusicWorld.UI
                 week.Append(d == 0 ? "" : "   ").Append(GameClock.ShortDayNames[d]).Append(' ').Append(TownHall.HoursText(d));
             GUI.Label(new Rect(x, y, w, 30), $"Opening hours: {week}", _small);
             y += 30;
-            GUI.Label(new Rect(x, y, w, 30), $"Each permit is one hour at one venue. Buy up to {TownHall.DaysAhead - 1} days ahead. Turn up early and you'll wait for your slot; turn up late and it's gone.", _small);
+            GUI.Label(new Rect(x, y, w, 30), $"Permits are for one venue: 1, 2 or 4 hours, or all day (longer is cheaper per hour). A set takes an hour; play as many as fit. Buy up to {TownHall.DaysAhead - 1} days ahead.", _small);
             y += 44;
 
             // Venue tabs.
@@ -757,7 +758,7 @@ namespace MusicWorld.UI
                 var v = Venue.All[i];
                 bool unlocked = v.IsOpen(Career.Fans);
                 Color c = !unlocked ? Disabled : i == _deskVenue ? VenueColor(v.Theme) : Color.Lerp(VenueColor(v.Theme), Palette.Cream, 0.6f);
-                if (Button(new Rect(x + i * (tabW + tabGap), y, tabW, 60), $"{v.Name}  ${v.PermitPrice}", c, unlocked))
+                if (Button(new Rect(x + i * (tabW + tabGap), y, tabW, 60), $"{v.Name}  from ${v.PermitPrice}", c, unlocked))
                     _deskVenue = i;
             }
             y += 76;
@@ -774,16 +775,48 @@ namespace MusicWorld.UI
             }
             y += 70;
 
-            // Hour slots for the chosen venue and day.
+            // Permit length tabs.
             var venue = Venue.All[_deskVenue];
             int chosenDay = GameClock.DayIndex + _deskDay;
-            var hours = TownHall.AvailableHours(_deskVenue, chosenDay);
-            GUI.Label(new Rect(x, y, w, 34),
-                $"<b>{venue.Name}</b>, {GameClock.DayNames[chosenDay % 7]}: open {venue.HoursText(chosenDay % 7)}   ·   ${venue.PermitPrice} a slot   ·   you have ${Career.Cash}", _text);
-            y += 44;
-            if (hours.Count == 0)
+            bool hasAllDay = TownHall.AllDayWindow(_deskVenue, chosenDay, out int allDayStart, out int allDayHours);
+            float lenW = (w - 8 * 3) / 4;
+            for (int k = 0; k < TownHall.Lengths.Length; k++)
             {
-                GUI.Label(new Rect(x, y, w, 40), venue.IsClosedAllDay(chosenDay % 7) ? "Closed all day." : "No slots left today.", _text);
+                int len = TownHall.Lengths[k];
+                bool allDayTab = len == 0;
+                int price = allDayTab ? (hasAllDay ? TownHall.PriceFor(venue, allDayHours, true) : 0) : TownHall.PriceFor(venue, len, false);
+                string name = allDayTab ? (hasAllDay ? $"All day  ${price}" : "All day  (n/a)") : $"{len} hour{(len == 1 ? "" : "s")}  ${price}";
+                Color c = k == _deskLength ? Palette.Butter : Card;
+                if (Button(new Rect(x + k * (lenW + 8), y, lenW, 52), name, c, true))
+                    _deskLength = k;
+            }
+            y += 66;
+
+            int length = TownHall.Lengths[_deskLength];
+            bool allDay = length == 0;
+            var hours = allDay ? new System.Collections.Generic.List<int>() : TownHall.AvailableHours(_deskVenue, chosenDay, length);
+            GUI.Label(new Rect(x, y, w, 34),
+                $"<b>{venue.Name}</b>, {GameClock.DayNames[chosenDay % 7]}: open {venue.HoursText(chosenDay % 7)}   ·   you have ${Career.Cash}", _text);
+            y += 44;
+            if (allDay)
+            {
+                if (!hasAllDay)
+                    GUI.Label(new Rect(x, y, w, 40), venue.IsClosedAllDay(chosenDay % 7) ? "Closed all day." : "Not enough of the day left for an all-day permit.", _text);
+                else
+                {
+                    int price = TownHall.PriceFor(venue, allDayHours, true);
+                    bool taken = BuskingSession.Overlaps(_deskVenue, chosenDay, allDayStart, allDayHours);
+                    bool affordable = !taken && Career.Cash >= price;
+                    string label = taken ? "You already have a permit in that window" :
+                        $"Buy all day: {GameClock.Format(allDayStart * 60)}-{GameClock.Format((allDayStart + allDayHours) * 60)} ({allDayHours} hours)  ${price}";
+                    if (Button(new Rect(x, y, Mathf.Min(w, 760), 56), label, affordable ? ButtonTeal : Disabled, affordable))
+                        _session.TryBuyPermit(_deskVenue, chosenDay, allDayStart, allDayHours, true);
+                    y += 62;
+                }
+            }
+            else if (hours.Count == 0)
+            {
+                GUI.Label(new Rect(x, y, w, 40), venue.IsClosedAllDay(chosenDay % 7) ? "Closed all day." : "No slots of that length left.", _text);
             }
             else
             {
@@ -793,11 +826,12 @@ namespace MusicWorld.UI
                 {
                     int h = hours[k];
                     var r = new Rect(x + (k % perRow) * (sw + sg), y + (k / perRow) * (sh + sg), sw, sh);
-                    bool owned = BuskingSession.HasPermit(_deskVenue, chosenDay, h);
-                    bool affordable = !owned && Career.Cash >= venue.PermitPrice;
+                    bool owned = BuskingSession.Overlaps(_deskVenue, chosenDay, h, length);
+                    bool affordable = !owned && Career.Cash >= TownHall.PriceFor(venue, length, false);
                     Color c = owned ? Palette.Coral : affordable ? ButtonTeal : Disabled;
-                    if (Button(r, owned ? $"{GameClock.Format(h * 60)} yours" : GameClock.Format(h * 60), c, affordable))
-                        _session.TryBuyPermit(_deskVenue, chosenDay, h);
+                    string slotLabel = length == 1 ? GameClock.Format(h * 60) : $"{h:00}-{h + length:00}";
+                    if (Button(r, owned ? $"{slotLabel} yours" : slotLabel, c, affordable))
+                        _session.TryBuyPermit(_deskVenue, chosenDay, h, length);
                 }
                 y += Mathf.Ceil(hours.Count / (float)perRow) * (sh + sg);
             }
