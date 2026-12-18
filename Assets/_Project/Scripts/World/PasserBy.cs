@@ -148,6 +148,8 @@ namespace MusicWorld.World
             _maxResistance = resistance;
             Resistance = resistance;
             Profile = PersonProfile.Random();
+            // Reporters are working adults, men or women.
+            if (_spawningReporter) { Profile.Age = Random.Range(24, 60); Profile.Agenda = Agenda.Errands; } // on the job, no dog
             gameObject.name = $"PasserBy: {Profile}";
             _speed = speed * Profile.SpeedFactor;
             _tipBase = tipBase;
@@ -529,13 +531,14 @@ namespace MusicWorld.World
             return Mathf.Max(0.35f, 1f / (1f + 0.2f * nearby));
         }
 
-        public bool CanBeHit => !IsReporter && CurrentState == State.Walking || CurrentState == State.Following || CurrentState == State.Visiting;
+        public bool CanBeHit => IsReporter ? CurrentState == State.Reporting && !ReporterWon : CurrentState == State.Walking || CurrentState == State.Following || CurrentState == State.Visiting;
 
         public void TakeHit(float damage, bool critical, Genre genre)
         {
             if (!CanBeHit) return;
 
             Resistance -= damage;
+            _barRoot.gameObject.SetActive(true);
             _flashTimer = 0.08f;
 
             bool liked = genre == PreferredGenre;
@@ -547,9 +550,9 @@ namespace MusicWorld.World
             if (Resistance <= 0f)
             {
                 Resistance = 0f;
-                Defeat(critical, liked);
+                if (IsReporter) WinOverReporter();
+                else Defeat(critical, liked);
             }
-            else _barRoot.gameObject.SetActive(true); // the bar appears once they've been hit
             UpdateBar();
         }
 
@@ -663,26 +666,39 @@ namespace MusicWorld.World
 
         // ---- News reporter ----
 
-        /// <summary>A news reporter: comes straight over to listen, takes notes, then walks on. The music doesn't affect them.</summary>
+        /// <summary>
+        /// A news reporter: comes straight over to listen, takes notes, then walks on. They're a tough
+        /// crowd (a much bigger bar). Win them over while they're here and they go away happy;
+        /// if not, they go away disappointed.
+        /// </summary>
         public bool IsReporter { get; private set; }
+        public bool ReporterWon { get; private set; }
+        /// <summary>A reporter's bar compared with an ordinary passer-by's.</summary>
+        public const float ReporterToughness = 2.5f;
 
         static readonly string[] ReporterHelloLines = { "Local press! Don't mind me", "Evening Echo, just listening", "Keep playing, I'm writing" };
         static readonly string[] ReporterNoteLines = { "*scribble scribble*", "Hmm, interesting...", "Local talent...", "*taps pen*", "Noted.", "Catchy..." };
-        static readonly string[] ReporterByeLines = { "That'll make a story!", "Watch this week's paper!", "Got what I need, thanks!" };
+        static readonly string[] ReporterWonLines = { "Now THAT'S a story!", "Front page material!", "Wow. Just wow." };
+        static readonly string[] ReporterHappyByeLines = { "Watch this week's paper!", "Great stuff, thank you!", "You'll be in the paper!" };
+        static readonly string[] ReporterDisappointedLines = { "Hmm. Not much of a story.", "I expected more...", "Shame. Nothing to write." };
         static readonly Color ReporterInk = new Color(0.32f, 0.36f, 0.5f);
         static readonly Color TrenchCoat = new Color(0.78f, 0.66f, 0.48f);
 
+        static bool _spawningReporter;
         bool _reporterArrived;
         float _reportTimeLeft;
         float _noteTimer;
         Transform _notepad;
         Transform _pen;
 
-        public static PasserBy SpawnReporter(Busker busker, BuskingSession session, float direction, float laneY)
+        public static PasserBy SpawnReporter(Busker busker, BuskingSession session, float direction, float laneY,
+            float resistance, Genre preferredGenre)
         {
             var pos = new Vector3(-direction * (BuskingSession.StreetHalfWidth + 0.3f), laneY, 0f);
             var group = new Group();
-            var p = Spawn(busker, session, pos, direction, 1f, 2.2f, 0, busker.CurrentGenre, group);
+            _spawningReporter = true;
+            var p = Spawn(busker, session, pos, direction, resistance, 2.2f, 0, preferredGenre, group);
+            _spawningReporter = false;
             group.HasDoor = false; // they're here for the busker, not the shops
             group.HasVisit = false;
             p.MakeReporter();
@@ -714,7 +730,7 @@ namespace MusicWorld.World
                 _rig.Walk(speed, dt);
                 if ((transform.position - _listenSpot).sqrMagnitude > 0.0025f) return;
                 _reporterArrived = true;
-                _reportTimeLeft = Random.Range(8f, 11f);
+                _reportTimeLeft = Random.Range(10f, 13f);
                 _noteTimer = 2.4f;
                 FloatingText.Bubble(transform, Pick(ReporterHelloLines), ReporterInk, 2f, 15);
                 // Out comes the notepad.
@@ -742,11 +758,26 @@ namespace MusicWorld.World
             _reportTimeLeft -= dt;
             if (_reportTimeLeft > 0f) return;
 
-            FloatingText.Bubble(transform, Pick(ReporterByeLines), new Color(0.2f, 0.55f, 0.38f), 1.8f, 15);
+            if (ReporterWon)
+                FloatingText.Bubble(transform, Pick(ReporterHappyByeLines), new Color(0.2f, 0.55f, 0.38f), 2f, 15);
+            else
+                FloatingText.Bubble(transform, Pick(ReporterDisappointedLines), new Color(0.45f, 0.47f, 0.55f), 2.2f, 15);
             if (_notepad != null) Destroy(_notepad.gameObject);
             if (_pen != null) Destroy(_pen.gameObject);
-            _session.OnReporterVisited();
+            _session.OnReporterVisited(ReporterWon);
             Leave();
+        }
+
+        /// <summary>Their bar hit zero while they were here: they love it.</summary>
+        void WinOverReporter()
+        {
+            ReporterWon = true;
+            _barRoot.gameObject.SetActive(false);
+            _fanMarker.enabled = true;
+            FloatingText.Bubble(transform, Pick(ReporterWonLines), Palette.Heart, 2.4f, 20, true);
+            _noteTimer = 2.6f;
+            // Stay a little longer to get it all down.
+            _reportTimeLeft = Mathf.Max(_reportTimeLeft, 3.5f);
         }
 
         void Leave()

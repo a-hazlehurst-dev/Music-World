@@ -43,8 +43,9 @@ namespace MusicWorld.Core
         public int SetLikedIt { get; private set; }
         public int SetWalkedAway { get; private set; }
         public int SetPassedBy { get; private set; }
-        /// <summary>Did a news reporter come and take notes this set?</summary>
+        /// <summary>Did a news reporter come and take notes this set, and were they won over?</summary>
         public bool SetReporterVisited { get; private set; }
+        public bool SetReporterWon { get; private set; }
 
         /// <summary>Chance a news reporter turns up during a set, and when (as a share of the set).</summary>
         public const float ReporterChance = 0.3f;
@@ -315,7 +316,7 @@ namespace MusicWorld.Core
             ClearStreet();
             SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = 0;
             SetXp.Clear();
-            SetReporterVisited = false;
+            SetReporterVisited = SetReporterWon = false;
             _setMinutes = ActivePermit.SetMinutesAt(GameClock.Minutes);
             TimeLeft = SetLength;
             // Now and then the local paper sends someone along to listen.
@@ -361,7 +362,10 @@ namespace MusicWorld.Core
             if (_reporterAt > 0f && TimeLeft <= _reporterAt)
             {
                 _reporterAt = -1f;
-                PasserBy.SpawnReporter(_busker, this, Random.value < 0.5f ? 1f : -1f, Random.Range(StreetMinY + 0.6f, StreetMaxY - 0.6f));
+                // A tough crowd: a much bigger bar than an ordinary passer-by, with a taste of their own.
+                float resistance = Random.Range(18f, 30f) * (1f + 0.35f * Career.SetsPlayed) * PasserBy.ReporterToughness;
+                PasserBy.SpawnReporter(_busker, this, Random.value < 0.5f ? 1f : -1f, Random.Range(StreetMinY + 0.6f, StreetMaxY - 0.6f),
+                    resistance, CurrentVenue.RollPreferredGenre());
             }
 
             _spawnTimer -= Time.deltaTime;
@@ -449,6 +453,10 @@ namespace MusicWorld.Core
         }
         public void OnPassedBy() => SetPassedBy++;
 
-        public void OnReporterVisited() => SetReporterVisited = true;
+        public void OnReporterVisited(bool won)
+        {
+            SetReporterVisited = true;
+            SetReporterWon = won;
+        }
     }
 }

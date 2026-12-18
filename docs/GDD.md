@@ -144,10 +144,15 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     get a seat stands at the end of the bench and grumbles ("I'll stand, shall I?"). **[Prototype]**
   - Trees have trunks and stand well away from the shop windows (in the Market they're on the near
     side of the square). **[Prototype]**
-- **News reporter**: a special passer-by (about 1 set in 3 they turn up partway through). Trench coat, hat
-  with a press card. They walk straight to the busker, stand to one side with a notepad and scribble
-  ("Hmm, interesting...", "Local talent...") for about 10 seconds, then say goodbye and walk on. The
-  music doesn't affect them (no bar, can't be targeted, no tip). The set summary notes the visit. **[Prototype]**
+- **News reporter**: a special passer-by (about 1 set in 3 they turn up partway through). Men or women,
+  working age, in a trench coat and a hat with a press card. They walk straight to the busker, stand to
+  one side with a notepad and scribble ("Hmm, interesting...", "Local talent...") for 10-13 seconds,
+  then walk on. **[Prototype]**
+  - They're a tough crowd: their defence bar is 2.5x an ordinary passer-by's, and they have a favourite
+    style like anyone else. They don't tip. **[Prototype]**
+  - Win them over before they finish and they're delighted ("Front page material!"), get a heart,
+    and leave happy. If not, they leave disappointed ("Hmm. Not much of a story."). The set summary
+    says which. **[Prototype]**
   - What the article does: a write-up in the local paper that brings more passers-by or fans, better or
     worse depending on how the set was going while they watched. **[Later]**
 - Gender and age change how people look (busker included): women have longer hair and sometimes a

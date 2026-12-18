@@ -727,7 +727,9 @@ namespace MusicWorld.UI
                 xp.Append(xp.Length == 0 ? "" : "   ·   ").Append($"{kv.Key} +{kv.Value:0} xp (Lv {Career.GenreLevel(kv.Key)})");
             GUI.Label(new Rect(card.x + 22, card.y + 204, card.width - 44, 56), xp.Length > 0 ? xp.ToString() : "No experience this set", _small);
             if (_session.SetReporterVisited)
-                GUI.Label(new Rect(card.x + 22, card.y + 262, card.width - 44, 34), "<b>A news reporter</b> came by and took notes on your set.", _small);
+                GUI.Label(new Rect(card.x + 22, card.y + 262, card.width - 44, 34), _session.SetReporterWon
+                    ? "<b>A news reporter</b> loved your set and left happy."
+                    : "<b>A news reporter</b> wasn't won over and left disappointed.", _small);
             if (Button(new Rect(card.xMax - 22 - 120, card.y + 8, 120, 40), "OK", ButtonTeal, true))
                 _session.ShowLastSetSummary = false;
         }
