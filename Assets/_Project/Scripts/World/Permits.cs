@@ -18,8 +18,12 @@ namespace MusicWorld.World
 
         public int StartMinutes => Day * GameClock.MinutesPerDay + StartHour * 60;
         public int EndMinutes => StartMinutes + Hours * 60;
-        /// <summary>Is there still room for a full set (an hour) at or after this time?</summary>
-        public bool HasRoomForSetAt(int absoluteMinutes) => System.Math.Max(absoluteMinutes, StartMinutes) + GameClock.SetMinutes <= EndMinutes;
+        /// <summary>The shortest set worth starting near the end of a permit.</summary>
+        public const int MinSetMinutes = 15;
+        /// <summary>Can a set still start at (or after) this time? Any time in the window works, as long as a few minutes are left.</summary>
+        public bool HasRoomForSetAt(int absoluteMinutes) => System.Math.Max(absoluteMinutes, StartMinutes) + MinSetMinutes <= EndMinutes;
+        /// <summary>How long a set started at this time can run: an hour, or less if the permit ends sooner.</summary>
+        public int SetMinutesAt(int absoluteMinutes) => System.Math.Min(GameClock.SetMinutes, EndMinutes - System.Math.Max(absoluteMinutes, StartMinutes));
         public Venue Venue => Venue.All[VenueIndex];
         public string SlotText => $"{GameClock.Format(StartHour * 60)}-{GameClock.Format(StartHour * 60 + Hours * 60)}";
         public string LengthText => AllDay ? "all day" : Hours == 1 ? "1 hour" : $"{Hours} hours";

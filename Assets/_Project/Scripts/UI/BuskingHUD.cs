@@ -91,7 +91,7 @@ namespace MusicWorld.UI
                 var clockRect = new Rect(_w / 2 - 110, 14, 220, 66);
                 Pill(clockRect, Palette.Cream);
                 GUI.Label(new Rect(clockRect.x, clockRect.y, clockRect.width, 52), _session.Clock, _bigCentre);
-                float left01 = _session.TimeLeft / _session.setDuration;
+                float left01 = _session.TimeLeft / _session.SetLength;
                 Pill(new Rect(clockRect.x + 30, clockRect.yMax - 16, clockRect.width - 60, 8), Palette.PavingTile);
                 Pill(new Rect(clockRect.x + 30, clockRect.yMax - 16, (clockRect.width - 60) * left01, 8), Palette.Coral);
             }
@@ -996,6 +996,13 @@ namespace MusicWorld.UI
             if (early)
             {
                 GUI.Label(new Rect(x, y, w, 30), $"It's {GameClock.TimeText}. You're early: starting the set waits until {GameClock.Format(permit.StartHour * 60)}.", _small);
+                y += 34;
+            }
+            else if (permit != null && permit.Hours > 1)
+            {
+                int setMins = permit.SetMinutesAt(GameClock.Minutes);
+                string thisSet = setMins >= GameClock.SetMinutes ? "this set is an hour" : $"only {setMins} minutes left, so this set is short";
+                GUI.Label(new Rect(x, y, w, 30), $"Permit until {GameClock.Format(permit.StartHour * 60 + permit.Hours * 60)}: {thisSet}. Leave and come back any time before then.", _small);
                 y += 34;
             }
             if (_session.IsEvening)

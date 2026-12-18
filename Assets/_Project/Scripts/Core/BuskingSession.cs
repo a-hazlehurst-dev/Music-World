@@ -87,6 +87,9 @@ namespace MusicWorld.Core
             : GameClock.TimeText;
 
         int _playingStartMinute;
+        int _setMinutes = GameClock.SetMinutes;
+        /// <summary>Real seconds this set lasts: a full hour of game time, or less at the end of a permit.</summary>
+        public float SetLength => setDuration * _setMinutes / GameClock.SetMinutes;
 
         /// <summary>True after a set until the player dismisses the summary on the map.</summary>
         public bool ShowLastSetSummary { get; set; }
@@ -97,8 +100,8 @@ namespace MusicWorld.Core
             get
             {
                 if (!IsPlaying) return GameClock.TimeText;
-                float elapsed01 = 1f - Mathf.Clamp01(TimeLeft / setDuration);
-                return GameClock.Format(_playingStartMinute + Mathf.FloorToInt(elapsed01 * GameClock.SetMinutes));
+                float elapsed01 = 1f - Mathf.Clamp01(TimeLeft / SetLength);
+                return GameClock.Format(_playingStartMinute + Mathf.FloorToInt(elapsed01 * _setMinutes));
             }
         }
 
@@ -300,13 +303,14 @@ namespace MusicWorld.Core
         public void StartSet()
         {
             if (ActivePermit == null || !Career.CanGig || !ActivePermit.HasRoomForSetAt(GameClock.Minutes)) return;
-            // Arrived early? Wait for the permit's slot. (The permit stays until there's no hour left on it.)
+            // Arrived early? Wait for the permit's start. A set is an hour, or whatever's left of the permit.
             if (GameClock.Minutes < ActivePermit.StartMinutes) GameClock.AdvanceTo(ActivePermit.StartMinutes);
             RefreshTimeOfDay();
             ClearStreet();
             SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = 0;
             SetXp.Clear();
-            TimeLeft = setDuration;
+            _setMinutes = ActivePermit.SetMinutesAt(GameClock.Minutes);
+            TimeLeft = SetLength;
             _playingStartMinute = GameClock.MinuteOfDay;
             _busker.ClearCoins();
             _spawnTimer = 0.5f;
@@ -317,8 +321,8 @@ namespace MusicWorld.Core
         void EndSet()
         {
             Career.SetsPlayed++;
-            GameClock.Advance(GameClock.SetMinutes);
-            Career.GetHungry(Career.GigHunger);
+            GameClock.Advance(_setMinutes);
+            Career.GetHungry(Career.GigHunger * _setMinutes / GameClock.SetMinutes);
             ActivePermit = null;
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
             ClearStreet();
@@ -350,7 +354,7 @@ namespace MusicWorld.Core
             {
                 int groupSize = SpawnGroup();
                 // Busier as the slot goes on, and a little busier each set.
-                float progress = 1f - TimeLeft / setDuration;
+                float progress = 1f - TimeLeft / SetLength;
                 float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / (CurrentVenue.SpawnMultiplier * CurrentVenue.CrowdAt(GameClock.Hour));
                 // Bigger groups mean a longer gap before the next, so the street doesn't flood.
                 _spawnTimer = interval * Random.Range(0.7f, 1.3f) * (1f + 0.6f * (groupSize - 1));

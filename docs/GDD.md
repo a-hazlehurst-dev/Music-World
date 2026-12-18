@@ -239,9 +239,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Base price per hour: Market Square $5, Station Underpass $8, Park Bandstand $10, Riverside $15.
     Longer permits are cheaper per hour: 2 hours costs 1.8x, 4 hours 3.2x, and all day 0.7x per hour.
     All day runs from opening (or the next whole hour, if bought today) to closing, and needs at least 2 hours. **[Prototype]**
-  - Each set takes one hour of the permit window. After a set you're back on the map; the venue's pin
-    still shows the permit while an hour is left, so click it to play again (no travel, you're already there).
-    Breaks are fine, but a permit is thrown away once there isn't a full hour left on it. **[Prototype]**
+  - Each set takes one in-game hour. With a longer permit you can leave (go home, eat, rest) and come back
+    to play any time during the window: the venue's pin keeps showing the permit. If less than an hour is
+    left, the set is cut short to fit (at least 15 minutes left to start one); after that the permit is thrown away. **[Prototype]**
   - Arrive early and starting the set waits until the permit's start time. **[Prototype]**
   - A set is one hour. **[Prototype: a 60-second set shown as one in-game hour]**
   - Time of day matters: rush hour is busy but people hurry; evenings are slower but more generous. **[Later]**
