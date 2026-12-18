@@ -281,26 +281,35 @@ namespace MusicWorld.UI
                 return;
             }
             Pill(map, MapGrass);
+            HandleMapPanning(map);
 
-            // Scenery: river, park, roads and blocks of buildings. Positions are fractions of the map.
-            Pill(Sub(map, 0f, 0.88f, 1f, 0.1f), MapRiver);
-            Pill(Sub(map, 0.04f, 0.55f, 0.3f, 0.3f), MapPark);
+            // Everything on the map scrolls inside this group (and is clipped to it).
+            // `town` is the old town centre's rectangle in the group: positions are fractions of it,
+            // and fractions outside 0..1 are the outskirts (-0.4..1.4 across, -0.35..1.35 down).
+            GUI.BeginGroup(map);
+            var town = new Rect(-_mapPan.x * map.width + MapMarginX * map.width, -_mapPan.y * map.height + MapMarginY * map.height, map.width, map.height);
+            DrawOutskirts(town);
+
+            // Town centre scenery: river, park, roads and blocks of buildings.
+            Pill(Sub(town, -MapMarginX, 0.88f, 1f + 2f * MapMarginX, 0.1f), MapRiver);
+            Pill(Sub(town, 0.04f, 0.55f, 0.3f, 0.3f), MapPark);
             for (int i = 0; i < 7; i++)
-                Dot(Sub(map, 0.06f + (i % 4) * 0.065f, 0.58f + (i / 4) * 0.12f, 0.05f, 0.08f), Palette.Leaf);
-            Pill(Sub(map, 0.0f, 0.4f, 1f, 0.05f), MapRoad);
-            Pill(Sub(map, 0.4f, 0.0f, 0.04f, 0.9f), MapRoad);
-            Pill(Sub(map, 0.76f, 0.0f, 0.04f, 0.9f), MapRoad);
-            Pill(Sub(map, 0.4f, 0.74f, 0.6f, 0.04f), MapRoad);
-            Pill(Sub(map, 0.55f, 0.82f, 0.05f, 0.18f), MapRoad); // bridge
+                Dot(Sub(town, 0.06f + (i % 4) * 0.065f, 0.58f + (i / 4) * 0.12f, 0.05f, 0.08f), Palette.Leaf);
+            Pill(Sub(town, -MapMarginX, 0.4f, 1f + 2f * MapMarginX, 0.05f), MapRoad);
+            Pill(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.9f + MapMarginY), MapRoad);
+            Pill(Sub(town, 0.76f, -MapMarginY, 0.04f, 0.9f + MapMarginY), MapRoad);
+            Pill(Sub(town, 0.4f, 0.74f, 0.6f, 0.04f), MapRoad);
+            Pill(Sub(town, 0.55f, 0.82f, 0.05f, 0.18f), MapRoad); // bridge
             Color[] blocks = { Palette.Coral, Palette.Butter, Palette.Teal, Palette.Lavender, Palette.Peach };
             Rect[] blockRects =
             {
-                Sub(map, 0.05f, 0.06f, 0.14f, 0.12f), Sub(map, 0.22f, 0.06f, 0.15f, 0.12f), Sub(map, 0.05f, 0.22f, 0.32f, 0.13f),
-                Sub(map, 0.47f, 0.06f, 0.25f, 0.13f), Sub(map, 0.47f, 0.24f, 0.11f, 0.11f), Sub(map, 0.61f, 0.24f, 0.11f, 0.11f),
-                Sub(map, 0.84f, 0.48f, 0.13f, 0.22f), Sub(map, 0.47f, 0.5f, 0.25f, 0.2f), Sub(map, 0.83f, 0.06f, 0.14f, 0.1f),
+                Sub(town, 0.05f, 0.06f, 0.14f, 0.12f), Sub(town, 0.22f, 0.06f, 0.15f, 0.12f), Sub(town, 0.05f, 0.22f, 0.32f, 0.13f),
+                Sub(town, 0.47f, 0.06f, 0.25f, 0.13f), Sub(town, 0.47f, 0.24f, 0.11f, 0.11f), Sub(town, 0.61f, 0.24f, 0.11f, 0.11f),
+                Sub(town, 0.84f, 0.48f, 0.13f, 0.22f), Sub(town, 0.47f, 0.5f, 0.25f, 0.2f), Sub(town, 0.83f, 0.06f, 0.14f, 0.1f),
             };
             for (int i = 0; i < blockRects.Length; i++)
                 Pill(blockRects[i], Color.Lerp(blocks[i % blocks.Length], Palette.Cream, 0.35f));
+            MapLabel(town, new Vector2(0.2f, 0.02f), "Town Centre");
 
             // Venue pins.
             Venue hovered = null;
@@ -308,8 +317,8 @@ namespace MusicWorld.UI
             {
                 var v = Venue.All[i];
                 bool open = _session.CanPlayAt(i);
-                var centre = new Vector2(map.x + v.MapPosition.x * map.width, map.y + v.MapPosition.y * map.height);
-                bool hover = new Rect(centre.x - 90, centre.y - 50, 180, 120).Contains(Event.current.mousePosition);
+                var centre = new Vector2(town.x + v.MapPosition.x * town.width, town.y + v.MapPosition.y * town.height);
+                bool hover = _mouseInMap && new Rect(centre.x - 90, centre.y - 50, 180, 120).Contains(Event.current.mousePosition);
                 if (hover) hovered = v;
                 float size = hover && open ? 80 : 68;
                 Color c = open ? VenueColor(v.Theme) : Disabled;
@@ -329,16 +338,22 @@ namespace MusicWorld.UI
                 Pill(labelRect, Palette.Cream);
                 GUI.Label(labelRect, label, _textCentre);
 
-                if (open && !Travelling && GUI.Button(new Rect(centre.x - 90, centre.y - 50, 180, 130), GUIContent.none, GUIStyle.none))
+                if (open && !Travelling && GUI.Button(new Rect(centre.x - 90, centre.y - 50, 180, 130), GUIContent.none, GUIStyle.none) && MapClickOk)
                 {
                     int venueIndex = i;
                     TravelThen(venueIndex, () => _session.SelectVenue(venueIndex));
                 }
             }
 
-            DrawTownHallPin(map);
-            DrawHomePin(map);
-            DrawHero(map);
+            DrawTownHallPin(town);
+            DrawHomePin(town);
+            DrawHero(town);
+            GUI.EndGroup();
+            if (Event.current.type == EventType.MouseUp) _mapDragging = false;
+
+            var hintRect = new Rect(map.xMax - 330, map.yMax - 44, 314, 32);
+            Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.85f));
+            GUI.Label(hintRect, "Drag or scroll to explore the town", Centred(_small));
 
             // How the last set went, until dismissed.
             if (_session.ShowLastSetSummary)
@@ -361,6 +376,111 @@ namespace MusicWorld.UI
         }
 
         bool _showCalendar;
+
+        // ---------- A bigger town: panning and the outskirts ----------
+
+        /// <summary>How far the town extends beyond the centre, as fractions of the centre's size.</summary>
+        const float MapMarginX = 0.4f, MapMarginY = 0.35f;
+        /// <summary>Scroll position, in centre-widths/heights from the town's top-left. Starts on the centre.</summary>
+        Vector2 _mapPan = new Vector2(MapMarginX, MapMarginY);
+        bool _mapDragging, _mouseInMap;
+        float _mapDragDistance;
+        Vector2 _lastMouse;
+
+        /// <summary>A click on the map counts only if the mouse didn't drag the map around first.</summary>
+        bool MapClickOk => _mouseInMap && _mapDragDistance < 8f;
+
+        void HandleMapPanning(Rect map)
+        {
+            var e = Event.current;
+            _mouseInMap = map.Contains(e.mousePosition);
+            if (e.type == EventType.MouseDown && e.button == 0 && _mouseInMap)
+            {
+                _mapDragging = true;
+                _mapDragDistance = 0f;
+                _lastMouse = e.mousePosition;
+            }
+            else if (e.type == EventType.MouseDrag && _mapDragging)
+            {
+                var delta = e.mousePosition - _lastMouse;
+                _lastMouse = e.mousePosition;
+                _mapDragDistance += delta.magnitude;
+                _mapPan.x -= delta.x / map.width;
+                _mapPan.y -= delta.y / map.height;
+            }
+            else if (e.type == EventType.ScrollWheel && _mouseInMap)
+            {
+                // Wheel scrolls up and down; with Shift (or a sideways wheel), left and right.
+                float dx = e.shift ? e.delta.y : e.delta.x, dy = e.shift ? 0f : e.delta.y;
+                _mapPan.x += dx * 0.02f;
+                _mapPan.y += dy * 0.02f;
+                e.Use();
+            }
+            _mapPan.x = Mathf.Clamp(_mapPan.x, 0f, 2f * MapMarginX);
+            _mapPan.y = Mathf.Clamp(_mapPan.y, 0f, 2f * MapMarginY);
+        }
+
+        void MapLabel(Rect town, Vector2 at, string text)
+        {
+            var r = new Rect(town.x + at.x * town.width - 120, town.y + at.y * town.height - 16, 240, 32);
+            GUI.Label(r, $"<b>{text}</b>", Centred(_mapLabel));
+        }
+
+        /// <summary>The rest of the town around the centre: room for more venues later.</summary>
+        void DrawOutskirts(Rect town)
+        {
+            // Ring roads and roads out of town.
+            Pill(Sub(town, -MapMarginX, -0.2f, 1f + 2f * MapMarginX, 0.04f), MapRoad);
+            Pill(Sub(town, -0.26f, -MapMarginY, 0.04f, 1.23f + MapMarginY), MapRoad);
+            Pill(Sub(town, 1.22f, -MapMarginY, 0.04f, 1.23f + MapMarginY), MapRoad);
+            Pill(Sub(town, -MapMarginX, 1.16f, 1f + 2f * MapMarginX, 0.04f), MapRoad);
+            Pill(Sub(town, -0.1f, 0.82f, 0.05f, 0.36f), MapRoad);  // west bridge
+            Pill(Sub(town, 0.55f, 0.96f, 0.05f, 0.22f), MapRoad);  // the old bridge, on to Southbank
+
+            // Suburbs: rows of little houses along the top.
+            Color[] roofs = { Palette.Coral, Palette.Teal, Palette.Lavender, Palette.Butter, Palette.Peach };
+            int n = 0;
+            for (float hx = -0.36f; hx < 1.36f; hx += 0.075f)
+            {
+                if (Mathf.Abs(hx - 0.42f) < 0.05f || Mathf.Abs(hx - 0.78f) < 0.05f || Mathf.Abs(hx + 0.24f) < 0.05f || Mathf.Abs(hx - 1.24f) < 0.05f) continue;
+                for (int row = 0; row < 2; row++)
+                    Pill(Sub(town, hx, -0.33f + row * 0.065f, 0.055f, 0.05f), Color.Lerp(roofs[n++ % roofs.Length], Palette.Cream, 0.45f));
+            }
+            MapLabel(town, new Vector2(0.6f, -0.12f), "Suburbs");
+
+            // Woods to the west.
+            Pill(Sub(town, -0.38f, 0.48f, 0.1f, 0.38f), MapPark);
+            for (int i = 0; i < 12; i++)
+                Dot(Sub(town, -0.375f + (i % 2) * 0.045f, 0.5f + (i / 2) * 0.06f, 0.04f, 0.055f), Palette.Leaf);
+            MapLabel(town, new Vector2(-0.33f, 0.44f), "Woods");
+
+            // Old Quarter to the west of the centre.
+            Pill(Sub(town, -0.2f, 0.06f, 0.16f, 0.14f), Color.Lerp(Palette.Peach, Palette.Cream, 0.35f));
+            Pill(Sub(town, -0.2f, 0.24f, 0.16f, 0.12f), Color.Lerp(Palette.Coral, Palette.Cream, 0.4f));
+            MapLabel(town, new Vector2(-0.12f, 0.02f), "Old Quarter");
+
+            // University in the north-east.
+            Pill(Sub(town, 1.03f, 0.04f, 0.16f, 0.28f), Color.Lerp(Palette.Lavender, Palette.Cream, 0.3f));
+            Pill(Sub(town, 1.28f, 0.04f, 0.1f, 0.14f), Color.Lerp(Palette.Lavender, Palette.Cream, 0.45f));
+            MapLabel(town, new Vector2(1.18f, 0.0f), "University");
+
+            // Harbour where the river meets the sea in the east.
+            Pill(Sub(town, 1.02f, 0.5f, 0.38f, 0.48f), MapRiver);
+            for (int i = 0; i < 3; i++)
+            {
+                Pill(Sub(town, 1.08f + i * 0.09f, 0.6f + (i % 2) * 0.12f, 0.05f, 0.03f), Palette.Coral);
+                Pill(Sub(town, 1.09f + i * 0.09f, 0.585f + (i % 2) * 0.12f, 0.025f, 0.02f), Palette.Cream);
+            }
+            Pill(Sub(town, 1.0f, 0.46f, 0.02f, 0.4f), Palette.Wood); // quay
+            MapLabel(town, new Vector2(1.2f, 0.46f), "Harbour");
+
+            // Southbank across the river.
+            for (int i = 0; i < 9; i++)
+                Pill(Sub(town, -0.36f + i * 0.15f, 1.02f, 0.11f, 0.1f), Color.Lerp(roofs[(i + 2) % roofs.Length], Palette.Cream, 0.4f));
+            for (int i = 0; i < 9; i++)
+                Pill(Sub(town, -0.36f + i * 0.15f, 1.23f, 0.11f, 0.09f), Color.Lerp(roofs[(i + 4) % roofs.Length], Palette.Cream, 0.45f));
+            MapLabel(town, new Vector2(1.1f, 1.07f), "Southbank");
+        }
 
         // ---------- The hero on the map ----------
 
@@ -414,7 +534,7 @@ namespace MusicWorld.UI
             Pill(labelRect, Palette.Cream);
             GUI.Label(labelRect, $"<b>Home</b>\n<size=17>{status}</size>", _textCentre);
 
-            if (!Travelling && GUI.Button(new Rect(centre.x - 80, centre.y - 50, 160, 160), GUIContent.none, GUIStyle.none))
+            if (!Travelling && GUI.Button(new Rect(centre.x - 80, centre.y - 50, 160, 160), GUIContent.none, GUIStyle.none) && MapClickOk)
                 TravelThen(Career.Home, _session.GoHome);
         }
 
@@ -544,7 +664,7 @@ namespace MusicWorld.UI
             bool canGo = _session.CanVisitTownHall();
             var centre = new Vector2(map.x + TownHall.MapPosition.x * map.width, map.y + TownHall.MapPosition.y * map.height);
             var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
-            bool hover = hit.Contains(Event.current.mousePosition);
+            bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
             float size = hover && canGo ? 80 : 68;
 
             // A little hall: rounded body with a darker roof band, so it reads differently from the round venue pins.
@@ -564,7 +684,7 @@ namespace MusicWorld.UI
             Pill(labelRect, Palette.Cream);
             GUI.Label(labelRect, label, _textCentre);
 
-            if (canGo && !Travelling && GUI.Button(hit, GUIContent.none, GUIStyle.none))
+            if (canGo && !Travelling && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
                 TravelThen(Career.AtTownHall, _session.VisitTownHall);
         }
 
@@ -932,6 +1052,7 @@ namespace MusicWorld.UI
         static GUIStyle Centred(GUIStyle s) => new GUIStyle(s) { alignment = TextAnchor.MiddleCenter };
 
         GUIStyle _statNumberLeft;
+        GUIStyle _mapLabel;
         GUIStyle _field;
 
         void EnsureStyles()
@@ -957,6 +1078,8 @@ namespace MusicWorld.UI
             _buttonText = new GUIStyle(_text) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false };
             _buttonText.normal.textColor = Palette.Ink;
 
+            _mapLabel = new GUIStyle(_text) { fontSize = 18, wordWrap = false };
+            _mapLabel.normal.textColor = new Color(0.24f, 0.26f, 0.34f, 0.55f);
             _field = new GUIStyle(_text) { fontSize = 26, alignment = TextAnchor.MiddleLeft, wordWrap = false };
             _field.focused.textColor = Palette.Ink;
             _field.hover.textColor = Palette.Ink;
