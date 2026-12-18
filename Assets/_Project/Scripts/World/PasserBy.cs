@@ -19,7 +19,8 @@ namespace MusicWorld.World
             Listening,
             Following, // not won over yet, but stays with friends who are listening
             Leaving,
-            GoingInside // stepping through a shop door, then gone
+            GoingInside, // stepping through a shop door, then gone
+            Visiting     // stopped at some scenery on the way (bench, tree, bin, shop window...)
         }
 
         public static readonly List<PasserBy> All = new List<PasserBy>();
@@ -83,7 +84,24 @@ namespace MusicWorld.World
             public Vector3 Spot; // where the group gathers in the crowd
             public bool HasDoor;
             public Vector3 Door;  // the shop or pub door the group is heading for
+
+            // A stop on the way, decided when they arrive.
+            public bool HasVisit;
+            public VenueScene.Interest Visit;
+            public bool VisitStarted, VisitDone;
+            public float VisitEndTime;
         }
+
+        static readonly string[] SandwichLines = { "Mmm, sandwich", "Lunch time!", "Nom nom", "Ahh, a sit down" };
+        static readonly string[] TreeLines = { "What a lovely tree", "Beautiful!", "Look at that tree", "So green!" };
+        static readonly string[] BinLines = { "Bin it!", "*drops litter in the bin*", "Keep it tidy" };
+        static readonly string[] WindowLines = { "Ooh, nice", "I like that one", "Window shopping...", "How much is that?" };
+        static readonly string[] VendingLines = { "Need a drink", "*clunk*", "Fizzy pop!" };
+        static readonly string[] StallLines = { "Fresh fruit!", "Lovely apples", "Ooh, berries" };
+
+        /// <summary>How far before the stop (along the street) they turn towards it.</summary>
+        const float VisitTurnDistance = 2.4f;
+        SpriteRenderer _snack;
 
         /// <summary>How far before the door (along the street) walkers start turning towards it.</summary>
         const float DoorTurnDistance = 2.2f;
@@ -105,7 +123,11 @@ namespace MusicWorld.World
             p.Init(busker, session, direction, resistance, speed, tipBase, preferredGenre);
             p.MyGroup = group ?? new Group();
             // The first in the group decides where they're going: lunch, errands and shopping often mean a shop door.
-            if (p.MyGroup.Members.Count == 0) p.PickDoor();
+            if (p.MyGroup.Members.Count == 0)
+            {
+                p.PickDoor();
+                p.PickVisit();
+            }
             p.MyGroup.Members.Add(p);
             p._doorOffset = Random.Range(-0.2f, 0.2f);
             return p;
@@ -174,6 +196,19 @@ namespace MusicWorld.World
             {
                 case State.Walking:
                     float speed = GroupWalkSpeed();
+                    // A stop on the way: a bench, a tree, a bin, a shop window...
+                    if (MyGroup.HasVisit && !MyGroup.VisitDone && (MyGroup.Visit.Stand.x - transform.position.x) * _direction < VisitTurnDistance)
+                    {
+                        CurrentState = State.Visiting;
+                        break;
+                    }
+                    // Drift back into their lane after a stop.
+                    if (Mathf.Abs(transform.position.y - _laneY) > 0.01f && !(MyGroup.HasDoor && (MyGroup.Door.x - transform.position.x) * _direction < DoorTurnDistance))
+                    {
+                        var lp = transform.position;
+                        lp.y = Mathf.MoveTowards(lp.y, _laneY, speed * 0.5f * dt);
+                        transform.position = lp;
+                    }
                     if (MyGroup.HasDoor && (MyGroup.Door.x - transform.position.x) * _direction < DoorTurnDistance)
                     {
                         // Turn off the street towards the door.
@@ -270,6 +305,10 @@ namespace MusicWorld.World
                     }
                     break;
 
+                case State.Visiting:
+                    UpdateVisit(dt);
+                    break;
+
                 case State.GoingInside:
                     // Shrink into the doorway, then they're gone (counted as walking past).
                     _insideTimer -= dt;
@@ -309,6 +348,103 @@ namespace MusicWorld.World
                     }
                     break;
                 }
+            }
+        }
+
+        /// <summary>Maybe plan a stop at some scenery further along the street, depending on their agenda.</summary>
+        void PickVisit()
+        {
+            var scene = _session != null ? _session.Scene : null;
+            if (scene == null || scene.Interests.Count == 0 || Random.value >= Profile.StopChance) return;
+            float doorAlong = MyGroup.HasDoor ? (MyGroup.Door.x - transform.position.x) * _direction : float.MaxValue;
+            float total = 0f;
+            var options = new List<VenueScene.Interest>();
+            foreach (var it in scene.Interests)
+            {
+                float along = (it.Stand.x - transform.position.x) * _direction;
+                // Ahead of them, on screen, clear of the busker's pitch, and before their door.
+                if (along < 3f || along > doorAlong - 1.5f) continue;
+                if (Mathf.Abs(it.Stand.x) > BuskingSession.StreetHalfWidth - 1.5f || Mathf.Abs(it.Stand.x) < 1.8f) continue;
+                options.Add(it);
+                total += Profile.StopWeight(it.Kind);
+            }
+            if (options.Count == 0) return;
+            float roll = Random.value * total;
+            foreach (var it in options)
+            {
+                roll -= Profile.StopWeight(it.Kind);
+                if (roll > 0f) continue;
+                MyGroup.HasVisit = true;
+                MyGroup.Visit = it;
+                return;
+            }
+        }
+
+        /// <summary>Walk to the stop, do the thing for a few seconds (together with the group), then carry on.</summary>
+        void UpdateVisit(float dt)
+        {
+            var visit = MyGroup.Visit;
+            bool sitting = visit.Kind == VenueScene.InterestKind.Bench;
+            int index = Mathf.Max(0, MyGroup.Members.IndexOf(this));
+            // Side by side: on a bench along the seat, elsewhere a little apart.
+            float spread = sitting ? 0.42f : 0.38f;
+            var spot = visit.Stand + new Vector3((index % 2 == 0 ? -1f : 1f) * ((index + 1) / 2) * spread, (index >= 2 && !sitting) ? -0.3f : 0f, 0f);
+            if (MyGroup.Members.Count == 1) spot = visit.Stand;
+
+            float speed = _speed * CrowdSlowFactor();
+            if ((transform.position - spot).sqrMagnitude > 0.0025f)
+            {
+                transform.position = Vector3.MoveTowards(transform.position, spot, speed * dt);
+                _rig.Walk(speed, dt);
+                return;
+            }
+
+            if (!MyGroup.VisitStarted)
+            {
+                MyGroup.VisitStarted = true;
+                float length;
+                string[] lines;
+                switch (visit.Kind)
+                {
+                    case VenueScene.InterestKind.Bench: length = Random.Range(5f, 8f); lines = SandwichLines; break;
+                    case VenueScene.InterestKind.Tree: length = Random.Range(2.5f, 4f); lines = TreeLines; break;
+                    case VenueScene.InterestKind.Bin: length = Random.Range(0.8f, 1.4f); lines = BinLines; break;
+                    case VenueScene.InterestKind.Vending: length = Random.Range(1.5f, 2.5f); lines = VendingLines; break;
+                    case VenueScene.InterestKind.Stall: length = Random.Range(2.5f, 4f); lines = StallLines; break;
+                    default: length = Random.Range(2.5f, 4.5f); lines = WindowLines; break;
+                }
+                MyGroup.VisitEndTime = Time.time + length;
+                if (Random.value < 0.55f)
+                    FloatingText.Bubble(transform, Pick(lines), new Color(0.42f, 0.44f, 0.52f), Mathf.Min(2f, length), 15);
+            }
+
+            if (sitting)
+            {
+                _rig.Sit();
+                // Out comes a sandwich.
+                if (_snack == null)
+                    _snack = PlaceholderArt.CreateRounded("Sandwich", 0.04f, Palette.Butter, _rig.Body,
+                        new Vector3(0.2f, 0.5f, 0f), new Vector2(0.2f, 0.12f), 7);
+            }
+            else
+            {
+                _rig.StandStill();
+            }
+
+            if (Time.time >= MyGroup.VisitEndTime)
+            {
+                MyGroup.VisitDone = true;
+                EndVisitProps();
+                CurrentState = State.Walking;
+            }
+        }
+
+        void EndVisitProps()
+        {
+            if (_snack != null)
+            {
+                Destroy(_snack.gameObject);
+                _snack = null;
             }
         }
 
@@ -357,7 +493,7 @@ namespace MusicWorld.World
             return Mathf.Max(0.35f, 1f / (1f + 0.2f * nearby));
         }
 
-        public bool CanBeHit => CurrentState == State.Walking || CurrentState == State.Following;
+        public bool CanBeHit => CurrentState == State.Walking || CurrentState == State.Following || CurrentState == State.Visiting;
 
         public void TakeHit(float damage, bool critical, Genre genre)
         {
@@ -382,6 +518,7 @@ namespace MusicWorld.World
 
         void Defeat(bool critical, bool liked)
         {
+            EndVisitProps();
             CurrentState = State.Listening;
             _barRoot.gameObject.SetActive(false);
 
@@ -421,7 +558,8 @@ namespace MusicWorld.World
             // The rest of the group follows them over, still to be won over one by one.
             foreach (var friend in group.Members)
             {
-                if (friend == null || friend == this || friend.CurrentState != State.Walking) continue;
+                if (friend == null || friend == this || (friend.CurrentState != State.Walking && friend.CurrentState != State.Visiting)) continue;
+                friend.EndVisitProps();
                 friend.CurrentState = State.Following;
                 friend._listenSpot = friend.SpotInGroup();
             }

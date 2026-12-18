@@ -128,6 +128,14 @@ namespace MusicWorld.World
             LegRight.localPosition = new Vector3(0.09f, LegY + Mathf.Max(0f, -s) * 0.06f, 0f);
         }
 
+        /// <summary>Sitting down (on a bench): the body drops and the legs tuck up.</summary>
+        public void Sit()
+        {
+            Body.localPosition = new Vector3(0f, -0.14f, 0f);
+            LegLeft.localPosition = new Vector3(-0.09f, LegY + 0.1f, 0f);
+            LegRight.localPosition = new Vector3(0.09f, LegY + 0.1f, 0f);
+        }
+
         public void StandStill()
         {
             Body.localPosition = Vector3.zero;

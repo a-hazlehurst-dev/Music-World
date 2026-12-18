@@ -30,6 +30,19 @@ namespace MusicWorld.World
 
         public Venue Venue { get; private set; }
 
+        public enum InterestKind { Bench, Tree, Bin, ShopWindow, Vending, Stall }
+
+        /// <summary>Scenery a passer-by might stop at on their way: where to stand, and what it is.</summary>
+        public struct Interest
+        {
+            public InterestKind Kind;
+            public Vector3 Stand;
+        }
+
+        public readonly List<Interest> Interests = new List<Interest>();
+
+        void AddInterest(InterestKind kind, Vector3 stand) => Interests.Add(new Interest { Kind = kind, Stand = stand });
+
         /// <summary>Shop and pub doors along the top of the street (world position of the doorstep).</summary>
         public readonly List<Vector3> Doors = new List<Vector3>();
         public bool IsEvening { get; private set; }
@@ -98,6 +111,7 @@ namespace MusicWorld.World
 
             UpperWindows(shop, width, 2.0f);
             Window(shop, new Vector3(-width * 0.22f, 0.62f, 0f), new Vector2(width * 0.34f, 0.6f), 0.1f);
+            AddInterest(InterestKind.ShopWindow, new Vector3(basePos.x - width * 0.22f, KerbY - 0.12f, 0f));
             PlaceholderArt.CreateRounded("Door", 0.07f, Palette.Ink, shop,
                 new Vector3(width * 0.12f, 0.55f, 0f), new Vector2(0.55f, 1.1f), BackdropOrder + 2);
             Doors.Add(basePos + new Vector3(width * 0.12f, 0f, 0f));
@@ -166,6 +180,7 @@ namespace MusicWorld.World
         void BuildBin(Vector3 pos)
         {
             var t = PropGroup("Bin", pos);
+            AddInterest(InterestKind.Bin, pos + new Vector3(0.5f, -0.05f, 0f));
             Shadow(t, 0.6f);
             PlaceholderArt.CreateRounded("Body", 0.1f, Palette.StallAwning, t, new Vector3(0f, 0.35f, 0f), new Vector2(0.5f, 0.7f), 1);
             PlaceholderArt.CreateRounded("Lid", 0.06f, Palette.Ink, t, new Vector3(0f, 0.72f, 0f), new Vector2(0.58f, 0.12f), 2);
@@ -175,6 +190,7 @@ namespace MusicWorld.World
         void BuildVendingMachine(Vector3 pos)
         {
             var t = PropGroup("VendingMachine", pos);
+            AddInterest(InterestKind.Vending, pos + new Vector3(0f, -0.35f, 0f));
             Shadow(t, 1.2f);
             PlaceholderArt.CreateRounded("Body", 0.1f, Palette.Coral, t, new Vector3(0f, 0.9f, 0f), new Vector2(1.0f, 1.8f), 1);
             var glass = PlaceholderArt.CreateRounded("Glass", 0.06f, Palette.Cream, t, new Vector3(-0.1f, 1.1f, 0f), new Vector2(0.6f, 1.0f), 2);
@@ -311,6 +327,7 @@ namespace MusicWorld.World
             Shape(pub, PlaceholderArt.Square, Color.Lerp(color, Palette.Ink, 0.35f), new Vector3(0f, 1.32f, 0f), new Vector2(width, 0.12f), BackdropOrder + 1);
             UpperWindows(pub, width, 2.0f);
             Window(pub, new Vector3(-width * 0.25f, 0.62f, 0f), new Vector2(width * 0.3f, 0.6f), 0.08f);
+            AddInterest(InterestKind.ShopWindow, new Vector3(basePos.x - width * 0.25f, KerbY - 0.12f, 0f));
             Window(pub, new Vector3(width * 0.32f, 0.62f, 0f), new Vector2(width * 0.2f, 0.6f), 0.08f);
             PlaceholderArt.CreateRounded("Door", 0.07f, Palette.Ink, pub, new Vector3(width * 0.05f, 0.55f, 0f), new Vector2(0.55f, 1.1f), BackdropOrder + 2);
             Doors.Add(basePos + new Vector3(width * 0.05f, 0f, 0f));
@@ -332,6 +349,7 @@ namespace MusicWorld.World
         void BuildPicnicTable(Vector3 pos)
         {
             var t = PropGroup("PicnicTable", pos);
+            AddInterest(InterestKind.Bench, pos + new Vector3(0f, -0.45f, 0f));
             Shadow(t, 2.2f);
             PlaceholderArt.CreateRounded("BenchBack", 0.06f, Hex("#B98F67"), t, new Vector3(0f, 0.75f, 0f), new Vector2(1.9f, 0.18f), 1);
             PlaceholderArt.CreateRounded("Top", 0.08f, Palette.Wood, t, new Vector3(0f, 0.5f, 0f), new Vector2(2.0f, 0.4f), 2);
@@ -356,6 +374,7 @@ namespace MusicWorld.World
         void BuildTree(Vector3 position, float radius)
         {
             var tree = PropGroup("Tree", position);
+            AddInterest(InterestKind.Tree, position + new Vector3(position.x > 0f ? -radius - 0.3f : radius + 0.3f, -0.3f, 0f));
             Shadow(tree, radius * 1.6f);
             PlaceholderArt.CreateShape("Leaves", PlaceholderArt.Circle, Palette.Leaf, tree,
                 new Vector3(0f, radius * 0.9f, 0f), Vector2.one * radius * 2f, 1);
@@ -367,6 +386,7 @@ namespace MusicWorld.World
         void BuildStall(Vector3 position)
         {
             var t = PropGroup("MarketStall", position);
+            AddInterest(InterestKind.Stall, position + new Vector3(0f, -0.35f, 0f));
             Shadow(t, 2.2f);
             PlaceholderArt.CreateRounded("Crate", 0.08f, Palette.Wood, t, new Vector3(0f, 0.5f, 0f), new Vector2(1.9f, 1.0f), 1);
             Color[] fruit = { Palette.AwningRed, Palette.Butter, Palette.Leaf, Palette.Lavender, Palette.Coral };
@@ -387,6 +407,7 @@ namespace MusicWorld.World
         void BuildBench(Vector3 position)
         {
             var t = PropGroup("Bench", position);
+            AddInterest(InterestKind.Bench, position + new Vector3(0f, -0.06f, 0f));
             Shadow(t, 2f);
             PlaceholderArt.CreateRounded("LegL", 0.04f, Palette.Ink, t, new Vector3(-0.7f, 0.15f, 0f), new Vector2(0.1f, 0.3f), 1);
             PlaceholderArt.CreateRounded("LegR", 0.04f, Palette.Ink, t, new Vector3(0.7f, 0.15f, 0f), new Vector2(0.1f, 0.3f), 1);

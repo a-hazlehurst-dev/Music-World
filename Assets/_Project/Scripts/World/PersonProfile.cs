@@ -114,6 +114,49 @@ namespace MusicWorld.World
             }
         }
 
+        /// <summary>Chance they stop at some scenery on their way (a bench, a tree, a bin, a shop window...).</summary>
+        public float StopChance
+        {
+            get
+            {
+                switch (Agenda)
+                {
+                    case Agenda.LunchBreak: return 0.6f;
+                    case Agenda.Sightseeing: return 0.6f;
+                    case Agenda.AfternoonStroll: return 0.55f;
+                    case Agenda.Shopping: return 0.5f;
+                    case Agenda.DogWalk: return 0.5f;
+                    case Agenda.MeetingFriends: return 0.3f;
+                    case Agenda.Errands: return 0.2f;
+                    default: return 0.1f; // commuters
+                }
+            }
+        }
+
+        /// <summary>How much they're drawn to each kind of scenery (higher = more likely).</summary>
+        public float StopWeight(VenueScene.InterestKind kind)
+        {
+            switch (Agenda)
+            {
+                case Agenda.LunchBreak:
+                    return kind == VenueScene.InterestKind.Bench ? 5f : kind == VenueScene.InterestKind.Vending ? 2f : kind == VenueScene.InterestKind.Bin ? 1f : 0.2f;
+                case Agenda.Shopping:
+                    return kind == VenueScene.InterestKind.ShopWindow ? 5f : kind == VenueScene.InterestKind.Stall ? 4f : kind == VenueScene.InterestKind.Bin ? 1f : 0.2f;
+                case Agenda.Sightseeing:
+                    return kind == VenueScene.InterestKind.Tree ? 4f : kind == VenueScene.InterestKind.ShopWindow ? 2f : kind == VenueScene.InterestKind.Bench ? 1f : 0.3f;
+                case Agenda.AfternoonStroll:
+                    return kind == VenueScene.InterestKind.Tree ? 3f : kind == VenueScene.InterestKind.Bench ? 2f : 0.5f;
+                case Agenda.DogWalk:
+                    return kind == VenueScene.InterestKind.Tree ? 5f : kind == VenueScene.InterestKind.Bin ? 2f : 0.2f;
+                case Agenda.MeetingFriends:
+                    return kind == VenueScene.InterestKind.Bench ? 2f : kind == VenueScene.InterestKind.Vending ? 1.5f : 1f;
+                case Agenda.Errands:
+                    return kind == VenueScene.InterestKind.Bin ? 2f : kind == VenueScene.InterestKind.Stall ? 2f : 0.5f;
+                default:
+                    return kind == VenueScene.InterestKind.Bin || kind == VenueScene.InterestKind.Vending ? 2f : 0.2f;
+            }
+        }
+
         public override string ToString() => $"{Name}, {Age}, {Agenda}";
 
         static string Pick(string[] names) => names[UnityEngine.Random.Range(0, names.Length)];

@@ -123,6 +123,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     direction, drifting back into their lane. **[Prototype]**
   - Dog walkers bring a dog on a lead (random coat colour and size). It trots at their heel, faces
     the way they're going, sits and wags while they listen, and goes through doors with them. **[Prototype]**
+  - On the way to their destination a group may stop at some scenery, together, then carry on:
+    sit on a bench (or picnic table) and eat a sandwich, admire a tree, put litter in a bin, look in
+    a shop or pub window, browse the fruit stall, or get a drink from the vending machine. Sometimes
+    with a little speech bubble. The chance and the choice depend on the agenda: lunch breaks go for
+    benches, shoppers for windows and the stall, sightseers and strollers for trees, dog walkers for
+    trees and bins, commuters rarely stop. The music can still win them over while they're stopped. **[Prototype]**
 - Gender and age change how people look (busker included): women have longer hair and sometimes a
   dress; men have short hair and sometimes a beard or, when older, a balding head; teens are smaller;
   hair greys from the late 50s; people over 72 are a little shorter and carry a walking stick. **[Prototype]**
