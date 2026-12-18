@@ -66,6 +66,7 @@ namespace MusicWorld.Music
         public int SkillNeededFor(int currentLevel) =>
             Mathf.Min(10, UnlockSkill + Mathf.CeilToInt(currentLevel * SkillStep));
 
+        /// <summary>Old money price; powers now cost a skill point instead (kept for reference).</summary>
         public int CostForLevel(int currentLevel)
         {
             return Mathf.RoundToInt(BaseCost * Mathf.Pow(CostGrowth, currentLevel));

@@ -182,14 +182,22 @@ namespace MusicWorld.Core
             return Knows(genre) && level < def.MaxLevel && GenreLevel(genre) >= def.SkillNeededFor(level);
         }
 
-        public static bool TryBuy(UpgradeDef def, Genre genre)
+        // Powers cost no money: each level a style gains gives it one skill point to spend in its tree.
+        static readonly Dictionary<Genre, int> PointsSpent = new Dictionary<Genre, int>();
+
+        /// <summary>Unspent skill points for a style: one per level above 1, minus what's been spent.</summary>
+        public static int SkillPoints(Genre genre)
         {
-            if (!CanUnlock(def, genre)) return false;
-            int level = Level(def.Id, genre);
-            int cost = def.CostForLevel(level);
-            if (Cash < cost) return false;
-            Cash -= cost;
-            Levels[(genre, def.Id)] = level + 1;
+            int earned = UnityEngine.Mathf.Max(0, GenreLevel(genre) - 1);
+            return earned - (PointsSpent.TryGetValue(genre, out var spent) ? spent : 0);
+        }
+
+        /// <summary>Unlocks the next level of a power for a style with one of its skill points.</summary>
+        public static bool TryUnlock(UpgradeDef def, Genre genre)
+        {
+            if (!CanUnlock(def, genre) || SkillPoints(genre) < 1) return false;
+            Levels[(genre, def.Id)] = Level(def.Id, genre) + 1;
+            PointsSpent[genre] = (PointsSpent.TryGetValue(genre, out var spent) ? spent : 0) + 1;
             return true;
         }
 
@@ -206,6 +214,7 @@ namespace MusicWorld.Core
             BuskerName = "Sam";
             BuskerGender = World.Gender.Male;
             Levels.Clear();
+            PointsSpent.Clear();
             GenreXp.Clear();
             KnownGenres.Clear();
             KnownGenres.Add(Genre.Folk);

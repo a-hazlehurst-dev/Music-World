@@ -57,13 +57,17 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     current level's requirement (at least 100 xp): faster than playing a set (about 60), but
     expensive and no tips come in. **[Prototype]**
   - **Each style has its own skill tree of powers.** Every power (Louder Amp, Faster Strumming, Stage
-    Presence, Power Chord) can be had in every style, but is bought separately for each style, with
-    tips, once that style is high enough. Louder Amp and Faster Strumming unlock at Lv 2 (+1 per
+    Presence, Power Chord) can be had in every style, but is unlocked separately for each style with
+    that style's **skill points** (no money): each level a style gains gives it 1 point, and each
+    power level costs 1 point and needs the style at a certain level. Louder Amp and Faster Strumming unlock at Lv 2 (+1 per
     power level), Stage Presence at Lv 3 (+1 per level), Power Chord at Lv 3 (then 5, 6, 8, 9).
-    E.g. Rock Lv 3 lets you buy Power Chord for Rock; it then fires only while playing Rock. Once
-    Pop reaches Lv 3 you can buy Power Chord for Pop too. **[Prototype]**
+    E.g. Rock Lv 3 (2 points) lets you unlock Power Chord for Rock; it then fires only while playing
+    Rock. Once Pop reaches Lv 3 you can unlock Power Chord for Pop too. With 9 points per style by
+    Lv 10 and 31 power levels in a tree, the player has to choose. Money is kept for other things
+    later (equipment). **[Prototype]**
   - At home, clicking a learned style opens its skill tree page: level, xp bar, damage bonus, lesson
-    price, and each power's level for that style, the style levels it unlocks at, and a Buy button.
+    price, skill points to spend, and each power's level for that style, the style levels it unlocks
+    at, and an Unlock button.
     The in-set hint says whether Power Chord is on for the style being played. **[Prototype]**
   - Levels show on the genre buttons, on the Home screen (xp progress) and in the last-set summary
     (xp earned per style); a level-up pops up over the busker. **[Prototype]**
@@ -156,7 +160,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Economy and upgrades
 
-- **Tips** (cash) pay for lessons and powers (bought per style, see above). **[Prototype]**
+- **Tips** (cash) pay for permits and lessons; powers use skill points, not money. Equipment later. **[Prototype]**
   - Prototype upgrades: Louder Amp (power), Faster Strumming (attack speed), Stage Presence
     (critical chance, so more fans), Power Chord (area skill).
 - **Fans** unlock better venues **[Prototype]** and better equipment **[Later]**.

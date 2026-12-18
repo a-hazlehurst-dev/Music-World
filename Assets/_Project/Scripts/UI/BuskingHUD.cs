@@ -750,16 +750,16 @@ namespace MusicWorld.UI
             if (need > 0) Pill(new Rect(bar.x, bar.y, bar.width * have / need, bar.height), Genres.ColorOf(g));
             y += 136;
 
-            GUI.Label(new Rect(x, y, w, 36), $"<b>{g} skill tree</b>   <size=17>(each power level unlocks when {g} reaches the level shown; buy it for {g})</size>", _text);
+            int points = Career.SkillPoints(g);
+            GUI.Label(new Rect(x, y, w, 36), $"<b>{g} skill tree</b>   ·   <b>{points}</b> skill point{(points == 1 ? "" : "s")} to spend   <size=17>(1 per level gained; each power level also needs {g} at the level shown)</size>", _text);
             y += 42;
             foreach (var def in UpgradeDef.All)
             {
                 int owned = Career.Level(def.Id, g);
                 bool maxed = owned >= def.MaxLevel;
-                int cost = def.CostForLevel(owned);
                 int needLvNext = def.SkillNeededFor(owned);
                 bool unlocked = Career.CanUnlock(def, g);
-                bool affordable = unlocked && Career.Cash >= cost;
+                bool affordable = unlocked && points >= 1;
                 var row = new Rect(x, y, w, 76);
                 Pill(row, Card);
                 GUI.Label(new Rect(row.x + 22, row.y + 6, w - 300, 32), $"<b>{def.Name}</b>   <size=17>Lv {owned}/{def.MaxLevel} for {g}</size>", _text);
@@ -773,9 +773,9 @@ namespace MusicWorld.UI
                     ladder.Append(needLv <= level ? $"<b>{needLv}</b>" : needLv.ToString());
                 }
                 GUI.Label(new Rect(row.x + 22, row.y + 40, w - 300, 30), ladder.ToString(), _small);
-                string label = maxed ? "Maxed" : !unlocked ? $"Needs Lv {needLvNext}" : $"Buy ${cost}";
+                string label = maxed ? "Maxed" : !unlocked ? $"Needs Lv {needLvNext}" : points < 1 ? "No points" : "Unlock (1 pt)";
                 if (Button(new Rect(row.xMax - 240, row.y + 14, 220, 48), label, affordable ? Genres.ColorOf(g) : Disabled, affordable))
-                    Career.TryBuy(def, g);
+                    Career.TryUnlock(def, g);
                 y += 84;
             }
         }
@@ -851,7 +851,8 @@ namespace MusicWorld.UI
                     var (have, need) = Career.GenreProgress(g);
                     bool maxed = level >= Career.MaxGenreLevel;
                     int cost = Career.LessonPrice(g);
-                    title = $"<b>{g}</b>   <size=17>Lv {level}/{Career.MaxGenreLevel}</size>";
+                    int pts = Career.SkillPoints(g);
+                    title = $"<b>{g}</b>   <size=17>Lv {level}/{Career.MaxGenreLevel}{(pts > 0 ? $"  ·  {pts} skill point{(pts == 1 ? "" : "s")}!" : "")}</size>";
                     desc = maxed ? "Mastered" : $"{have:0}/{need:0} xp   ·   lesson: +{Career.LessonXp(g):0} xp, 1 hour   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}%";
                     enabled = canLesson && !maxed && Career.Cash >= cost;
                     label = maxed ? "Mastered" : $"Lesson ${cost}";
@@ -875,7 +876,7 @@ namespace MusicWorld.UI
                 y += RowStep;
             }
             y += 6;
-            GUI.Label(new Rect(x, y, w, 30), "Powers are bought per style: click a learned style to open its skill tree.", _small);
+            GUI.Label(new Rect(x, y, w, 30), "Powers are unlocked per style with skill points (one per level): click a learned style to open its skill tree.", _small);
             y += 34;
             return y;
         }
