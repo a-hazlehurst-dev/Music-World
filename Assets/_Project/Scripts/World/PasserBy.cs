@@ -47,6 +47,13 @@ namespace MusicWorld.World
         float _maxResistance;
         float _speed;
         float _direction; // +1 walks right, -1 walks left
+
+        // Where they were heading when they came into the scene. They remember it, and if the busker
+        // stops them, they carry on there when they leave: a shop door (the group's Door), or the far
+        // side of the street, back in their old lane.
+        float _destinationDirection;
+        float _laneY;
+        bool _alreadyCounted; // stopped by the busker: the tally already has them
         int _tipBase;
         float _listenTimeLeft;
         float _boredom;
@@ -109,6 +116,8 @@ namespace MusicWorld.World
             _busker = busker;
             _session = session;
             _direction = direction;
+            _destinationDirection = direction;
+            _laneY = transform.position.y;
             _maxResistance = resistance;
             Resistance = resistance;
             Profile = PersonProfile.Random();
@@ -265,17 +274,38 @@ namespace MusicWorld.World
                     transform.localScale = new Vector3(s, s, 1f);
                     if (_insideTimer <= 0f)
                     {
-                        _session.OnPassedBy();
+                        if (!_alreadyCounted) _session.OnPassedBy();
                         Destroy(gameObject);
                     }
                     break;
 
                 case State.Leaving:
-                    transform.position += new Vector3(_direction * _speed * 1.2f * dt, 0f, 0f);
+                {
+                    // Back on their way to where they were going before the busker stopped them.
+                    float leaveSpeed = _speed * 1.2f;
                     _rig.ResetSway();
-                    _rig.Walk(_speed * 1.2f, dt);
-                    if (transform.position.x * _direction > BuskingSession.StreetHalfWidth) Destroy(gameObject);
+                    _rig.Walk(leaveSpeed, dt);
+                    if (MyGroup.HasDoor)
+                    {
+                        var doorstep = MyGroup.Door + new Vector3(_doorOffset, -0.05f, 0f);
+                        transform.position = Vector3.MoveTowards(transform.position, doorstep, leaveSpeed * dt);
+                        if ((transform.position - doorstep).sqrMagnitude < 0.0025f)
+                        {
+                            CurrentState = State.GoingInside;
+                            _insideTimer = GoInsideTime;
+                        }
+                    }
+                    else
+                    {
+                        // On along the street the way they were going, drifting back into their lane.
+                        var p = transform.position;
+                        p.x += _direction * leaveSpeed * dt;
+                        p.y = Mathf.MoveTowards(p.y, _laneY, leaveSpeed * 0.5f * dt);
+                        transform.position = p;
+                        if (p.x * _direction > BuskingSession.StreetHalfWidth) Destroy(gameObject);
+                    }
                     break;
+                }
             }
         }
 
@@ -456,7 +486,9 @@ namespace MusicWorld.World
         void Leave()
         {
             CurrentState = State.Leaving;
-            _direction = transform.position.x >= 0f ? 1f : -1f;
+            _alreadyCounted = true; // as a listener, someone who wandered off, or a friend tagging along
+            _direction = _destinationDirection;
+            if (_barRoot != null) _barRoot.gameObject.SetActive(false);
         }
 
         void UpdateBar()
