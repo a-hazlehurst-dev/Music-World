@@ -726,7 +726,8 @@ namespace MusicWorld.UI
                 _session.ShowMap();
             }
             y += 76;
-            GUI.Label(new Rect(x, y, w, 30), late ? "It's late: time for bed." : "Sleeping fills your energy and starts the next day. Spend your tips on skills below.", _small);
+            GUI.Label(new Rect(x, y, w, 30), late ? "It's late: time for bed."
+                : $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping fills your energy and starts the next day.", _small);
             y += 44;
 
             if (_homeGenre.HasValue && Career.Knows(_homeGenre.Value)) DrawGenreDetails(_homeGenre.Value, x, y, w);
