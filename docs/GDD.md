@@ -121,6 +121,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     of the street. If the busker stops them, when they leave (bored, done listening, or following
     friends) they carry on to that same destination: back to their door, or on in their original
     direction, drifting back into their lane. **[Prototype]**
+  - Dog walkers bring a dog on a lead (random coat colour and size). It trots at their heel, faces
+    the way they're going, sits and wags while they listen, and goes through doors with them. **[Prototype]**
 - Gender and age change how people look (busker included): women have longer hair and sometimes a
   dress; men have short hair and sometimes a beard or, when older, a balding head; teens are smaller;
   hair greys from the late 50s; people over 72 are a little shorter and carry a walking stick. **[Prototype]**

@@ -149,6 +149,9 @@ namespace MusicWorld.World
 
             YSort.Add(gameObject, false);
 
+            // Dog walkers bring their dog, on a lead at their heel.
+            if (Profile.Agenda == Agenda.DogWalk) Dog.Create(transform, Random.Range(0.85f, 1.15f));
+
             All.Add(this);
         }
 
