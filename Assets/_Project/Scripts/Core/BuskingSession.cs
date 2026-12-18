@@ -176,7 +176,17 @@ namespace MusicWorld.Core
             CurrentPhase = Phase.Home;
         }
 
-        public bool CanRest => GameClock.Hour < GameClock.BedtimeHour && Career.Energy < Career.MaxEnergy;
+        /// <summary>Resting passes an hour at home (handy for waiting for things to open), any time before bed.</summary>
+        public bool CanRest => GameClock.Hour < GameClock.BedtimeHour;
+
+        /// <summary>Is there anything to go and do on the map right now (a venue to play or the Town Hall)?</summary>
+        public bool AnythingToDoNow()
+        {
+            if (CanVisitTownHall()) return true;
+            for (int i = 0; i < Venue.All.Length; i++)
+                if (CanPlayAt(i)) return true;
+            return false;
+        }
 
         /// <summary>Go home (if not there already) and rest for an hour to get some energy back.</summary>
         public void RestAtHome()

@@ -49,8 +49,9 @@ namespace MusicWorld.Core
         /// <summary>Go home and sleep: the next morning at 08:00.</summary>
         public static void SleepUntilMorning()
         {
-            int nextDay = DayIndex + 1;
-            Minutes = nextDay * MinutesPerDay + WakeUpHour * 60;
+            // After midnight, wake up later the same day rather than skipping a whole day.
+            int day = Hour < WakeUpHour ? DayIndex : DayIndex + 1;
+            Minutes = day * MinutesPerDay + WakeUpHour * 60;
         }
 
         public static string Format(int minuteOfDay)

@@ -69,6 +69,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     price, skill points to spend, and each power's level for that style, the style levels it unlocks
     at, and an Unlock button.
     The in-set hint says whether Power Chord is on for the style being played. **[Prototype]**
+  - There's always a way forward: the map's Go home is always available, and at home Sleep always
+    is. When nothing on the map is usable right now, the map says so and suggests waiting or resting. **[Prototype]**
   - Levels show on the genre buttons, on the Home screen (xp progress) and in the last-set summary
     (xp earned per style); a level-up pops up over the busker. **[Prototype]**
   - Styles not yet learned show as locked on the genre buttons.
@@ -174,7 +176,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Home, a house pin on the map). Clicking somewhere else walks the figure across the map first
   (about 1-2 seconds), then the scene or screen opens. **[Prototype]**
 - Going home (the Home pin or the Go home button) opens the **Home screen**: energy bar, Rest 1 hour
-  (+20 energy), Sleep until 08:00 (full energy, next day), Head out to the map, and the skills shop
+  (+20 energy; works even with full energy, to pass the time), Sleep until 08:00 (full energy, next day), Head out to the map, and the skills shop
   (lessons and upgrades). The shop is only at home, never on the permit screen before a set. **[Prototype]**
 - Each venue has its own look, crowd and taste in music: **[Prototype]**
 
@@ -193,7 +195,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 - An in-game clock tracks the day number, weekday and time. The game starts on Monday, day 1, at 08:30, at home, with $20. **[Prototype]**
 - Time only moves between gigs: a set takes 1 hour, going anywhere (a venue or the Town Hall) takes 30 minutes,
-  the player can wait an hour, and going home to sleep skips to 08:00 the next day. After 23:00 the
+  the player can wait an hour, and going home to sleep skips to 08:00 (the same day if it's after midnight). After 23:00 the
   busker has to go home. **[Prototype]**
 - Venues have opening hours per weekday; a set can only start if the venue stays open for the whole hour: **[Prototype]**
 

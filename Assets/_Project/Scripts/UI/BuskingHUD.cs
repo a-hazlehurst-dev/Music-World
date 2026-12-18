@@ -270,6 +270,7 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + (late
                 ? "It's late. Time to go home and sleep."
                 : !Career.CanGig ? $"You're worn out (energy {Career.EnergyShown}). A gig needs {Career.GigEnergyCost:0}: go home to rest or sleep."
+                : !_session.AnythingToDoNow() ? "Nothing's open to you right now (no permit for today, Town Hall closed). Wait an hour, or go home to rest or sleep."
                 : $"Buy permits at the Town Hall, then click a venue with a permit for today. A set takes 1 hour; travelling takes {GameClock.TravelMinutes} min."), _small);
             y += 36;
 
@@ -445,7 +446,7 @@ namespace MusicWorld.UI
             Dot(new Rect(feet.x - 11, feet.y - 52, 22, 22), Palette.Skin[0]);                             // head
             Pill(new Rect(feet.x - 12, feet.y - 54, 24, 10), Palette.Hair[0]);                            // hair
 
-            if (arrived && Event.current.type == EventType.Repaint)
+            if (arrived)
             {
                 var arrive = _travelArrive;
                 _travelArrive = null;
@@ -713,7 +714,8 @@ namespace MusicWorld.UI
 
             bool canRest = _session.CanRest;
             float bw = (w - 24) / 3;
-            if (Button(new Rect(x, y, bw, 66), $"Rest 1 hour  +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
+            bool fullEnergy = Career.Energy >= Career.MaxEnergy;
+            if (Button(new Rect(x, y, bw, 66), fullEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
                 _session.RestAtHome();
             if (Button(new Rect(x + bw + 12, y, bw, 66), $"Sleep until {GameClock.Format(GameClock.WakeUpHour * 60)}", Palette.Lavender, true))
                 _session.GoHomeAndSleep();
