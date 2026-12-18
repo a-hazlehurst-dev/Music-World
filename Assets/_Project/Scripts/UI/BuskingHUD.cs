@@ -112,8 +112,16 @@ namespace MusicWorld.UI
                 x = musicRect.x - 12;
             }
 
-            string energy = Career.Energy < Career.TiredThreshold ? $"<color=#D9675B>Energy {Career.EnergyShown}</color>" : $"Energy {Career.EnergyShown}";
-            string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   {energy}   ·   " : $"Cash ${Career.Cash}   ·   {energy}   ·   ";
+            string energy = (Career.Energy < Career.TiredThreshold ? $"<color=#D9675B>Energy {Career.EnergyShown}</color>" : $"Energy {Career.EnergyShown}") + "   ·   " +
+                            (Career.Hungry ? $"<color=#D9675B>Food {Career.FullnessShown}</color>" : $"Food {Career.FullnessShown}");
+            string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   " : $"Cash ${Career.Cash}   ·   {energy}   ·   ";
+            if (_session.IsPlaying)
+            {
+                // Mid-set the clock takes the middle, so the busker's condition sits under the left pill.
+                float condW = _small.CalcSize(new GUIContent(energy)).x + 40;
+                Pill(new Rect(16, 72, condW, 36), Palette.Cream);
+                GUI.Label(new Rect(36, 72, condW, 36), energy, _small);
+            }
             string fans = $"{Career.Fans} fans";
             float moneyW = _text.CalcSize(new GUIContent(money)).x;
             float fansW = _text.CalcSize(new GUIContent(fans)).x;
@@ -269,6 +277,7 @@ namespace MusicWorld.UI
             y += 64;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + (late
                 ? "It's late. Time to go home and sleep."
+                : Career.Starving ? "You're starving and can't play. Go home and eat."
                 : !Career.CanGig ? $"You're worn out (energy {Career.EnergyShown}). A gig needs {Career.GigEnergyCost:0}: go home to rest or sleep."
                 : !_session.AnythingToDoNow() ? "Nothing's open to you right now (no permit for today, Town Hall closed). Wait an hour, or go home to rest or sleep."
                 : $"Buy permits at the Town Hall, then click a venue with a permit for today. A set takes 1 hour; travelling takes {GameClock.TravelMinutes} min."), _small);
@@ -823,14 +832,32 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 56), "Home", _title);
             y += 62;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   energy {Career.EnergyShown}/{Career.MaxEnergy:0}" +
-                (Career.CanGig ? "" : $"   ·   too tired to play (a set needs {Career.GigEnergyCost:0})"), _text);
+                $"   ·   food {Career.FullnessShown}/{Career.MaxFullness:0}" +
+                (Career.Starving ? "   ·   starving: eat before you play" : Career.Energy < Career.GigEnergyCost ? $"   ·   too tired to play (a set needs {Career.GigEnergyCost:0})" : ""), _text);
             y += 38;
             // Energy bar.
             var bar = new Rect(x, y, w, 18);
             Pill(bar, Card);
             Pill(new Rect(bar.x, bar.y, bar.width * Career.Energy / Career.MaxEnergy, bar.height),
                 Career.Energy < Career.TiredThreshold ? Palette.Coral : Palette.Leaf);
-            y += 34;
+            y += 26;
+            // Food bar.
+            var foodBar = new Rect(x, y, w, 18);
+            Pill(foodBar, Card);
+            Pill(new Rect(foodBar.x, foodBar.y, foodBar.width * Career.Fullness / Career.MaxFullness, foodBar.height),
+                Career.Hungry ? Palette.Coral : Palette.Butter);
+            y += 30;
+
+            // Food: sandwiches are quick, a hot meal takes half an hour.
+            float fw = (w - 12) / 2;
+            foreach (var (food, fx) in new[] { (Career.Sandwich, x), (Career.HotMeal, x + fw + 12) })
+            {
+                bool canEat = Career.CanBuy(food);
+                string what = $"{food.Name}  ${food.Price}  +{food.Fills:0}" + (food.Minutes > 0 ? $"  ({food.Minutes} min)" : "");
+                if (Button(new Rect(fx, y, fw, 52), what, canEat ? Palette.Butter : Disabled, canEat))
+                    Career.TryEat(food);
+            }
+            y += 64;
 
             bool canRest = _session.CanRest;
             float bw = (w - 24) / 3;
@@ -916,10 +943,20 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 40), slot, _statNumber);
             y += 44;
             bool tooTired = !Career.CanGig;
-            GUI.Label(new Rect(x, y, w, 30), tooTired
+            GUI.Label(new Rect(x, y, w, 30), Career.Starving
+                ? "<color=#D9675B><b>Too hungry to play.</b></color> Grab a snack from the kiosk, or go home and eat."
+                : tooTired
                 ? $"<color=#D9675B><b>Too tired to play.</b></color> Energy {Career.EnergyShown}, a set needs {Career.GigEnergyCost:0}. Go home and rest."
-                : $"Energy {Career.EnergyShown}: this set will use about {Career.GigEnergyCost:0}." + (Career.Energy < Career.TiredThreshold ? " You're tired, so you'll strum more slowly." : ""), _small);
+                : $"Energy {Career.EnergyShown}: this set will use about {Career.GigEnergyCost:0}." +
+                  (Career.Energy < Career.TiredThreshold ? " You're tired, so you'll strum more slowly." : "") +
+                  (Career.Hungry ? " You're hungry, which slows you down too." : ""), _small);
             y += 34;
+            // A kiosk by the pitch sells snacks.
+            bool canSnack = Career.CanBuy(Career.Snack);
+            GUI.Label(new Rect(x, y, w - 280, 44), $"Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   a set uses about {Career.GigHunger + Career.HungerPerHour:0}", _small);
+            if (Button(new Rect(x + w - 260, y, 260, 44), $"Snack ${Career.Snack.Price}  +{Career.Snack.Fills:0}", canSnack ? Palette.Butter : Disabled, canSnack))
+                Career.TryEat(Career.Snack);
+            y += 54;
             var permit = _session.ActivePermit;
             bool early = permit != null && GameClock.Minutes < permit.StartMinutes;
             if (early)
@@ -948,7 +985,7 @@ namespace MusicWorld.UI
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back to map", Card, true))
                 _session.ShowMap();
             if (Button(new Rect(panel.x + 44 + 280, panel.yMax - 100, panel.width - 88 - 280, 66),
-                    tooTired ? "Too tired" : early ? $"Wait until {GameClock.Format(permit.StartHour * 60)} and start" : "Start set",
+                    Career.Starving ? "Too hungry" : tooTired ? "Too tired" : early ? $"Wait until {GameClock.Format(permit.StartHour * 60)} and start" : "Start set",
                     tooTired ? Disabled : Palette.Coral, !tooTired))
                 _session.StartSet();
         }

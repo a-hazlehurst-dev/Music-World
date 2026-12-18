@@ -313,6 +313,7 @@ namespace MusicWorld.Core
         {
             Career.SetsPlayed++;
             GameClock.Advance(GameClock.SetMinutes);
+            Career.GetHungry(Career.GigHunger);
             ActivePermit = null;
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
             ClearStreet();

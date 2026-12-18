@@ -39,11 +39,17 @@ namespace MusicWorld.Core
 
         public static void Reset() => Minutes = WakeUpHour * 60 + 30; // Monday 08:30, at home
 
-        public static void Advance(int minutes) => Minutes += minutes;
+        /// <summary>Time passes: the busker gets hungrier as it does.</summary>
+        public static void Advance(int minutes)
+        {
+            if (minutes <= 0) return;
+            Minutes += minutes;
+            Career.GetHungry(Career.HungerPerHour * minutes / 60f);
+        }
 
         public static void AdvanceTo(int absoluteMinutes)
         {
-            if (absoluteMinutes > Minutes) Minutes = absoluteMinutes;
+            if (absoluteMinutes > Minutes) Advance(absoluteMinutes - Minutes);
         }
 
         /// <summary>Go home and sleep: the next morning at 08:00.</summary>
@@ -52,6 +58,7 @@ namespace MusicWorld.Core
             // After midnight, wake up later the same day rather than skipping a whole day.
             int day = Hour < WakeUpHour ? DayIndex : DayIndex + 1;
             Minutes = day * MinutesPerDay + WakeUpHour * 60;
+            Career.GetHungry(Career.NightHunger); // wake up peckish
         }
 
         public static string Format(int minuteOfDay)

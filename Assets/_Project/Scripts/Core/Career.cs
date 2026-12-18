@@ -156,7 +156,52 @@ namespace MusicWorld.Core
         /// <summary>Below this the busker is worn out and strums more slowly.</summary>
         public const float TiredThreshold = 40f;
         public static float Energy = MaxEnergy;
-        public static bool CanGig => Energy >= GigEnergyCost;
+        public static bool CanGig => Energy >= GigEnergyCost && !Starving;
+
+        // Hunger: fullness drops as time passes (more while playing); food is bought with tips.
+        public const float MaxFullness = 100f;
+        /// <summary>Fullness lost per in-game hour awake.</summary>
+        public const float HungerPerHour = 4f;
+        /// <summary>Extra fullness a set uses up (playing is hungry work).</summary>
+        public const float GigHunger = 6f;
+        /// <summary>Fullness lost overnight.</summary>
+        public const float NightHunger = 15f;
+        /// <summary>Below this the busker is hungry and plays more slowly.</summary>
+        public const float HungryThreshold = 30f;
+        public static float Fullness = MaxFullness;
+        public static int FullnessShown => UnityEngine.Mathf.RoundToInt(Fullness);
+        public static bool Hungry => Fullness < HungryThreshold;
+        public static bool Starving => Fullness <= 0f;
+        /// <summary>1 when fed; down to 0.75 when starving.</summary>
+        public static float HungerFactor => Fullness >= HungryThreshold ? 1f : UnityEngine.Mathf.Lerp(0.75f, 1f, Fullness / HungryThreshold);
+        /// <summary>Tiredness and hunger together: slows the strumming.</summary>
+        public static float ConditionFactor => TiredFactor * HungerFactor;
+
+        public static void GetHungry(float amount) => Fullness = UnityEngine.Mathf.Clamp(Fullness - amount, 0f, MaxFullness);
+
+        /// <summary>Food you can buy: at home, and a snack from a kiosk at the venue.</summary>
+        public sealed class Food
+        {
+            public string Name;
+            public int Price;
+            public float Fills;
+            public int Minutes;
+        }
+
+        public static readonly Food Sandwich = new Food { Name = "Sandwich", Price = 3, Fills = 25f, Minutes = 0 };
+        public static readonly Food HotMeal = new Food { Name = "Hot meal", Price = 8, Fills = 60f, Minutes = 30 };
+        public static readonly Food Snack = new Food { Name = "Snack", Price = 2, Fills = 15f, Minutes = 0 };
+
+        public static bool CanBuy(Food food) => Cash >= food.Price && Fullness < MaxFullness;
+
+        public static bool TryEat(Food food)
+        {
+            if (!CanBuy(food)) return false;
+            Cash -= food.Price;
+            if (food.Minutes > 0) GameClock.Advance(food.Minutes);
+            Fullness = UnityEngine.Mathf.Min(MaxFullness, Fullness + food.Fills);
+            return true;
+        }
         public static int EnergyShown => UnityEngine.Mathf.RoundToInt(Energy);
         /// <summary>1 when fresh; down to 0.7 when exhausted (attacks come more slowly).</summary>
         public static float TiredFactor => Energy >= TiredThreshold ? 1f : UnityEngine.Mathf.Lerp(0.7f, 1f, Energy / TiredThreshold);
@@ -206,6 +251,7 @@ namespace MusicWorld.Core
             Cash = StartingCash;
             Location = Home;
             Energy = MaxEnergy;
+            Fullness = MaxFullness;
             Permits.Clear();
             Fans = 0;
             SetsPlayed = 0;

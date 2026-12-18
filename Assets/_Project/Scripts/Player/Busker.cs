@@ -26,7 +26,7 @@ namespace MusicWorld.Player
         // Powers belong to the style being played: each style has its own skill tree.
         public float Damage => baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, CurrentGenre));
         /// <summary>Faster with the Strumming upgrade; slower when the busker is tired.</summary>
-        public float AttackInterval => baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, CurrentGenre)) / Career.TiredFactor;
+        public float AttackInterval => baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, CurrentGenre)) / Career.ConditionFactor;
         public float CritChance => Mathf.Min(0.9f, baseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, CurrentGenre));
         public int PowerChordLevel => Career.Level(UpgradeId.PowerChord, CurrentGenre);
 
