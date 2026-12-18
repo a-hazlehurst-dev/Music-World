@@ -144,6 +144,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     get a seat stands at the end of the bench and grumbles ("I'll stand, shall I?"). **[Prototype]**
   - Trees have trunks and stand well away from the shop windows (in the Market they're on the near
     side of the square). **[Prototype]**
+- **News reporter**: a special passer-by (about 1 set in 3 they turn up partway through). Trench coat, hat
+  with a press card. They walk straight to the busker, stand to one side with a notepad and scribble
+  ("Hmm, interesting...", "Local talent...") for about 10 seconds, then say goodbye and walk on. The
+  music doesn't affect them (no bar, can't be targeted, no tip). The set summary notes the visit. **[Prototype]**
+  - What the article does: a write-up in the local paper that brings more passers-by or fans, better or
+    worse depending on how the set was going while they watched. **[Later]**
 - Gender and age change how people look (busker included): women have longer hair and sometimes a
   dress; men have short hair and sometimes a beard or, when older, a balding head; teens are smaller;
   hair greys from the late 50s; people over 72 are a little shorter and carry a walking stick. **[Prototype]**

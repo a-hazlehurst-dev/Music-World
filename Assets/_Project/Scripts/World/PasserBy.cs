@@ -20,7 +20,8 @@ namespace MusicWorld.World
             Following, // not won over yet, but stays with friends who are listening
             Leaving,
             GoingInside, // stepping through a shop door, then gone
-            Visiting     // stopped at some scenery on the way (bench, tree, bin, shop window...)
+            Visiting,    // stopped at some scenery on the way (bench, tree, bin, shop window...)
+            Reporting    // a news reporter: straight to the busker, takes notes, then goes
         }
 
         public static readonly List<PasserBy> All = new List<PasserBy>();
@@ -316,6 +317,10 @@ namespace MusicWorld.World
                     UpdateVisit(dt);
                     break;
 
+                case State.Reporting:
+                    UpdateReporter(dt);
+                    break;
+
                 case State.GoingInside:
                     // Shrink into the doorway, then they're gone (counted as walking past).
                     _insideTimer -= dt;
@@ -524,7 +529,7 @@ namespace MusicWorld.World
             return Mathf.Max(0.35f, 1f / (1f + 0.2f * nearby));
         }
 
-        public bool CanBeHit => CurrentState == State.Walking || CurrentState == State.Following || CurrentState == State.Visiting;
+        public bool CanBeHit => !IsReporter && CurrentState == State.Walking || CurrentState == State.Following || CurrentState == State.Visiting;
 
         public void TakeHit(float damage, bool critical, Genre genre)
         {
@@ -654,6 +659,94 @@ namespace MusicWorld.World
             foreach (var m in MyGroup.Members)
                 if (m != null && m.CurrentState == State.Listening) return true;
             return false;
+        }
+
+        // ---- News reporter ----
+
+        /// <summary>A news reporter: comes straight over to listen, takes notes, then walks on. The music doesn't affect them.</summary>
+        public bool IsReporter { get; private set; }
+
+        static readonly string[] ReporterHelloLines = { "Local press! Don't mind me", "Evening Echo, just listening", "Keep playing, I'm writing" };
+        static readonly string[] ReporterNoteLines = { "*scribble scribble*", "Hmm, interesting...", "Local talent...", "*taps pen*", "Noted.", "Catchy..." };
+        static readonly string[] ReporterByeLines = { "That'll make a story!", "Watch this week's paper!", "Got what I need, thanks!" };
+        static readonly Color ReporterInk = new Color(0.32f, 0.36f, 0.5f);
+        static readonly Color TrenchCoat = new Color(0.78f, 0.66f, 0.48f);
+
+        bool _reporterArrived;
+        float _reportTimeLeft;
+        float _noteTimer;
+        Transform _notepad;
+        Transform _pen;
+
+        public static PasserBy SpawnReporter(Busker busker, BuskingSession session, float direction, float laneY)
+        {
+            var pos = new Vector3(-direction * (BuskingSession.StreetHalfWidth + 0.3f), laneY, 0f);
+            var group = new Group();
+            var p = Spawn(busker, session, pos, direction, 1f, 2.2f, 0, busker.CurrentGenre, group);
+            group.HasDoor = false; // they're here for the busker, not the shops
+            group.HasVisit = false;
+            p.MakeReporter();
+            return p;
+        }
+
+        void MakeReporter()
+        {
+            IsReporter = true;
+            CurrentState = State.Reporting;
+            _speed = Mathf.Max(_speed, 1.8f);
+            gameObject.name = $"Reporter: {Profile.Name}";
+            // A trench coat, a hat with a press card in the band, and a notepad.
+            _rig.ShirtColor = TrenchCoat;
+            if (_rig.Shirt != null) _rig.Shirt.color = TrenchCoat;
+            PlaceholderArt.CreateRounded("HatBrim", 0.03f, Palette.Ink, _rig.Body, new Vector3(0f, 1.07f, 0f), new Vector2(0.54f, 0.06f), 5);
+            PlaceholderArt.CreateRounded("HatCrown", 0.06f, Palette.Ink, _rig.Body, new Vector3(0f, 1.16f, 0f), new Vector2(0.32f, 0.16f), 5);
+            PlaceholderArt.CreateRounded("PressCard", 0.01f, Palette.Cream, _rig.Body, new Vector3(0.08f, 1.14f, 0f), new Vector2(0.1f, 0.07f), 6);
+            // They stand a little to the busker's front side, on the side they came from.
+            _listenSpot = _busker.transform.position + new Vector3(-_direction * 2.4f, -0.7f, 0f);
+        }
+
+        void UpdateReporter(float dt)
+        {
+            if (!_reporterArrived)
+            {
+                float speed = _speed;
+                transform.position = Vector3.MoveTowards(transform.position, _listenSpot, speed * dt);
+                _rig.Walk(speed, dt);
+                if ((transform.position - _listenSpot).sqrMagnitude > 0.0025f) return;
+                _reporterArrived = true;
+                _reportTimeLeft = Random.Range(8f, 11f);
+                _noteTimer = 2.4f;
+                FloatingText.Bubble(transform, Pick(ReporterHelloLines), ReporterInk, 2f, 15);
+                // Out comes the notepad.
+                _notepad = PlaceholderArt.CreateRounded("Notepad", 0.02f, Palette.Cream, _rig.Body,
+                    new Vector3(0.22f, 0.52f, 0f), new Vector2(0.16f, 0.2f), 7).transform;
+                PlaceholderArt.CreateRounded("NotepadLines", 0.005f, new Color(0.6f, 0.68f, 0.82f), _notepad,
+                    new Vector3(0f, 0.02f, 0f), new Vector2(0.11f, 0.02f), 8);
+                PlaceholderArt.CreateRounded("NotepadLines2", 0.005f, new Color(0.6f, 0.68f, 0.82f), _notepad,
+                    new Vector3(0f, -0.04f, 0f), new Vector2(0.11f, 0.02f), 8);
+                _pen = PlaceholderArt.CreateRounded("Pen", 0.01f, Palette.Ink, _rig.Body,
+                    new Vector3(0.16f, 0.56f, 0f), new Vector2(0.03f, 0.16f), 9).transform;
+                _pen.localRotation = Quaternion.Euler(0f, 0f, -30f);
+            }
+
+            // Face the busker and scribble away.
+            _rig.StandStill();
+            if (_pen != null)
+                _pen.localPosition = new Vector3(0.2f + Mathf.Sin(Time.time * 9f) * 0.03f, 0.55f + Mathf.Sin(Time.time * 5f) * 0.015f, 0f);
+            _noteTimer -= dt;
+            if (_noteTimer <= 0f)
+            {
+                _noteTimer = Random.Range(2.2f, 3.2f);
+                FloatingText.Bubble(transform, Pick(ReporterNoteLines), ReporterInk, 1.6f, 14);
+            }
+            _reportTimeLeft -= dt;
+            if (_reportTimeLeft > 0f) return;
+
+            FloatingText.Bubble(transform, Pick(ReporterByeLines), new Color(0.2f, 0.55f, 0.38f), 1.8f, 15);
+            if (_notepad != null) Destroy(_notepad.gameObject);
+            if (_pen != null) Destroy(_pen.gameObject);
+            _session.OnReporterVisited();
+            Leave();
         }
 
         void Leave()

@@ -699,7 +699,7 @@ namespace MusicWorld.UI
 
         void DrawSetSummary(Rect map)
         {
-            var card = new Rect(map.x + 16, map.y + 16, 500, 272);
+            var card = new Rect(map.x + 16, map.y + 16, 500, _session.SetReporterVisited ? 306 : 272);
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
@@ -726,6 +726,8 @@ namespace MusicWorld.UI
             foreach (var kv in _session.SetXp)
                 xp.Append(xp.Length == 0 ? "" : "   ·   ").Append($"{kv.Key} +{kv.Value:0} xp (Lv {Career.GenreLevel(kv.Key)})");
             GUI.Label(new Rect(card.x + 22, card.y + 204, card.width - 44, 56), xp.Length > 0 ? xp.ToString() : "No experience this set", _small);
+            if (_session.SetReporterVisited)
+                GUI.Label(new Rect(card.x + 22, card.y + 262, card.width - 44, 34), "<b>A news reporter</b> came by and took notes on your set.", _small);
             if (Button(new Rect(card.xMax - 22 - 120, card.y + 8, 120, 40), "OK", ButtonTeal, true))
                 _session.ShowLastSetSummary = false;
         }

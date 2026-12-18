@@ -43,6 +43,12 @@ namespace MusicWorld.Core
         public int SetLikedIt { get; private set; }
         public int SetWalkedAway { get; private set; }
         public int SetPassedBy { get; private set; }
+        /// <summary>Did a news reporter come and take notes this set?</summary>
+        public bool SetReporterVisited { get; private set; }
+
+        /// <summary>Chance a news reporter turns up during a set, and when (as a share of the set).</summary>
+        public const float ReporterChance = 0.3f;
+        float _reporterAt = -1f; // seconds left on the set when the reporter arrives; below 0 = none this set
         /// <summary>Experience earned per style this set.</summary>
         public readonly System.Collections.Generic.Dictionary<Genre, float> SetXp = new System.Collections.Generic.Dictionary<Genre, float>();
 
@@ -309,8 +315,11 @@ namespace MusicWorld.Core
             ClearStreet();
             SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = 0;
             SetXp.Clear();
+            SetReporterVisited = false;
             _setMinutes = ActivePermit.SetMinutesAt(GameClock.Minutes);
             TimeLeft = SetLength;
+            // Now and then the local paper sends someone along to listen.
+            _reporterAt = _setMinutes >= 40 && Random.value < ReporterChance ? SetLength * Random.Range(0.45f, 0.75f) : -1f;
             _playingStartMinute = GameClock.MinuteOfDay;
             _busker.ClearCoins();
             _spawnTimer = 0.5f;
@@ -347,6 +356,12 @@ namespace MusicWorld.Core
                 TimeLeft = 0f;
                 EndSet();
                 return;
+            }
+
+            if (_reporterAt > 0f && TimeLeft <= _reporterAt)
+            {
+                _reporterAt = -1f;
+                PasserBy.SpawnReporter(_busker, this, Random.value < 0.5f ? 1f : -1f, Random.Range(StreetMinY + 0.6f, StreetMaxY - 0.6f));
             }
 
             _spawnTimer -= Time.deltaTime;
@@ -433,5 +448,7 @@ namespace MusicWorld.Core
             _busker.AddCoin();
         }
         public void OnPassedBy() => SetPassedBy++;
+
+        public void OnReporterVisited() => SetReporterVisited = true;
     }
 }
