@@ -33,15 +33,44 @@ namespace MusicWorld.World
         public enum InterestKind { Bench, Tree, Bin, ShopWindow, Vending, Stall }
 
         /// <summary>Scenery a passer-by might stop at on their way: where to stand, and what it is.</summary>
-        public struct Interest
+        public sealed class Interest
         {
             public InterestKind Kind;
             public Vector3 Stand;
+            /// <summary>Benches seat 3: who's sitting in each seat (null = free).</summary>
+            public PasserBy[] Seats;
+            public const float SeatSpacing = 0.6f;
+
+            public Vector3 SeatPosition(int seat) => Stand + new Vector3((seat - 1) * SeatSpacing, 0f, 0f);
+
+            /// <summary>Takes the free seat nearest to where they're coming from; -1 if the bench is full.</summary>
+            public int ClaimSeat(PasserBy who, Vector3 from)
+            {
+                if (Seats == null) return -1;
+                int best = -1;
+                float bestDist = float.MaxValue;
+                for (int i = 0; i < Seats.Length; i++)
+                {
+                    if (Seats[i] != null) continue;
+                    float d = Mathf.Abs(SeatPosition(i).x - from.x);
+                    if (d < bestDist) { bestDist = d; best = i; }
+                }
+                if (best >= 0) Seats[best] = who;
+                return best;
+            }
+
+            public void ReleaseSeat(PasserBy who)
+            {
+                if (Seats == null) return;
+                for (int i = 0; i < Seats.Length; i++)
+                    if (Seats[i] == who) Seats[i] = null;
+            }
         }
 
         public readonly List<Interest> Interests = new List<Interest>();
 
-        void AddInterest(InterestKind kind, Vector3 stand) => Interests.Add(new Interest { Kind = kind, Stand = stand });
+        void AddInterest(InterestKind kind, Vector3 stand) =>
+            Interests.Add(new Interest { Kind = kind, Stand = stand, Seats = kind == InterestKind.Bench ? new PasserBy[3] : null });
 
         /// <summary>Shop and pub doors along the top of the street (world position of the doorstep).</summary>
         public readonly List<Vector3> Doors = new List<Vector3>();
@@ -93,12 +122,13 @@ namespace MusicWorld.World
             Row(4.2f, (pos, width, i) => BuildShop(pos, width, colors[i % colors.Length], i % 2 == 1));
 
             PitchRing(busker, Palette.PitchRing);
-            BuildTree(new Vector3(-4.6f, 3.0f, 0f), 0.85f);
+            // Trees stand on the near side of the square, well away from the shop windows.
+            BuildTree(new Vector3(-9.4f, -3.9f, 0f), 0.85f);
             BuildTree(new Vector3(8.6f, -3.9f, 0f), 0.8f);
-            BuildTree(new Vector3(-10.4f, 3.0f, 0f), 0.75f);
+            BuildTree(new Vector3(-5.6f, -4.4f, 0f), 0.7f);
             BuildStall(new Vector3(-7.0f, -2.6f, 0f));
             BuildBench(new Vector3(6.4f, -1.6f, 0f));
-            BuildLamp(new Vector3(5.0f, -3.5f, 0f));
+            BuildLamp(new Vector3(3.9f, -4.1f, 0f));
             BuildLamp(new Vector3(-3.6f, -3.9f, 0f));
             BuildLamp(new Vector3(7.8f, 3.2f, 0f));
         }
@@ -374,12 +404,17 @@ namespace MusicWorld.World
         void BuildTree(Vector3 position, float radius)
         {
             var tree = PropGroup("Tree", position);
-            AddInterest(InterestKind.Tree, position + new Vector3(position.x > 0f ? -radius - 0.3f : radius + 0.3f, -0.3f, 0f));
+            // Admirers stand beside the trunk, on the side nearer the middle of the street.
+            AddInterest(InterestKind.Tree, position + new Vector3(position.x > 0f ? -0.55f : 0.55f, -0.15f, 0f));
             Shadow(tree, radius * 1.6f);
+            const float trunkHeight = 0.75f;
+            PlaceholderArt.CreateRounded("Trunk", 0.08f, Palette.Wood, tree,
+                new Vector3(0f, trunkHeight / 2f, 0f), new Vector2(0.24f, trunkHeight + 0.2f), 1);
+            float leavesY = trunkHeight + radius * 0.75f;
             PlaceholderArt.CreateShape("Leaves", PlaceholderArt.Circle, Palette.Leaf, tree,
-                new Vector3(0f, radius * 0.9f, 0f), Vector2.one * radius * 2f, 1);
+                new Vector3(0f, leavesY, 0f), Vector2.one * radius * 2f, 2);
             PlaceholderArt.CreateShape("Highlight", PlaceholderArt.Circle, Palette.LeafLight, tree,
-                new Vector3(-radius * 0.05f, radius * 1.25f, 0f), new Vector2(radius * 0.95f, radius * 0.75f), 2);
+                new Vector3(-radius * 0.05f, leavesY + radius * 0.35f, 0f), new Vector2(radius * 0.95f, radius * 0.75f), 3);
             YSort.Add(tree.gameObject, true);
         }
 

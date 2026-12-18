@@ -129,6 +129,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     with a little speech bubble. The chance and the choice depend on the agenda: lunch breaks go for
     benches, shoppers for windows and the stall, sightseers and strollers for trees, dog walkers for
     trees and bins, commuters rarely stop. The music can still win them over while they're stopped. **[Prototype]**
+  - Benches and picnic tables seat 3, one person per seat, shared between groups. Anyone who can't
+    get a seat stands at the end of the bench and grumbles ("I'll stand, shall I?"). **[Prototype]**
+  - Trees have trunks and stand well away from the shop windows (in the Market they're on the near
+    side of the square). **[Prototype]**
 - Gender and age change how people look (busker included): women have longer hair and sometimes a
   dress; men have short hair and sometimes a beard or, when older, a balding head; teens are smaller;
   hair greys from the late 50s; people over 72 are a little shorter and carry a walking stick. **[Prototype]**

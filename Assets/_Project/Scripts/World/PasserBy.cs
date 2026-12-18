@@ -102,6 +102,10 @@ namespace MusicWorld.World
         /// <summary>How far before the stop (along the street) they turn towards it.</summary>
         const float VisitTurnDistance = 2.4f;
         SpriteRenderer _snack;
+        int _seat = -1;          // bench seat taken during a stop
+        bool _noSeat;            // bench was full: standing nearby instead
+        bool _grumbled;
+        static readonly string[] NoSeatLines = { "No room for me then...", "I'll stand, shall I?", "Budge up!", "Typical. No seats." };
 
         /// <summary>How far before the door (along the street) walkers start turning towards it.</summary>
         const float DoorTurnDistance = 2.2f;
@@ -179,6 +183,7 @@ namespace MusicWorld.World
 
         void OnDestroy()
         {
+            if (MyGroup != null && MyGroup.Visit != null) MyGroup.Visit.ReleaseSeat(this);
             All.Remove(this);
         }
 
@@ -384,12 +389,27 @@ namespace MusicWorld.World
         void UpdateVisit(float dt)
         {
             var visit = MyGroup.Visit;
-            bool sitting = visit.Kind == VenueScene.InterestKind.Bench;
+            bool bench = visit.Kind == VenueScene.InterestKind.Bench;
             int index = Mathf.Max(0, MyGroup.Members.IndexOf(this));
-            // Side by side: on a bench along the seat, elsewhere a little apart.
-            float spread = sitting ? 0.42f : 0.38f;
-            var spot = visit.Stand + new Vector3((index % 2 == 0 ? -1f : 1f) * ((index + 1) / 2) * spread, (index >= 2 && !sitting) ? -0.3f : 0f, 0f);
-            if (MyGroup.Members.Count == 1) spot = visit.Stand;
+            Vector3 spot;
+            if (bench)
+            {
+                // Benches seat 3, one per seat. Anyone left over stands at the end and grumbles.
+                if (_seat < 0 && !_noSeat)
+                {
+                    _seat = visit.ClaimSeat(this, transform.position);
+                    _noSeat = _seat < 0;
+                }
+                spot = _seat >= 0 ? visit.SeatPosition(_seat)
+                    : visit.Stand + new Vector3((transform.position.x < visit.Stand.x ? -1f : 1f) * (0.9f + 0.4f * (index % 2)), -0.55f, 0f);
+            }
+            else
+            {
+                // A little apart from each other.
+                spot = visit.Stand + new Vector3((index % 2 == 0 ? -1f : 1f) * ((index + 1) / 2) * 0.38f, index >= 2 ? -0.3f : 0f, 0f);
+                if (MyGroup.Members.Count == 1) spot = visit.Stand;
+            }
+            bool sitting = bench && _seat >= 0;
 
             float speed = _speed * CrowdSlowFactor();
             if ((transform.position - spot).sqrMagnitude > 0.0025f)
@@ -414,8 +434,14 @@ namespace MusicWorld.World
                     default: length = Random.Range(2.5f, 4.5f); lines = WindowLines; break;
                 }
                 MyGroup.VisitEndTime = Time.time + length;
-                if (Random.value < 0.55f)
+                if (Random.value < 0.55f && (!bench || sitting))
                     FloatingText.Bubble(transform, Pick(lines), new Color(0.42f, 0.44f, 0.52f), Mathf.Min(2f, length), 15);
+            }
+
+            if (bench && !sitting && !_grumbled)
+            {
+                _grumbled = true;
+                FloatingText.Bubble(transform, Pick(NoSeatLines), new Color(0.6f, 0.38f, 0.3f), 2f, 15, false, 0.4f);
             }
 
             if (sitting)
@@ -441,6 +467,9 @@ namespace MusicWorld.World
 
         void EndVisitProps()
         {
+            if (MyGroup != null && MyGroup.Visit != null) MyGroup.Visit.ReleaseSeat(this);
+            _seat = -1;
+            _noSeat = false;
             if (_snack != null)
             {
                 Destroy(_snack.gameObject);
