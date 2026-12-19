@@ -83,10 +83,11 @@ namespace MusicWorld.Player
 
             RebuildLook();
 
-            // Open guitar case in front, collecting coins.
+            // Open guitar case in front, collecting coins. It stays put on the pitch when the busker walks about
+            // (it isn't a child of the busker), and sorts by its own height on the pavement.
             var guitarCase = new GameObject("GuitarCase").transform;
-            guitarCase.SetParent(transform, false);
-            guitarCase.localPosition = new Vector3(0f, -0.75f, 0f);
+            guitarCase.position = transform.position + new Vector3(0f, -0.75f, 0f);
+            YSort.Add(guitarCase.gameObject, true);
             PlaceholderArt.CreateRounded("Case", 0.2f, Palette.Ink, guitarCase, Vector3.zero, new Vector2(1.15f, 0.42f), 10);
             PlaceholderArt.CreateRounded("Lining", 0.14f, Palette.CaseLining, guitarCase, Vector3.zero, new Vector2(0.98f, 0.28f), 11);
             _coinParent = guitarCase;
