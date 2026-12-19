@@ -541,6 +541,9 @@ namespace MusicWorld.World
         {
             if (!CanBeHit) return;
 
+            // The reporter is a mini boss: hard to impress, and only their favourite style really gets through.
+            if (IsReporter && genre != PreferredGenre) damage *= ReporterOffStyleFactor;
+            _lastHitTime = Time.time;
             Resistance -= damage;
             _barRoot.gameObject.SetActive(true);
             _flashTimer = 0.08f;
@@ -681,7 +684,20 @@ namespace MusicWorld.World
         public bool IsReporter { get; private set; }
         public bool ReporterWon { get; private set; }
         /// <summary>A reporter's bar compared with an ordinary passer-by's.</summary>
-        public const float ReporterToughness = 2.5f;
+        /// <summary>The reporter is a mini boss: this many times tougher than an ordinary passer-by.</summary>
+        public const float ReporterToughness = 8f;
+        /// <summary>Damage from a style the reporter doesn't care for is cut to this (on top of the usual mismatch).</summary>
+        public const float ReporterOffStyleFactor = 0.5f;
+        /// <summary>Left alone for this long, they lose interest: their bar fills back up at this share per second.</summary>
+        public const float ReporterRecoverDelay = 1.5f, ReporterRecoverPerSecond = 0.04f;
+        /// <summary>How long they stay and listen, in seconds.</summary>
+        public const float ReporterStayMin = 20f, ReporterStayMax = 24f;
+        float _lastHitTime = -999f;
+
+        /// <summary>The reporter has arrived and is listening (for the boss bar on screen).</summary>
+        public bool ReporterListening => IsReporter && _reporterArrived && CurrentState == State.Reporting && !ReporterWon;
+        public float Resistance01 => _maxResistance > 0f ? Resistance / _maxResistance : 0f;
+        public float ReportTimeLeft => _reportTimeLeft;
 
         static readonly string[] ReporterHelloLines = { "Local press! Don't mind me", "Daily Strum, just listening", "Keep playing, I'm writing" };
         static readonly string[] ReporterNoteLines = { "*scribble scribble*", "Hmm, interesting...", "Local talent...", "*taps pen*", "Noted.", "Catchy..." };
@@ -737,7 +753,7 @@ namespace MusicWorld.World
                 _rig.Walk(speed, dt);
                 if ((transform.position - _listenSpot).sqrMagnitude > 0.0025f) return;
                 _reporterArrived = true;
-                _reportTimeLeft = Random.Range(10f, 13f);
+                _reportTimeLeft = Random.Range(ReporterStayMin, ReporterStayMax);
                 _noteTimer = 2.4f;
                 FloatingText.Bubble(transform, Pick(ReporterHelloLines), ReporterInk, 2f, 15);
                 // Out comes the notepad.
@@ -754,6 +770,12 @@ namespace MusicWorld.World
 
             // Face the busker and scribble away.
             _rig.StandStill();
+            // Not being played to? Their interest drifts back.
+            if (!ReporterWon && Time.time - _lastHitTime > ReporterRecoverDelay && Resistance < _maxResistance)
+            {
+                Resistance = Mathf.Min(_maxResistance, Resistance + _maxResistance * ReporterRecoverPerSecond * dt);
+                UpdateBar();
+            }
             if (_pen != null)
                 _pen.localPosition = new Vector3(0.2f + Mathf.Sin(Time.time * 9f) * 0.03f, 0.55f + Mathf.Sin(Time.time * 5f) * 0.015f, 0f);
             _noteTimer -= dt;

@@ -79,6 +79,7 @@ namespace MusicWorld.UI
             {
                 case BuskingSession.Phase.Playing:
                     DrawGenreButtons();
+                    DrawReporterBar();
                     break;
                 case BuskingSession.Phase.ChooseStyle:
                     DrawChooseStyle();
@@ -557,6 +558,32 @@ namespace MusicWorld.UI
                 GUI.Label(movingRect, $"<b>{moving}</b>", Centred(_small));
             }
         }
+
+        /// <summary>The reporter is a mini boss: while they're listening, a big bar at the top shows how close you are.</summary>
+        void DrawReporterBar()
+        {
+            PasserBy reporter = null;
+            foreach (var p in PasserBy.All)
+                if (p != null && p.ReporterListening) { reporter = p; break; }
+            if (reporter == null) return;
+
+            var card = new Rect(_w / 2f - 330, 84, 660, 112);
+            Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
+            Pill(card, Palette.Cream);
+            GUI.Label(new Rect(card.x + 24, card.y + 6, card.width - 48, 36),
+                $"<b>THE DAILY STRUM</b>  ·  reporter {reporter.Profile.Name}", _text);
+            int secs = Mathf.CeilToInt(reporter.ReportTimeLeft);
+            var timeRect = new Rect(card.xMax - 190, card.y + 6, 166, 36);
+            GUI.Label(timeRect, $"leaves in {secs}s", new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
+
+            var bar = new Rect(card.x + 24, card.y + 46, card.width - 48, 22);
+            Pill(bar, Palette.PavingTile);
+            Pill(new Rect(bar.x, bar.y, Mathf.Max(22f, bar.width * reporter.Resistance01), bar.height), ReporterBarColor);
+            GUI.Label(new Rect(card.x + 24, card.y + 72, card.width - 48, 32),
+                "Hard to impress: play their favourite style and keep at it, or they lose interest.", _small);
+        }
+
+        static readonly Color ReporterBarColor = new Color(0.32f, 0.36f, 0.5f);
 
         // ---------- Panels ----------
 

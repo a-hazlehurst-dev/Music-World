@@ -155,10 +155,16 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - **News reporter**: a special passer-by (planned: about 1 set in 3, partway through. **For testing: every set
   until one is won over, then no more that day**). Men or women,
   working age, in a trench coat and a hat with a press card. They walk straight to the busker, stand to
-  one side with a notepad and scribble ("Hmm, interesting...", "Local talent...") for 10-13 seconds,
+  one side with a notepad and scribble ("Hmm, interesting...", "Local talent...") for 20-24 seconds,
   then walk on. **[Prototype]**
-  - They're a tough crowd: their defence bar is 2.5x an ordinary passer-by's, and they have a favourite
-    style like anyone else. They don't tip. **[Prototype]**
+  - They're a **mini boss**: their defence bar is 8x an ordinary passer-by's. Only their favourite style
+    really gets through: any other style does half its usual (already reduced) damage. Stop playing to them
+    for 1.5 seconds and they lose interest: the bar fills back up at 4% a second. They don't tip. **[Prototype]**
+  - While they're listening, a boss bar at the top of the screen shows "THE DAILY STRUM · reporter <name>",
+    how much is left to win them over and how many seconds until they leave. **[Prototype]**
+  - Balance (simulated, no upgrades, playing straight at them): first set with their favourite style, won in
+    about 8 seconds; with any other style, never. After 4 sets (tougher crowds), about half are won without
+    upgrades. Other passers-by pull the auto-aim away, so click to focus the reporter. **[Prototype]**
   - Win them over before they finish and they're delighted ("Front page material!"), get a heart,
     and leave happy. If not, they leave disappointed ("Hmm. Not much of a story."). The set summary
     says which. **[Prototype]**
