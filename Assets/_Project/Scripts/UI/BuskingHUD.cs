@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MusicWorld.Core;
 using MusicWorld.Music;
 using MusicWorld.Player;
@@ -475,7 +476,7 @@ namespace MusicWorld.UI
                 : Career.Starving ? "You're starving and can't play. Go home and eat."
                 : !Career.CanGig ? $"You're worn out (energy {Career.EnergyShown}). A gig needs {Career.GigEnergyCost:0}: go home to rest or sleep."
                 : !_session.AnythingToDoNow() ? "Nothing's open to you right now (no permit for today, Town Hall and Job Centre closed). Wait an hour, or go home to rest or sleep."
-                : $"Buy permits at the Town Hall, then click a venue with a permit for today. A set takes 1 hour; travelling takes {GameClock.TravelMinutes} min."), _small);
+                : $"Buy permits at the Town Hall, then click a venue with a permit for today. A set takes 1 hour; walking takes longer the further you go (along the roads)."), _small);
             y += 36;
 
             var map = new Rect(x, y, w, panel.yMax - y - 30);
@@ -503,7 +504,7 @@ namespace MusicWorld.UI
             Pill(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.9f + MapMarginY), MapRoad);
             Pill(Sub(town, 0.76f, -MapMarginY, 0.04f, 0.9f + MapMarginY), MapRoad);
             Pill(Sub(town, 0.4f, 0.74f, 0.6f, 0.04f), MapRoad);
-            Pill(Sub(town, 0.55f, 0.82f, 0.05f, 0.18f), MapRoad); // bridge
+            Pill(Sub(town, 0.55f, 0.74f, 0.05f, 0.26f), MapRoad); // bridge
             Color[] blocks = { Palette.Coral, Palette.Butter, Palette.Teal, Palette.Lavender, Palette.Peach };
             Rect[] blockRects =
             {
@@ -515,6 +516,11 @@ namespace MusicWorld.UI
                 Pill(blockRects[i], Color.Lerp(blocks[i % blocks.Length], Palette.Cream, 0.35f));
             MapLabel(town, new Vector2(0.2f, 0.02f), "Town Centre");
 
+            // Paths from each place to its nearest road.
+            foreach (int place in TownMap.Places())
+                DrawMapPath(town, TownMap.PositionOf(place), TownMap.PathJoin(place));
+            _hoverPlace = int.MinValue;
+
             // Venue pins.
             Venue hovered = null;
             for (int i = 0; i < Venue.All.Length; i++)
@@ -523,7 +529,7 @@ namespace MusicWorld.UI
                 bool open = _session.CanPlayAt(i);
                 var centre = new Vector2(town.x + v.MapPosition.x * town.width, town.y + v.MapPosition.y * town.height);
                 bool hover = _mouseInMap && new Rect(centre.x - 90, centre.y - 50, 180, 120).Contains(Event.current.mousePosition);
-                if (hover) hovered = v;
+                if (hover) { hovered = v; _hoverPlace = i; }
                 float size = hover && open ? 80 : 68;
                 Color c = open ? VenueColor(v.Theme) : Disabled;
 
@@ -534,7 +540,7 @@ namespace MusicWorld.UI
 
                 var permit = open ? _session.UsablePermit(i) : null;
                 string status = !v.IsOpen(Career.Fans) ? $"Needs {v.FansNeeded} fans"
-                    : permit != null ? $"Permit {permit.SlotText}" + (i == Career.Location ? " · here" : "")
+                    : permit != null ? $"Permit {permit.SlotText}" + (i == Career.Location ? " · here" : $" · {_session.TravelTo(i)} min")
                     : v.IsClosedAllDay(GameClock.Weekday) ? "Closed today" : $"No permit · {v.HoursText(GameClock.Weekday)}";
                 string label = $"<b>{v.Name}</b>\n<size=17>{status}</size>";
                 float lw = Mathf.Max(Mathf.Max(_text.CalcSize(new GUIContent(v.Name)).x, _small.CalcSize(new GUIContent(status)).x) + 40, 170);
@@ -552,6 +558,7 @@ namespace MusicWorld.UI
             DrawTownHallPin(town);
             DrawJobCentrePin(town);
             DrawHomePin(town);
+            DrawRoutePreview(town);
             DrawHero(town);
             GUI.EndGroup();
             if (Event.current.type == EventType.MouseUp) _mapDragging = false;
@@ -640,6 +647,7 @@ namespace MusicWorld.UI
             Pill(Sub(town, 1.22f, -MapMarginY, 0.04f, 1.23f + MapMarginY), MapRoad);
             Pill(Sub(town, -MapMarginX, 1.16f, 1f + 2f * MapMarginX, 0.04f), MapRoad);
             Pill(Sub(town, -0.1f, 0.82f, 0.05f, 0.36f), MapRoad);  // west bridge
+            Pill(Sub(town, -0.26f, 0.82f, 0.21f, 0.04f), MapRoad); // lane from the west ring to the west bridge
             Pill(Sub(town, 0.55f, 0.96f, 0.05f, 0.22f), MapRoad);  // the old bridge, on to Southbank
 
             // Suburbs: rows of little houses along the top.
@@ -690,16 +698,13 @@ namespace MusicWorld.UI
         // ---------- The hero on the map ----------
 
         /// <summary>Where home is on the town map (fractions of the map, like venues).</summary>
-        static readonly Vector2 HomeMapPosition = new Vector2(0.9f, 0.58f);
+        static Vector2 HomeMapPosition => TownMap.HomePosition;
 
-        static Vector2 MapPositionOf(int location) =>
-            location == Career.Home ? HomeMapPosition
-            : location == Career.AtTownHall ? TownHall.MapPosition
-            : location == Career.AtJobCentre ? JobCentre.MapPosition
-            : Venue.All[Mathf.Clamp(location, 0, Venue.All.Length - 1)].MapPosition;
+        static Vector2 MapPositionOf(int location) => TownMap.PositionOf(location);
 
         bool Travelling => _travelArrive != null;
-        Vector2 _travelFrom, _travelTo;
+        List<Vector2> _travelRoute;
+        float _travelLength;
         float _travelStart, _travelDuration;
         System.Action _travelArrive;
 
@@ -712,11 +717,37 @@ namespace MusicWorld.UI
                 arrive();
                 return;
             }
-            _travelFrom = MapPositionOf(Career.Location);
-            _travelTo = MapPositionOf(location);
+            // Along the roads; longer walks take longer to watch too.
+            _travelRoute = TownMap.Route(Career.Location, location);
+            _travelLength = TownMap.RouteLength(_travelRoute);
             _travelStart = Time.unscaledTime;
-            _travelDuration = Mathf.Clamp(0.6f + (_travelTo - _travelFrom).magnitude * 1.6f, 0.8f, 1.8f);
+            _travelDuration = Mathf.Clamp(0.5f + TownMap.TravelMinutes(Career.Location, location) / 30f, 0.8f, 3f);
             _travelArrive = arrive;
+        }
+
+        int _hoverPlace = int.MinValue;
+
+        /// <summary>A footpath from a place to the road, a little narrower than the roads.</summary>
+        void DrawMapPath(Rect town, Vector2 from, Vector2 to)
+        {
+            var a = new Vector2(town.x + from.x * town.width, town.y + from.y * town.height);
+            var b = new Vector2(town.x + to.x * town.width, town.y + to.y * town.height);
+            const float w = 12f;
+            var r = Rect.MinMaxRect(Mathf.Min(a.x, b.x) - w / 2, Mathf.Min(a.y, b.y) - w / 2, Mathf.Max(a.x, b.x) + w / 2, Mathf.Max(a.y, b.y) + w / 2);
+            Pill(r, MapRoad);
+        }
+
+        /// <summary>Hovering a place shows the way there along the roads, as a dotted line.</summary>
+        void DrawRoutePreview(Rect town)
+        {
+            if (Travelling || _hoverPlace == int.MinValue || _hoverPlace == Career.Location) return;
+            var route = TownMap.Route(Career.Location, _hoverPlace);
+            float length = TownMap.RouteLength(route);
+            for (float d = 0.03f; d < length - 0.03f; d += 0.025f)
+            {
+                var p = TownMap.PointAlong(route, d);
+                Dot(new Rect(town.x + p.x * town.width - 5, town.y + p.y * town.height - 5, 10, 10), TitleColor);
+            }
         }
 
         /// <summary>A small house pin for home (not clickable: use Rest or Sleep).</summary>
@@ -735,7 +766,8 @@ namespace MusicWorld.UI
             GUI.color = old;
             Pill(new Rect(centre.x - 9, body.yMax - 24, 18, 24), Palette.Ink); // door
 
-            string status = Career.Location == Career.Home ? "You're here" : $"{GameClock.TravelMinutes} min away";
+            string status = Career.Location == Career.Home ? "You're here" : $"{_session.TravelTo(Career.Home)} min walk";
+            if (_mouseInMap && new Rect(centre.x - 80, centre.y - 50, 160, 160).Contains(Event.current.mousePosition)) _hoverPlace = Career.Home;
             var labelRect = new Rect(centre.x - 80, body.yMax + 12, 160, 56);
             Pill(labelRect, Palette.Cream);
             GUI.Label(labelRect, $"<b>Home</b>\n<size=17>{status}</size>", _textCentre);
@@ -748,15 +780,19 @@ namespace MusicWorld.UI
         void DrawHero(Rect map)
         {
             Vector2 at;
-            float bob = 0f;
+            float bob = 0f, lift = 46f;
             bool arrived = false;
             if (Travelling)
             {
                 float t = Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration);
                 float eased = t * t * (3f - 2f * t);
-                at = Vector2.Lerp(_travelFrom, _travelTo, eased);
+                float walked = eased * _travelLength;
+                at = TownMap.PointAlong(_travelRoute, walked);
                 bob = Mathf.Abs(Mathf.Sin((Time.unscaledTime - _travelStart) * 16f)) * 6f;
                 arrived = t >= 1f;
+                // Stand above the pin at each end; walk on the road in between.
+                float fromEnd = Mathf.Min(walked, _travelLength - walked);
+                lift = Mathf.Lerp(46f, 12f, Mathf.Clamp01(fromEnd / 0.05f));
             }
             else
             {
@@ -764,7 +800,7 @@ namespace MusicWorld.UI
             }
 
             // Feet just above the pin.
-            var feet = new Vector2(map.x + at.x * map.width, map.y + at.y * map.height - 46 - bob);
+            var feet = new Vector2(map.x + at.x * map.width, map.y + at.y * map.height - lift - bob);
             Dot(new Rect(feet.x - 22, feet.y + bob - 6, 44, 12), new Color(0.24f, 0.26f, 0.34f, 0.25f)); // shadow
             Dot(new Rect(feet.x - 30, feet.y - 62, 60, 60), Palette.Cream);                              // badge
             Pill(new Rect(feet.x - 12, feet.y - 30, 24, 28), Palette.BuskerShirt);                      // body
@@ -872,6 +908,7 @@ namespace MusicWorld.UI
             var centre = new Vector2(map.x + TownHall.MapPosition.x * map.width, map.y + TownHall.MapPosition.y * map.height);
             var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
             bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
+            if (hover) _hoverPlace = Career.AtTownHall;
             float size = hover && canGo ? 80 : 68;
 
             // A little hall: rounded body with a darker roof band, so it reads differently from the round venue pins.
@@ -901,6 +938,7 @@ namespace MusicWorld.UI
             var centre = new Vector2(map.x + JobCentre.MapPosition.x * map.width, map.y + JobCentre.MapPosition.y * map.height);
             var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
             bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
+            if (hover) _hoverPlace = Career.AtJobCentre;
             float size = hover && canGo ? 80 : 68;
 
             // An office block: a teal square with rows of little windows.

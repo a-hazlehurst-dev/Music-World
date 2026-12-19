@@ -242,7 +242,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     of the set is left. **[Prototype]**
   - Times in text use a 12-hour clock: "2:20 pm", and opening hours and permits
     as "9am-5pm" (closing at midnight shows as "midnight"). **[Prototype]**
-- Time only moves between gigs: a set takes 1 hour, going anywhere (a venue or the Town Hall) takes 30 minutes,
+- Time only moves between gigs: a set takes 1 hour, going anywhere takes as long as the walk along the roads (see Travel below),
   the player can wait an hour, and going home to sleep skips to 08:00 (the same day if it's after midnight). After 23:00 the
   busker has to go home. **[Prototype]**
 - Venues have opening hours per weekday; a set can only start if the venue stays open for the whole hour: **[Prototype]**
@@ -288,6 +288,17 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - **Rival buskers** (AI) also get permits and play nearby, competing for the same passers-by in a
   tug-of-war. **[Later]**
 - Calendar / weekly planner for permits, in the spirit of a Football Manager fixture list. **[Prototype: Calendar view on the map]**
+
+## Travel
+
+- The town's roads are a graph: every road is a straight line, junctions are where roads cross, and each
+  place (venues, Home, Town Hall, Job Centre) joins its nearest road by a short footpath (drawn on the map). **[Prototype]**
+- Travel takes the shortest route along roads and paths. Time = route length x 45 minutes per map-width
+  (the town centre is about one map wide), rounded to 5 minutes, at least 5. E.g. Home to Central Station
+  Underpass 15 min, Home to Market Square 25 min, Home to Old Quarter Underpass 60 min. **[Prototype]**
+- The hero walks along the route on the map (longer walks take longer to watch); hovering a place shows the
+  route as a dotted line, and pins show how many minutes away they are. **[Prototype]**
+- Faster travel (bike, bus pass) to buy later. **[Later]**
 
 ## UI readability
 

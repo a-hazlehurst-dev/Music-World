@@ -128,7 +128,8 @@ namespace MusicWorld.Core
             }
         }
 
-        public int TravelTo(int location) => location == Career.Location ? 0 : GameClock.TravelMinutes;
+        /// <summary>Minutes to walk there from where we are, along the roads (further takes longer).</summary>
+        public int TravelTo(int location) => location == Career.Location ? 0 : TownMap.TravelMinutes(Career.Location, location);
 
         /// <summary>
         /// The permit you'd use if you went to this venue now: the earliest one for today that hasn't started
@@ -155,7 +156,7 @@ namespace MusicWorld.Core
         public bool CanVisitTownHall() =>
             Career.Location == Career.AtTownHall
                 ? TownHall.IsOpenAt(GameClock.Minutes)
-                : TownHall.IsOpenAt(GameClock.Minutes + GameClock.TravelMinutes);
+                : TownHall.IsOpenAt(GameClock.Minutes + TravelTo(Career.AtTownHall));
 
         /// <summary>Go to the Town Hall to buy permits.</summary>
         public void VisitTownHall()
