@@ -255,9 +255,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     of the set is left. **[Prototype]**
   - A **ticker tape** along the top (between the name and cash pills, or just under them on a narrow screen)
     shows the next 24 hours. At its front, held still, is the current time and anything happening now (a running
-    permit or shift). After it the rest scrolls: your permits starting and ending, your work shifts, venues,
+    permit or shift). After it come the items still to happen: your permits starting and ending, your work shifts, venues,
     the Town Hall and Job Centre opening and closing, the morning paper and bedtime. Permits are coral, shifts
-    green; it loops, and pauses while the mouse is over it. **[Prototype]**
+    green. The tape only moves when game time moves (during a set, while walking, waiting, working or sleeping):
+    each item slides towards the "now" line as its time gets closer and reaches it exactly when it happens,
+    then drops off. **[Prototype]**
   - Times in text use a 12-hour clock: "2:20 pm", and opening hours and permits
     as "9am-5pm" (closing at midnight shows as "midnight"). **[Prototype]**
 - Time only moves between gigs: a set takes 1 hour, going anywhere takes as long as the walk along the roads (see Travel below),

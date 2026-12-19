@@ -153,16 +153,33 @@ namespace MusicWorld.UI
 
         // ---------- Ticker tape: the next 24 hours ----------
 
-        const float TickerSpeed = 80f; // pixels a second
-        string _tickerText, _tickerNow;
-        float _tickerNowWidth;
-        float _tickerWidth, _tickerPos, _tickerLastTime = -1f;
-        int _tickerKey = int.MinValue;
+        /// <summary>Gap in front of the next item when the tape is first laid out.</summary>
+        const float TickerLeadIn = 140f;
+        /// <summary>One group on the tape: everything at one time, where it starts along the tape, and its text.</summary>
+        struct TickerGroup { public int Minute; public float X, Width; public string Text; }
+        readonly List<TickerGroup> _tickerGroups = new List<TickerGroup>();
+        string _tickerNow;
+        float _tickerNowWidth, _tickerLead;
+        int _tickerAnchor, _tickerPlansKey = int.MinValue, _tickerNowKey = int.MinValue;
+        float _tickerShownX = float.NaN; // where the first group was last drawn, so a rebuild doesn't make it jump
         GUIStyle _tickerStyle;
 
+        /// <summary>The game time right now, smoothly: mid-set it follows the set, and on the map it follows the walk.</summary>
+        float SmoothGameMinutes
+        {
+            get
+            {
+                float minuteOfDay = _session.ClockMinuteOfDay;
+                if (Travelling) minuteOfDay += Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration) * _travelMinutes;
+                return GameClock.DayIndex * GameClock.MinutesPerDay + minuteOfDay;
+            }
+        }
+
         /// <summary>
-        /// A scrolling strip of what's coming up in the next 24 hours: permits, shifts, places opening and
-        /// closing, the paper and bedtime. It loops forever, and stops while the mouse is over it.
+        /// A strip of what's coming up in the next 24 hours: permits, shifts, places opening and closing, the
+        /// paper and bedtime, soonest first. It only moves when game time moves: each item slides left as its
+        /// time gets closer and reaches the "now" line at the front exactly when it happens. The current time
+        /// and anything happening now sit still at the front.
         /// </summary>
         void DrawTicker(Rect r)
         {
@@ -173,43 +190,18 @@ namespace MusicWorld.UI
                 Palette.NoHover(_tickerStyle);
             }
 
-            // Rebuild the text when the time or your plans change.
+            float t = SmoothGameMinutes;
             int worked = 0;
             foreach (var kv in Career.ShiftWorkedDay) worked += kv.Value + 1;
-            int key = GameClock.Minutes * 31 + Career.Permits.Count * 7 + Career.Jobs.Count * 3 + worked * 5 + (Career.PendingArticle != null ? 1 : 0);
-            if (key != _tickerKey || _tickerText == null)
-            {
-                _tickerKey = key;
-                // What's happening now stays still at the front with the time; what's coming up scrolls after it.
-                var now = new System.Text.StringBuilder();
-                now.Append("<b><color=#").Append(Hex(Palette.Butter)).Append(">Now ").Append(GameClock.TimeText).Append("</color></b>");
-                var sb = new System.Text.StringBuilder();
-                string sep = "<color=#" + Hex(Palette.Butter) + ">      •      </color>";
-                foreach (var item in Upcoming.Next24Hours())
-                {
-                    if (item.Kind == Upcoming.Kind.Now)
-                    {
-                        now.Append("  <color=#").Append(Hex(TickerColor(item.Kind))).Append('>').Append(item.Text).Append("</color>");
-                        continue;
-                    }
-                    sb.Append("<b><color=#").Append(Hex(Palette.Butter)).Append('>').Append(Upcoming.WhenText(item)).Append("</color></b>  ")
-                      .Append("<color=#").Append(Hex(TickerColor(item.Kind))).Append('>').Append(item.Text).Append("</color>").Append(sep);
-                }
-                if (sb.Length == 0) sb.Append("Nothing planned for the next 24 hours").Append(sep);
-                _tickerNow = now.ToString();
-                _tickerNowWidth = _tickerStyle.CalcSize(new GUIContent(_tickerNow)).x;
-                _tickerText = sb.ToString();
-                _tickerWidth = Mathf.Max(200f, _tickerStyle.CalcSize(new GUIContent(_tickerText)).x);
-            }
+            int plans = Career.Permits.Count * 7 + Career.Jobs.Count * 3 + worked * 5 + (Career.PendingArticle != null ? 1 : 0);
+            foreach (var p in Career.Permits) plans = plans * 31 + p.StartMinutes;
+            bool reached = _tickerGroups.Count > 0 && GameClock.Minutes >= _tickerGroups[0].Minute;
+            if (plans != _tickerPlansKey || reached || GameClock.Minutes < _tickerAnchor || GameClock.Minutes - _tickerAnchor >= 60 || _tickerGroups.Count == 0 && _tickerNow == null)
+                BuildTicker(plans);
 
-            bool hover = r.Contains(Event.current.mousePosition);
-            if (Event.current.type == EventType.Repaint)
-            {
-                float now = Time.unscaledTime;
-                if (_tickerLastTime >= 0f && !hover) _tickerPos += (now - _tickerLastTime) * TickerSpeed;
-                _tickerLastTime = now;
-                if (_tickerPos > _tickerWidth) _tickerPos %= _tickerWidth;
-            }
+            // "Now" with the time, and anything happening now: these hold still.
+            int nowKey = Mathf.FloorToInt(t);
+            if (nowKey != _tickerNowKey) BuildTickerNow(nowKey);
 
             Pill(new Rect(r.x + 2, r.y + 4, r.width, r.height), new Color(0.24f, 0.26f, 0.34f, 0.2f));
             Pill(r, Palette.Ink);
@@ -217,19 +209,100 @@ namespace MusicWorld.UI
             Pill(tag, Palette.Butter);
             GUI.Label(tag, "<b>Next 24h</b>", Centred(_small));
 
-            // The current time (and anything happening now) holds still; if it won't fit, it's cut short.
             float nowW = Mathf.Min(_tickerNowWidth + 4, (r.xMax - tag.xMax - 26) * 0.6f);
             var nowRect = new Rect(tag.xMax + 12, r.y, nowW, r.height);
             GUI.BeginGroup(nowRect);
             GUI.Label(new Rect(0, 0, _tickerNowWidth + 20, r.height), _tickerNow, _tickerStyle);
             GUI.EndGroup();
-            Pill(new Rect(nowRect.xMax + 10, r.y + 12, 3, r.height - 24), Palette.Butter); // divider
+            Pill(new Rect(nowRect.xMax + 10, r.y + 12, 3, r.height - 24), Palette.Butter); // the "now" line
 
+            // The tape: how far along it is, from where the game clock is between one item and the next.
+            float pos = TickerPosition(t);
             var inner = new Rect(nowRect.xMax + 24, r.y, r.xMax - nowRect.xMax - 40, r.height);
             GUI.BeginGroup(inner);
-            for (float x = -_tickerPos; x < inner.width; x += _tickerWidth)
-                GUI.Label(new Rect(x, 0, _tickerWidth + 20, inner.height), _tickerText, _tickerStyle);
+            if (_tickerGroups.Count == 0)
+                GUI.Label(new Rect(0, 0, inner.width + 200, inner.height), "Nothing coming up in the next 24 hours", _tickerStyle);
+            foreach (var g in _tickerGroups)
+            {
+                float x = g.X - pos;
+                if (x > inner.width) break;
+                if (x + g.Width < 0) continue;
+                GUI.Label(new Rect(x, 0, g.Width + 20, inner.height), g.Text, _tickerStyle);
+            }
             GUI.EndGroup();
+            if (_tickerGroups.Count > 0) _tickerShownX = _tickerGroups[0].X - pos;
+        }
+
+        /// <summary>Lay out what's coming up. Things already on screen keep their place, so the tape doesn't jump.</summary>
+        void BuildTicker(int plans)
+        {
+            var oldFirst = _tickerGroups.Count > 0 ? (int?)_tickerGroups[0].Minute : null;
+            var oldGroups = new List<TickerGroup>(_tickerGroups);
+            float oldPos = _tickerShownX;
+
+            _tickerPlansKey = plans;
+            _tickerAnchor = GameClock.Minutes;
+            _tickerGroups.Clear();
+            string sep = "<color=#" + Hex(Palette.Butter) + ">      •      </color>";
+            float x = 0f;
+            var sb = new System.Text.StringBuilder();
+            var items = Upcoming.Next24Hours();
+            for (int i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                if (item.Kind == Upcoming.Kind.Now) continue;
+                if (sb.Length == 0)
+                    sb.Append("<b><color=#").Append(Hex(Palette.Butter)).Append('>').Append(Upcoming.WhenText(item)).Append("</color></b>");
+                sb.Append("  <color=#").Append(Hex(TickerColor(item.Kind))).Append('>').Append(item.Text).Append("</color>");
+                bool lastAtThisTime = i + 1 >= items.Count || items[i + 1].Minute != item.Minute;
+                if (!lastAtThisTime) { sb.Append(" ,"); continue; }
+                sb.Append(sep);
+                string text = sb.ToString();
+                float w = _tickerStyle.CalcSize(new GUIContent(text)).x;
+                _tickerGroups.Add(new TickerGroup { Minute = item.Minute, X = x, Width = w, Text = text });
+                x += w;
+                sb.Length = 0;
+            }
+
+            // Where the first item starts: where it already was on screen if it was showing, else a little way in.
+            _tickerLead = TickerLeadIn;
+            if (_tickerGroups.Count > 0 && !float.IsNaN(oldPos))
+            {
+                int first = _tickerGroups[0].Minute;
+                var match = oldGroups.FindIndex(g => g.Minute == first);
+                if (match >= 0) _tickerLead = Mathf.Max(0f, oldPos + oldGroups[match].X);
+            }
+            _tickerNowKey = int.MinValue; // the "now" part may have changed too
+        }
+
+        void BuildTickerNow(int minute)
+        {
+            _tickerNowKey = minute;
+            var now = new System.Text.StringBuilder();
+            now.Append("<b><color=#").Append(Hex(Palette.Butter)).Append(">Now ").Append(GameClock.Format(minute % GameClock.MinutesPerDay)).Append("</color></b>");
+            foreach (var item in Upcoming.Next24Hours())
+                if (item.Kind == Upcoming.Kind.Now)
+                    now.Append("  <color=#").Append(Hex(TickerColor(item.Kind))).Append('>').Append(item.Text).Append("</color>");
+            _tickerNow = now.ToString();
+            _tickerNowWidth = _tickerStyle.CalcSize(new GUIContent(_tickerNow)).x;
+        }
+
+        /// <summary>
+        /// How far along the tape the "now" line is at game time t. At the last rebuild the first item sat a lead-in
+        /// away; each item reaches the line exactly at its time, and in between the tape moves evenly with the clock.
+        /// </summary>
+        float TickerPosition(float t)
+        {
+            if (_tickerGroups.Count == 0) return 0f;
+            float prevPos = -_tickerLead, prevTime = _tickerAnchor;
+            foreach (var g in _tickerGroups)
+            {
+                if (t <= g.Minute)
+                    return g.Minute <= prevTime ? g.X : Mathf.Lerp(prevPos, g.X, (t - prevTime) / (g.Minute - prevTime));
+                prevPos = g.X;
+                prevTime = g.Minute;
+            }
+            return prevPos;
         }
 
         static Color TickerColor(Upcoming.Kind kind)
