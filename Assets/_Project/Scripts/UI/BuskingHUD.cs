@@ -1,0 +1,1967 @@
+using System.Collections.Generic;
+using MusicWorld.Core;
+using MusicWorld.Music;
+using MusicWorld.Player;
+using MusicWorld.World;
+using UnityEngine;
+
+namespace MusicWorld.UI
+{
+    /// <summary>
+    /// The game's UI, drawn with IMGUI (no Canvas or prefabs needed) in the flat pastel style:
+    /// cream rounded pills and panels, ink text, pastel buttons. Covers the in-set HUD, genre
+    /// buttons, town map, Town Hall permit desk, permit briefing, last-set summary and upgrade shop.
+    /// </summary>
+    public class BuskingHUD : MonoBehaviour
+    {
+        const float RefHeight = 1080f;
+
+        BuskingSession _session;
+        Busker _busker;
+        Camera _cam;
+
+        GUIStyle _text, _textCentre, _textRight, _small, _bigCentre, _title, _statNumber, _statLabel, _buttonText, _box;
+        Texture2D _heart;
+        Texture2D _circle;
+        float _scale;
+        float _w, _h;
+
+        static readonly Color PanelShadow = new Color(0.24f, 0.26f, 0.34f, 0.18f);
+        static readonly Color Card = new Color(0.95f, 0.92f, 0.86f);
+        static readonly Color ButtonTeal = new Color(0.35f, 0.66f, 0.70f);
+        static readonly Color Disabled = new Color(0.82f, 0.80f, 0.77f);
+        /// <summary>Screen titles: a deep coral that reads at better than 4.5:1 on the cream panels.</summary>
+        static readonly Color TitleColor = new Color(0.72f, 0.27f, 0.18f);
+
+        public void Init(BuskingSession session, Busker busker, Camera cam)
+        {
+            _session = session;
+            _busker = busker;
+            _cam = cam;
+        }
+
+        void OnGUI()
+        {
+            if (_session == null) return;
+            EnsureStyles();
+
+            _scale = Screen.height / RefHeight;
+            GUI.matrix = Matrix4x4.identity;
+            FloatingText.Draw(_cam, _scale);
+
+            // Lay everything else out on a virtual 1080-high canvas.
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(_scale, _scale, 1f));
+            _w = Screen.width / _scale;
+            _h = RefHeight;
+
+            // The morning paper waits as an icon; clicking it opens the paper. (Checked before the screen
+            // underneath is drawn, so the click isn't taken by the map or a button behind the icon.)
+            bool paperWaiting = Career.HasNewspaperToRead && !_newspaperOpen &&
+                (_session.CurrentPhase == BuskingSession.Phase.Home || _session.CurrentPhase == BuskingSession.Phase.Map);
+            if (paperWaiting && Event.current.type == EventType.MouseDown && NewspaperIconRect.Contains(Event.current.mousePosition))
+            {
+                _newspaperOpen = true;
+                paperWaiting = false;
+                Event.current.Use();
+            }
+            if (!Career.HasNewspaperToRead) _newspaperOpen = false;
+
+            if (_session.CurrentPhase != BuskingSession.Phase.Map) _choice = null;
+            DrawTopBar();
+            if (_optionsOpen)
+            {
+                DrawOptions();
+                DrawCornerClock();
+                return;
+            }
+            switch (_session.CurrentPhase)
+            {
+                case BuskingSession.Phase.Playing:
+                    DrawGenreButtons();
+                    break;
+                case BuskingSession.Phase.ChooseStyle:
+                    DrawChooseStyle();
+                    break;
+                case BuskingSession.Phase.Map:
+                    if (_newspaperOpen) DrawNewspaper();
+                    else DrawMap();
+                    break;
+                case BuskingSession.Phase.Briefing:
+                    DrawBriefing();
+                    break;
+                case BuskingSession.Phase.TownHall:
+                    DrawTownHall();
+                    break;
+                case BuskingSession.Phase.JobCentre:
+                    DrawJobCentre();
+                    break;
+                case BuskingSession.Phase.Workplace:
+                    DrawWorkplace();
+                    break;
+                case BuskingSession.Phase.Home:
+                    if (_newspaperOpen) DrawNewspaper();
+                    else DrawHome();
+                    break;
+            }
+            if (paperWaiting) DrawNewspaperIcon();
+            DrawCornerClock();
+        }
+
+        // ---------- HUD ----------
+
+        void DrawTopBar()
+        {
+            // Left: where and when (the clock face sits in the corner, left of this; see DrawCornerClock).
+            string where = $"{Career.BuskerName}, {Career.BuskerAge}  ·  {_session.LocationName}  ·  {GameClock.DateText}" +
+                           (_session.IsPlaying ? $"  ·  {_session.PermitSlot}" : "");
+            float leftWidth = _text.CalcSize(new GUIContent(where)).x + 44;
+            Pill(new Rect(InfoLeft, 14, leftWidth, 52), Palette.Cream);
+            GUI.Label(new Rect(InfoLeft + 22, 14, leftWidth, 52), where, _text);
+
+            // Right: the Options button, then money and fans.
+            float x = _w - 16;
+            var optionsRect = new Rect(x - 170, 14, 170, 52);
+            if (Button(optionsRect, _optionsOpen ? "Close" : "Options", _optionsOpen ? Palette.Butter : Card, true))
+                SetOptionsOpen(!_optionsOpen);
+            x = optionsRect.x - 12;
+
+            string energy = (Career.Energy < Career.TiredThreshold ? $"<color=#B03A2E>Energy {Career.EnergyShown}</color>" : $"Energy {Career.EnergyShown}") + "   ·   " +
+                            (Career.Hungry ? $"<color=#B03A2E>Food {Career.FullnessShown}</color>" : $"Food {Career.FullnessShown}");
+            string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   " : $"Cash ${Career.Cash}   ·   {energy}   ·   ";
+            if (_session.IsPlaying)
+            {
+                // Mid-set the clock takes the middle, so the busker's condition sits under the left pill.
+                float condW = _small.CalcSize(new GUIContent(energy)).x + 40;
+                Pill(new Rect(InfoLeft, 72, condW, 36), Palette.Cream);
+                GUI.Label(new Rect(InfoLeft + 20, 72, condW, 36), energy, _small);
+            }
+            string fans = $"{Career.Fans} fans";
+            float moneyW = _text.CalcSize(new GUIContent(money)).x;
+            float fansW = _text.CalcSize(new GUIContent(fans)).x;
+            float pillW = moneyW + fansW + 34 + 44;
+            var pill = new Rect(x - pillW, 14, pillW, 52);
+            Pill(pill, Palette.Cream);
+            GUI.Label(new Rect(pill.x + 22, pill.y, moneyW, 52), money, _text);
+            GUI.DrawTexture(new Rect(pill.x + 22 + moneyW, pill.y + 15, 24, 24), _heart);
+            GUI.Label(new Rect(pill.x + 22 + moneyW + 30, pill.y, fansW + 10, 52), fans, _text);
+        }
+
+        // ---------- Options ----------
+
+        bool _optionsOpen;
+        int _draggingSlider = -1;
+
+        /// <summary>Opening the options mid-set pauses the game (the music keeps playing so you can hear the levels).</summary>
+        void SetOptionsOpen(bool open)
+        {
+            _optionsOpen = open;
+            _draggingSlider = -1;
+            Time.timeScale = open ? 0f : 1f;
+        }
+
+        void OnDisable()
+        {
+            if (_optionsOpen) Time.timeScale = 1f;
+        }
+
+        void DrawOptions()
+        {
+            var panel = Panel(960, 600);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
+            GUI.Label(new Rect(x, y, w, 56), "Options", _title);
+            y += 64;
+            GUI.Label(new Rect(x, y, w, 30), _session.IsPlaying ? "The set is paused while this is open." : "Sound settings are remembered next time you play.", _small);
+            y += 54;
+
+            var synth = GuitarSynth.Instance;
+            if (synth == null)
+            {
+                GUI.Label(new Rect(x, y, w, 40), "No sound device found.", _text);
+            }
+            else
+            {
+                bool soundOn = synth.SoundOn;
+                VolumeRow(ref y, x, w, 0, "Sound (master)", "Everything", synth.SoundOn, synth.MasterVolume, true,
+                    on => synth.SoundOn = on, v => synth.MasterVolume = v);
+                VolumeRow(ref y, x, w, 1, "Music", "Backing chords  ·  key M", synth.MusicOn, synth.MusicVolume, soundOn,
+                    on => synth.MusicOn = on, v => synth.MusicVolume = v);
+                VolumeRow(ref y, x, w, 2, "Sound effects", "Notes, crits, Power Chord  ·  key N", synth.EffectsOn, synth.EffectsVolume, soundOn,
+                    on => synth.EffectsOn = on, v => synth.EffectsVolume = v);
+            }
+
+            if (Button(new Rect(panel.xMax - 44 - 240, panel.yMax - 100, 240, 66), _session.IsPlaying ? "Back to the set" : "Done", ButtonTeal, true))
+                SetOptionsOpen(false);
+        }
+
+        /// <summary>One row: an on/off checkbox, the name, a volume slider and the percentage.</summary>
+        void VolumeRow(ref float y, float x, float w, int id, string name, string desc, bool on, float volume, bool parentOn,
+            System.Action<bool> setOn, System.Action<float> setVolume)
+        {
+            var row = new Rect(x, y, w, 104);
+            Pill(row, Card);
+
+            // Checkbox.
+            var box = new Rect(row.x + 24, row.y + 30, 44, 44);
+            bool hover = box.Contains(Event.current.mousePosition);
+            Pill(box, Palette.UiText);
+            Pill(new Rect(box.x + 4, box.y + 4, box.width - 8, box.height - 8), hover ? Color.white : Palette.Cream);
+            if (on) Pill(new Rect(box.x + 11, box.y + 11, box.width - 22, box.height - 22), Palette.Leaf);
+            if (GUI.Button(new Rect(box.x - 6, box.y - 6, box.width + 12, box.height + 12), GUIContent.none, GUIStyle.none))
+                setOn(!on);
+
+            bool active = on && parentOn;
+            GUI.Label(new Rect(box.xMax + 20, row.y + 14, 300, 40), $"<b>{name}</b>", _text);
+            GUI.Label(new Rect(box.xMax + 20, row.y + 54, 360, 34), on ? desc : "Off", _small);
+
+            // Slider.
+            var track = new Rect(row.x + 430, row.y + 46, row.width - 430 - 130, 12);
+            float v = Slider(track, volume, id);
+            if (v != volume) setVolume(v);
+            GUI.Label(new Rect(track.xMax + 20, row.y, 90, row.height), $"{Mathf.RoundToInt(v * 100)}%", _textRight);
+            y += row.height + 16;
+        }
+
+        /// <summary>A horizontal slider: click or drag anywhere on it. Dimmed (but still usable) when its sound is off.</summary>
+        float Slider(Rect track, float value, int id)
+        {
+            var e = Event.current;
+            var hit = new Rect(track.x - 14, track.y - 22, track.width + 28, track.height + 44);
+            if (e.type == EventType.MouseDown && e.button == 0 && hit.Contains(e.mousePosition))
+            {
+                _draggingSlider = id;
+                value = Mathf.Clamp01((e.mousePosition.x - track.x) / track.width);
+                e.Use();
+            }
+            else if (e.type == EventType.MouseDrag && _draggingSlider == id)
+            {
+                value = Mathf.Clamp01((e.mousePosition.x - track.x) / track.width);
+                e.Use();
+            }
+            else if (e.type == EventType.MouseUp && _draggingSlider == id)
+            {
+                _draggingSlider = -1;
+            }
+
+            Pill(track, Palette.PavingTile);
+            Pill(new Rect(track.x, track.y, track.width * value, track.height), Palette.Teal);
+            float kx = track.x + track.width * value;
+            bool hot = _draggingSlider == id || hit.Contains(e.mousePosition);
+            float ks = hot ? 36 : 32;
+            Dot(new Rect(kx - ks / 2, track.center.y - ks / 2, ks, ks), Palette.UiText);
+            Dot(new Rect(kx - ks / 2 + 4, track.center.y - ks / 2 + 4, ks - 8, ks - 8), Palette.Cream);
+            return value;
+        }
+
+        const float CornerClockSize = 100;
+        GUIStyle _clockTab;
+        /// <summary>Left edge of the top bar's info pill, to the right of the corner clock.</summary>
+        static float InfoLeft => 16 + CornerClockSize + 14;
+
+        /// <summary>
+        /// The game clock: a 12-hour face in the top-left corner, all game long. During a set it follows the
+        /// set's time, with a bar underneath for how much of the set is left. Drawn last, on top of panels.
+        /// </summary>
+        void DrawCornerClock()
+        {
+            var face = new Rect(16, 10, CornerClockSize, CornerClockSize);
+            // While walking on the map, the hands move on through the trip.
+            float minuteOfDay = _session.ClockMinuteOfDay;
+            if (Travelling)
+                minuteOfDay += Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration) * _travelMinutes;
+            DrawClockFace(face, minuteOfDay);
+            if (!_session.IsPlaying) return;
+            var bar = new Rect(face.x + 8, face.yMax + 16, face.width - 16, 10); // below the am/pm tab
+            float left01 = Mathf.Clamp01(_session.TimeLeft / _session.SetLength);
+            Pill(new Rect(bar.x - 2, bar.y - 2, bar.width + 4, bar.height + 4), Palette.Cream);
+            Pill(bar, Palette.PavingTile);
+            Pill(new Rect(bar.x, bar.y, bar.width * left01, bar.height), Palette.Coral);
+        }
+
+        /// <summary>An analogue 12-hour clock: hour marks, hour and minute hands, and "am"/"pm".</summary>
+        void DrawClockFace(Rect face, float minuteOfDay, bool amPmInside = true)
+        {
+            var c = face.center;
+            float rad = face.width / 2f;
+            float k = face.width / 112f; // sizes below are for a 112-wide face
+            Dot(new Rect(face.x + 2 * k, face.y + 5 * k, face.width, face.height), new Color(0.24f, 0.26f, 0.34f, 0.2f)); // shadow
+            Dot(face, Palette.Ink);                                                                                     // rim
+            float rim = Mathf.Max(3f, 5 * k);
+            Dot(new Rect(face.x + rim, face.y + rim, face.width - 2 * rim, face.height - 2 * rim), Palette.Cream);
+
+            // Hour marks: bigger at 12, 3, 6 and 9.
+            for (int h = 0; h < 12; h++)
+            {
+                float a = h * 30f * Mathf.Deg2Rad;
+                bool major = h % 3 == 0;
+                float r = rad - (major ? 15 : 13) * k, s = Mathf.Max(2.5f, (major ? 9 : 5) * k);
+                var p = new Vector2(c.x + Mathf.Sin(a) * r, c.y - Mathf.Cos(a) * r);
+                Dot(new Rect(p.x - s / 2, p.y - s / 2, s, s), major ? Palette.Ink : new Color(0.55f, 0.56f, 0.62f));
+            }
+
+            float minute = minuteOfDay % 60f;
+            float hour12 = (minuteOfDay / 60f) % 12f;
+            bool pm = (minuteOfDay % GameClock.MinutesPerDay) >= 12 * 60;
+            int amPmSize = Mathf.Max(11, Mathf.RoundToInt(15 * k));
+
+
+            ClockHand(c, hour12 * 30f, rad * 0.5f, Mathf.Max(3f, 7 * k), Palette.Ink);
+            ClockHand(c, minute * 6f, rad * 0.74f, Mathf.Max(2f, 4 * k), Palette.Coral);
+            float hub = Mathf.Max(6f, 12 * k);
+            Dot(new Rect(c.x - hub / 2, c.y - hub / 2, hub, hub), Palette.Ink);
+            if (amPmInside)
+            {
+                // A little tab on the bottom of the rim, clear of the hands.
+                var tab = new Rect(c.x - 22 * k, face.yMax - 15 * k, 44 * k, 24 * k);
+                Pill(tab, Palette.Ink);
+                if (_clockTab == null)
+                {
+                    _clockTab = new GUIStyle(_textCentre);
+                    _clockTab.normal.textColor = Palette.Cream;
+                    Palette.NoHover(_clockTab);
+                }
+                GUI.Label(tab, $"<size={amPmSize}><b>{(pm ? "pm" : "am")}</b></size>", _clockTab);
+            }
+        }
+
+        /// <summary>A hand pointing up from the centre, turned clockwise by degrees.</summary>
+        void ClockHand(Vector2 centre, float degrees, float length, float width, Color color)
+        {
+            var oldMatrix = GUI.matrix;
+            var oldColor = GUI.color;
+            var pivot = new Vector3(centre.x, centre.y, 0f);
+            GUI.matrix = oldMatrix * Matrix4x4.TRS(pivot, Quaternion.Euler(0f, 0f, degrees), Vector3.one) *
+                         Matrix4x4.TRS(-pivot, Quaternion.identity, Vector3.one);
+            GUI.color = color;
+            GUI.DrawTexture(new Rect(centre.x - width / 2f, centre.y - length, width, length + width / 2f), Texture2D.whiteTexture);
+            GUI.color = oldColor;
+            GUI.matrix = oldMatrix;
+        }
+
+        void DrawGenreButtons()
+        {
+            const float bw = 230, bh = 66, gap = 16;
+            float total = Genres.All.Length * bw + (Genres.All.Length - 1) * gap;
+            float x = (_w - total) / 2f;
+            float y = _h - bh - 70;
+
+            for (int i = 0; i < Genres.All.Length; i++)
+            {
+                var g = Genres.All[i];
+                bool selected = _busker.CurrentGenre == g;
+                Color c = Genres.ColorOf(g);
+                var rect = new Rect(x + i * (bw + gap), y - (selected ? 10 : 0), bw, bh);
+                if (!Career.Knows(g))
+                {
+                    // Not learned yet: greyed out, with a hint to take lessons.
+                    Button(rect, $"{g}  (locked)", Disabled, false);
+                    continue;
+                }
+                if (selected)
+                {
+                    // Cream outline lifts the current style off the page.
+                    Pill(new Rect(rect.x - 6, rect.y - 6, rect.width + 12, rect.height + 12), Palette.Cream);
+                }
+                if (Button(rect, $"{i + 1}   {g}  <size=17>Lv {Career.GenreLevel(g)}</size>", selected ? c : Color.Lerp(c, Palette.Cream, 0.45f), true))
+                    _busker.SetGenre(g);
+            }
+
+            int listening = 0;
+            foreach (var p in PasserBy.All)
+                if (p.CurrentState == PasserBy.State.Listening) listening++;
+
+            string power = Career.Level(UpgradeId.PowerChord, _busker.CurrentGenre) > 0
+                ? "Power Chord: on   ·   "
+                : $"No Power Chord for {_busker.CurrentGenre} yet   ·   ";
+            string hint = power + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   Keys 1-4: style   ·   M: music   ·   N: effects";
+            float hw = _small.CalcSize(new GUIContent(hint)).x + 40;
+            var hintRect = new Rect((_w - hw) / 2f, _h - 52, hw, 38);
+            Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.9f));
+            GUI.Label(hintRect, hint, Centred(_small));
+        }
+
+        // ---------- Panels ----------
+
+        void DrawChooseStyle()
+        {
+            var panel = Panel(1180, 900);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
+
+            // Who the busker is.
+            GUI.Label(new Rect(x, y, w, 56), "Your busker", _title);
+            y += 66;
+            GUI.Label(new Rect(x, y, 120, 54), "<b>Name</b>", _text);
+            Pill(new Rect(x + 110, y, 360, 54), Card);
+            string name = GUI.TextField(new Rect(x + 128, y, 330, 54), Career.BuskerName, 16, _field);
+            Career.BuskerName = name;
+            GUI.Label(new Rect(x + 500, y, 130, 54), "<b>Gender</b>", _text);
+            (World.Gender g, string label)[] genders = { (World.Gender.Female, "Female"), (World.Gender.Male, "Male") };
+            for (int i = 0; i < genders.Length; i++)
+            {
+                bool on = Career.BuskerGender == genders[i].g;
+                if (Button(new Rect(x + 620 + i * 150, y + 2, 140, 50), genders[i].label, on ? Palette.Butter : Card, true))
+                {
+                    Career.BuskerGender = genders[i].g;
+                    _busker.RebuildLook();
+                }
+            }
+            y += 62;
+            GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}: just starting out, with a second-hand acoustic guitar.", _small);
+            y += 50;
+
+            GUI.Label(new Rect(x, y, w, 56), "What do you play?", _title);
+            y += 62;
+            GUI.Label(new Rect(x, y, w, 60),
+                "Pick the style your busker knows at the start. You can learn the others later with lessons. " +
+                "Click a style to hear it.", _text);
+            y += 84;
+
+            const float gap = 20;
+            float cw = (w - gap * 3) / 4f, ch = 300;
+            for (int i = 0; i < Genres.All.Length; i++)
+            {
+                var g = Genres.All[i];
+                var style = GenreStyle.For(g);
+                bool selected = _session.PreviewGenre == g;
+                var card = new Rect(x + i * (cw + gap), y, cw, ch);
+                Color c = Genres.ColorOf(g);
+                if (selected) Pill(new Rect(card.x - 7, card.y - 7, card.width + 14, card.height + 14), Palette.Ink);
+                Pill(card, selected ? c : Color.Lerp(c, Palette.Cream, 0.55f));
+                GUI.Label(new Rect(card.x, card.y + 26, card.width, 50), g.ToString(), _bigCentre);
+                var lesson = GenreLesson.For(g);
+                GUI.Label(new Rect(card.x + 18, card.y + 96, card.width - 36, 80), lesson != null ? lesson.Description : "", _textCentre);
+                GUI.Label(new Rect(card.x + 18, card.y + 190, card.width - 36, 40), $"{Mathf.RoundToInt(style.Bpm)} bpm", Centred(_small));
+                if (selected)
+                    GUI.Label(new Rect(card.x, card.y + ch - 64, card.width, 40), "Playing...", Centred(_small));
+                if (GUI.Button(card, GUIContent.none, GUIStyle.none))
+                    _session.PreviewStyle(g);
+            }
+            y += ch + 40;
+
+            bool named = !string.IsNullOrWhiteSpace(Career.BuskerName);
+            if (Button(new Rect(panel.x + 44, panel.yMax - 100, panel.width - 88, 66),
+                    named ? $"Start busking with {_session.PreviewGenre}" : "Give your busker a name", named ? Palette.Coral : Disabled, named))
+            {
+                Career.BuskerName = Career.BuskerName.Trim();
+                _session.ChooseStartingStyle(_session.PreviewGenre);
+            }
+        }
+
+        // ---------- Town map ----------
+
+        static readonly Color MapGrass = new Color(0.82f, 0.91f, 0.76f);
+        static readonly Color MapRoad = new Color(0.98f, 0.96f, 0.91f);
+        static readonly Color MapRiver = new Color(0.62f, 0.83f, 0.89f);
+        static readonly Color MapPark = new Color(0.66f, 0.85f, 0.6f);
+
+        static Color VenueColor(VenueTheme theme)
+        {
+            switch (theme)
+            {
+                case VenueTheme.StationUnderpass: return Palette.Teal;
+                case VenueTheme.ParkBandstand: return Palette.Leaf;
+                case VenueTheme.Riverside: return Palette.Lavender;
+                default: return Palette.Coral;
+            }
+        }
+
+        void DrawMap()
+        {
+            var panel = Panel(1500, 960);
+            float x = panel.x + 40, w = panel.width - 80, y = panel.y + 28;
+            GUI.Label(new Rect(x, y, w, 56), "Town map", _title);
+
+            // Time controls.
+            bool late = GameClock.Hour >= GameClock.BedtimeHour;
+            if (Button(new Rect(panel.xMax - 40 - 190, y + 2, 190, 52), _showCalendar ? "Map" : "Calendar", Card, true))
+                _showCalendar = !_showCalendar;
+            if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200, y + 2, 200, 52), "Go home", Palette.Lavender, true))
+                TravelThen(Career.Home, _session.GoHome);
+            if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200 - 12 - 180, y + 2, 180, 52), "Wait 1 hour", late ? Disabled : ButtonTeal, !late))
+                _session.WaitAnHour();
+            y += 64;
+            GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + (late
+                ? "It's late. Time to go home and sleep."
+                : Career.Starving ? "You're starving and can't play. Go home and eat."
+                : !Career.CanGig ? $"You're worn out (energy {Career.EnergyShown}). A gig needs {Career.GigEnergyCost:0}: go home to rest or sleep."
+                : !_session.AnythingToDoNow() ? "Nothing's open to you right now (no permit or shift today, Town Hall and Job Centre closed). Wait an hour, or go home to rest or sleep."
+                : $"Buy permits at the Town Hall, then click a venue with a permit for today. A set takes 1 hour; walking takes longer the further you go (along the roads)."), _small);
+            y += 36;
+
+            var map = new Rect(x, y, w, panel.yMax - y - 30);
+            if (_showCalendar)
+            {
+                DrawCalendar(map);
+                return;
+            }
+            Pill(map, MapGrass);
+            HandleMapPanning(map);
+
+            // Everything on the map scrolls inside this group (and is clipped to it).
+            // `town` is the old town centre's rectangle in the group: positions are fractions of it,
+            // and fractions outside 0..1 are the outskirts (-0.4..1.4 across, -0.35..1.35 down).
+            GUI.BeginGroup(map);
+            var town = new Rect(-_mapPan.x * map.width + MapMarginX * map.width, -_mapPan.y * map.height + MapMarginY * map.height, map.width, map.height);
+            DrawOutskirts(town);
+
+            // Town centre scenery: river, park, roads and blocks of buildings.
+            Pill(Sub(town, -MapMarginX, 0.88f, 1f + 2f * MapMarginX, 0.1f), MapRiver);
+            Pill(Sub(town, 0.04f, 0.55f, 0.3f, 0.3f), MapPark);
+            for (int i = 0; i < 7; i++)
+                Dot(Sub(town, 0.06f + (i % 4) * 0.065f, 0.58f + (i / 4) * 0.12f, 0.05f, 0.08f), Palette.Leaf);
+            Pill(Sub(town, -MapMarginX, 0.4f, 1f + 2f * MapMarginX, 0.05f), MapRoad);
+            Pill(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.9f + MapMarginY), MapRoad);
+            Pill(Sub(town, 0.76f, -MapMarginY, 0.04f, 0.9f + MapMarginY), MapRoad);
+            Pill(Sub(town, 0.4f, 0.74f, 0.6f, 0.04f), MapRoad);
+            Pill(Sub(town, 0.55f, 0.74f, 0.05f, 0.26f), MapRoad); // bridge
+            Color[] blocks = { Palette.Coral, Palette.Butter, Palette.Teal, Palette.Lavender, Palette.Peach };
+            Rect[] blockRects =
+            {
+                Sub(town, 0.05f, 0.06f, 0.14f, 0.12f), Sub(town, 0.22f, 0.06f, 0.15f, 0.12f), Sub(town, 0.05f, 0.22f, 0.32f, 0.13f),
+                Sub(town, 0.47f, 0.06f, 0.25f, 0.13f), Sub(town, 0.47f, 0.24f, 0.11f, 0.11f), Sub(town, 0.61f, 0.24f, 0.11f, 0.11f),
+                Sub(town, 0.84f, 0.48f, 0.13f, 0.22f), Sub(town, 0.47f, 0.5f, 0.25f, 0.2f), Sub(town, 0.83f, 0.06f, 0.14f, 0.1f),
+            };
+            for (int i = 0; i < blockRects.Length; i++)
+                Pill(blockRects[i], Color.Lerp(blocks[i % blocks.Length], Palette.Cream, 0.35f));
+            MapLabel(town, new Vector2(0.2f, 0.02f), "Town Centre");
+
+            DrawRailway(town);
+
+            // Paths from each place to its nearest road.
+            foreach (int place in TownMap.Places())
+                if (!Career.IsWorkplace(place) || Career.HasJob(Career.WorkplaceJob(place)))
+                    DrawMapPath(town, TownMap.PositionOf(place), TownMap.PathJoin(place));
+            _hoverPlace = int.MinValue;
+
+            // Venue pins.
+            Venue hovered = null;
+            for (int i = 0; i < Venue.All.Length; i++)
+            {
+                var v = Venue.All[i];
+                var centre = new Vector2(town.x + v.MapPosition.x * town.width, town.y + v.MapPosition.y * town.height);
+                bool hover = _mouseInMap && new Rect(centre.x - 90, centre.y - 50, 180, 120).Contains(Event.current.mousePosition);
+                if (hover) { hovered = v; _hoverPlace = i; }
+                float size = hover ? 80 : 68;
+                Color c = VenueColor(v.Theme);
+
+                Dot(new Rect(centre.x - size / 2 + 3, centre.y - size / 2 + 6, size, size), new Color(0.24f, 0.26f, 0.34f, 0.2f));
+                Dot(new Rect(centre.x - size / 2 - 5, centre.y - size / 2 - 5, size + 10, size + 10), Palette.Cream);
+                Dot(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), c);
+                GUI.Label(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), (i + 1).ToString(), _bigCentre);
+
+                // Open now? A green dot if so, red if closed (top right of the pin).
+                bool openNow = v.IsOpenAt(GameClock.Minutes);
+                var dot = new Rect(centre.x + size / 2 - 18, centre.y - size / 2 - 6, 24, 24);
+                Dot(dot, Palette.Cream);
+                Dot(new Rect(dot.x + 4, dot.y + 4, 16, 16), openNow ? OpenGreen : ClosedRed);
+
+                // Permit: a ticket on the top left, in colour if it's running now, greyed out if it's for later.
+                var current = BuskingSession.CurrentPermit(i);
+                var next = current == null ? BuskingSession.NextPermit(i) : null;
+                if (current != null || next != null)
+                    DrawPermitTicket(new Rect(centre.x - size / 2 - 14, centre.y - size / 2 - 10, 38, 28), current != null);
+
+                string away = i == Career.Location ? "here" : $"{_session.TravelTo(i)} min";
+                string status = current != null ? $"Permit now, till {GameClock.FormatHour(current.StartHour + current.Hours)} · {away}"
+                    : next != null ? $"Permit {next.DayText} {next.SlotText} · {away}"
+                    : v.IsClosedAllDay(GameClock.Weekday) ? $"Closed today · {away}"
+                    : $"{(openNow ? "Open" : "Closed")} · {v.HoursText(GameClock.Weekday)} · {away}";
+                string label = $"<b>{v.Name}</b>\n<size=17>{status}</size>";
+                float lw = Mathf.Max(Mathf.Max(_text.CalcSize(new GUIContent(v.Name)).x, _small.CalcSize(new GUIContent(status)).x) + 40, 170);
+                var labelRect = new Rect(centre.x - lw / 2, centre.y + size / 2 + 10, lw, 62);
+                Pill(labelRect, Palette.Cream);
+                GUI.Label(labelRect, label, _textCentre);
+
+                if (!Travelling && _choice == null && GUI.Button(new Rect(centre.x - 90, centre.y - 50, 180, 130), GUIContent.none, GUIStyle.none) && MapClickOk)
+                {
+                    int venueIndex = i;
+                    TravelThen(venueIndex, () => _session.SelectVenue(venueIndex));
+                }
+            }
+
+            DrawTownHallPin(town);
+            DrawJobCentrePin(town);
+            DrawWorkplacePins(town);
+            DrawHomePin(town);
+            DrawRoutePreview(town);
+            DrawHero(town);
+            DrawTravelChoice(town);
+            GUI.EndGroup();
+            if (Event.current.type == EventType.MouseUp) _mapDragging = false;
+
+            var hintRect = new Rect(map.xMax - 330, map.yMax - 44, 314, 32);
+            Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.85f));
+            GUI.Label(hintRect, "Drag or scroll to explore the town", Centred(_small));
+
+            // How the last set went, until dismissed.
+            if (_session.ShowLastSetSummary)
+            {
+                DrawSetSummary(map);
+                return;
+            }
+
+            // Info card for the venue under the mouse.
+            if (hovered != null)
+            {
+                var info = new Rect(map.x + 16, map.y + 16, 450, 150);
+                Pill(info, Palette.Cream);
+                GUI.Label(new Rect(info.x + 20, info.y + 10, info.width - 40, 36), $"<b>{hovered.Name}</b>", _text);
+                GUI.Label(new Rect(info.x + 20, info.y + 44, info.width - 40, 56), hovered.Blurb, _small);
+                string stats = $"Today {hovered.HoursText(GameClock.Weekday)}   ·   Permit from ${hovered.PermitPrice}/h   ·   Crowd x{hovered.SpawnMultiplier * hovered.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{hovered.TipMultiplier:0.#}" +
+                               (hovered.IsOpen(Career.Fans) ? "" : $"   ·   {hovered.FansNeeded - Career.Fans} more fans");
+                GUI.Label(new Rect(info.x + 20, info.y + 106, info.width - 40, 30), stats, _small);
+            }
+        }
+
+        bool _showCalendar;
+
+        // ---------- A bigger town: panning and the outskirts ----------
+
+        /// <summary>How far the town extends beyond the centre, as fractions of the centre's size.</summary>
+        const float MapMarginX = 0.4f, MapMarginY = 0.35f;
+        /// <summary>Scroll position, in centre-widths/heights from the town's top-left. Starts on the centre.</summary>
+        Vector2 _mapPan = new Vector2(MapMarginX, MapMarginY);
+        bool _mapDragging, _mouseInMap;
+        float _mapDragDistance;
+        Vector2 _lastMouse;
+
+        /// <summary>A click on the map counts only if the mouse didn't drag the map around first.</summary>
+        bool MapClickOk => _mouseInMap && _mapDragDistance < 8f;
+
+        void HandleMapPanning(Rect map)
+        {
+            var e = Event.current;
+            _mouseInMap = map.Contains(e.mousePosition);
+            if (e.type == EventType.MouseDown && e.button == 0 && _mouseInMap)
+            {
+                _mapDragging = true;
+                _mapDragDistance = 0f;
+                _lastMouse = e.mousePosition;
+            }
+            else if (e.type == EventType.MouseDrag && _mapDragging)
+            {
+                var delta = e.mousePosition - _lastMouse;
+                _lastMouse = e.mousePosition;
+                _mapDragDistance += delta.magnitude;
+                _mapPan.x -= delta.x / map.width;
+                _mapPan.y -= delta.y / map.height;
+            }
+            else if (e.type == EventType.ScrollWheel && _mouseInMap)
+            {
+                // Wheel scrolls up and down; with Shift (or a sideways wheel), left and right.
+                float dx = e.shift ? e.delta.y : e.delta.x, dy = e.shift ? 0f : e.delta.y;
+                _mapPan.x += dx * 0.02f;
+                _mapPan.y += dy * 0.02f;
+                e.Use();
+            }
+            _mapPan.x = Mathf.Clamp(_mapPan.x, 0f, 2f * MapMarginX);
+            _mapPan.y = Mathf.Clamp(_mapPan.y, 0f, 2f * MapMarginY);
+        }
+
+        void MapLabel(Rect town, Vector2 at, string text)
+        {
+            var r = new Rect(town.x + at.x * town.width - 120, town.y + at.y * town.height - 16, 240, 32);
+            GUI.Label(r, $"<b>{text}</b>", Centred(_mapLabel));
+        }
+
+        /// <summary>The rest of the town around the centre: room for more venues later.</summary>
+        void DrawOutskirts(Rect town)
+        {
+            // Ring roads and roads out of town.
+            Pill(Sub(town, -MapMarginX, -0.2f, 1f + 2f * MapMarginX, 0.04f), MapRoad);
+            Pill(Sub(town, -0.26f, -MapMarginY, 0.04f, 1.23f + MapMarginY), MapRoad);
+            Pill(Sub(town, 1.22f, -MapMarginY, 0.04f, 1.23f + MapMarginY), MapRoad);
+            Pill(Sub(town, -MapMarginX, 1.16f, 1f + 2f * MapMarginX, 0.04f), MapRoad);
+            Pill(Sub(town, -0.1f, 0.82f, 0.05f, 0.36f), MapRoad);  // west bridge
+            Pill(Sub(town, -0.26f, 0.82f, 0.21f, 0.04f), MapRoad); // lane from the west ring to the west bridge
+            Pill(Sub(town, 0.55f, 0.96f, 0.05f, 0.22f), MapRoad);  // the old bridge, on to Southbank
+
+            // Suburbs: rows of little houses along the top.
+            Color[] roofs = { Palette.Coral, Palette.Teal, Palette.Lavender, Palette.Butter, Palette.Peach };
+            int n = 0;
+            for (float hx = -0.36f; hx < 1.36f; hx += 0.075f)
+            {
+                if (Mathf.Abs(hx - 0.42f) < 0.05f || Mathf.Abs(hx - 0.78f) < 0.05f || Mathf.Abs(hx + 0.24f) < 0.05f || Mathf.Abs(hx - 1.24f) < 0.05f) continue;
+                for (int row = 0; row < 2; row++)
+                    Pill(Sub(town, hx, -0.33f + row * 0.065f, 0.055f, 0.05f), Color.Lerp(roofs[n++ % roofs.Length], Palette.Cream, 0.45f));
+            }
+            MapLabel(town, new Vector2(0.6f, -0.12f), "Suburbs");
+
+            // Woods to the west.
+            Pill(Sub(town, -0.38f, 0.48f, 0.1f, 0.38f), MapPark);
+            for (int i = 0; i < 12; i++)
+                Dot(Sub(town, -0.375f + (i % 2) * 0.045f, 0.5f + (i / 2) * 0.06f, 0.04f, 0.055f), Palette.Leaf);
+            MapLabel(town, new Vector2(-0.33f, 0.44f), "Woods");
+
+            // Old Quarter to the west of the centre.
+            Pill(Sub(town, -0.2f, 0.06f, 0.16f, 0.14f), Color.Lerp(Palette.Peach, Palette.Cream, 0.35f));
+            Pill(Sub(town, -0.2f, 0.24f, 0.16f, 0.12f), Color.Lerp(Palette.Coral, Palette.Cream, 0.4f));
+            MapLabel(town, new Vector2(-0.12f, 0.02f), "Old Quarter");
+
+            // University in the north-east.
+            Pill(Sub(town, 1.03f, 0.04f, 0.16f, 0.28f), Color.Lerp(Palette.Lavender, Palette.Cream, 0.3f));
+            Pill(Sub(town, 1.28f, 0.04f, 0.1f, 0.14f), Color.Lerp(Palette.Lavender, Palette.Cream, 0.45f));
+            MapLabel(town, new Vector2(1.18f, 0.0f), "University");
+
+            // Harbour where the river meets the sea in the east.
+            Pill(Sub(town, 1.02f, 0.5f, 0.38f, 0.48f), MapRiver);
+            for (int i = 0; i < 3; i++)
+            {
+                Pill(Sub(town, 1.08f + i * 0.09f, 0.6f + (i % 2) * 0.12f, 0.05f, 0.03f), Palette.Coral);
+                Pill(Sub(town, 1.09f + i * 0.09f, 0.585f + (i % 2) * 0.12f, 0.025f, 0.02f), Palette.Cream);
+            }
+            Pill(Sub(town, 1.0f, 0.46f, 0.02f, 0.4f), Palette.Wood); // quay
+            MapLabel(town, new Vector2(1.2f, 0.46f), "Harbour");
+
+            // Southbank across the river.
+            for (int i = 0; i < 9; i++)
+                Pill(Sub(town, -0.36f + i * 0.15f, 1.02f, 0.11f, 0.1f), Color.Lerp(roofs[(i + 2) % roofs.Length], Palette.Cream, 0.4f));
+            for (int i = 0; i < 9; i++)
+                Pill(Sub(town, -0.36f + i * 0.15f, 1.23f, 0.11f, 0.09f), Color.Lerp(roofs[(i + 4) % roofs.Length], Palette.Cream, 0.45f));
+            MapLabel(town, new Vector2(1.1f, 1.07f), "Southbank");
+        }
+
+        // ---------- The hero on the map ----------
+
+        /// <summary>Where home is on the town map (fractions of the map, like venues).</summary>
+        static Vector2 HomeMapPosition => TownMap.HomePosition;
+
+        static Vector2 MapPositionOf(int location) => TownMap.PositionOf(location);
+
+        bool Travelling => _travelArrive != null;
+        float _travelStart, _travelDuration;
+        int _travelMinutes;
+        System.Action _travelArrive;
+
+        /// <summary>Walks the little busker across the map to a location, then runs the action on arrival.</summary>
+        void TravelThen(int location, System.Action arrive)
+        {
+            if (Travelling) return;
+            if (location == Career.Location)
+            {
+                arrive();
+                return;
+            }
+            // If a train would be quicker, ask: walk (free) or take the train (a fare)?
+            var trip = Rail.BestTrip(Career.Location, location);
+            if (trip != null)
+            {
+                _choice = (location, arrive, trip);
+                return;
+            }
+            StartTravel(location, arrive, null);
+        }
+
+        // ---- Walking and the train ----
+
+        /// <summary>A pending "walk or train?" choice on the map.</summary>
+        (int location, System.Action arrive, TrainTrip trip)? _choice;
+
+        // The journey being animated: points on the map, the in-game minute each is reached, and whether that stretch is by train.
+        readonly List<Vector2> _legPoints = new List<Vector2>();
+        readonly List<float> _legMinutes = new List<float>();
+        readonly List<bool> _legTrain = new List<bool>();
+
+        void AddWalk(int from, int to)
+        {
+            if (from == to) return;
+            var route = TownMap.Route(from, to);
+            float length = TownMap.RouteLength(route), minutes = TownMap.TravelMinutes(from, to);
+            float start = _legMinutes.Count > 0 ? _legMinutes[_legMinutes.Count - 1] : 0f, walked = 0f;
+            for (int i = 0; i < route.Count; i++)
+            {
+                if (i > 0) walked += TownMap.Distance(route[i - 1], route[i]);
+                AddPoint(route[i], start + (length > 0f ? walked / length : 1f) * minutes, false);
+            }
+        }
+
+        void AddRide(TrainTrip trip)
+        {
+            float start = _legMinutes.Count > 0 ? _legMinutes[_legMinutes.Count - 1] : 0f;
+            var first = TownMap.PositionOf(trip.Line[0]);
+            AddPoint(first, start + Rail.WaitMinutes, true); // waiting on the platform
+            float total = 0f;
+            for (int i = 1; i < trip.Line.Count; i++) total += TownMap.Distance(TownMap.PositionOf(trip.Line[i - 1]), TownMap.PositionOf(trip.Line[i]));
+            float rode = 0f, rideMinutes = trip.RideMinutes - Rail.WaitMinutes;
+            for (int i = 1; i < trip.Line.Count; i++)
+            {
+                rode += TownMap.Distance(TownMap.PositionOf(trip.Line[i - 1]), TownMap.PositionOf(trip.Line[i]));
+                AddPoint(TownMap.PositionOf(trip.Line[i]), start + Rail.WaitMinutes + rode / total * rideMinutes, true);
+            }
+        }
+
+        void AddPoint(Vector2 p, float minute, bool train)
+        {
+            _legPoints.Add(p);
+            _legMinutes.Add(minute);
+            _legTrain.Add(train);
+        }
+
+        void StartTravel(int location, System.Action arrive, TrainTrip trip)
+        {
+            _choice = null;
+            _legPoints.Clear(); _legMinutes.Clear(); _legTrain.Clear();
+            int from = Career.Location;
+            if (trip == null) AddWalk(from, location);
+            else
+            {
+                AddWalk(from, trip.BoardAt);
+                if (_legPoints.Count == 0) AddPoint(TownMap.PositionOf(from), 0f, false);
+                AddRide(trip);
+                AddWalk(trip.LeaveAt, location);
+            }
+            _travelMinutes = trip != null ? trip.Minutes : _session.TravelTo(location);
+            _travelStart = Time.unscaledTime;
+            _travelDuration = Mathf.Clamp(0.5f + _travelMinutes / 30f, 0.8f, 3f);
+            _travelArrive = () =>
+            {
+                _session.PlannedTrain = trip;
+                arrive();
+            };
+        }
+
+        /// <summary>Where the hero is a given number of minutes into the journey, and whether on a train.</summary>
+        Vector2 JourneyAt(float minute, out bool onTrain)
+        {
+            onTrain = false;
+            for (int i = 1; i < _legPoints.Count; i++)
+            {
+                if (minute <= _legMinutes[i])
+                {
+                    float span = _legMinutes[i] - _legMinutes[i - 1];
+                    onTrain = _legTrain[i];
+                    return Vector2.Lerp(_legPoints[i - 1], _legPoints[i], span > 0f ? (minute - _legMinutes[i - 1]) / span : 1f);
+                }
+            }
+            return _legPoints.Count > 0 ? _legPoints[_legPoints.Count - 1] : TownMap.PositionOf(Career.Location);
+        }
+
+        /// <summary>The walk-or-train card, by the place that was clicked.</summary>
+        void DrawTravelChoice(Rect town)
+        {
+            if (_choice == null) return;
+            var (location, arrive, trip) = _choice.Value;
+            var p = TownMap.PositionOf(location);
+            var at = new Vector2(town.x + p.x * town.width, town.y + p.y * town.height);
+            var card = new Rect(at.x - 230, at.y - 250, 460, 196);
+            Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
+            Pill(card, Palette.Cream);
+            GUI.Label(new Rect(card.x + 20, card.y + 8, card.width - 40, 36), "<b>How do you want to get there?</b>", _textCentre);
+
+            int walk = _session.TravelTo(location);
+            float walkFood = Career.WalkHunger(walk) + Career.HungerPerHour * walk / 60f;
+            if (Button(new Rect(card.x + 20, card.y + 50, card.width - 40, 60),
+                    $"<size=20>Walk  {walk} min  ·  free  ·  -{Mathf.CeilToInt(Career.WalkEnergyCost(walk))} energy, -{Mathf.CeilToInt(walkFood)} food</size>", Card, true))
+            {
+                StartTravel(location, arrive, null);
+                return;
+            }
+            bool afford = Career.Cash >= trip.Fare;
+            float trainFood = Career.WalkHunger(trip.WalkMinutes) + Career.HungerPerHour * trip.Minutes / 60f;
+            if (Button(new Rect(card.x + 20, card.y + 120, card.width - 40, 60),
+                    afford ? $"<size=20>Train  {trip.Minutes} min  ·  ${trip.Fare}  ·  -{Mathf.CeilToInt(Career.WalkEnergyCost(trip.WalkMinutes))} energy, -{Mathf.CeilToInt(trainFood)} food</size>"
+                           : $"<size=20>Train  {trip.Minutes} min  ·  ${trip.Fare} (not enough cash)</size>",
+                    afford ? Palette.Teal : Disabled, afford))
+            {
+                StartTravel(location, arrive, trip);
+                return;
+            }
+            // Click anywhere else on the map to cancel.
+            if (Event.current.type == EventType.MouseDown && !card.Contains(Event.current.mousePosition))
+                _choice = null;
+        }
+
+        static readonly Color OpenGreen = new Color(0.2f, 0.68f, 0.36f);
+        static readonly Color ClosedRed = new Color(0.86f, 0.24f, 0.2f);
+
+        /// <summary>A little permit ticket: coral with a "P" when it's running now, grey when it's for later.</summary>
+        void DrawPermitTicket(Rect r, bool active)
+        {
+            Pill(new Rect(r.x + 2, r.y + 4, r.width, r.height), PanelShadow);
+            Pill(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), Palette.Cream);
+            Pill(r, active ? Palette.Coral : new Color(0.72f, 0.72f, 0.72f));
+            if (_ticketText == null)
+            {
+                _ticketText = new GUIStyle(_textCentre) { fontStyle = FontStyle.Bold };
+                Palette.NoHover(_ticketText);
+            }
+            _ticketText.normal.textColor = active ? Palette.UiText : new Color(0.22f, 0.22f, 0.22f);
+            Palette.NoHover(_ticketText);
+            GUI.Label(r, "<size=18>P</size>", _ticketText);
+        }
+
+        GUIStyle _ticketText;
+
+        /// <summary>The railway: faint dotted track between the stations, barely there under the roads' pins.</summary>
+        void DrawRailway(Rect town)
+        {
+            foreach (var (a, b) in Rail.Tracks)
+            {
+                var pa = TownMap.PositionOf(a); var pb = TownMap.PositionOf(b);
+                var sa = new Vector2(town.x + pa.x * town.width, town.y + pa.y * town.height);
+                var sb = new Vector2(town.x + pb.x * town.width, town.y + pb.y * town.height);
+                float len = (sb - sa).magnitude;
+                for (float d = 0f; d <= len; d += 9f)
+                {
+                    var q = Vector2.Lerp(sa, sb, d / len);
+                    if (((int)(d / 9f)) % 3 != 0) Dot(new Rect(q.x - 4f, q.y - 4f, 8, 8), new Color(0.36f, 0.38f, 0.46f, 0.16f));
+                }
+            }
+        }
+
+        int _hoverPlace = int.MinValue;
+
+        /// <summary>A footpath from a place to the road, a little narrower than the roads.</summary>
+        void DrawMapPath(Rect town, Vector2 from, Vector2 to)
+        {
+            var a = new Vector2(town.x + from.x * town.width, town.y + from.y * town.height);
+            var b = new Vector2(town.x + to.x * town.width, town.y + to.y * town.height);
+            const float w = 12f;
+            var r = Rect.MinMaxRect(Mathf.Min(a.x, b.x) - w / 2, Mathf.Min(a.y, b.y) - w / 2, Mathf.Max(a.x, b.x) + w / 2, Mathf.Max(a.y, b.y) + w / 2);
+            Pill(r, MapRoad);
+        }
+
+        /// <summary>Hovering a place shows the way there along the roads, as a dotted line.</summary>
+        void DrawRoutePreview(Rect town)
+        {
+            if (Travelling || _choice != null || _hoverPlace == int.MinValue || _hoverPlace == Career.Location) return;
+            var route = TownMap.Route(Career.Location, _hoverPlace);
+            float length = TownMap.RouteLength(route);
+            for (float d = 0.03f; d < length - 0.03f; d += 0.025f)
+            {
+                var p = TownMap.PointAlong(route, d);
+                Dot(new Rect(town.x + p.x * town.width - 5, town.y + p.y * town.height - 5, 10, 10), TitleColor);
+            }
+
+            // What the walk costs, half-way along the route: time, arrival, energy and food.
+            int minutes = _session.TravelTo(_hoverPlace);
+            float energy = Career.WalkEnergyCost(minutes);
+            float food = Career.WalkHunger(minutes) + Career.HungerPerHour * minutes / 60f;
+            var train = Rail.BestTrip(Career.Location, _hoverPlace);
+            string text = $"<b>{minutes} min walk</b> · arrive {GameClock.Format(GameClock.MinuteOfDay + minutes)}\n" +
+                          $"<size=17>Energy -{Mathf.CeilToInt(energy)}   ·   Food -{Mathf.CeilToInt(food)}</size>" +
+                          (train != null ? $"\n<size=17>or <b>train {train.Minutes} min</b> for ${train.Fare}</size>" : "");
+            var mid = TownMap.PointAlong(route, length / 2f);
+            var at = new Vector2(town.x + mid.x * town.width, town.y + mid.y * town.height);
+            float tw = Mathf.Max(_text.CalcSize(new GUIContent($"{minutes} min walk · arrive {GameClock.Format(GameClock.MinuteOfDay + minutes)}")).x, 240) + 36;
+            float ch = train != null ? 88 : 62;
+            var card = new Rect(at.x - tw / 2, at.y - 16 - ch, tw, ch);
+            Pill(new Rect(card.x + 3, card.y + 5, card.width, card.height), PanelShadow);
+            Pill(card, Palette.Cream);
+            GUI.Label(card, text, _textCentre);
+        }
+
+        /// <summary>A small house pin for home (not clickable: use Rest or Sleep).</summary>
+        void DrawHomePin(Rect map)
+        {
+            var centre = new Vector2(map.x + HomeMapPosition.x * map.width, map.y + HomeMapPosition.y * map.height);
+            const float size = 56;
+            var body = new Rect(centre.x - size / 2, centre.y - size / 2 + 8, size, size - 8);
+            Pill(new Rect(body.x + 3, body.y + 6, body.width, body.height), new Color(0.24f, 0.26f, 0.34f, 0.2f));
+            Pill(new Rect(body.x - 5, body.y - 5, body.width + 10, body.height + 10), Palette.Cream);
+            Pill(body, Palette.Peach);
+            var old = GUI.color;
+            GUI.color = Palette.AwningRed;
+            // The triangle texture points down, so draw it flipped for a roof.
+            GUI.DrawTextureWithTexCoords(new Rect(centre.x - size / 2 - 8, centre.y - size / 2 - 18, size + 16, 30), PlaceholderArt.Triangle.texture, new Rect(0f, 1f, 1f, -1f));
+            GUI.color = old;
+            Pill(new Rect(centre.x - 9, body.yMax - 24, 18, 24), Palette.Ink); // door
+
+            string status = Career.Location == Career.Home ? "You're here" : $"{_session.TravelTo(Career.Home)} min walk";
+            if (_mouseInMap && new Rect(centre.x - 80, centre.y - 50, 160, 160).Contains(Event.current.mousePosition)) _hoverPlace = Career.Home;
+            var labelRect = new Rect(centre.x - 80, body.yMax + 12, 160, 56);
+            Pill(labelRect, Palette.Cream);
+            GUI.Label(labelRect, $"<b>Home</b>\n<size=17>{status}</size>", _textCentre);
+
+            if (!Travelling && _choice == null && GUI.Button(new Rect(centre.x - 80, centre.y - 50, 160, 160), GUIContent.none, GUIStyle.none) && MapClickOk)
+                TravelThen(Career.Home, _session.GoHome);
+        }
+
+        /// <summary>The busker as a little figure standing above the pin where they are, walking when travelling.</summary>
+        void DrawHero(Rect map)
+        {
+            Vector2 at;
+            float bob = 0f, lift = 46f;
+            bool arrived = false, onTrain = false;
+            if (Travelling)
+            {
+                float t = Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration);
+                float eased = t * t * (3f - 2f * t);
+                float minute = eased * _travelMinutes;
+                at = JourneyAt(minute, out onTrain);
+                bob = onTrain ? 0f : Mathf.Abs(Mathf.Sin((Time.unscaledTime - _travelStart) * 16f)) * 6f;
+                arrived = t >= 1f;
+                // Stand above the pin at each end; walk on the road in between.
+                float fromEnd = Mathf.Min(minute, _travelMinutes - minute);
+                lift = Mathf.Lerp(46f, 12f, Mathf.Clamp01(fromEnd / 4f));
+            }
+            else
+            {
+                at = MapPositionOf(Career.Location);
+            }
+
+            // Feet just above the pin.
+            var feet = new Vector2(map.x + at.x * map.width, map.y + at.y * map.height - lift - bob);
+            Dot(new Rect(feet.x - 22, feet.y + bob - 6, 44, 12), new Color(0.24f, 0.26f, 0.34f, 0.25f)); // shadow
+            Dot(new Rect(feet.x - 30, feet.y - 62, 60, 60), Palette.Cream);                              // badge
+            Pill(new Rect(feet.x - 12, feet.y - 30, 24, 28), Palette.BuskerShirt);                      // body
+            Dot(new Rect(feet.x + 2, feet.y - 24, 20, 20), Palette.Wood);                                // guitar
+            Dot(new Rect(feet.x - 11, feet.y - 52, 22, 22), Palette.Skin[0]);                             // head
+            Pill(new Rect(feet.x - 12, feet.y - 54, 24, 10), Palette.Hair[0]);                            // hair
+            if (onTrain)
+            {
+                // Riding: a little train carriage under the hero.
+                Pill(new Rect(feet.x - 40, feet.y - 14, 80, 30), Palette.Teal);
+                for (int w = 0; w < 3; w++) Pill(new Rect(feet.x - 32 + w * 24, feet.y - 8, 16, 12), Palette.Cream);
+                Dot(new Rect(feet.x - 30, feet.y + 10, 12, 12), Palette.UiText);
+                Dot(new Rect(feet.x + 18, feet.y + 10, 12, 12), Palette.UiText);
+            }
+
+            if (arrived)
+            {
+                var arrive = _travelArrive;
+                _travelArrive = null;
+                arrive();
+            }
+        }
+
+        /// <summary>The week ahead: which venues are open when, with today highlighted.</summary>
+        void DrawCalendar(Rect area)
+        {
+            Pill(area, Card);
+            float labelW = 260f;
+            float colW = (area.width - labelW - 40f) / 7f;
+            float top = area.y + 24f;
+            // Venues plus the Town Hall and shifts rows, squeezed to fit as more venues are added.
+            float rowH = Mathf.Min(84f, (area.height - 76f - 24f - 70f) / (Venue.All.Length + 2));
+            int today = GameClock.Weekday;
+
+            // Days across the top, starting from today.
+            for (int d = 0; d < 7; d++)
+            {
+                int weekday = (today + d) % 7;
+                var col = new Rect(area.x + 20 + labelW + d * colW, top, colW - 8, 60);
+                Pill(col, d == 0 ? Palette.Butter : Palette.Cream);
+                string label = d == 0 ? $"<b>Today</b>\n<size=16>{GameClock.ShortDayNames[weekday]}, day {GameClock.DayNumber}</size>"
+                    : $"<b>{GameClock.ShortDayNames[weekday]}</b>\n<size=16>day {GameClock.DayNumber + d}</size>";
+                GUI.Label(col, label, _textCentre);
+            }
+
+            for (int i = 0; i < Venue.All.Length; i++)
+            {
+                var v = Venue.All[i];
+                float y = top + 76 + i * rowH;
+                var name = new Rect(area.x + 20, y, labelW - 12, rowH - 12);
+                Pill(name, Color.Lerp(VenueColor(v.Theme), Palette.Cream, 0.3f));
+                GUI.Label(new Rect(name.x + 18, name.y, name.width - 24, name.height), $"<b>{v.Name}</b>", _text);
+
+                for (int d = 0; d < 7; d++)
+                {
+                    int weekday = (today + d) % 7;
+                    bool closed = v.IsClosedAllDay(weekday);
+                    var cell = new Rect(area.x + 20 + labelW + d * colW, y, colW - 8, rowH - 12);
+                    Pill(cell, closed ? Disabled : Color.Lerp(VenueColor(v.Theme), Palette.Cream, 0.6f));
+
+                    // Permits you hold for this venue on this day.
+                    var slots = new System.Text.StringBuilder();
+                    foreach (var p in Career.Permits)
+                        if (p.VenueIndex == i && p.Day == GameClock.DayIndex + d)
+                            slots.Append(slots.Length == 0 ? "" : ", ").Append(p.Hours == 1 ? GameClock.FormatHour(p.StartHour) : GameClock.FormatHours(p.StartHour, p.StartHour + p.Hours));
+                    if (slots.Length > 0)
+                    {
+                        GUI.Label(new Rect(cell.x, cell.y + 4, cell.width, 34), v.HoursText(weekday), Centred(_small));
+                        var badge = new Rect(cell.x + 8, cell.yMax - 36, cell.width - 16, 30);
+                        Pill(badge, Palette.Coral);
+                        GUI.Label(badge, $"<size=16><b>Permit {slots}</b></size>", _textCentre);
+                    }
+                    else
+                        GUI.Label(cell, v.HoursText(weekday), Centred(closed ? _small : _text));
+                }
+            }
+
+            // The Town Hall's own hours.
+            {
+                float y = top + 76 + Venue.All.Length * rowH;
+                var name = new Rect(area.x + 20, y, labelW - 12, rowH - 12);
+                Pill(name, Color.Lerp(Palette.Butter, Palette.Cream, 0.3f));
+                GUI.Label(new Rect(name.x + 18, name.y, name.width - 24, name.height), $"<b>{TownHall.Name}</b>\n<size=16>permits</size>", _text);
+                for (int d = 0; d < 7; d++)
+                {
+                    int weekday = (today + d) % 7;
+                    bool closed = TownHall.Hours[weekday].open == TownHall.Hours[weekday].close;
+                    var cell = new Rect(area.x + 20 + labelW + d * colW, y, colW - 8, rowH - 12);
+                    Pill(cell, closed ? Disabled : Color.Lerp(Palette.Butter, Palette.Cream, 0.6f));
+                    GUI.Label(cell, TownHall.HoursText(weekday), Centred(closed ? _small : _text));
+                }
+            }
+
+            // Your work shifts, from the jobs you hold.
+            {
+                float y = top + 76 + (Venue.All.Length + 1) * rowH;
+                var name = new Rect(area.x + 20, y, labelW - 12, rowH - 12);
+                Pill(name, Color.Lerp(Palette.Leaf, Palette.Cream, 0.45f));
+                GUI.Label(new Rect(name.x + 18, name.y, name.width - 24, name.height),
+                    $"<b>Your shifts</b>\n<size=16>{(Career.Jobs.Count == 0 ? "no job yet" : "work")}</size>", _text);
+                for (int d = 0; d < 7; d++)
+                {
+                    int weekday = (today + d) % 7;
+                    var shifts = new System.Text.StringBuilder();
+                    foreach (int id in Career.Jobs)
+                    {
+                        var job = JobCentre.All[id];
+                        if (job.WorksOn(weekday))
+                            shifts.Append(shifts.Length == 0 ? "" : "\n").Append(job.Title).Append(' ').Append(job.HoursText);
+                    }
+                    var cell = new Rect(area.x + 20 + labelW + d * colW, y, colW - 8, rowH - 12);
+                    Pill(cell, shifts.Length > 0 ? Color.Lerp(Palette.Leaf, Palette.Cream, 0.55f) : Palette.Cream);
+                    if (shifts.Length > 0) GUI.Label(cell, $"<size=15>{shifts}</size>", _textCentre);
+                }
+            }
+
+            GUI.Label(new Rect(area.x + 24, top + 76 + (Venue.All.Length + 2) * rowH + 4, area.width - 48, 60),
+                "Opening hours for the week ahead, with your permits in coral and work shifts in green. Busy times: the underpasses at rush hour (7-10, 16-19), " +
+                "the Market at lunchtime, the Park in the afternoon and the Riverside late in the evening.", _small);
+        }
+
+        static Rect Sub(Rect r, float x, float y, float w, float h) =>
+            new Rect(r.x + x * r.width, r.y + y * r.height, w * r.width, h * r.height);
+
+        void Dot(Rect rect, Color color)
+        {
+            var old = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, _circle);
+            GUI.color = old;
+        }
+
+        void DrawTownHallPin(Rect map)
+        {
+            bool canGo = _session.CanVisitTownHall();
+            var centre = new Vector2(map.x + TownHall.MapPosition.x * map.width, map.y + TownHall.MapPosition.y * map.height);
+            var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
+            bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
+            if (hover) _hoverPlace = Career.AtTownHall;
+            float size = hover && canGo ? 80 : 68;
+
+            // A little hall: rounded body with a darker roof band, so it reads differently from the round venue pins.
+            var body = new Rect(centre.x - size / 2, centre.y - size / 2, size, size);
+            Pill(new Rect(body.x + 3, body.y + 6, size, size), new Color(0.24f, 0.26f, 0.34f, 0.2f));
+            Pill(new Rect(body.x - 5, body.y - 5, size + 10, size + 10), Palette.Cream);
+            Pill(body, canGo ? Palette.Butter : Disabled);
+            Pill(new Rect(body.x, body.y, size, size * 0.3f), canGo ? Color.Lerp(Palette.Butter, Palette.Coral, 0.45f) : Color.Lerp(Disabled, Palette.Ink, 0.15f));
+            GUI.Label(new Rect(body.x, body.y + size * 0.18f, size, size * 0.82f), "$", _bigCentre);
+
+            int weekday = GameClock.Weekday;
+            string status = canGo
+                ? (Career.Location == Career.AtTownHall ? "Open · you're here" : $"Open till {GameClock.FormatHour(TownHall.Hours[weekday].close)} · {_session.TravelTo(Career.AtTownHall)} min")
+                : TownHall.Hours[weekday].open == TownHall.Hours[weekday].close ? "Closed today" : $"Closed · today {TownHall.HoursText(weekday)}";
+            string label = $"<b>{TownHall.Name}</b>\n<size=17>{status}</size>";
+            var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
+            Pill(labelRect, Palette.Cream);
+            GUI.Label(labelRect, label, _textCentre);
+
+            if (canGo && !Travelling && _choice == null && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
+                TravelThen(Career.AtTownHall, _session.VisitTownHall);
+        }
+
+        void DrawJobCentrePin(Rect map)
+        {
+            bool canGo = _session.CanVisitJobCentre();
+            var centre = new Vector2(map.x + JobCentre.MapPosition.x * map.width, map.y + JobCentre.MapPosition.y * map.height);
+            var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
+            bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
+            if (hover) _hoverPlace = Career.AtJobCentre;
+            float size = hover && canGo ? 80 : 68;
+
+            // An office block: a teal square with rows of little windows.
+            var body = new Rect(centre.x - size / 2, centre.y - size / 2, size, size);
+            Pill(new Rect(body.x + 3, body.y + 6, size, size), new Color(0.24f, 0.26f, 0.34f, 0.2f));
+            Pill(new Rect(body.x - 5, body.y - 5, size + 10, size + 10), Palette.Cream);
+            Pill(body, canGo ? Palette.Teal : Disabled);
+            for (int r = 0; r < 2; r++)
+                for (int c = 0; c < 3; c++)
+                    Pill(new Rect(body.x + size * (0.14f + c * 0.26f), body.y + size * (0.2f + r * 0.3f), size * 0.2f, size * 0.2f),
+                        canGo ? Palette.Cream : Color.Lerp(Disabled, Palette.Cream, 0.5f));
+
+            int weekday = GameClock.Weekday;
+            var (open, close) = JobCentre.Hours[weekday];
+            string status = canGo
+                ? (Career.Location == Career.AtJobCentre ? "Open · you're here" : $"Open till {GameClock.FormatHour(close)} · {_session.TravelTo(Career.AtJobCentre)} min")
+                : open == close ? "Closed today" : $"Closed · today {JobCentre.HoursText(weekday)}";
+            string label = $"<b>{JobCentre.Name}</b>\n<size=17>{status}</size>";
+            var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
+            Pill(labelRect, Palette.Cream);
+            GUI.Label(labelRect, label, _textCentre);
+
+            if (canGo && !Travelling && _choice == null && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
+                TravelThen(Career.AtJobCentre, _session.VisitJobCentre);
+        }
+
+        /// <summary>A pin for each job you hold: a little workplace building, with when your next shift is.</summary>
+        void DrawWorkplacePins(Rect map)
+        {
+            foreach (int id in Career.Jobs)
+            {
+                var job = JobCentre.All[id];
+                var centre = new Vector2(map.x + job.MapPosition.x * map.width, map.y + job.MapPosition.y * map.height);
+                var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
+                bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
+                if (hover) _hoverPlace = job.Location;
+                float size = hover ? 72 : 60;
+                bool shiftToday = BuskingSession.ShiftLeftToday(job);
+
+                // A butter-yellow workplace with a door and a flat roof.
+                var body = new Rect(centre.x - size / 2, centre.y - size / 2, size, size);
+                Pill(new Rect(body.x + 3, body.y + 6, size, size), new Color(0.24f, 0.26f, 0.34f, 0.2f));
+                Pill(new Rect(body.x - 5, body.y - 5, size + 10, size + 10), Palette.Cream);
+                Pill(body, Palette.Butter);
+                Pill(new Rect(body.x, body.y, size, size * 0.24f), Palette.Wood);
+                Pill(new Rect(centre.x - size * 0.12f, body.yMax - size * 0.4f, size * 0.24f, size * 0.4f), Palette.Ink);
+
+                // Shift today: a green dot, like an open venue.
+                if (shiftToday)
+                {
+                    var dot = new Rect(body.xMax - 16, body.y - 10, 24, 24);
+                    Dot(dot, Palette.Cream);
+                    Dot(new Rect(dot.x + 4, dot.y + 4, 16, 16), OpenGreen);
+                }
+
+                string away = Career.Location == job.Location ? "here" : $"{_session.TravelTo(job.Location)} min";
+                int next = job.NextShiftStart(GameClock.Minutes);
+                string when = shiftToday
+                    ? (GameClock.MinuteOfDay >= job.StartHour * 60 ? $"Shift now, till {GameClock.FormatHour(job.EndHour)}" : $"Shift today {job.HoursText}")
+                    : next == int.MaxValue ? job.ScheduleText
+                    : $"Next shift {GameClock.ShortDayNames[(next / GameClock.MinutesPerDay) % 7]} {GameClock.FormatHour(job.StartHour)}";
+                string status = $"{when} · {away}";
+                string label = $"<b>{job.Workplace}</b>\n<size=17>{status}</size>";
+                float lw = Mathf.Max(Mathf.Max(_text.CalcSize(new GUIContent(job.Workplace)).x, _small.CalcSize(new GUIContent(status)).x) + 40, 170);
+                var labelRect = new Rect(centre.x - lw / 2, centre.y + size / 2 + 10, lw, 62);
+                Pill(labelRect, Palette.Cream);
+                GUI.Label(labelRect, label, _textCentre);
+
+                if (!Travelling && _choice == null && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
+                {
+                    var go = job;
+                    TravelThen(job.Location, () => _session.GoToWork(go));
+                }
+            }
+        }
+
+        /// <summary>The Job Centre: the jobs going in town. Take one, and its shifts are yours to work at its workplace.</summary>
+        void DrawJobCentre()
+        {
+            var panel = Panel(1300, 1000);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
+
+            GUI.Label(new Rect(x, y, w, 56), "Job Centre: jobs going", _title);
+            y += 60;
+            var week = new System.Text.StringBuilder();
+            for (int d = 0; d < 7; d++)
+                week.Append(d == 0 ? "" : "   ").Append(GameClock.ShortDayNames[d]).Append(' ').Append(JobCentre.HoursText(d));
+            GUI.Label(new Rect(x, y, w, 30), "Steady money when tips are thin. Take a job, then go to its workplace for each shift (it shows on the map). Late? You're paid for the time you work.", _small);
+            y += 30;
+            GUI.Label(new Rect(x, y, w, 30), $"Open {week}", _small);
+            y += 40;
+
+            float cardH = 104;
+            foreach (var job in JobCentre.All)
+            {
+                var card = new Rect(x, y, w, cardH);
+                bool hired = Career.HasJob(job.Id);
+                string why = _session.WhyCantTakeJob(job);
+                Pill(card, hired ? Color.Lerp(Palette.Leaf, Palette.Cream, 0.7f) : why != null ? Color.Lerp(Card, Disabled, 0.5f) : Card);
+                GUI.Label(new Rect(card.x + 24, card.y + 8, card.width - 360, 36),
+                    $"<b>{job.Title}</b>  ·  {job.Workplace}   <size=20>${job.Pay} a shift</size>", _text);
+                GUI.Label(new Rect(card.x + 24, card.y + 40, card.width - 360, 30), job.Description, _small);
+                GUI.Label(new Rect(card.x + 24, card.y + 68, card.width - 360, 30),
+                    $"<b>{job.ScheduleText}</b>   ·   uses {job.Energy:0} energy a shift   ·   {_session.TravelTo(job.Location)} min away", _small);
+                var btn = new Rect(card.xMax - 300, card.y + (cardH - 62) / 2, 276, 62);
+                if (hired)
+                {
+                    if (Button(btn, "Quit this job", Card, true)) _session.QuitJob(job);
+                }
+                else if (Button(btn, why ?? "Take the job", why == null ? Palette.Leaf : Disabled, why == null))
+                    _session.TakeJob(job);
+                y += cardH + 10;
+            }
+
+            if (Button(new Rect(panel.x + 44, panel.yMax - 96, 260, 66), "Back to map", Card, true))
+                _session.ShowMap();
+        }
+
+        /// <summary>"today", "tomorrow" or the day's name, for an absolute minute.</summary>
+        static string DayWord(int absoluteMinutes)
+        {
+            int day = absoluteMinutes / GameClock.MinutesPerDay;
+            return day == GameClock.DayIndex ? "today" : day == GameClock.DayIndex + 1 ? "tomorrow" : GameClock.DayNames[day % 7];
+        }
+
+        /// <summary>At a workplace: work today's shift (waiting for it to start if early).</summary>
+        void DrawWorkplace()
+        {
+            var job = _session.JobHere;
+            if (job == null) { _session.ShowMap(); return; }
+            var panel = Panel(1100, 700);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
+
+            GUI.Label(new Rect(x, y, w, 56), $"{job.Workplace}: {job.Title.ToLowerInvariant()}", _title);
+            y += 64;
+            GUI.Label(new Rect(x, y, w, 30), job.Description, _small);
+            y += 40;
+            GUI.Label(new Rect(x, y, w, 34), $"Shifts: <b>{job.ScheduleText}</b>   ·   ${job.Pay} a shift   ·   uses {job.Energy:0} energy", _text);
+            y += 46;
+            GUI.Label(new Rect(x, y, w, 34), $"It's {GameClock.DateText}, {GameClock.TimeText}   ·   Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Cash ${Career.Cash}", _text);
+            y += 60;
+
+            string why = _session.WhyCantWorkShift(job);
+            string info;
+            if (why == null)
+            {
+                int start = job.StartHour * 60;
+                int pay = BuskingSession.ShiftPayFromNow(job);
+                info = GameClock.MinuteOfDay < start
+                    ? $"You're early. Your shift starts at {GameClock.FormatHour(job.StartHour)}: wait, then work till {GameClock.FormatHour(job.EndHour)} for ${pay}."
+                    : GameClock.MinuteOfDay == start
+                        ? $"Right on time. Work till {GameClock.FormatHour(job.EndHour)} for ${pay}."
+                        : $"You're late! The shift started at {GameClock.FormatHour(job.StartHour)}, so you'll only be paid for the time you work: ${pay}.";
+            }
+            else
+            {
+                int next = job.NextShiftStart(GameClock.Minutes + (why == "Done today" ? GameClock.MinutesPerDay - GameClock.MinuteOfDay : 0));
+                string nextText = next == int.MaxValue ? "" : $" Next shift: {DayWord(next)} {GameClock.FormatHours(job.StartHour, job.EndHour)}.";
+                info = why == "Done today" ? "You've worked today's shift." + nextText
+                    : why == "No shift today" ? "You're not on the rota today." + nextText
+                    : why == "Shift's over" ? "Today's shift is over." + nextText
+                    : why == "Too hungry" ? "You're too hungry to work. Go and eat first."
+                    : why == "Too tired" ? "You're too tired for this shift. Go home and rest."
+                    : why;
+            }
+            GUI.Label(new Rect(x, y, w, 70), info, _text);
+            y += 84;
+
+            string label = why == null
+                ? (GameClock.MinuteOfDay < job.StartHour * 60 ? $"Wait and work {job.HoursText}" : $"Work until {GameClock.FormatHour(job.EndHour)}")
+                : why;
+            if (Button(new Rect(x, y, 420, 70), label, why == null ? Palette.Leaf : Disabled, why == null))
+                _session.TryWorkShift(job);
+            y += 90;
+
+            if (_session.LastJobResult != null)
+            {
+                var result = new Rect(x, y, w, 56);
+                Pill(result, Color.Lerp(Palette.Leaf, Palette.Cream, 0.65f));
+                GUI.Label(new Rect(result.x + 24, result.y, result.width - 48, result.height), _session.LastJobResult, _text);
+            }
+
+            if (Button(new Rect(panel.x + 44, panel.yMax - 96, 260, 66), "Back to map", Card, true))
+                _session.ShowMap();
+        }
+
+        void DrawSetSummary(Rect map)
+        {
+            var card = new Rect(map.x + 16, map.y + 16, 500, _session.SetReporterVisited ? 306 : 272);
+            Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
+            Pill(card, Palette.Cream);
+            GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
+            (string value, string label)[] stats =
+            {
+                ($"${_session.SetTips}", "tips"),
+                ($"{_session.SetListeners}", "listened"),
+                ($"{_session.SetNewFans}", "new fans"),
+                ($"{_session.SetLikedIt}", "loved style"),
+                ($"{_session.SetWalkedAway}", "wandered off"),
+                ($"{_session.SetPassedBy}", "walked past"),
+            };
+            const float gap = 8;
+            float cw = (card.width - 44 - gap * 2) / 3;
+            for (int i = 0; i < stats.Length; i++)
+            {
+                var r = new Rect(card.x + 22 + (i % 3) * (cw + gap), card.y + 54 + (i / 3) * 74, cw, 66);
+                Pill(r, Card);
+                GUI.Label(new Rect(r.x, r.y + 4, r.width, 34), stats[i].value, _statNumber);
+                GUI.Label(new Rect(r.x, r.y + 38, r.width, 26), stats[i].label, _statLabel);
+            }
+            // Experience earned per style.
+            var xp = new System.Text.StringBuilder();
+            foreach (var kv in _session.SetXp)
+                xp.Append(xp.Length == 0 ? "" : "   ·   ").Append($"{kv.Key} +{kv.Value:0} xp (Lv {Career.GenreLevel(kv.Key)})");
+            GUI.Label(new Rect(card.x + 22, card.y + 204, card.width - 44, 56), xp.Length > 0 ? xp.ToString() : "No experience this set", _small);
+            if (_session.SetReporterVisited)
+                GUI.Label(new Rect(card.x + 22, card.y + 262, card.width - 44, 34), _session.SetReporterWon
+                    ? "<b>A news reporter</b> loved your set! Look out for tomorrow's paper."
+                    : "<b>A news reporter</b> wasn't won over and left disappointed.", _small);
+            if (Button(new Rect(card.xMax - 22 - 120, card.y + 8, 120, 40), "OK", ButtonTeal, true))
+                _session.ShowLastSetSummary = false;
+        }
+
+        int _deskVenue;
+        int _deskDay; // days from today
+        int _deskLength; // index into TownHall.Lengths
+
+        /// <summary>The Town Hall's permit desk: pick a venue and a day, then buy hour-long slots.</summary>
+        void DrawTownHall()
+        {
+            var panel = Panel(1300, 960);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
+
+            GUI.Label(new Rect(x, y, w, 56), "Town Hall: permit desk", _title);
+            y += 60;
+            var week = new System.Text.StringBuilder();
+            for (int d = 0; d < 7; d++)
+                week.Append(d == 0 ? "" : "   ").Append(GameClock.ShortDayNames[d]).Append(' ').Append(TownHall.HoursText(d));
+            GUI.Label(new Rect(x, y, w, 30), $"Opening hours: {week}", _small);
+            y += 30;
+            GUI.Label(new Rect(x, y, w, 30), $"Permits are for one venue: 1, 2 or 4 hours, or all day (longer is cheaper per hour). A set takes an hour; play as many as fit. Buy up to {TownHall.DaysAhead - 1} days ahead.", _small);
+            y += 44;
+
+            // Venue tabs, up to 4 per row.
+            const float tabGap = 12, tabH = 64;
+            int tabsPerRow = Mathf.Min(4, Venue.All.Length);
+            float tabW = (w - tabGap * (tabsPerRow - 1)) / tabsPerRow;
+            for (int i = 0; i < Venue.All.Length; i++)
+            {
+                var v = Venue.All[i];
+                bool unlocked = v.IsOpen(Career.Fans);
+                Color c = !unlocked ? Disabled : i == _deskVenue ? VenueColor(v.Theme) : Color.Lerp(VenueColor(v.Theme), Palette.Cream, 0.6f);
+                var tab = new Rect(x + (i % tabsPerRow) * (tabW + tabGap), y + (i / tabsPerRow) * (tabH + 10), tabW, tabH);
+                if (Button(tab, $"<size=19>{v.Name}</size>\n<size=16>from ${v.PermitPrice}</size>", c, unlocked))
+                    _deskVenue = i;
+            }
+            y += ((Venue.All.Length + tabsPerRow - 1) / tabsPerRow) * (tabH + 10) + 6;
+
+            // Day tabs.
+            float dayW = (w - 8 * 6) / 7;
+            for (int d = 0; d < TownHall.DaysAhead; d++)
+            {
+                int day = GameClock.DayIndex + d;
+                string name = d == 0 ? "Today" : d == 1 ? "Tomorrow" : GameClock.ShortDayNames[day % 7];
+                Color c = d == _deskDay ? Palette.Butter : Card;
+                if (Button(new Rect(x + d * (dayW + 8), y, dayW, 52), name, c, true))
+                    _deskDay = d;
+            }
+            y += 70;
+
+            // Permit length tabs.
+            var venue = Venue.All[_deskVenue];
+            int chosenDay = GameClock.DayIndex + _deskDay;
+            bool hasAllDay = TownHall.AllDayWindow(_deskVenue, chosenDay, out int allDayStart, out int allDayHours);
+            float lenW = (w - 8 * 3) / 4;
+            for (int k = 0; k < TownHall.Lengths.Length; k++)
+            {
+                int len = TownHall.Lengths[k];
+                bool allDayTab = len == 0;
+                int price = allDayTab ? (hasAllDay ? TownHall.PriceFor(venue, allDayHours, true) : 0) : TownHall.PriceFor(venue, len, false);
+                string name = allDayTab ? (hasAllDay ? $"All day  ${price}" : "All day  (n/a)") : $"{len} hour{(len == 1 ? "" : "s")}  ${price}";
+                Color c = k == _deskLength ? Palette.Butter : Card;
+                if (Button(new Rect(x + k * (lenW + 8), y, lenW, 52), name, c, true))
+                    _deskLength = k;
+            }
+            y += 66;
+
+            int length = TownHall.Lengths[_deskLength];
+            bool allDay = length == 0;
+            var hours = allDay ? new System.Collections.Generic.List<int>() : TownHall.AvailableHours(_deskVenue, chosenDay, length);
+            GUI.Label(new Rect(x, y, w, 34),
+                $"<b>{venue.Name}</b>, {GameClock.DayNames[chosenDay % 7]}: open {venue.HoursText(chosenDay % 7)}   ·   you have ${Career.Cash}", _text);
+            y += 44;
+            if (allDay)
+            {
+                if (!hasAllDay)
+                    GUI.Label(new Rect(x, y, w, 40), venue.IsClosedAllDay(chosenDay % 7) ? "Closed all day." : "Not enough of the day left for an all-day permit.", _text);
+                else
+                {
+                    int price = TownHall.PriceFor(venue, allDayHours, true);
+                    bool taken = BuskingSession.Overlaps(_deskVenue, chosenDay, allDayStart, allDayHours);
+                    bool affordable = !taken && Career.Cash >= price;
+                    string label = taken ? "You already have a permit in that window" :
+                        $"Buy all day: {GameClock.FormatHours(allDayStart, allDayStart + allDayHours)} ({allDayHours} hours)  ${price}";
+                    if (Button(new Rect(x, y, Mathf.Min(w, 760), 56), label, affordable ? ButtonTeal : Disabled, affordable))
+                        _session.TryBuyPermit(_deskVenue, chosenDay, allDayStart, allDayHours, true);
+                    y += 62;
+                }
+            }
+            else if (hours.Count == 0)
+            {
+                GUI.Label(new Rect(x, y, w, 40), venue.IsClosedAllDay(chosenDay % 7) ? "Closed all day." : "No slots of that length left.", _text);
+            }
+            else
+            {
+                const float sw = 150, sh = 52, sg = 10;
+                int perRow = Mathf.Max(1, Mathf.FloorToInt((w + sg) / (sw + sg)));
+                for (int k = 0; k < hours.Count; k++)
+                {
+                    int h = hours[k];
+                    var r = new Rect(x + (k % perRow) * (sw + sg), y + (k / perRow) * (sh + sg), sw, sh);
+                    bool owned = BuskingSession.Overlaps(_deskVenue, chosenDay, h, length);
+                    bool affordable = !owned && Career.Cash >= TownHall.PriceFor(venue, length, false);
+                    Color c = owned ? Palette.Coral : affordable ? ButtonTeal : Disabled;
+                    string slotLabel = length == 1 ? GameClock.FormatHour(h) : GameClock.FormatHours(h, h + length);
+                    if (Button(r, owned ? $"{slotLabel} yours" : slotLabel, c, affordable))
+                        _session.TryBuyPermit(_deskVenue, chosenDay, h, length);
+                }
+                y += Mathf.Ceil(hours.Count / (float)perRow) * (sh + sg);
+            }
+            y += 20;
+
+            // Permits held.
+            GUI.Label(new Rect(x, y, w, 36), $"<b>Your permits ({Career.Permits.Count})</b>", _text);
+            y += 40;
+            var sorted = new System.Collections.Generic.List<Permit>(Career.Permits);
+            sorted.Sort((a, b) => a.StartMinutes.CompareTo(b.StartMinutes));
+            if (sorted.Count == 0)
+                GUI.Label(new Rect(x, y, w, 30), "None yet. Pick a slot above (coral = already yours).", _small);
+            float listBottom = panel.yMax - 120;
+            for (int k = 0; k < sorted.Count && y + 40 <= listBottom; k++)
+            {
+                var p = sorted[k];
+                var r = new Rect(x + (k % 3) * (w / 3), y + (k / 3) * 46, w / 3 - 10, 40);
+                Pill(r, Color.Lerp(VenueColor(p.Venue.Theme), Palette.Cream, 0.55f));
+                GUI.Label(new Rect(r.x + 16, r.y, r.width - 20, r.height), $"<b>{p.DayText}</b> {p.SlotText} · {p.Venue.Name}", _small);
+            }
+
+            if (Button(new Rect(panel.x + 44, panel.yMax - 100, panel.width - 88, 66), "Back to map", Palette.Coral, true))
+                _session.ShowMap();
+        }
+
+        /// <summary>Home: rest for an hour, sleep until morning, and learn skills.</summary>
+        void DrawHome()
+        {
+            var panel = Panel(1120, 970);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
+
+            GUI.Label(new Rect(x, y, w, 56), "Home", _title);
+            y += 62;
+            GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   energy {Career.EnergyShown}/{Career.MaxEnergy:0}" +
+                $"   ·   food {Career.FullnessShown}/{Career.MaxFullness:0}" +
+                (Career.Starving ? "   ·   starving: eat before you play" : Career.Energy < Career.GigEnergyCost ? $"   ·   too tired to play (a set needs {Career.GigEnergyCost:0})" : ""), _text);
+            y += 38;
+            // Energy bar.
+            var bar = new Rect(x, y, w, 18);
+            Pill(bar, Card);
+            Pill(new Rect(bar.x, bar.y, bar.width * Career.Energy / Career.MaxEnergy, bar.height),
+                Career.Energy < Career.TiredThreshold ? Palette.Coral : Palette.Leaf);
+            y += 26;
+            // Food bar.
+            var foodBar = new Rect(x, y, w, 18);
+            Pill(foodBar, Card);
+            Pill(new Rect(foodBar.x, foodBar.y, foodBar.width * Career.Fullness / Career.MaxFullness, foodBar.height),
+                Career.Hungry ? Palette.Coral : Palette.Butter);
+            y += 30;
+
+            // Food: sandwiches are quick, a hot meal takes half an hour.
+            float fw = (w - 12) / 2;
+            foreach (var (food, fx) in new[] { (Career.Sandwich, x), (Career.HotMeal, x + fw + 12) })
+            {
+                bool canEat = Career.CanBuy(food);
+                string what = $"{food.Name}  ${food.Price}  +{food.Fills:0}" + (food.Minutes > 0 ? $"  ({food.Minutes} min)" : "");
+                if (Button(new Rect(fx, y, fw, 52), what, canEat ? Palette.Butter : Disabled, canEat))
+                    Career.TryEat(food);
+            }
+            y += 64;
+
+            bool canRest = _session.CanRest;
+            float bw = (w - 24) / 3;
+            bool fullEnergy = Career.Energy >= Career.MaxEnergy;
+            if (Button(new Rect(x, y, bw, 66), fullEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
+                _session.RestAtHome();
+            if (Button(new Rect(x + bw + 12, y, bw, 66), $"Sleep until {GameClock.Format(GameClock.WakeUpHour * 60)}", Palette.Lavender, true))
+                _session.GoHomeAndSleep();
+            bool late = GameClock.Hour >= GameClock.BedtimeHour;
+            if (Button(new Rect(x + (bw + 12) * 2, y, bw, 66), "Head out to the map", late ? Disabled : Palette.Coral, !late))
+            {
+                _homeGenre = null;
+                _session.ShowMap();
+            }
+            y += 76;
+            GUI.Label(new Rect(x, y, w, 30), late ? "It's late: time for bed."
+                : $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping fills your energy and starts the next day.", _small);
+            y += 44;
+
+            if (_homeGenre.HasValue && Career.Knows(_homeGenre.Value)) DrawGenreDetails(_homeGenre.Value, x, y, w);
+            else DrawShop(x, y, w);
+        }
+
+        Genre? _homeGenre;
+
+        /// <summary>A learned style's page at home: level, experience and which powers work with it.</summary>
+        void DrawGenreDetails(Genre g, float x, float y, float w)
+        {
+            int level = Career.GenreLevel(g);
+            var (have, need) = Career.GenreProgress(g);
+            var head = new Rect(x, y, w, 120);
+            Pill(head, Color.Lerp(Genres.ColorOf(g), Palette.Cream, 0.45f));
+            GUI.Label(new Rect(head.x + 24, head.y + 10, w - 300, 44), $"<size=30><b>{g}</b></size>   Lv {level}/{Career.MaxGenreLevel}", _text);
+            if (Button(new Rect(head.xMax - 24 - 160, head.y + 12, 160, 44), "Back", Card, true))
+                _homeGenre = null;
+            string sub = level >= Career.MaxGenreLevel ? "Mastered" : $"{have:0}/{need:0} xp to Lv {level + 1}";
+            GUI.Label(new Rect(head.x + 24, head.y + 56, w - 48, 26), $"{sub}   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}% with {g}   ·   lesson ${Career.LessonPrice(g)}: +{Career.LessonXp(g):0} xp", _small);
+            var bar = new Rect(head.x + 24, head.y + 90, w - 48, 14);
+            Pill(bar, Palette.Cream);
+            if (need > 0) Pill(new Rect(bar.x, bar.y, bar.width * have / need, bar.height), Genres.ColorOf(g));
+            y += 136;
+
+            int points = Career.SkillPoints(g);
+            GUI.Label(new Rect(x, y, w, 36), $"<b>{g} skill tree</b>   ·   <b>{points}</b> skill point{(points == 1 ? "" : "s")} to spend   <size=17>(1 per level gained; each power level also needs {g} at the level shown)</size>", _text);
+            y += 42;
+            foreach (var def in UpgradeDef.All)
+            {
+                int owned = Career.Level(def.Id, g);
+                bool maxed = owned >= def.MaxLevel;
+                int needLvNext = def.SkillNeededFor(owned);
+                bool unlocked = Career.CanUnlock(def, g);
+                bool affordable = unlocked && points >= 1;
+                var row = new Rect(x, y, w, 76);
+                Pill(row, Card);
+                GUI.Label(new Rect(row.x + 22, row.y + 6, w - 300, 32), $"<b>{def.Name}</b>   <size=17>Lv {owned}/{def.MaxLevel} for {g}</size>", _text);
+
+                // The tree: the style level each power level needs, in bold once reached.
+                var ladder = new System.Text.StringBuilder($"{def.Description}   ·   unlocks at {g} Lv ");
+                for (int k = 0; k < def.MaxLevel; k++)
+                {
+                    int needLv = def.SkillNeededFor(k);
+                    if (k > 0) ladder.Append(", ");
+                    ladder.Append(needLv <= level ? $"<b>{needLv}</b>" : needLv.ToString());
+                }
+                GUI.Label(new Rect(row.x + 22, row.y + 40, w - 300, 30), ladder.ToString(), _small);
+                string label = maxed ? "Maxed" : !unlocked ? $"Needs Lv {needLvNext}" : points < 1 ? "No points" : "Unlock (1 pt)";
+                if (Button(new Rect(row.xMax - 240, row.y + 14, 220, 48), label, affordable ? Genres.ColorOf(g) : Disabled, affordable))
+                    Career.TryUnlock(def, g);
+                y += 84;
+            }
+        }
+
+        void DrawBriefing()
+        {
+            var panel = Panel(1120, 660);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
+
+            var permit = _session.ActivePermit;
+            GUI.Label(new Rect(x, y, w, 56), permit != null ? "Busking permit" : "No permit here", _title);
+            y += 62;
+            GUI.Label(new Rect(x, y, w, 30), _session.CurrentVenue.Blurb, _small);
+            y += 32;
+            string slot = $"{_session.LocationName}, {GameClock.DateText}, {_session.PermitSlot}";
+            GUI.Label(new Rect(x, y, w, 40), slot, _statNumber);
+            y += 44;
+            bool tooTired = !Career.CanGig;
+            GUI.Label(new Rect(x, y, w, 30), Career.Starving
+                ? "<color=#B03A2E><b>Too hungry to play.</b></color> Grab a snack from the kiosk, or go home and eat."
+                : tooTired
+                ? $"<color=#B03A2E><b>Too tired to play.</b></color> Energy {Career.EnergyShown}, a set needs {Career.GigEnergyCost:0}. Go home and rest."
+                : $"Energy {Career.EnergyShown}: this set will use about {Career.GigEnergyCost:0}." +
+                  (Career.Energy < Career.TiredThreshold ? " You're tired, so you'll strum more slowly." : "") +
+                  (Career.Hungry ? " You're hungry, which slows you down too." : ""), _small);
+            y += 34;
+            // A kiosk by the pitch sells snacks.
+            bool canSnack = Career.CanBuy(Career.Snack);
+            GUI.Label(new Rect(x, y, w - 280, 44), $"Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   a set uses about {Career.GigHunger + Career.HungerPerHour:0}", _small);
+            if (Button(new Rect(x + w - 260, y, 260, 44), $"Snack ${Career.Snack.Price}  +{Career.Snack.Fills:0}", canSnack ? Palette.Butter : Disabled, canSnack))
+                Career.TryEat(Career.Snack);
+            y += 54;
+            bool early = permit != null && GameClock.Minutes < permit.StartMinutes;
+            if (permit == null)
+            {
+                var next = BuskingSession.NextPermit(Career.VenueIndex);
+                var v = _session.CurrentVenue;
+                GUI.Label(new Rect(x, y, w, 30), next != null
+                    ? $"<color={Palette.WarningHex}><b>Your permit here is for {next.DayText} {next.SlotText}.</b></color> You can't play until then."
+                    : $"<color={Palette.WarningHex}><b>You don't have a permit for here.</b></color> Buy one at the Town Hall. {(v.IsOpenAt(GameClock.Minutes) ? "Open now" : "Closed now")}, today {v.HoursText(GameClock.Weekday)}.", _small);
+                y += 34;
+            }
+            else if (early)
+            {
+                GUI.Label(new Rect(x, y, w, 30), $"It's {GameClock.TimeText}. You're early: starting the set waits until {GameClock.Format(permit.StartHour * 60)}.", _small);
+                y += 34;
+            }
+            else if (permit != null && permit.Hours > 1)
+            {
+                int setMins = permit.SetMinutesAt(GameClock.Minutes);
+                string thisSet = setMins >= GameClock.SetMinutes ? "this set is an hour" : $"only {setMins} minutes left, so this set is short";
+                GUI.Label(new Rect(x, y, w, 30), $"Permit until {GameClock.Format(permit.StartHour * 60 + permit.Hours * 60)}: {thisSet}. Leave and come back any time before then.", _small);
+                y += 34;
+            }
+            if (_session.IsEvening)
+            {
+                GUI.Label(new Rect(x, y, w, 30), "Evening slot: the lamps are on and the street glows at dusk.", _small);
+                y += 34;
+            }
+            y += 6;
+
+            const string howTo =
+                "You can't move: your music does the work. Notes fly at passers-by and wear down their " +
+                "resistance. At zero they stop, listen and tip. Win someone over with a critical hit and they become a fan.\n" +
+                "Everyone secretly likes one style. The right one hits harder and keeps listeners around; " +
+                "the wrong one makes them wander off. Take lessons at home to learn more styles.";
+            float hh = _text.CalcHeight(new GUIContent(howTo), w);
+            GUI.Label(new Rect(x, y, w, hh), howTo, _text);
+            y += hh + 18;
+
+            GUI.Label(new Rect(x, y, w, 30), "Skills and lessons are bought at home.", _small);
+
+            if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back to map", Card, true))
+                _session.ShowMap();
+            if (Button(new Rect(panel.x + 44 + 280, panel.yMax - 100, panel.width - 88 - 280, 66),
+                    permit == null ? "No permit" : Career.Starving ? "Too hungry" : tooTired ? "Too tired" : early ? $"Wait until {GameClock.Format(permit.StartHour * 60)} and start" : "Start set",
+                    tooTired || permit == null ? Disabled : Palette.Coral, !tooTired && permit != null))
+                _session.StartSet();
+        }
+
+        float DrawShop(float x, float y, float w)
+        {
+            GUI.Label(new Rect(x, y, w, 40), $"Shop   ·   cash ${Career.Cash}", _statNumberLeft);
+            y += 44;
+
+            // Lessons, one row per style: learn a new style, or practise a known one for experience.
+            // Every lesson costs money and an hour.
+            var price = Career.NextLessonPrice();
+            bool canLesson = _session.CanTakeLesson;
+            foreach (var lesson in GenreLesson.All)
+            {
+                var g = lesson.Genre;
+                bool known = Career.Knows(g);
+                int level = Career.GenreLevel(g);
+                string title, desc, label;
+                bool enabled;
+                if (known)
+                {
+                    var (have, need) = Career.GenreProgress(g);
+                    bool maxed = level >= Career.MaxGenreLevel;
+                    int cost = Career.LessonPrice(g);
+                    int pts = Career.SkillPoints(g);
+                    title = $"<b>{g}</b>   <size=17>Lv {level}/{Career.MaxGenreLevel}{(pts > 0 ? $"  ·  {pts} skill point{(pts == 1 ? "" : "s")}!" : "")}</size>";
+                    desc = maxed ? "Mastered" : $"{have:0}/{need:0} xp   ·   lesson: +{Career.LessonXp(g):0} xp, 1 hour   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}%";
+                    enabled = canLesson && !maxed && Career.Cash >= cost;
+                    label = maxed ? "Mastered" : $"Lesson ${cost}";
+                }
+                else
+                {
+                    int cost = price?.cost ?? 0, fans = price?.fans ?? 0;
+                    bool enoughFans = Career.Fans >= fans;
+                    title = $"<b>{g}</b>   <size=17>not learned</size>";
+                    desc = $"{lesson.Description}   ·   first lesson teaches it, 1 hour" + (fans > 0 ? $"   ·   needs {fans} fans" : "");
+                    enabled = canLesson && price != null && enoughFans && Career.Cash >= cost;
+                    label = !enoughFans ? $"Need {fans} fans" : $"Learn ${cost}";
+                }
+                if (known) title += "   <size=16>(click for details)</size>";
+                if (ShopRow(x, y, w, title, desc, label, enabled ? (known ? Genres.ColorOf(g) : ButtonTeal) : Disabled, enabled))
+                    _session.TakeLesson(lesson);
+                // Click a learned style to see its level and which powers work with it.
+                if (known && _session.CurrentPhase == BuskingSession.Phase.Home && !Travelling &&
+                    GUI.Button(new Rect(x, y, w - 240, RowHeight), GUIContent.none, GUIStyle.none))
+                    _homeGenre = g;
+                y += RowStep;
+            }
+            y += 6;
+            GUI.Label(new Rect(x, y, w, 30), "Powers are unlocked per style with skill points (one per level): click a learned style to open its skill tree.", _small);
+            y += 34;
+            return y;
+        }
+
+        const float RowHeight = 60f;
+        const float RowStep = 66f;
+
+        bool ShopRow(float x, float y, float w, string title, string description, string buttonLabel, Color buttonColor, bool enabled)
+        {
+            var row = new Rect(x, y, w, RowHeight);
+            Pill(row, Card);
+            GUI.Label(new Rect(row.x + 22, row.y + 3, w - 300, 30), title, _text);
+            GUI.Label(new Rect(row.x + 22, row.y + 31, w - 300, 26), description, _small);
+            return Button(new Rect(row.xMax - 220, row.y + 8, 200, 44), buttonLabel, buttonColor, enabled);
+        }
+
+        // ---------- Newspaper ----------
+
+        static readonly Color Newsprint = new Color(0.96f, 0.94f, 0.89f);
+        static readonly Color NewsInk = new Color(0.16f, 0.17f, 0.2f);
+        GUIStyle _masthead, _headline, _standfirst, _column, _caption;
+        bool _newspaperOpen;
+
+        Rect NewspaperIconRect => new Rect(8, 140, 150, 170); // under the corner clock
+
+        /// <summary>A folded paper with a "NEW" badge, bobbing gently until it's clicked.</summary>
+        void DrawNewspaperIcon()
+        {
+            var area = NewspaperIconRect;
+            bool hover = area.Contains(Event.current.mousePosition);
+            float bob = Mathf.Sin(Time.unscaledTime * 3f) * 4f;
+            var paper = new Rect(area.x + 14, area.y + 16 + bob, 122, 104);
+            Pill(new Rect(paper.x + 4, paper.y + 7, paper.width, paper.height), PanelShadow);
+            Pill(paper, hover ? Color.Lerp(Newsprint, Color.white, 0.5f) : Newsprint);
+            // Masthead, a photo and lines of text.
+            Pill(new Rect(paper.x + 12, paper.y + 12, paper.width - 24, 14), NewsInk);
+            Pill(new Rect(paper.x + 12, paper.y + 34, 40, 40), new Color(0.66f, 0.66f, 0.64f));
+            for (int i = 0; i < 4; i++)
+                Pill(new Rect(paper.x + 60, paper.y + 36 + i * 11, paper.width - 72 - (i == 3 ? 18 : 0), 5), new Color(0.55f, 0.56f, 0.6f));
+            Pill(new Rect(paper.x + 12, paper.y + 84, paper.width - 24, 5), new Color(0.55f, 0.56f, 0.6f));
+            // "NEW" badge.
+            var badge = new Rect(paper.xMax - 46, paper.y - 14, 60, 32);
+            Pill(badge, Palette.Coral);
+            GUI.Label(badge, "<size=17>NEW</size>", _buttonText);
+            GUI.Label(new Rect(area.x - 10, paper.yMax + 10, area.width + 20, 28), hover ? "Read the paper" : "Morning paper", Centred(_small));
+        }
+
+        /// <summary>The morning after a reporter was won over: the busker's story in the local paper.</summary>
+        void DrawNewspaper()
+        {
+            var article = Career.PendingArticle;
+            if (_masthead == null)
+            {
+                _masthead = new GUIStyle(_text) { fontSize = 66, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false };
+                _masthead.normal.textColor = NewsInk;
+                _headline = new GUIStyle(_text) { fontSize = 46, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperLeft };
+                _headline.normal.textColor = NewsInk;
+                _standfirst = new GUIStyle(_text) { fontSize = 24, fontStyle = FontStyle.Italic, alignment = TextAnchor.UpperLeft };
+                _standfirst.normal.textColor = new Color(0.3f, 0.31f, 0.36f);
+                _column = new GUIStyle(_text) { fontSize = 21, alignment = TextAnchor.UpperLeft };
+                _column.normal.textColor = NewsInk;
+                _caption = new GUIStyle(_small) { fontStyle = FontStyle.Italic, alignment = TextAnchor.UpperLeft };
+                foreach (var st in new[] { _masthead, _headline, _standfirst, _column, _caption }) Palette.NoHover(st);
+            }
+
+            float width = Mathf.Min(1180, _w - 60), height = Mathf.Min(900, _h - 120);
+            var paper = new Rect((_w - width) / 2f, 92 + (_h - 92 - height) / 2f, width, height);
+            Pill(new Rect(paper.x + 8, paper.y + 12, paper.width, paper.height), PanelShadow);
+            Pill(paper, Newsprint);
+            float x = paper.x + 50, w = paper.width - 100, y = paper.y + 24;
+
+            GUI.Label(new Rect(x, y, w, 30), "You're in the paper!", Centred(_small));
+            y += 30;
+            GUI.Label(new Rect(x, y, w, 78), NewspaperArticle.PaperName, _masthead);
+            y += 80;
+            Pill(new Rect(x, y, w, 4), NewsInk);
+            GUI.Label(new Rect(x, y + 6, w, 30), article.DateLine, Centred(_small));
+            Pill(new Rect(x, y + 38, w, 2), NewsInk);
+            y += 54;
+
+            float hh = _headline.CalcHeight(new GUIContent(article.Headline), w);
+            GUI.Label(new Rect(x, y, w, hh), article.Headline, _headline);
+            y += hh + 6;
+            float sh = _standfirst.CalcHeight(new GUIContent(article.Standfirst), w);
+            GUI.Label(new Rect(x, y, w, sh), article.Standfirst, _standfirst);
+            y += sh + 14;
+
+            // Left: a photo of the busker at work. Right: the story.
+            float picW = Mathf.Min(420, w * 0.4f), picH = picW * 0.72f;
+            var pic = new Rect(x, y, picW, picH);
+            DrawNewspaperPhoto(pic);
+            float ch = _caption.CalcHeight(new GUIContent(article.Caption), picW);
+            GUI.Label(new Rect(x, pic.yMax + 8, picW, ch), article.Caption, _caption);
+
+            float colX = x + picW + 34, colW = w - picW - 34;
+            GUI.Label(new Rect(colX, y, colW, 28), $"<b>{article.Byline}</b>", _small);
+            float bh = _column.CalcHeight(new GUIContent(article.Body), colW);
+            GUI.Label(new Rect(colX, y + 36, colW, bh), article.Body, _column);
+
+            if (Button(new Rect(paper.xMax - 50 - 320, paper.yMax - 92, 320, 64), "Put the paper down", ButtonTeal, true))
+            {
+                Career.ReadNewspaper();
+                _newspaperOpen = false;
+            }
+        }
+
+        /// <summary>A little black-and-white "photo": the busker with a guitar and a couple of onlookers.</summary>
+        void DrawNewspaperPhoto(Rect r)
+        {
+            Pill(r, new Color(0.72f, 0.72f, 0.7f));
+            Pill(new Rect(r.x, r.y + r.height * 0.62f, r.width, r.height * 0.38f), new Color(0.62f, 0.62f, 0.6f)); // pavement
+            float u = r.width / 420f;
+            void Person(float cx, float feetY, float s, Color shirt)
+            {
+                Pill(new Rect(cx - 26 * u * s, feetY - 60 * u * s, 18 * u * s, 60 * u * s), new Color(0.25f, 0.25f, 0.27f));
+                Pill(new Rect(cx + 8 * u * s, feetY - 60 * u * s, 18 * u * s, 60 * u * s), new Color(0.25f, 0.25f, 0.27f));
+                Pill(new Rect(cx - 36 * u * s, feetY - 140 * u * s, 72 * u * s, 86 * u * s), shirt);
+                Pill(new Rect(cx - 30 * u * s, feetY - 200 * u * s, 60 * u * s, 60 * u * s), new Color(0.84f, 0.83f, 0.8f));
+            }
+            float feet = r.y + r.height * 0.88f;
+            Person(r.x + r.width * 0.16f, feet - 30 * u, 0.8f, new Color(0.5f, 0.5f, 0.5f));
+            Person(r.x + r.width * 0.84f, feet - 24 * u, 0.85f, new Color(0.42f, 0.42f, 0.44f));
+            float bx = r.x + r.width * 0.5f;
+            Person(bx, feet, 1f, new Color(0.88f, 0.88f, 0.86f));
+            // Guitar across the body, and the open case at their feet.
+            Pill(new Rect(bx - 6 * u, feet - 108 * u, 70 * u, 52 * u), new Color(0.35f, 0.35f, 0.36f));
+            Pill(new Rect(bx - 62 * u, feet - 96 * u, 66 * u, 14 * u), new Color(0.3f, 0.3f, 0.3f));
+            Pill(new Rect(bx + 50 * u, feet - 26 * u, 110 * u, 36 * u), new Color(0.3f, 0.3f, 0.31f));
+            // Halftone-ish frame.
+            Pill(new Rect(r.x, r.y, r.width, 3), NewsInk);
+            Pill(new Rect(r.x, r.yMax - 3, r.width, 3), NewsInk);
+        }
+
+        // ---------- Drawing helpers ----------
+
+        Rect Panel(float width, float height)
+        {
+            width = Mathf.Min(width, _w - 40);
+            height = Mathf.Min(height, _h - 110);
+            var rect = new Rect((_w - width) / 2f, 84 + (_h - 84 - height) / 2f, width, height);
+            Pill(new Rect(rect.x + 6, rect.y + 10, rect.width, rect.height), PanelShadow);
+            Pill(rect, Palette.Cream);
+            return rect;
+        }
+
+        void Pill(Rect rect, Color color)
+        {
+            if (rect.width <= 0f) return;
+            var old = GUI.backgroundColor;
+            GUI.backgroundColor = color;
+            GUI.Box(rect, GUIContent.none, _box);
+            GUI.backgroundColor = old;
+        }
+
+        bool Button(Rect rect, string label, Color color, bool enabled)
+        {
+            bool hover = enabled && rect.Contains(Event.current.mousePosition);
+            // Buttons are the only things that change on hover: the fill lightens. The label stays dark,
+            // and the fill is kept light enough for it to read at 4.5:1 or better.
+            color = Palette.ReadableFill(color, Palette.UiText);
+            Color fill = hover ? Color.Lerp(color, Color.white, 0.18f) : color;
+            Pill(new Rect(rect.x, rect.y + 4, rect.width, rect.height), new Color(0.24f, 0.26f, 0.34f, 0.18f));
+            Pill(rect, fill);
+            GUI.Label(rect, label, _buttonText);
+            if (!enabled || Travelling) return false;
+            // Invisible button on top does the clicking.
+            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+        }
+
+        static GUIStyle Centred(GUIStyle s) => new GUIStyle(s) { alignment = TextAnchor.MiddleCenter };
+
+        GUIStyle _statNumberLeft;
+        GUIStyle _mapLabel;
+        GUIStyle _field;
+
+        void EnsureStyles()
+        {
+            if (_text != null) return;
+
+            _text = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 22, wordWrap = true, richText = true, alignment = TextAnchor.MiddleLeft,
+                padding = new RectOffset(0, 0, 0, 0)
+            };
+            _text.normal.textColor = Palette.UiText;
+            Palette.NoHover(_text); // the styles below copy this, so none of them change on hover
+            _textCentre = new GUIStyle(_text) { alignment = TextAnchor.MiddleCenter };
+            _textRight = new GUIStyle(_text) { alignment = TextAnchor.MiddleRight };
+            _small = new GUIStyle(_text) { fontSize = 18 };
+            _small.normal.textColor = Palette.UiTextSoft;
+            _bigCentre = new GUIStyle(_text) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _title = new GUIStyle(_text) { fontSize = 44, fontStyle = FontStyle.Bold };
+            _title.normal.textColor = TitleColor;
+            _statNumber = new GUIStyle(_text) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _statNumberLeft = new GUIStyle(_statNumber) { alignment = TextAnchor.MiddleLeft, fontSize = 26 };
+            _statLabel = new GUIStyle(_small) { alignment = TextAnchor.UpperCenter };
+            _buttonText = new GUIStyle(_text) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            _buttonText.normal.textColor = Palette.UiText;
+
+            _mapLabel = new GUIStyle(_text) { fontSize = 18, wordWrap = false };
+            _mapLabel.normal.textColor = new Color(0.30f, 0.32f, 0.40f); // solid: readable on grass, water and roads
+            _field = new GUIStyle(_text) { fontSize = 26, alignment = TextAnchor.MiddleLeft, wordWrap = false };
+            _box = new GUIStyle { border = new RectOffset(18, 18, 18, 18) };
+            _box.normal.background = PlaceholderArt.RoundedTexture(48, 18);
+            // Re-apply after changing colours, so hover/pressed always match the normal look.
+            foreach (var st in new[] { _text, _textCentre, _textRight, _small, _bigCentre, _title, _statNumber, _statNumberLeft, _statLabel, _buttonText, _mapLabel, _field, _box })
+                Palette.NoHover(st);
+
+            _heart = PlaceholderArt.Heart.texture;
+            _circle = PlaceholderArt.Circle.texture;
+        }
+    }
+}

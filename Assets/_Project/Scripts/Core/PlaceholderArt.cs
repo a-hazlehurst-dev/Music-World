@@ -1,0 +1,194 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MusicWorld.Core
+{
+    /// <summary>
+    /// Generates the flat vector shapes the game is drawn with, at runtime, so no image files are needed.
+    /// Sizes are in world units, and 1 unit = 1 tile (128 px at PPU 128), matching the tile sheets.
+    /// </summary>
+    public static class PlaceholderArt
+    {
+        const int Res = 128;
+
+        static Sprite _square;
+        static Sprite _circle;
+        static Sprite _ring;
+        static Sprite _thickRing;
+        static Sprite _halfCircle;
+        static Sprite _heart;
+        static Sprite _triangle;
+        static Texture2D _white;
+        static Material _unlit;
+        static readonly Dictionary<float, Sprite> RoundedByRadius = new Dictionary<float, Sprite>();
+        static readonly Dictionary<int, Texture2D> RoundedTextures = new Dictionary<int, Texture2D>();
+
+        public static Sprite Square => _square != null ? _square : (_square = MakeSquare());
+        public static Sprite Circle => _circle != null ? _circle : (_circle = MakeShape(Res, Res, (x, y) => Disc(x, y, 0f)));
+        /// <summary>Thin ring (range indicator).</summary>
+        public static Sprite Ring => _ring != null ? _ring : (_ring = MakeShape(256, 256, (x, y) => Disc(x, y, 0.965f)));
+
+        /// <summary>Thick ring (the busker's pitch marked on the paving).</summary>
+        public static Sprite ThickRing => _thickRing != null ? _thickRing : (_thickRing = MakeShape(256, 256, (x, y) => Disc(x, y, 0.86f)));
+
+        /// <summary>Top half of a circle, flat edge at the bottom (hair, awning scallops).</summary>
+        public static Sprite HalfCircle => _halfCircle != null ? _halfCircle
+            : (_halfCircle = MakeShape(Res, Res / 2, (x, y) => Disc(x, y * 0.5f + 0.5f, 0f), new Vector2(0.5f, 0f)));
+
+        public static Sprite Heart => _heart != null ? _heart : (_heart = MakeShape(Res, Res, HeartShape));
+
+        /// <summary>Downward-pointing triangle (bubble tails, note flags).</summary>
+        public static Sprite Triangle => _triangle != null ? _triangle : (_triangle = MakeShape(Res, Res, (x, y) =>
+        {
+            float halfWidth = (y + 1f) * 0.5f;
+            return Mathf.Clamp01((halfWidth - Mathf.Abs(x)) * Res * 0.5f);
+        }));
+
+        /// <summary>A 1x1 white texture for IMGUI.</summary>
+        public static Texture2D White
+        {
+            get
+            {
+                if (_white == null)
+                {
+                    _white = new Texture2D(1, 1);
+                    _white.SetPixel(0, 0, Color.white);
+                    _white.Apply();
+                }
+                return _white;
+            }
+        }
+
+        /// <summary>Material that ignores 2D lights, for things that glow (lit windows, lamp globes).</summary>
+        public static Material Unlit
+        {
+            get
+            {
+                if (_unlit == null)
+                {
+                    var shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+                    if (shader != null) _unlit = new Material(shader);
+                }
+                return _unlit;
+            }
+        }
+
+        /// <summary>Rounded rectangle sprite (9-sliced) whose corners have the given radius in world units.</summary>
+        public static Sprite Rounded(float radius)
+        {
+            radius = Mathf.Max(0.01f, radius);
+            if (RoundedByRadius.TryGetValue(radius, out var cached) && cached != null) return cached;
+            const int size = 64;
+            const int border = 31;
+            var tex = RoundedTexture(size, border);
+            float ppu = border / radius;
+            var sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), ppu, 0,
+                SpriteMeshType.FullRect, new Vector4(border, border, border, border));
+            RoundedByRadius[radius] = sprite;
+            return sprite;
+        }
+
+        /// <summary>White rounded-rect texture, for IMGUI backgrounds (set GUIStyle.border to the radius).</summary>
+        public static Texture2D RoundedTexture(int size, int radius)
+        {
+            int key = size * 1000 + radius;
+            if (RoundedTextures.TryGetValue(key, out var tex) && tex != null) return tex;
+            tex = new Texture2D(size, size) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float cx = Mathf.Clamp(x + 0.5f, radius, size - radius);
+                    float cy = Mathf.Clamp(y + 0.5f, radius, size - radius);
+                    float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(radius - d + 0.5f));
+                }
+            }
+            tex.SetPixels(pixels);
+            tex.Apply();
+            RoundedTextures[key] = tex;
+            return tex;
+        }
+
+        public static SpriteRenderer CreateShape(string name, Sprite sprite, Color color, Transform parent,
+            Vector3 localPosition, Vector2 size, int sortingOrder)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            go.transform.localScale = new Vector3(size.x, size.y, 1f);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.color = color;
+            sr.sortingOrder = sortingOrder;
+            return sr;
+        }
+
+        /// <summary>A rounded rectangle of any size (uses sliced drawing, so scale stays 1).</summary>
+        public static SpriteRenderer CreateRounded(string name, float radius, Color color, Transform parent,
+            Vector3 localPosition, Vector2 size, int sortingOrder)
+        {
+            var sr = CreateShape(name, Rounded(radius), color, parent, localPosition, Vector2.one, sortingOrder);
+            sr.drawMode = SpriteDrawMode.Sliced;
+            sr.size = new Vector2(Mathf.Max(size.x, radius * 2f), Mathf.Max(size.y, radius * 2f));
+            return sr;
+        }
+
+        public static void MakeUnlit(SpriteRenderer sr)
+        {
+            if (Unlit != null) sr.sharedMaterial = Unlit;
+        }
+
+        // ---- Shape generation ----
+
+        delegate float ShapeFn(float x, float y); // x, y in -1..1, returns coverage 0..1
+
+        static float Disc(float x, float y, float inner)
+        {
+            float d = Mathf.Sqrt(x * x + y * y);
+            float edge = Res * 0.5f;
+            float outer = Mathf.Clamp01((1f - d) * edge);
+            float hole = inner > 0f ? Mathf.Clamp01((d - inner) * edge * 2f) : 1f;
+            return outer * hole;
+        }
+
+        static float HeartShape(float x, float y)
+        {
+            // Classic implicit heart curve, flipped so the point is at the bottom.
+            float hx = x * 1.25f, hy = y * 1.25f + 0.1f;
+            float a = hx * hx + hy * hy - 1f;
+            float f = a * a * a - hx * hx * hy * hy * hy;
+            return Mathf.Clamp01(-f * 40f);
+        }
+
+        static Sprite MakeSquare()
+        {
+            var tex = new Texture2D(4, 4) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color[16];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = Color.white;
+            tex.SetPixels(pixels);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
+        }
+
+        static Sprite MakeShape(int width, int height, ShapeFn fn, Vector2? pivot = null)
+        {
+            var tex = new Texture2D(width, height) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    float nx = (x + 0.5f) / width * 2f - 1f;
+                    float ny = (y + 0.5f) / height * 2f - 1f;
+                    pixels[y * width + x] = new Color(1f, 1f, 1f, fn(nx, ny));
+                }
+            }
+            tex.SetPixels(pixels);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, width, height), pivot ?? new Vector2(0.5f, 0.5f), Mathf.Max(width, height));
+        }
+    }
+}

@@ -1,0 +1,352 @@
+# Music World: Game Design Document (first draft)
+
+**Status:** first draft, December 2026. Items marked **[Prototype]** are in the first playable
+prototype. Items marked **[Later]** are planned but not built yet.
+
+## Pitch
+
+You are a street musician with an acoustic guitar. You can't move: your music does the
+fighting. People walk past, and your playing wears down their resistance until they stop,
+listen and drop a tip. Win them over with a moment of brilliance and they become fans.
+Between sets you manage a career: buying upgrades, applying for busking permits and
+competing with rival buskers for the best pitches.
+
+**Genre:** a hybrid of an incremental auto-battler (in the style of Vampire Survivors or
+planet-defence games) and a simplified management game (in the style of Football Manager).
+
+**View:** top-down 2D (Unity 6, Universal 2D URP).
+
+**Art style:** clean flat vector shapes in a bright pastel palette for daytime, and a muted purple
+dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 unit (128 px, PPU 128).
+**[Prototype: drawn from code-generated shapes; midday and evening permits alternate]**
+
+## Core loop
+
+1. Buy a permit for a location, day and time slot at the Town Hall. **[Prototype]**
+2. Play the set. Passers-by walk past; your music "attacks" them. **[Prototype]**
+3. Win them over for tips and fans. **[Prototype]**
+4. Spend tips on upgrades; fan count opens new venues and better equipment. **[Prototype: upgrades. Later: venues and equipment]**
+5. When the set ends, go straight back to the town map (with a short summary of the set) and plan the next one. **[Prototype]**
+
+## The busker (hero)
+
+- The player names the busker and picks their gender (female or male) at the start.
+  Every busker starts at 18. **[Prototype]**
+- Static: stands on a pitch and cannot move. **[Prototype]**
+- **Energy (fatigue):** the busker has 100 energy. A set uses 35, drained over the set, and a set
+  can only start with at least 35, so a fresh busker manages two gigs before needing a rest.
+  Below 40 energy they're tired and strum more slowly (down to 70% speed when empty).
+  On the Home screen, resting for an hour gives back 20; sleeping fills it up.
+  Energy shows in the top bar and on the permit screen. **[Prototype]**
+- **Hunger (food):** the busker has 100 food. It drops 4 per in-game hour awake, 6 extra per set,
+  and 15 overnight. Below 30 they're hungry and strum more slowly (down to 75% when empty, on top
+  of tiredness); at 0 they're starving and can't start a set. Food costs tips: at home a Sandwich
+  ($3, +25, instant) or a Hot meal ($8, +60, 30 minutes); at a venue a Snack from the kiosk ($2, +15).
+  Food shows in the top bar (red when hungry), on the Home screen and on the permit screen. **[Prototype]**
+- Instrument: a standard acoustic guitar, plus vocals. **[Prototype, placeholder shapes]**
+- Plays automatically at passers-by within range. **[Prototype]**
+- The player can click a passer-by to focus attacks on them while they're in range (a coral ring and
+  arrow mark them; faded when out of range). Clicking empty ground goes back to automatic targeting. **[Prototype]**
+- The player chooses the music style (genre) at any time, from the styles the busker knows. **[Prototype: keys 1-4 or buttons]**
+- The busker starts out knowing only one style and learns others over time. **[Prototype]**
+  - At the start of the game the player picks the style the busker knows (Folk, Pop, Rock or Blues),
+    hearing each one before choosing.
+  - Music lessons in the shop at home teach the other styles. Each new style costs more
+    than the last: 2nd style $100, 3rd $200 and 3 fans, 4th $350 and 6 fans. Learning takes an hour.
+  - **Style skill levels (Lv 1-10):** each known style has experience. Playing a style earns
+    1 xp per second of the set (about 60 a set) plus 3 xp each time it wins someone over.
+    Each level needs 50% more xp than the last: 80, 120, 180, 270, 405, 608, 911, 1367, 2050
+    (about 6,000 xp from Lv 1 to Lv 10). Each level above 1 makes that style hit 10% harder.
+    **[Prototype]**
+  - **Lessons** in a known style cost $50 + $25 x level and an hour at home, and give 60% of the
+    current level's requirement (at least 100 xp): faster than playing a set (about 60), but
+    expensive and no tips come in. **[Prototype]**
+  - **Each style has its own skill tree of powers.** Every power (Louder Amp, Faster Strumming, Stage
+    Presence, Power Chord) can be had in every style, but is unlocked separately for each style with
+    that style's **skill points** (no money): each level a style gains gives it 1 point, and each
+    power level costs 1 point and needs the style at a certain level. Louder Amp and Faster Strumming unlock at Lv 2 (+1 per
+    power level), Stage Presence at Lv 3 (+1 per level), Power Chord at Lv 3 (then 5, 6, 8, 9).
+    E.g. Rock Lv 3 (2 points) lets you unlock Power Chord for Rock; it then fires only while playing
+    Rock. Once Pop reaches Lv 3 you can unlock Power Chord for Pop too. With 9 points per style by
+    Lv 10 and 31 power levels in a tree, the player has to choose. Money is kept for other things
+    later (equipment). **[Prototype]**
+  - At home, clicking a learned style opens its skill tree page: level, xp bar, damage bonus, lesson
+    price, skill points to spend, and each power's level for that style, the style levels it unlocks
+    at, and an Unlock button.
+    The in-set hint says whether Power Chord is on for the style being played. **[Prototype]**
+  - There's always a way forward: the map's Go home is always available, and at home Sleep always
+    is. When nothing on the map is usable right now, the map says so and suggests waiting or resting. **[Prototype]**
+  - Levels show on the genre buttons, on the Home screen (xp progress) and in the last-set summary
+    (xp earned per style); a level-up pops up over the busker. **[Prototype]**
+  - Styles not yet learned show as locked on the genre buttons.
+  - More styles (Jazz, Country, Classical, Reggae...). **[Later]**
+
+## Music
+
+- All music is original and generated in code: a plucked-string (Karplus-Strong) acoustic guitar
+  synth plays it live, so there are no audio files and nothing copyrighted. **[Prototype]**
+- Each genre has its own tempo, chord progression and rhythm: Folk fingerpicking, Pop strumming,
+  Rock palm-muted power chords, Blues twelve-bar shuffle. **[Prototype]**
+- Every note attack plays a melody note from the genre's scale; crits add a bright double-stop and
+  Power Chord plays a big strum. **[Prototype]**
+- **Options page** (the Options button, top right, any time): three rows, Sound (master), Music and
+  Sound effects, each with an on/off checkbox and a volume slider (0-100%). Settings are remembered
+  between sessions. Opening it during a set pauses the set. Keys M and N still toggle music and effects. **[Prototype]**
+- Vocals, more instruments, recorded songs, sound effects. **[Later]**
+
+## Passers-by
+
+- Walk along the street past the busker. Each has a resistance bar (their "defence") that only shows above their head once your music first hits them. **[Prototype]**
+- Walk by in groups of 1 to 4 (mostly singles and pairs). A group walks together and usually shares a
+  taste: each member has a 75% chance of the group's favourite style. They walk at the pace of the
+  slowest member (so a commuter waits for their grandad). **[Prototype]**
+- Groups act together: when one member is won over and stops to listen, the whole group walks over
+  and stands with them. The others still have to be won over one by one (they stay hittable while
+  waiting), and if everyone listening from the group leaves, the rest leave too. **[Prototype]**
+- If any listening member of a group gets bored with the style, the whole group wanders off together,
+  and the bored one says something like "I've had enough" or "Let's go". **[Prototype]**
+- Each one has a hidden favourite genre. The player has to work it out. **[Prototype]**
+  - Matching genre: music hits harder (x1.5). Other genres: weaker (x0.7). **[Prototype]**
+  - Feedback: big coloured damage numbers mean a match, small grey numbers mean no interest. **[Prototype]**
+- Resistance reaches zero, so they're "defeated":
+  - They stop and join the crowd to listen. Only some tip: 20% normally, 40% if it's their favourite style, and always if they become a fan. **[Prototype]**
+  - They say something in a speech bubble, like "That's interesting". **[Prototype]**
+- Defeated by a critical hit: they become a fan and say "I LOVE THIS!". **[Prototype, with a heart marker]**
+- Fans stay until the end of the set, never get bored, and stay even if their group wanders off. **[Prototype]**
+  When friends leave a fan behind they have a quick exchange: the fan says "I'm going to stay and watch",
+  a friend replies "See ya!". **[Prototype]**
+- Listeners who don't like the current style get bored and walk away ("Not my thing..."). **[Prototype]**
+- Listeners enjoying their favourite style stay much longer (their listening time runs at about a third
+  of the speed), and if they enjoyed it for a while they may drop an extra $1 when they leave (15%, fans 35%). **[Prototype]**
+- Tips are small change: a base of about $1-2 (a little more as you play more sets, capped after 25), times the venue's tip
+  multiplier, x1.5 for their favourite style and x1.5 on a crit. A typical early set earns around $30. **[Prototype]**
+- Not won over in time: they walk straight past and are lost. **[Prototype]**
+- Fans can be fans of more than one performer. **[Later, needs rival buskers]**
+- Returning fans who seek you out at later sets. **[Later]**
+- Every passer-by has a hidden name, age, gender and agenda (commuting, shopping, lunch break,
+  sightseeing, meeting friends, errands, dog walk, afternoon stroll). **[Prototype: hidden from the
+  player, shown in the Unity Hierarchy for testing]**
+  - Agenda changes behaviour: commuters walk fast and have little patience for the wrong style;
+    sightseers and strollers walk slowly and are patient. People over 70 walk a little slower.
+  - Where the street has doors (the Market's shops, the Riverside's pubs), people on a lunch break,
+    errands or shopping often (60%) head for a door further along and go inside, vanishing from the
+    street (counted as walked past). Friends meeting up sometimes do (20%), others rarely, commuters
+    never. The group goes in together; winning them over first stops them. **[Prototype]**
+  - Every passer-by enters with a destination and remembers it: a shop or pub door, or the far side
+    of the street. If the busker stops them, when they leave (bored, done listening, or following
+    friends) they carry on to that same destination: back to their door, or on in their original
+    direction, drifting back into their lane. **[Prototype]**
+  - Dog walkers bring a dog on a lead (random coat colour and size). It trots at their heel, faces
+    the way they're going, sits and wags while they listen, and goes through doors with them. **[Prototype]**
+  - On the way to their destination a group may stop at some scenery, together, then carry on:
+    sit on a bench (or picnic table) and eat a sandwich, admire a tree, put litter in a bin, look in
+    a shop or pub window, browse the fruit stall, or get a drink from the vending machine. Sometimes
+    with a little speech bubble. The chance and the choice depend on the agenda: lunch breaks go for
+    benches, shoppers for windows and the stall, sightseers and strollers for trees, dog walkers for
+    trees and bins, commuters rarely stop. The music can still win them over while they're stopped. **[Prototype]**
+  - Benches and picnic tables seat 3, one person per seat, shared between groups. Anyone who can't
+    get a seat stands at the end of the bench and grumbles ("I'll stand, shall I?"). **[Prototype]**
+  - Trees have trunks and stand well away from the shop windows (in the Market they're on the near
+    side of the square). **[Prototype]**
+- **News reporter**: a special passer-by (planned: about 1 set in 3, partway through. **For testing: every set
+  until one is won over, then no more that day**). Men or women,
+  working age, in a trench coat and a hat with a press card. They walk straight to the busker, stand to
+  one side with a notepad and scribble ("Hmm, interesting...", "Local talent...") for 10-13 seconds,
+  then walk on. **[Prototype]**
+  - They're a tough crowd: their defence bar is 2.5x an ordinary passer-by's, and they have a favourite
+    style like anyone else. They don't tip. **[Prototype]**
+  - Win them over before they finish and they're delighted ("Front page material!"), get a heart,
+    and leave happy. If not, they leave disappointed ("Hmm. Not much of a story."). The set summary
+    says which. **[Prototype]**
+  - **The newspaper**: a happy reporter files a story in the local paper, *The Daily Strum*. The next
+    morning a folded-paper icon with a "NEW" badge bobs at the top left (at home or on the map). Click it
+    to open the front page: masthead,
+    date, a headline and story written from how the set went (venue, style, listeners, tips, new fans,
+    a passer-by quote), a black-and-white "photo" of the busker and the reporter's byline. "Put the paper
+    down" files it in your clippings. One story a day at most. **[Prototype]**
+  - What the article does for you: a write-up that brings more passers-by or fans, better or
+    worse depending on how the set was going while they watched. **[Later]**
+- Gender and age change how people look (busker included): women have longer hair and sometimes a
+  dress; men have short hair and sometimes a beard or, when older, a balding head; teens are smaller;
+  hair greys from the late 50s; people over 72 are a little shorter and carry a walking stick. **[Prototype]**
+- Revealing profiles (e.g. on fans), music critics, agendas with goals (a date, a party booking). **[Later]**
+
+## The crowd
+
+- Listeners gather in a half-circle in front of the busker. **[Prototype]**
+- The crowd slows down people walking past it, giving the music more time to win them over. **[Prototype]**
+- Bigger crowds attract more attention (bonus tips, more passers-by stopping). **[Later]**
+
+## Skills and attacks
+
+| Skill | What it does | Status |
+|---|---|---|
+| Single note | Auto-fires at the nearest passer-by in range | **[Prototype]** |
+| Power Chord (area) | Every few seconds, hits everyone in range | **[Prototype, as an upgrade]** |
+| Slow | Mesmerising riff that slows passers-by | **[Later]** |
+| Chain | A melody that jumps from one passer-by to the next | **[Later]** |
+| Focused solo | Heavy single-target hit on the toughest passer-by | **[Later]** |
+
+## Economy and upgrades
+
+- **Tips** (cash) pay for permits and lessons; powers use skill points, not money. Equipment later. **[Prototype]**
+- **Jobs** top up cash. The **Job Centre** is a pin on the town map (Mon-Fri 9am-5pm, Sat 9am-1pm, Sun closed). **[Prototype]**
+  - You get hired at the Job Centre. Each job has its own workplace somewhere in town and fixed shifts each week **[Prototype]**:
+    | Job | Workplace | Shifts | Pay a shift | Energy |
+    |---|---|---|---|---|
+    | Dock worker | Harbour Docks | Mon, Tue, Thu 6am-12pm | $45 | 45 |
+    | Washer-up | Corner Café | Wed, Fri, Sat 11am-2pm | $21 | 25 |
+    | Shelf stacker | Supermarket | Mon, Wed, Fri 7pm-10pm | $24 | 30 |
+    | Parcel sorter | Sorting Office | Tue, Thu, Sat 7am-10am | $22 | 25 |
+    | Library assistant | University Library | Mon, Wed 1pm-5pm | $28 | 20 |
+    | Bar back | The Ferry Inn (Southbank) | Fri, Sat 6pm-11pm | $35 | 35 |
+  - You can hold several jobs, but not two whose shifts overlap. You can quit at the Job Centre. **[Prototype]**
+  - Once hired, the workplace appears on the map (with a green dot on a shift day) and your shifts show in the
+    calendar. To work, travel there (walking or by train) and start the shift. **[Prototype]**
+  - Arrive early and you wait for the shift to start. Arrive late and you're paid only for the time you work
+    (and use less energy). One shift a day; you can't work if too tired or starving. Work adds 2 hunger an hour. **[Prototype]**
+  - Missing shifts has no penalty yet. **[Later: miss too many and you're let go]**
+  - Steady but dull: busking pays better when it goes well, jobs pay the same every time. **[Prototype]**
+  - Prototype upgrades: Louder Amp (power), Faster Strumming (attack speed), Stage Presence
+    (critical chance, so more fans), Power Chord (area skill).
+- **Fans** unlock better venues **[Prototype]** and better equipment **[Later]**.
+
+## Venues and the town map
+
+- Between sets the player picks where to busk on a clickable town map. Every venue can always be visited,
+  permit or not; walking there loads its scene. A set can only start with a permit running there: without
+  one the briefing says "No permit here" (and when your next permit there is) and Start is disabled. **[Prototype]**
+- Each venue pin is always in its colour, with a dot at the top right: green if the venue is open now, red if closed.
+  A coral "P" ticket means you hold a permit that is running now; a grey ticket means a permit there for later.
+  The label shows the permit time (or the venue's hours) and minutes away. **[Prototype]**
+- The town map is bigger than the screen: it opens on the Town Centre (where today's venues are)
+  and can be dragged or scrolled to explore the outskirts: Suburbs, Woods, Old Quarter, University,
+  Harbour and Southbank, with ring roads and bridges. These are room for more venues later
+  (a venue's MapPosition can be outside 0..1 to sit in the outskirts). **[Prototype]**
+- A little figure of the busker stands above the pin where they are (a venue, the Town Hall or
+  Home, a house pin on the map). Clicking somewhere else walks the figure across the map first
+  (about 1-2 seconds), then the scene or screen opens. **[Prototype]**
+- Going home (the Home pin or the Go home button) opens the **Home screen**: energy bar, Rest 1 hour
+  (+20 energy; works even with full energy, to pass the time), Sleep until 08:00 (full energy, next day), Head out to the map, and the skills shop
+  (lessons and upgrades). The shop is only at home, never on the permit screen before a set. **[Prototype]**
+- Each venue has its own look, crowd and taste in music: **[Prototype]**
+
+(For now every venue is unlocked from the start, via `Venue.UnlockAll`; the fan counts below come back when it is set to false.)
+
+| Venue | Opens at | Crowd | Tips | Favoured styles |
+|---|---|---|---|---|
+| Market Square | 0 fans | normal | x1 | none, every taste |
+| Central Station Underpass | 5 fans | very busy, people hurry | x0.9 | Pop, Rock |
+| Old Quarter Underpass (west, outskirts) | 3 fans | steady local commuters; closed Sundays | x1.0 | Folk, Blues |
+| University Underpass (east, outskirts) | 8 fans | students: very busy, skint | x0.75 | Pop, Rock |
+| Southbank Underpass (south, over the river) | 15 fans | late theatre crowds, open till midnight | x1.05 | Blues, Pop |
+| Park Bandstand | 12 fans | quieter, people stroll | x1.2 | Folk, Blues |
+| Riverside | 25 fans | busy-ish, relaxed | x1.5 | Blues, Rock |
+
+- There are several **station underpasses** around the town (same tunnel look and rush hours, 7-10 and 16-19),
+  each with its own crowd, hours and permit price ($6-9). **[Prototype]**
+- Favoured styles are twice as likely to be a passer-by's hidden favourite there.
+
+## Time and the calendar
+
+- An in-game clock tracks the day number, weekday and time. The game starts on Monday, day 1, at 08:30, at home, with $20. **[Prototype]**
+  - The clock is an analogue 12-hour face (100 px) in the top-left corner all game long, with an "am"/"pm"
+    tab on the bottom of the rim. During a set it follows the set's time and has a bar underneath for how much
+    of the set is left. **[Prototype]**
+  - Times in text use a 12-hour clock: "2:20 pm", and opening hours and permits
+    as "9am-5pm" (closing at midnight shows as "midnight"). **[Prototype]**
+- Time only moves between gigs: a set takes 1 hour, going anywhere takes as long as the walk along the roads (see Travel below),
+  the player can wait an hour, and going home to sleep skips to 08:00 (the same day if it's after midnight). After 23:00 the
+  busker has to go home. **[Prototype]**
+- Venues have opening hours per weekday; a set can only start if the venue stays open for the whole hour: **[Prototype]**
+
+| Venue | Mon | Tue | Wed | Thu | Fri | Sat | Sun |
+|---|---|---|---|---|---|---|---|
+| Market Square | 08-18 | 08-18 | 08-18 | 08-18 | 08-18 | 08-18 | 10-16 |
+| Station Underpass | 06-23 | 06-23 | 06-23 | 06-23 | 06-00 | 08-00 | 08-22 |
+| Park Bandstand | closed | 10-20 | 10-20 | 10-20 | 10-20 | 09-21 | 09-21 |
+| Riverside | closed | closed | 16-23 | 16-23 | 16-00 | 12-00 | 12-22 |
+
+- Busy times: the Underpass at rush hour (07-10, 16-19), the Market at lunchtime, the Park in the
+  afternoon, the Riverside late evening. **[Prototype]**
+- From 18:00 venues switch to the dusk look. **[Prototype]** (This replaces alternating midday/evening permits.)
+- The town map has a Calendar view showing the week ahead's opening hours, starting from today,
+  with your permits marked in coral and a row for the Town Hall's hours. **[Prototype]**
+- Rival buskers' bookings, fully booked slots. **[Later]**
+- More venues, venue reputation, and venue-specific events. **[Later]**
+- Equipment: better guitars, amps, a mic, a hat for tips. **[Later]**
+- Progress is saved between sessions. **[Later; prototype keeps progress until Play mode stops]**
+
+## Management layer
+
+- **Permits** are bought at the **Town Hall**, a pin on the town map with its own opening hours. **[Prototype]**
+
+| Town Hall | Mon-Fri | Sat | Sun |
+|---|---|---|---|
+| Opening hours | 09-17 | 10-13 | closed |
+
+  - The permit desk: pick a venue, a day (today plus up to 6 days ahead), a length and a start time.
+    Lengths are **1 hour, 2 hours, 4 hours or all day**; the venue must be open for the whole window.
+    You can hold several permits, but not two that overlap at the same venue. **[Prototype]**
+  - Base price per hour: Market Square $5, Station Underpass $8, Park Bandstand $10, Riverside $15.
+    Longer permits are cheaper per hour: 2 hours costs 1.8x, 4 hours 3.2x, and all day 0.7x per hour.
+    All day runs from opening (or the next whole hour, if bought today) to closing, and needs at least 2 hours. **[Prototype]**
+  - Each set takes one in-game hour. With a longer permit you can leave (go home, eat, rest) and come back
+    to play any time during the window: the venue's pin keeps showing the permit. If less than an hour is
+    left, the set is cut short to fit (at least 15 minutes left to start one); after that the permit is thrown away. **[Prototype]**
+  - Arrive early and starting the set waits until the permit's start time. **[Prototype]**
+  - A set is one hour. **[Prototype: a 60-second set shown as one in-game hour]**
+  - Time of day matters: rush hour is busy but people hurry; evenings are slower but more generous. **[Later]**
+  - The council limits how many buskers each area allows; areas can be fully booked. **[Later]**
+- **Rival buskers** (AI) also get permits and play nearby, competing for the same passers-by in a
+  tug-of-war. **[Later]**
+- Calendar / weekly planner for permits, in the spirit of a Football Manager fixture list. **[Prototype: Calendar view on the map]**
+
+## Travel
+
+- The town's roads are a graph: every road is a straight line, junctions are where roads cross, and each
+  place (venues, Home, Town Hall, Job Centre, workplaces) joins its nearest road by a short footpath (drawn on the map). **[Prototype]**
+- Travel takes the shortest route along roads and paths. Time = route length x 45 minutes per map-width
+  (the town centre is about one map wide), rounded to 5 minutes, at least 5. E.g. Home to Central Station
+  Underpass 15 min, Home to Market Square 25 min, Home to Old Quarter Underpass 60 min. **[Prototype]**
+- The hero walks along the route on the map (longer walks take longer to watch); hovering a place shows the
+  route as a dotted line, and pins show how many minutes away they are. **[Prototype]**
+- Walking costs energy (10 per hour of walking) and extra hunger (4 per hour, on top of the usual 4 per hour
+  as time passes). E.g. Home to the Job Centre and back (70 min) uses about 12 energy and 9 food. **[Prototype]**
+- The cost is shown before you go: hovering a place shows a card on the route with the walk time, arrival
+  time, energy and food it will cost. Town Hall, Job Centre, Home and permit venue pins show minutes away,
+  and the corner clock's hands move on as the hero walks. **[Prototype]**
+- **Trains**: the station underpasses are joined by a railway, a separate network from the roads (drawn as a
+  very faint dotted track, barely visible): Central to Old Quarter, Central to University, Central to Southbank, University to Southbank. **[Prototype]**
+  - Train time = 5 min wait + track length x 12 min per map-width (walking is 45). Fare $2 + $1 per stop. **[Prototype]**
+  - A journey can walk to a station, ride, and walk on from the station at the other end. Only the walking
+    legs cost energy and extra food; the ride just takes time. **[Prototype]**
+  - When a train route saves at least 10 minutes, clicking a place asks "Walk or Train?" with the time, cost,
+    energy and food for each (Train is greyed out without the fare). Hovering a place also mentions the train
+    option. E.g. Old Quarter Underpass to Home: walk 60 min free, or train 32 min for $3. **[Prototype]**
+  - On the map the hero rides a little train carriage along the track. **[Prototype]**
+- Bikes and bus passes. **[Later]**
+
+## UI readability
+
+- Only buttons react to the mouse (their fill lightens on hover). Labels, cards, speech bubbles and other
+  text never change colour on hover or click. **[Prototype]**
+- All UI text is at least 4.5:1 contrast against its background (WCAG AA): dark text on the light panels,
+  a darker coral for titles, a dark red for warnings, button fills lightened if needed (e.g. Rock and
+  Blues), and speech-bubble text darkened as needed. Floating numbers get a full dark outline. **[Prototype]**
+
+## Prototype scope summary
+
+In: static busker, passers-by spawning and walking past, genre select (pick a starting style, learn the rest via lessons), auto attacks,
+critical hits, tips, fans, speech bubbles, crowd slowing, bored listeners walking off, one timed set
+as the permit slot, end-of-set summary on the map, Town Hall permits, venues with opening hours, a clock and calendar, 4 upgrades including one area skill. Flat pastel shapes generated in code (day and dusk) and
+IMGUI UI; code-generated guitar music; no art, recorded audio or save data.
+
+Out (later): rival buskers, shared fans, fully booked slots, equipment, more skills, vocals and sound effects, art, saving.
+
+## Open questions
+
+- Should the genre switch have a cooldown or cost, so it's a decision rather than spam?
+- Should passers-by give hints about their taste (clothing, walk speed, a thought bubble)?
+- Is a fan only made by a critical hit, or also by a run of matching-genre hits?
+- How do rival buskers "steal" a passer-by mid-way: shared resistance bar, or separate ones?

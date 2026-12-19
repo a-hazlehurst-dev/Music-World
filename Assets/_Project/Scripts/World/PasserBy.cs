@@ -1,0 +1,807 @@
+using System.Collections.Generic;
+using MusicWorld.Core;
+using MusicWorld.Music;
+using MusicWorld.Player;
+using MusicWorld.UI;
+using UnityEngine;
+
+namespace MusicWorld.World
+{
+    /// <summary>
+    /// Someone walking past the busker. The music wears down their resistance;
+    /// at zero they stop to listen and tip. Beaten with a critical hit, they become a fan.
+    /// </summary>
+    public class PasserBy : MonoBehaviour
+    {
+        public enum State
+        {
+            Walking,
+            Listening,
+            Following, // not won over yet, but stays with friends who are listening
+            Leaving,
+            GoingInside, // stepping through a shop door, then gone
+            Visiting,    // stopped at some scenery on the way (bench, tree, bin, shop window...)
+            Reporting    // a news reporter: straight to the busker, takes notes, then goes
+        }
+
+        public static readonly List<PasserBy> All = new List<PasserBy>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => All.Clear();
+
+        static readonly string[] InterestedLines = { "That's interesting", "Oh, nice!", "Hmm, not bad", "I'll stop a minute" };
+        static readonly string[] FanLines = { "I LOVE THIS!", "AMAZING!", "WOW!!", "Best busker ever!" };
+        static readonly string[] BoredLines = { "Not my thing...", "Meh.", "I'm off.", "Not my style" };
+        static readonly string[] GroupBoredLines = { "I've had enough", "Let's go", "Come on, let's go", "Bored now..." };
+        static readonly string[] FanStayLines = { "I'm going to stay and watch", "I'm staying!", "You go, I'm staying", "I want to hear more!" };
+        static readonly string[] FriendByeLines = { "See ya!", "Suit yourself!", "Bye then!", "Catch you later!" };
+        static readonly string[] HappyLeaveLines = { "Cheers!", "Lovely, thanks!", "Keep it up!" };
+
+        // Hidden from the player: they find out by watching the hits.
+        public Genre PreferredGenre { get; private set; }
+        public State CurrentState { get; private set; } = State.Walking;
+        public bool IsFan { get; private set; }
+
+        /// <summary>Hidden from the player: name, age, gender and why they're out today.</summary>
+        public PersonProfile Profile { get; private set; }
+        public float Resistance { get; private set; }
+
+        float _maxResistance;
+        float _speed;
+        float _direction; // +1 walks right, -1 walks left
+
+        // Where they were heading when they came into the scene. They remember it, and if the busker
+        // stops them, they carry on there when they leave: a shop door (the group's Door), or the far
+        // side of the street, back in their old lane.
+        float _destinationDirection;
+        float _laneY;
+        bool _alreadyCounted; // stopped by the busker: the tally already has them
+        int _tipBase;
+        float _listenTimeLeft;
+        float _boredom;
+        float _patience;
+        float _enjoyedTime;
+
+        /// <summary>While their favourite style is playing, listeners' time runs this much slower.</summary>
+        const float EnjoyingTimeRate = 0.35f;
+        /// <summary>Seconds of enjoying their style before a listener drops an extra tip on leaving.</summary>
+        const float BonusTipAfter = 3f;
+        /// <summary>Chance a listener tips when won over (most just listen).</summary>
+        public const float TipChance = 0.2f, TipChanceLiked = 0.4f;
+        /// <summary>Chance a happy listener drops an extra $1 on the way out.</summary>
+        const float BonusTipChance = 0.15f, BonusTipChanceFan = 0.35f;
+        Vector3 _listenSpot;
+        float _flashTimer;
+
+        CharacterRig _rig;
+        SpriteRenderer _fanMarker;
+        Transform _barRoot;
+        Transform _barFill;
+
+        Busker _busker;
+        BuskingSession _session;
+
+        /// <summary>People walking together. They act as one: if one stops to listen, the rest come too.</summary>
+        public sealed class Group
+        {
+            public readonly List<PasserBy> Members = new List<PasserBy>();
+            public bool HasSpot;
+            public Vector3 Spot; // where the group gathers in the crowd
+            public bool HasDoor;
+            public Vector3 Door;  // the shop or pub door the group is heading for
+
+            // A stop on the way, decided when they arrive.
+            public bool HasVisit;
+            public VenueScene.Interest Visit;
+            public bool VisitStarted, VisitDone;
+            public float VisitEndTime;
+        }
+
+        static readonly string[] SandwichLines = { "Mmm, sandwich", "Lunch time!", "Nom nom", "Ahh, a sit down" };
+        static readonly string[] TreeLines = { "What a lovely tree", "Beautiful!", "Look at that tree", "So green!" };
+        static readonly string[] BinLines = { "Bin it!", "*drops litter in the bin*", "Keep it tidy" };
+        static readonly string[] WindowLines = { "Ooh, nice", "I like that one", "Window shopping...", "How much is that?" };
+        static readonly string[] VendingLines = { "Need a drink", "*clunk*", "Fizzy pop!" };
+        static readonly string[] StallLines = { "Fresh fruit!", "Lovely apples", "Ooh, berries" };
+
+        /// <summary>How far before the stop (along the street) they turn towards it.</summary>
+        const float VisitTurnDistance = 2.4f;
+        SpriteRenderer _snack;
+        int _seat = -1;          // bench seat taken during a stop
+        bool _noSeat;            // bench was full: standing nearby instead
+        bool _grumbled;
+        static readonly string[] NoSeatLines = { "No room for me then...", "I'll stand, shall I?", "Budge up!", "Typical. No seats." };
+
+        /// <summary>How far before the door (along the street) walkers start turning towards it.</summary>
+        const float DoorTurnDistance = 2.2f;
+        const float GoInsideTime = 0.35f;
+        float _doorOffset;
+        float _insideTimer;
+
+        public Group MyGroup { get; private set; }
+
+        const float BarWidth = 0.8f;
+        const float CrowdSlowRadius = 1.8f;
+
+        public static PasserBy Spawn(Busker busker, BuskingSession session, Vector3 position, float direction,
+            float resistance, float speed, int tipBase, Genre preferredGenre, Group group = null)
+        {
+            var go = new GameObject("PasserBy");
+            go.transform.position = position;
+            var p = go.AddComponent<PasserBy>();
+            p.Init(busker, session, direction, resistance, speed, tipBase, preferredGenre);
+            p.MyGroup = group ?? new Group();
+            // The first in the group decides where they're going: lunch, errands and shopping often mean a shop door.
+            if (p.MyGroup.Members.Count == 0)
+            {
+                p.PickDoor();
+                p.PickVisit();
+            }
+            p.MyGroup.Members.Add(p);
+            p._doorOffset = Random.Range(-0.2f, 0.2f);
+            return p;
+        }
+
+        void Init(Busker busker, BuskingSession session, float direction, float resistance, float speed, int tipBase, Genre preferredGenre)
+        {
+            _busker = busker;
+            _session = session;
+            _direction = direction;
+            _destinationDirection = direction;
+            _laneY = transform.position.y;
+            _maxResistance = resistance;
+            Resistance = resistance;
+            Profile = PersonProfile.Random();
+            // Reporters are working adults, men or women.
+            if (_spawningReporter) { Profile.Age = Random.Range(24, 60); Profile.Agenda = Agenda.Errands; } // on the job, no dog
+            gameObject.name = $"PasserBy: {Profile}";
+            _speed = speed * Profile.SpeedFactor;
+            _tipBase = tipBase;
+            PreferredGenre = preferredGenre;
+            _patience = Random.Range(1.5f, 3f) * Profile.PatienceFactor;
+
+            // Clothes and looks are random and say nothing about their taste.
+            _rig = CharacterRig.Build(transform, Palette.Pick(Palette.Shirts), Palette.Pick(Palette.Skin),
+                Palette.Pick(Palette.Hair), Random.Range(0.92f, 1.05f), Profile.Gender, Profile.Age, Random.Range(0, int.MaxValue));
+
+            // Fans wear a little heart above their head.
+            _fanMarker = PlaceholderArt.CreateShape("FanHeart", PlaceholderArt.Heart, Palette.Heart, _rig.Body,
+                new Vector3(0f, 1.32f, 0f), Vector2.one * 0.26f, 6);
+            _fanMarker.enabled = false;
+
+            _barRoot = new GameObject("ResistanceBar").transform;
+            _barRoot.SetParent(transform, false);
+            _barRoot.localPosition = new Vector3(0f, 1.3f, 0f);
+            PlaceholderArt.CreateRounded("Back", 0.06f, new Color(Palette.Ink.r, Palette.Ink.g, Palette.Ink.b, 0.75f), _barRoot,
+                Vector3.zero, new Vector2(BarWidth + 0.08f, 0.13f), 20);
+            _barFill = new GameObject("FillPivot").transform;
+            _barFill.SetParent(_barRoot, false);
+            _barFill.localPosition = new Vector3(-BarWidth / 2f, 0f, 0f);
+            PlaceholderArt.CreateRounded("Fill", 0.03f, Palette.Cream, _barFill,
+                new Vector3(BarWidth / 2f, 0f, 0f), new Vector2(BarWidth, 0.06f), 21);
+            // Hidden until the music first hits them.
+            _barRoot.gameObject.SetActive(false);
+
+            YSort.Add(gameObject, false);
+
+            // Dog walkers bring their dog, on a lead at their heel.
+            if (Profile.Agenda == Agenda.DogWalk) Dog.Create(transform, Random.Range(0.85f, 1.15f));
+
+            All.Add(this);
+        }
+
+        void OnDestroy()
+        {
+            if (MyGroup != null && MyGroup.Visit != null) MyGroup.Visit.ReleaseSeat(this);
+            All.Remove(this);
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+
+            if (_flashTimer > 0f)
+            {
+                _flashTimer -= dt;
+                _rig.SetFlash(_flashTimer > 0f);
+            }
+
+            switch (CurrentState)
+            {
+                case State.Walking:
+                    float speed = GroupWalkSpeed();
+                    // A stop on the way: a bench, a tree, a bin, a shop window...
+                    if (MyGroup.HasVisit && !MyGroup.VisitDone && (MyGroup.Visit.Stand.x - transform.position.x) * _direction < VisitTurnDistance)
+                    {
+                        CurrentState = State.Visiting;
+                        break;
+                    }
+                    // Drift back into their lane after a stop.
+                    if (Mathf.Abs(transform.position.y - _laneY) > 0.01f && !(MyGroup.HasDoor && (MyGroup.Door.x - transform.position.x) * _direction < DoorTurnDistance))
+                    {
+                        var lp = transform.position;
+                        lp.y = Mathf.MoveTowards(lp.y, _laneY, speed * 0.5f * dt);
+                        transform.position = lp;
+                    }
+                    if (MyGroup.HasDoor && (MyGroup.Door.x - transform.position.x) * _direction < DoorTurnDistance)
+                    {
+                        // Turn off the street towards the door.
+                        var doorstep = MyGroup.Door + new Vector3(_doorOffset, -0.05f, 0f);
+                        transform.position = Vector3.MoveTowards(transform.position, doorstep, speed * dt);
+                        if ((transform.position - doorstep).sqrMagnitude < 0.0025f)
+                        {
+                            CurrentState = State.GoingInside;
+                            _barRoot.gameObject.SetActive(false);
+                            _insideTimer = GoInsideTime;
+                        }
+                    }
+                    else
+                    {
+                        transform.position += new Vector3(_direction * speed * dt, 0f, 0f);
+                    }
+                    _rig.Walk(speed, dt);
+                    if (transform.position.x * _direction > BuskingSession.StreetHalfWidth)
+                    {
+                        _session.OnPassedBy();
+                        Destroy(gameObject);
+                    }
+                    break;
+
+                case State.Listening:
+                    transform.position = Vector3.MoveTowards(transform.position, _listenSpot, 2.5f * dt);
+                    if ((transform.position - _listenSpot).sqrMagnitude > 0.0004f)
+                    {
+                        _rig.Walk(2.5f, dt);
+                    }
+                    else
+                    {
+                        _rig.StandStill();
+                        _rig.Sway(Time.time + _patience);
+                    }
+                    // Enjoying their favourite style: they stay much longer.
+                    bool enjoying = _busker.CurrentGenre == PreferredGenre;
+                    // Fans stay until the end of the set, whatever is playing.
+                    if (!IsFan) _listenTimeLeft -= dt * (enjoying ? EnjoyingTimeRate : 1f);
+                    if (enjoying) _enjoyedTime += dt;
+
+                    // Listeners who don't like the current style get bored and drift off.
+                    if (!enjoying && !IsFan)
+                    {
+                        _boredom += dt;
+                        if (_boredom > _patience)
+                        {
+                            bool inGroup = GroupSize() > 1;
+                            FloatingText.Bubble(transform, Pick(inGroup ? GroupBoredLines : BoredLines),
+                                new Color(0.45f, 0.47f, 0.55f), 1.6f, 15);
+                            _session.OnWalkedAway();
+                            Leave();
+                            // The whole group wanders off with them.
+                            if (inGroup) LeaveWithGroup();
+                        }
+                    }
+                    else
+                    {
+                        _boredom = Mathf.Max(0f, _boredom - dt);
+                    }
+
+                    if (CurrentState == State.Listening && _listenTimeLeft <= 0f)
+                    {
+                        // Happy listeners who enjoyed their style throw in an extra tip on the way out.
+                        if (_enjoyedTime >= BonusTipAfter && Random.value < (IsFan ? BonusTipChanceFan : BonusTipChance))
+                        {
+                            int bonus = 1;
+                            FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.55f, 0.38f), 1.5f, 15);
+                            FloatingText.Popup(transform.position + Vector3.up * 0.3f, "+$" + bonus, Palette.Leaf, 18);
+                            _session.OnBonusTip(bonus);
+                        }
+                        else if (Random.value < 0.5f)
+                        {
+                            FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.55f, 0.38f), 1.5f, 15);
+                        }
+                        // Leaving a fan friend behind? They have a quick chat.
+                        SayGoodbyeToFans(this, 0.8f);
+                        Leave();
+                    }
+                    break;
+
+                case State.Following:
+                    // Waiting with friends who are listening; can still be won over.
+                    transform.position = Vector3.MoveTowards(transform.position, _listenSpot, 2.5f * dt);
+                    if ((transform.position - _listenSpot).sqrMagnitude > 0.0004f) _rig.Walk(2.5f, dt);
+                    else _rig.StandStill();
+
+                    if (!AnyGroupMemberListening())
+                    {
+                        // Their friends have gone, so they go too, without being won over.
+                        _barRoot.gameObject.SetActive(false);
+                        _session.OnPassedBy();
+                        Leave();
+                    }
+                    break;
+
+                case State.Visiting:
+                    UpdateVisit(dt);
+                    break;
+
+                case State.Reporting:
+                    UpdateReporter(dt);
+                    break;
+
+                case State.GoingInside:
+                    // Shrink into the doorway, then they're gone (counted as walking past).
+                    _insideTimer -= dt;
+                    float s = Mathf.Clamp01(_insideTimer / GoInsideTime);
+                    transform.localScale = new Vector3(s, s, 1f);
+                    if (_insideTimer <= 0f)
+                    {
+                        if (!_alreadyCounted) _session.OnPassedBy();
+                        Destroy(gameObject);
+                    }
+                    break;
+
+                case State.Leaving:
+                {
+                    // Back on their way to where they were going before the busker stopped them.
+                    float leaveSpeed = _speed * 1.2f;
+                    _rig.ResetSway();
+                    _rig.Walk(leaveSpeed, dt);
+                    if (MyGroup.HasDoor)
+                    {
+                        var doorstep = MyGroup.Door + new Vector3(_doorOffset, -0.05f, 0f);
+                        transform.position = Vector3.MoveTowards(transform.position, doorstep, leaveSpeed * dt);
+                        if ((transform.position - doorstep).sqrMagnitude < 0.0025f)
+                        {
+                            CurrentState = State.GoingInside;
+                            _insideTimer = GoInsideTime;
+                        }
+                    }
+                    else
+                    {
+                        // On along the street the way they were going, drifting back into their lane.
+                        var p = transform.position;
+                        p.x += _direction * leaveSpeed * dt;
+                        p.y = Mathf.MoveTowards(p.y, _laneY, leaveSpeed * 0.5f * dt);
+                        transform.position = p;
+                        if (p.x * _direction > BuskingSession.StreetHalfWidth) Destroy(gameObject);
+                    }
+                    break;
+                }
+            }
+        }
+
+        /// <summary>Maybe plan a stop at some scenery further along the street, depending on their agenda.</summary>
+        void PickVisit()
+        {
+            var scene = _session != null ? _session.Scene : null;
+            if (scene == null || scene.Interests.Count == 0 || Random.value >= Profile.StopChance) return;
+            float doorAlong = MyGroup.HasDoor ? (MyGroup.Door.x - transform.position.x) * _direction : float.MaxValue;
+            float total = 0f;
+            var options = new List<VenueScene.Interest>();
+            foreach (var it in scene.Interests)
+            {
+                float along = (it.Stand.x - transform.position.x) * _direction;
+                // Ahead of them, on screen, clear of the busker's pitch, and before their door.
+                if (along < 3f || along > doorAlong - 1.5f) continue;
+                if (Mathf.Abs(it.Stand.x) > BuskingSession.StreetHalfWidth - 1.5f || Mathf.Abs(it.Stand.x) < 1.8f) continue;
+                options.Add(it);
+                total += Profile.StopWeight(it.Kind);
+            }
+            if (options.Count == 0) return;
+            float roll = Random.value * total;
+            foreach (var it in options)
+            {
+                roll -= Profile.StopWeight(it.Kind);
+                if (roll > 0f) continue;
+                MyGroup.HasVisit = true;
+                MyGroup.Visit = it;
+                return;
+            }
+        }
+
+        /// <summary>Walk to the stop, do the thing for a few seconds (together with the group), then carry on.</summary>
+        void UpdateVisit(float dt)
+        {
+            var visit = MyGroup.Visit;
+            bool bench = visit.Kind == VenueScene.InterestKind.Bench;
+            int index = Mathf.Max(0, MyGroup.Members.IndexOf(this));
+            Vector3 spot;
+            if (bench)
+            {
+                // Benches seat 3, one per seat. Anyone left over stands at the end and grumbles.
+                if (_seat < 0 && !_noSeat)
+                {
+                    _seat = visit.ClaimSeat(this, transform.position);
+                    _noSeat = _seat < 0;
+                }
+                spot = _seat >= 0 ? visit.SeatPosition(_seat)
+                    : visit.Stand + new Vector3((transform.position.x < visit.Stand.x ? -1f : 1f) * (0.9f + 0.4f * (index % 2)), -0.55f, 0f);
+            }
+            else
+            {
+                // A little apart from each other.
+                spot = visit.Stand + new Vector3((index % 2 == 0 ? -1f : 1f) * ((index + 1) / 2) * 0.38f, index >= 2 ? -0.3f : 0f, 0f);
+                if (MyGroup.Members.Count == 1) spot = visit.Stand;
+            }
+            bool sitting = bench && _seat >= 0;
+
+            float speed = _speed * CrowdSlowFactor();
+            if ((transform.position - spot).sqrMagnitude > 0.0025f)
+            {
+                transform.position = Vector3.MoveTowards(transform.position, spot, speed * dt);
+                _rig.Walk(speed, dt);
+                return;
+            }
+
+            if (!MyGroup.VisitStarted)
+            {
+                MyGroup.VisitStarted = true;
+                float length;
+                string[] lines;
+                switch (visit.Kind)
+                {
+                    case VenueScene.InterestKind.Bench: length = Random.Range(5f, 8f); lines = SandwichLines; break;
+                    case VenueScene.InterestKind.Tree: length = Random.Range(2.5f, 4f); lines = TreeLines; break;
+                    case VenueScene.InterestKind.Bin: length = Random.Range(0.8f, 1.4f); lines = BinLines; break;
+                    case VenueScene.InterestKind.Vending: length = Random.Range(1.5f, 2.5f); lines = VendingLines; break;
+                    case VenueScene.InterestKind.Stall: length = Random.Range(2.5f, 4f); lines = StallLines; break;
+                    default: length = Random.Range(2.5f, 4.5f); lines = WindowLines; break;
+                }
+                MyGroup.VisitEndTime = Time.time + length;
+                if (Random.value < 0.55f && (!bench || sitting))
+                    FloatingText.Bubble(transform, Pick(lines), new Color(0.42f, 0.44f, 0.52f), Mathf.Min(2f, length), 15);
+            }
+
+            if (bench && !sitting && !_grumbled)
+            {
+                _grumbled = true;
+                FloatingText.Bubble(transform, Pick(NoSeatLines), new Color(0.6f, 0.38f, 0.3f), 2f, 15, false, 0.4f);
+            }
+
+            if (sitting)
+            {
+                _rig.Sit();
+                // Out comes a sandwich.
+                if (_snack == null)
+                    _snack = PlaceholderArt.CreateRounded("Sandwich", 0.04f, Palette.Butter, _rig.Body,
+                        new Vector3(0.2f, 0.5f, 0f), new Vector2(0.2f, 0.12f), 7);
+            }
+            else
+            {
+                _rig.StandStill();
+            }
+
+            if (Time.time >= MyGroup.VisitEndTime)
+            {
+                MyGroup.VisitDone = true;
+                EndVisitProps();
+                CurrentState = State.Walking;
+            }
+        }
+
+        void EndVisitProps()
+        {
+            if (MyGroup != null && MyGroup.Visit != null) MyGroup.Visit.ReleaseSeat(this);
+            _seat = -1;
+            _noSeat = false;
+            if (_snack != null)
+            {
+                Destroy(_snack.gameObject);
+                _snack = null;
+            }
+        }
+
+        /// <summary>Maybe head for a shop or pub door further along the street, depending on their agenda.</summary>
+        void PickDoor()
+        {
+            var scene = _session != null ? _session.Scene : null;
+            if (scene == null || scene.Doors.Count == 0 || Random.value >= Profile.GoesIndoorsChance) return;
+            // Only doors ahead of them, far enough in that the busker gets a chance to play to them.
+            var ahead = new List<Vector3>();
+            foreach (var d in scene.Doors)
+            {
+                float along = (d.x - transform.position.x) * _direction;
+                if (along > 5f && Mathf.Abs(d.x) < BuskingSession.StreetHalfWidth - 1f) ahead.Add(d);
+            }
+            if (ahead.Count == 0) return;
+            MyGroup.HasDoor = true;
+            MyGroup.Door = ahead[Random.Range(0, ahead.Count)];
+        }
+
+        /// <summary>
+        /// Groups stick together: everyone still walking goes at the pace of the slowest member
+        /// (including anyone held up by the crowd).
+        /// </summary>
+        float GroupWalkSpeed()
+        {
+            float slowest = _speed * CrowdSlowFactor();
+            foreach (var m in MyGroup.Members)
+            {
+                if (m == null || m == this || m.CurrentState != State.Walking) continue;
+                slowest = Mathf.Min(slowest, m._speed * m.CrowdSlowFactor());
+            }
+            return slowest;
+        }
+
+        /// <summary>The crowd gets in the way: walkers near listeners slow down.</summary>
+        float CrowdSlowFactor()
+        {
+            int nearby = 0;
+            foreach (var other in All)
+            {
+                if (other.CurrentState != State.Listening && other.CurrentState != State.Following) continue;
+                if ((other.transform.position - transform.position).sqrMagnitude < CrowdSlowRadius * CrowdSlowRadius)
+                    nearby++;
+            }
+            return Mathf.Max(0.35f, 1f / (1f + 0.2f * nearby));
+        }
+
+        public bool CanBeHit => IsReporter ? CurrentState == State.Reporting && !ReporterWon : CurrentState == State.Walking || CurrentState == State.Following || CurrentState == State.Visiting;
+
+        public void TakeHit(float damage, bool critical, Genre genre)
+        {
+            if (!CanBeHit) return;
+
+            Resistance -= damage;
+            _barRoot.gameObject.SetActive(true);
+            _flashTimer = 0.08f;
+
+            bool liked = genre == PreferredGenre;
+            string label = Mathf.CeilToInt(damage).ToString();
+            if (critical) label = "CRIT " + label;
+            Color color = critical ? Palette.Coin : liked ? Genres.ColorOf(genre) : new Color(0.82f, 0.8f, 0.78f);
+            FloatingText.Popup(transform.position, label, color, critical ? 20 : liked ? 17 : 13);
+
+            if (Resistance <= 0f)
+            {
+                Resistance = 0f;
+                if (IsReporter) WinOverReporter();
+                else Defeat(critical, liked);
+            }
+            UpdateBar();
+        }
+
+        void Defeat(bool critical, bool liked)
+        {
+            EndVisitProps();
+            CurrentState = State.Listening;
+            _barRoot.gameObject.SetActive(false);
+
+            // Not everyone who listens tips. Their favourite style makes them likelier to, and a bit more
+            // generous; new fans always tip.
+            float tipChance = critical ? 1f : liked ? TipChanceLiked : TipChance;
+            int tipAmount = Random.value < tipChance
+                ? Mathf.Max(1, Mathf.RoundToInt(_tipBase * (liked ? 1.5f : 1f) * (critical ? 1.5f : 1f)))
+                : 0;
+            IsFan = critical;
+
+            if (IsFan)
+            {
+                _fanMarker.enabled = true;
+                FloatingText.Bubble(transform, Pick(FanLines), Palette.Heart, 2.6f, 22, true);
+            }
+            else
+            {
+                FloatingText.Bubble(transform, Pick(InterestedLines), Palette.Ink, 2f, 16);
+            }
+            if (tipAmount > 0) FloatingText.Popup(transform.position + Vector3.up * 0.3f, "+$" + tipAmount, Palette.Leaf, 18);
+
+            // Gather around the busker's pitch: mostly behind (towards the street, where the crowd
+            // slows walkers down), some at the front sides. The front centre stays clear so the
+            // busker can be seen.
+            // A group gathers together in one spot.
+            var group = MyGroup;
+            if (!group.HasSpot)
+            {
+                float angle = (Random.value < 0.65f ? Random.Range(15f, 165f)
+                    : Random.value < 0.5f ? Random.Range(195f, 245f) : Random.Range(295f, 345f)) * Mathf.Deg2Rad;
+                float radius = Random.Range(1.5f, 2.4f);
+                group.Spot = _busker.transform.position + new Vector3(Mathf.Cos(angle) * radius * 1.4f, Mathf.Sin(angle) * radius * 0.8f, 0f);
+                // Don't let the crowd wander too far in front (e.g. into the river at Riverside).
+                group.Spot.y = Mathf.Max(group.Spot.y, _busker.transform.position.y - 1.4f);
+                group.HasSpot = true;
+            }
+            _listenSpot = SpotInGroup();
+
+            // The rest of the group follows them over, still to be won over one by one.
+            foreach (var friend in group.Members)
+            {
+                if (friend == null || friend == this || (friend.CurrentState != State.Walking && friend.CurrentState != State.Visiting)) continue;
+                friend.EndVisitProps();
+                friend.CurrentState = State.Following;
+                friend._listenSpot = friend.SpotInGroup();
+            }
+            _listenTimeLeft = Random.Range(6f, 10f) * (IsFan ? 1.5f : 1f) * (liked ? 1.5f : 1f);
+
+            _session.OnDefeated(tipAmount, IsFan, liked);
+        }
+
+        Vector3 SpotInGroup()
+        {
+            int index = Mathf.Max(0, MyGroup.Members.IndexOf(this));
+            var offset = new Vector3((index % 2 == 0 ? -0.35f : 0.35f) * (MyGroup.Members.Count > 1 ? 1f : 0f), (index / 2) * -0.45f, 0f);
+            return MyGroup.Spot + offset;
+        }
+
+        int GroupSize()
+        {
+            int n = 0;
+            foreach (var m in MyGroup.Members)
+                if (m != null && m.CurrentState != State.Leaving) n++;
+            return n + (CurrentState == State.Leaving ? 1 : 0);
+        }
+
+        /// <summary>A bored member takes their friends with them (fans stay, and say so).</summary>
+        void LeaveWithGroup()
+        {
+            SayGoodbyeToFans(this, 1.4f);
+            foreach (var m in MyGroup.Members)
+            {
+                if (m == null || m == this || m.IsFan) continue; // fans stay put
+                if (m.CurrentState == State.Listening)
+                {
+                    _session.OnWalkedAway();
+                    m.Leave();
+                }
+                else if (m.CurrentState == State.Following)
+                {
+                    m._barRoot.gameObject.SetActive(false);
+                    _session.OnPassedBy();
+                    m.Leave();
+                }
+            }
+        }
+
+        /// <summary>
+        /// When friends leave a fan behind: the fan says they're staying, and a leaving friend says bye.
+        /// </summary>
+        void SayGoodbyeToFans(PasserBy leaver, float delay)
+        {
+            PasserBy fan = null;
+            foreach (var m in MyGroup.Members)
+                if (m != null && m != leaver && m.IsFan && m.CurrentState == State.Listening) { fan = m; break; }
+            if (fan == null) return;
+            FloatingText.Bubble(fan.transform, Pick(FanStayLines), Palette.Heart, 2.2f, 15, false, delay);
+            FloatingText.Bubble(leaver.transform, Pick(FriendByeLines), new Color(0.2f, 0.55f, 0.38f), 1.8f, 15, false, delay + 1.3f);
+        }
+
+        bool AnyGroupMemberListening()
+        {
+            foreach (var m in MyGroup.Members)
+                if (m != null && m.CurrentState == State.Listening) return true;
+            return false;
+        }
+
+        // ---- News reporter ----
+
+        /// <summary>
+        /// A news reporter: comes straight over to listen, takes notes, then walks on. They're a tough
+        /// crowd (a much bigger bar). Win them over while they're here and they go away happy;
+        /// if not, they go away disappointed.
+        /// </summary>
+        public bool IsReporter { get; private set; }
+        public bool ReporterWon { get; private set; }
+        /// <summary>A reporter's bar compared with an ordinary passer-by's.</summary>
+        public const float ReporterToughness = 2.5f;
+
+        static readonly string[] ReporterHelloLines = { "Local press! Don't mind me", "Daily Strum, just listening", "Keep playing, I'm writing" };
+        static readonly string[] ReporterNoteLines = { "*scribble scribble*", "Hmm, interesting...", "Local talent...", "*taps pen*", "Noted.", "Catchy..." };
+        static readonly string[] ReporterWonLines = { "Now THAT'S a story!", "Front page material!", "Wow. Just wow." };
+        static readonly string[] ReporterHappyByeLines = { "Watch this week's paper!", "Great stuff, thank you!", "You'll be in the paper!" };
+        static readonly string[] ReporterDisappointedLines = { "Hmm. Not much of a story.", "I expected more...", "Shame. Nothing to write." };
+        static readonly Color ReporterInk = new Color(0.32f, 0.36f, 0.5f);
+        static readonly Color TrenchCoat = new Color(0.78f, 0.66f, 0.48f);
+
+        static bool _spawningReporter;
+        bool _reporterArrived;
+        float _reportTimeLeft;
+        float _noteTimer;
+        Transform _notepad;
+        Transform _pen;
+
+        public static PasserBy SpawnReporter(Busker busker, BuskingSession session, float direction, float laneY,
+            float resistance, Genre preferredGenre)
+        {
+            var pos = new Vector3(-direction * (BuskingSession.StreetHalfWidth + 0.3f), laneY, 0f);
+            var group = new Group();
+            _spawningReporter = true;
+            var p = Spawn(busker, session, pos, direction, resistance, 2.2f, 0, preferredGenre, group);
+            _spawningReporter = false;
+            group.HasDoor = false; // they're here for the busker, not the shops
+            group.HasVisit = false;
+            p.MakeReporter();
+            return p;
+        }
+
+        void MakeReporter()
+        {
+            IsReporter = true;
+            CurrentState = State.Reporting;
+            _speed = Mathf.Max(_speed, 1.8f);
+            gameObject.name = $"Reporter: {Profile.Name}";
+            // A trench coat, a hat with a press card in the band, and a notepad.
+            _rig.ShirtColor = TrenchCoat;
+            if (_rig.Shirt != null) _rig.Shirt.color = TrenchCoat;
+            PlaceholderArt.CreateRounded("HatBrim", 0.03f, Palette.Ink, _rig.Body, new Vector3(0f, 1.07f, 0f), new Vector2(0.54f, 0.06f), 5);
+            PlaceholderArt.CreateRounded("HatCrown", 0.06f, Palette.Ink, _rig.Body, new Vector3(0f, 1.16f, 0f), new Vector2(0.32f, 0.16f), 5);
+            PlaceholderArt.CreateRounded("PressCard", 0.01f, Palette.Cream, _rig.Body, new Vector3(0.08f, 1.14f, 0f), new Vector2(0.1f, 0.07f), 6);
+            // They stand a little to the busker's front side, on the side they came from.
+            _listenSpot = _busker.transform.position + new Vector3(-_direction * 2.4f, -0.7f, 0f);
+        }
+
+        void UpdateReporter(float dt)
+        {
+            if (!_reporterArrived)
+            {
+                float speed = _speed;
+                transform.position = Vector3.MoveTowards(transform.position, _listenSpot, speed * dt);
+                _rig.Walk(speed, dt);
+                if ((transform.position - _listenSpot).sqrMagnitude > 0.0025f) return;
+                _reporterArrived = true;
+                _reportTimeLeft = Random.Range(10f, 13f);
+                _noteTimer = 2.4f;
+                FloatingText.Bubble(transform, Pick(ReporterHelloLines), ReporterInk, 2f, 15);
+                // Out comes the notepad.
+                _notepad = PlaceholderArt.CreateRounded("Notepad", 0.02f, Palette.Cream, _rig.Body,
+                    new Vector3(0.22f, 0.52f, 0f), new Vector2(0.16f, 0.2f), 7).transform;
+                PlaceholderArt.CreateRounded("NotepadLines", 0.005f, new Color(0.6f, 0.68f, 0.82f), _notepad,
+                    new Vector3(0f, 0.02f, 0f), new Vector2(0.11f, 0.02f), 8);
+                PlaceholderArt.CreateRounded("NotepadLines2", 0.005f, new Color(0.6f, 0.68f, 0.82f), _notepad,
+                    new Vector3(0f, -0.04f, 0f), new Vector2(0.11f, 0.02f), 8);
+                _pen = PlaceholderArt.CreateRounded("Pen", 0.01f, Palette.Ink, _rig.Body,
+                    new Vector3(0.16f, 0.56f, 0f), new Vector2(0.03f, 0.16f), 9).transform;
+                _pen.localRotation = Quaternion.Euler(0f, 0f, -30f);
+            }
+
+            // Face the busker and scribble away.
+            _rig.StandStill();
+            if (_pen != null)
+                _pen.localPosition = new Vector3(0.2f + Mathf.Sin(Time.time * 9f) * 0.03f, 0.55f + Mathf.Sin(Time.time * 5f) * 0.015f, 0f);
+            _noteTimer -= dt;
+            if (_noteTimer <= 0f)
+            {
+                _noteTimer = Random.Range(2.2f, 3.2f);
+                FloatingText.Bubble(transform, Pick(ReporterNoteLines), ReporterInk, 1.6f, 14);
+            }
+            _reportTimeLeft -= dt;
+            if (_reportTimeLeft > 0f) return;
+
+            if (ReporterWon)
+                FloatingText.Bubble(transform, Pick(ReporterHappyByeLines), new Color(0.2f, 0.55f, 0.38f), 2f, 15);
+            else
+                FloatingText.Bubble(transform, Pick(ReporterDisappointedLines), new Color(0.45f, 0.47f, 0.55f), 2.2f, 15);
+            if (_notepad != null) Destroy(_notepad.gameObject);
+            if (_pen != null) Destroy(_pen.gameObject);
+            _session.OnReporterVisited(ReporterWon, Profile.Name);
+            Leave();
+        }
+
+        /// <summary>Their bar hit zero while they were here: they love it.</summary>
+        void WinOverReporter()
+        {
+            ReporterWon = true;
+            _barRoot.gameObject.SetActive(false);
+            _fanMarker.enabled = true;
+            FloatingText.Bubble(transform, Pick(ReporterWonLines), Palette.Heart, 2.4f, 20, true);
+            _noteTimer = 2.6f;
+            // Stay a little longer to get it all down.
+            _reportTimeLeft = Mathf.Max(_reportTimeLeft, 3.5f);
+        }
+
+        void Leave()
+        {
+            CurrentState = State.Leaving;
+            _alreadyCounted = true; // as a listener, someone who wandered off, or a friend tagging along
+            _direction = _destinationDirection;
+            if (_barRoot != null) _barRoot.gameObject.SetActive(false);
+        }
+
+        void UpdateBar()
+        {
+            float pct = _maxResistance > 0f ? Resistance / _maxResistance : 0f;
+            // The fill is pinned at its left end, so scaling shrinks it towards the left.
+            _barFill.localScale = new Vector3(Mathf.Max(0.001f, pct), 1f, 1f);
+        }
+
+        static string Pick(string[] lines) => lines[Random.Range(0, lines.Length)];
+    }
+}

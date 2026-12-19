@@ -1,0 +1,310 @@
+using System.Collections.Generic;
+using MusicWorld.Music;
+
+namespace MusicWorld.Core
+{
+    /// <summary>
+    /// Everything that carries over between sets: cash, fans and upgrades.
+    /// Lives in memory only for the prototype (resets when Play mode stops).
+    /// </summary>
+    public static class Career
+    {
+        public static int Cash = StartingCash;
+        public static int Fans;
+        public static int SetsPlayed;
+
+        /// <summary>Powers are bought per style: each style has its own skill tree.</summary>
+        static readonly Dictionary<(Genre, UpgradeId), int> Levels = new Dictionary<(Genre, UpgradeId), int>();
+
+        /// <summary>
+        /// The busker knows one style, picked by the player at the start; lessons teach the others.
+        /// Folk is the fallback until a choice is made.
+        /// </summary>
+        static readonly HashSet<Genre> KnownGenres = new HashSet<Genre> { Genre.Folk };
+
+        public static bool HasChosenStartingGenre { get; private set; }
+        public static Genre StartingGenre { get; private set; } = Genre.Folk;
+
+        public static bool Knows(Genre genre) => KnownGenres.Contains(genre);
+
+        public static void ChooseStartingGenre(Genre genre)
+        {
+            StartingGenre = genre;
+            HasChosenStartingGenre = true;
+            KnownGenres.Clear();
+            KnownGenres.Add(genre);
+        }
+
+        /// <summary>Cost and fans needed for the next style to learn (null once all are known).</summary>
+        public static (int cost, int fans)? NextLessonPrice()
+        {
+            int tier = KnownGenres.Count - 1;
+            if (tier < 0 || tier >= GenreLesson.Tiers.Length) return null;
+            return GenreLesson.Tiers[tier];
+        }
+
+        public static bool TryLearn(GenreLesson lesson)
+        {
+            var price = NextLessonPrice();
+            if (Knows(lesson.Genre) || price == null) return false;
+            if (Cash < price.Value.cost || Fans < price.Value.fans) return false;
+            Cash -= price.Value.cost;
+            KnownGenres.Add(lesson.Genre);
+            return true;
+        }
+
+        // ---------- Style skill levels ----------
+        // Each known style has experience. Playing it earns experience; lessons at home earn more, faster.
+
+        static readonly Dictionary<Genre, float> GenreXp = new Dictionary<Genre, float>();
+        public const int MaxGenreLevel = 10;
+        /// <summary>Experience for each real second spent playing a style in a set (a full set is about 60).</summary>
+        public const float PlayXpPerSecond = 1f;
+        /// <summary>Extra experience when that style wins someone over.</summary>
+        public const float WinXp = 3f;
+        /// <summary>Experience to go from this level to the next: each level needs 50% more than the last (80, 120, 180, 270...).</summary>
+        public static float XpToNext(int level) => UnityEngine.Mathf.Round(80f * UnityEngine.Mathf.Pow(1.5f, level - 1));
+
+        /// <summary>Experience from one lesson (an hour at home): more than a set's worth, and it keeps pace with the level.</summary>
+        public static float LessonXp(Genre genre) => UnityEngine.Mathf.Max(100f, UnityEngine.Mathf.Round(XpToNext(UnityEngine.Mathf.Max(1, GenreLevel(genre))) * 0.6f));
+
+        /// <summary>The busker's best style level: upgrades unlock as this goes up.</summary>
+        public static int BestGenreLevel
+        {
+            get
+            {
+                int best = 0;
+                foreach (var g in Genres.All) best = UnityEngine.Mathf.Max(best, GenreLevel(g));
+                return best;
+            }
+        }
+
+        public static float Xp(Genre genre) => GenreXp.TryGetValue(genre, out var xp) ? xp : 0f;
+
+        /// <summary>0 if the style isn't known yet; otherwise 1..MaxGenreLevel.</summary>
+        public static int GenreLevel(Genre genre)
+        {
+            if (!Knows(genre)) return 0;
+            float xp = Xp(genre);
+            int level = 1;
+            while (level < MaxGenreLevel && xp >= XpToNext(level))
+            {
+                xp -= XpToNext(level);
+                level++;
+            }
+            return level;
+        }
+
+        /// <summary>Progress into the current level: (experience so far, experience needed). Needed is 0 at max level.</summary>
+        public static (float have, float need) GenreProgress(Genre genre)
+        {
+            float xp = Xp(genre);
+            int level = 1;
+            while (level < MaxGenreLevel && xp >= XpToNext(level))
+            {
+                xp -= XpToNext(level);
+                level++;
+            }
+            return level >= MaxGenreLevel ? (0f, 0f) : (xp, XpToNext(level));
+        }
+
+        /// <summary>Adds experience to a known style; returns how many levels it went up.</summary>
+        public static int AddGenreXp(Genre genre, float xp)
+        {
+            if (!Knows(genre) || GenreLevel(genre) >= MaxGenreLevel) return 0;
+            int before = GenreLevel(genre);
+            GenreXp[genre] = Xp(genre) + xp;
+            return GenreLevel(genre) - before;
+        }
+
+        /// <summary>Each level above 1 makes that style hit 10% harder.</summary>
+        public static float GenreDamageMultiplier(Genre genre) => 1f + 0.1f * UnityEngine.Mathf.Max(0, GenreLevel(genre) - 1);
+
+        /// <summary>Price of a lesson in a style you already know; goes up with your level.</summary>
+        public static int LessonPrice(Genre genre) => 50 + 25 * GenreLevel(genre);
+
+        /// <summary>A lesson in a known style: costs money, gives a chunk of experience. (The hour is spent by the caller.)</summary>
+        public static bool TryTakeLesson(Genre genre)
+        {
+            if (!Knows(genre) || GenreLevel(genre) >= MaxGenreLevel || Cash < LessonPrice(genre)) return false;
+            float xp = LessonXp(genre);
+            Cash -= LessonPrice(genre);
+            AddGenreXp(genre, xp);
+            return true;
+        }
+
+        /// <summary>Index into Venue.All of where the next permit is for.</summary>
+        public static int VenueIndex;
+
+        /// <summary>Where the busker is: a venue index, or Home / AtTownHall / AtJobCentre.</summary>
+        public const int Home = -2;
+        public const int AtTownHall = -1;
+        public const int AtJobCentre = -3;
+
+        /// <summary>Workplaces have location ids from -10 down: job 0 is -10, job 1 is -11, and so on.</summary>
+        public const int FirstWorkplace = -10;
+        public static int WorkplaceLocation(int jobId) => FirstWorkplace - jobId;
+        public static bool IsWorkplace(int location) => location <= FirstWorkplace;
+        public static int WorkplaceJob(int location) => FirstWorkplace - location;
+
+        /// <summary>Jobs the busker has been hired for (ids into JobCentre.All).</summary>
+        public static readonly List<int> Jobs = new List<int>();
+        /// <summary>Job id -> the day its last shift was worked (one shift a day).</summary>
+        public static readonly Dictionary<int, int> ShiftWorkedDay = new Dictionary<int, int>();
+        public static bool HasJob(int jobId) => Jobs.Contains(jobId);
+        public static bool WorkedShiftToday(int jobId) => ShiftWorkedDay.TryGetValue(jobId, out int d) && d == GameClock.DayIndex;
+        public static int Location = Home;
+
+        /// <summary>Permits bought at the Town Hall and not used yet.</summary>
+        public static readonly List<World.Permit> Permits = new List<World.Permit>();
+
+        /// <summary>Enough to buy a first permit.</summary>
+        public const int StartingCash = 20;
+
+        // Fatigue: each gig tires the busker out; resting at home brings the energy back.
+        public const float MaxEnergy = 100f;
+        /// <summary>Energy a full set uses up. You need this much to start one.</summary>
+        public const float GigEnergyCost = 35f;
+        /// <summary>Energy back from an hour's rest at home. A night's sleep fills it up.</summary>
+        public const float NapEnergy = 20f;
+        /// <summary>Below this the busker is worn out and strums more slowly.</summary>
+        public const float TiredThreshold = 40f;
+        public static float Energy = MaxEnergy;
+        public static bool CanGig => Energy >= GigEnergyCost && !Starving;
+
+        // Hunger: fullness drops as time passes (more while playing); food is bought with tips.
+        public const float MaxFullness = 100f;
+        /// <summary>Fullness lost per in-game hour awake.</summary>
+        public const float HungerPerHour = 4f;
+        /// <summary>Extra fullness a set uses up (playing is hungry work).</summary>
+        public const float GigHunger = 6f;
+        /// <summary>Fullness lost overnight.</summary>
+        public const float NightHunger = 15f;
+        /// <summary>Below this the busker is hungry and plays more slowly.</summary>
+        public const float HungryThreshold = 30f;
+        public static float Fullness = MaxFullness;
+        public static int FullnessShown => UnityEngine.Mathf.RoundToInt(Fullness);
+        public static bool Hungry => Fullness < HungryThreshold;
+        public static bool Starving => Fullness <= 0f;
+        /// <summary>1 when fed; down to 0.75 when starving.</summary>
+        public static float HungerFactor => Fullness >= HungryThreshold ? 1f : UnityEngine.Mathf.Lerp(0.75f, 1f, Fullness / HungryThreshold);
+        /// <summary>Tiredness and hunger together: slows the strumming.</summary>
+        public static float ConditionFactor => TiredFactor * HungerFactor;
+
+        /// <summary>Walking costs energy and a little extra hunger (on top of the usual hunger as time passes).</summary>
+        public const float WalkEnergyPerHour = 10f, WalkHungerPerHour = 4f;
+        public static float WalkEnergyCost(int minutes) => WalkEnergyPerHour * minutes / 60f;
+        public static float WalkHunger(int minutes) => WalkHungerPerHour * minutes / 60f;
+
+        public static void GetHungry(float amount) => Fullness = UnityEngine.Mathf.Clamp(Fullness - amount, 0f, MaxFullness);
+
+        /// <summary>Food you can buy: at home, and a snack from a kiosk at the venue.</summary>
+        public sealed class Food
+        {
+            public string Name;
+            public int Price;
+            public float Fills;
+            public int Minutes;
+        }
+
+        public static readonly Food Sandwich = new Food { Name = "Sandwich", Price = 3, Fills = 25f, Minutes = 0 };
+        public static readonly Food HotMeal = new Food { Name = "Hot meal", Price = 8, Fills = 60f, Minutes = 30 };
+        public static readonly Food Snack = new Food { Name = "Snack", Price = 2, Fills = 15f, Minutes = 0 };
+
+        public static bool CanBuy(Food food) => Cash >= food.Price && Fullness < MaxFullness;
+
+        public static bool TryEat(Food food)
+        {
+            if (!CanBuy(food)) return false;
+            Cash -= food.Price;
+            if (food.Minutes > 0) GameClock.Advance(food.Minutes);
+            Fullness = UnityEngine.Mathf.Min(MaxFullness, Fullness + food.Fills);
+            return true;
+        }
+        public static int EnergyShown => UnityEngine.Mathf.RoundToInt(Energy);
+        /// <summary>1 when fresh; down to 0.7 when exhausted (attacks come more slowly).</summary>
+        public static float TiredFactor => Energy >= TiredThreshold ? 1f : UnityEngine.Mathf.Lerp(0.7f, 1f, Energy / TiredThreshold);
+
+        // The busker. Everyone starts out at 18.
+        public const int BuskerAge = 18;
+        public static string BuskerName = "Sam";
+        public static World.Gender BuskerGender = World.Gender.Male;
+
+        /// <summary>
+        /// A power's level in one style's skill tree. Every power can be had in every style, but each is
+        /// bought separately: Power Chord for Rock once Rock is high enough, and again for Pop later.
+        /// </summary>
+        public static int Level(UpgradeId id, Genre genre)
+        {
+            return Levels.TryGetValue((genre, id), out var level) ? level : 0;
+        }
+
+        /// <summary>Can the next level of this power be bought for this style (level reached, not maxed)?</summary>
+        public static bool CanUnlock(UpgradeDef def, Genre genre)
+        {
+            int level = Level(def.Id, genre);
+            return Knows(genre) && level < def.MaxLevel && GenreLevel(genre) >= def.SkillNeededFor(level);
+        }
+
+        // Powers cost no money: each level a style gains gives it one skill point to spend in its tree.
+        static readonly Dictionary<Genre, int> PointsSpent = new Dictionary<Genre, int>();
+
+        /// <summary>Unspent skill points for a style: one per level above 1, minus what's been spent.</summary>
+        public static int SkillPoints(Genre genre)
+        {
+            int earned = UnityEngine.Mathf.Max(0, GenreLevel(genre) - 1);
+            return earned - (PointsSpent.TryGetValue(genre, out var spent) ? spent : 0);
+        }
+
+        /// <summary>Unlocks the next level of a power for a style with one of its skill points.</summary>
+        public static bool TryUnlock(UpgradeDef def, Genre genre)
+        {
+            if (!CanUnlock(def, genre) || SkillPoints(genre) < 1) return false;
+            Levels[(genre, def.Id)] = Level(def.Id, genre) + 1;
+            PointsSpent[genre] = (PointsSpent.TryGetValue(genre, out var spent) ? spent : 0) + 1;
+            return true;
+        }
+
+        /// <summary>A newspaper story waiting to be read the morning after a reporter was won over.</summary>
+        public static NewspaperArticle PendingArticle;
+        /// <summary>The day a reporter was last won over (no more reporters come that day).</summary>
+        public static int ReporterWonDay = -1;
+        /// <summary>Stories already read, newest last.</summary>
+        public static readonly List<NewspaperArticle> Clippings = new List<NewspaperArticle>();
+        public static bool HasNewspaperToRead => PendingArticle != null && PendingArticle.Day < GameClock.DayIndex;
+
+        public static void ReadNewspaper()
+        {
+            if (PendingArticle == null) return;
+            Clippings.Add(PendingArticle);
+            PendingArticle = null;
+        }
+
+        public static void Reset()
+        {
+            PendingArticle = null;
+            ReporterWonDay = -1;
+            Jobs.Clear();
+            ShiftWorkedDay.Clear();
+            Clippings.Clear();
+            Cash = StartingCash;
+            Location = Home;
+            Energy = MaxEnergy;
+            Fullness = MaxFullness;
+            Permits.Clear();
+            Fans = 0;
+            SetsPlayed = 0;
+            VenueIndex = 0;
+            GameClock.Reset();
+            BuskerName = "Sam";
+            BuskerGender = World.Gender.Male;
+            Levels.Clear();
+            PointsSpent.Clear();
+            GenreXp.Clear();
+            KnownGenres.Clear();
+            KnownGenres.Add(Genre.Folk);
+            StartingGenre = Genre.Folk;
+            HasChosenStartingGenre = false;
+        }
+    }
+}

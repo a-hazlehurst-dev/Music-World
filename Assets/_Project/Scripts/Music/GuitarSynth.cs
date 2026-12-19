@@ -1,0 +1,486 @@
+using System.Collections.Concurrent;
+using UnityEngine;
+
+namespace MusicWorld.Music
+{
+    /// <summary>
+    /// A small acoustic guitar made of code. Every string is a Karplus-Strong plucked-string
+    /// model, so there are no audio files and nothing copyrighted: the backing music for
+    /// each genre (see GenreStyle) is played live by a step sequencer, and the busker's note
+    /// attacks add melody notes on top.
+    ///
+    /// Audio is generated on Unity's audio thread in OnAudioFilterRead. The main thread only
+    /// sets a few volatile fields and queues melody requests.
+    /// </summary>
+    [RequireComponent(typeof(AudioSource))]
+    public class GuitarSynth : MonoBehaviour
+    {
+        public static GuitarSynth Instance { get; private set; }
+
+        [Range(0f, 1f)] public float volume = 0.6f;
+
+        const string MusicOnKey = "MusicWorld.MusicOn";
+        const string EffectsOnKey = "MusicWorld.EffectsOn";
+
+        /// <summary>Backing music (the genre's chords and rhythm) on/off, remembered between sessions.</summary>
+        public bool MusicOn
+        {
+            get => _musicOn;
+            set
+            {
+                _musicOn = value;
+                PlayerPrefs.SetInt(MusicOnKey, value ? 1 : 0);
+            }
+        }
+
+        /// <summary>Attack sounds (melody notes, crit flourishes, Power Chord) on/off, remembered between sessions.</summary>
+        public bool EffectsOn
+        {
+            get => _effectsOn;
+            set
+            {
+                _effectsOn = value;
+                PlayerPrefs.SetInt(EffectsOnKey, value ? 1 : 0);
+            }
+        }
+
+        const string SoundOnKey = "MusicWorld.SoundOn";
+        const string MasterVolumeKey = "MusicWorld.MasterVolume";
+        const string MusicVolumeKey = "MusicWorld.MusicVolume";
+        const string EffectsVolumeKey = "MusicWorld.EffectsVolume";
+
+        /// <summary>All sound on/off (the master switch), remembered between sessions.</summary>
+        public bool SoundOn
+        {
+            get => _soundOn;
+            set { _soundOn = value; PlayerPrefs.SetInt(SoundOnKey, value ? 1 : 0); }
+        }
+
+        /// <summary>Master volume, 0-1, remembered between sessions.</summary>
+        public float MasterVolume
+        {
+            get => _masterVolume;
+            set { _masterVolume = Mathf.Clamp01(value); PlayerPrefs.SetFloat(MasterVolumeKey, _masterVolume); }
+        }
+
+        /// <summary>Backing music volume, 0-1, remembered between sessions.</summary>
+        public float MusicVolume
+        {
+            get => _musicVolume;
+            set { _musicVolume = Mathf.Clamp01(value); PlayerPrefs.SetFloat(MusicVolumeKey, _musicVolume); }
+        }
+
+        /// <summary>Sound effects (attack notes, crits, Power Chord) volume, 0-1, remembered between sessions.</summary>
+        public float EffectsVolume
+        {
+            get => _effectsVolume;
+            set { _effectsVolume = Mathf.Clamp01(value); PlayerPrefs.SetFloat(EffectsVolumeKey, _effectsVolume); }
+        }
+
+        volatile bool _musicOn = true;
+        volatile bool _effectsOn = true;
+        volatile bool _soundOn = true;
+        volatile float _masterVolume = 1f, _musicVolume = 0.8f, _effectsVolume = 0.8f;
+
+        // ---- Shared with the audio thread ----
+        volatile int _requestedGenre;
+        volatile bool _playing;
+        readonly ConcurrentQueue<int> _melodyRequests = new ConcurrentQueue<int>(); // 0 note, 1 crit, 2 power chord
+
+        // ---- Audio-thread state ----
+        const int MaxVoices = 48;      // pool size
+        const int MaxSounding = 28;    // beyond this, the oldest notes fade out
+        const float AttackSeconds = 0.002f;
+        const float ReleaseSeconds = 0.03f;
+        const float MaxRingSeconds = 2.5f;
+        const int MaxPending = 64;
+        const int MaxDelay = 2048;
+
+        sealed class Voice
+        {
+            public readonly float[] Buffer = new float[MaxDelay];
+            public int Length;
+            public int Index;
+            public float Decay;
+            public float Gain;
+            public float Pan; // 0 left .. 1 right
+            public bool Active;
+            public bool Releasing;
+            public bool IsEffect; // attack sound rather than backing music
+            public float Env;   // 0..1 envelope: short fade-in on pluck, short fade-out on release
+            public float Age;
+        }
+
+        struct PendingNote
+        {
+            public long Time;
+            public int Midi;
+            public float Velocity;
+            public float Decay;
+            public float Brightness;
+            public float Pan;
+            public bool IsEffect;
+        }
+
+        readonly Voice[] _voices = new Voice[MaxVoices];
+        readonly PendingNote[] _pending = new PendingNote[MaxPending];
+        int _pendingCount;
+
+        int _sampleRate = 48000;
+        long _sampleClock;
+        long _nextStepTime;
+        int _step;
+        int _bar;
+        int _activeGenre = -1;
+        GenreStyle _style;
+        float _master; // smoothed play/stop fade
+        int _melodyPos = 3;
+        uint _rng = 22222u;
+
+        void Awake()
+        {
+            Instance = this;
+            _musicOn = PlayerPrefs.GetInt(MusicOnKey, 1) == 1;
+            _effectsOn = PlayerPrefs.GetInt(EffectsOnKey, 1) == 1;
+            _soundOn = PlayerPrefs.GetInt(SoundOnKey, 1) == 1;
+            _masterVolume = PlayerPrefs.GetFloat(MasterVolumeKey, 1f);
+            _musicVolume = PlayerPrefs.GetFloat(MusicVolumeKey, 0.8f);
+            _effectsVolume = PlayerPrefs.GetFloat(EffectsVolumeKey, 0.8f);
+            _sampleRate = AudioSettings.outputSampleRate;
+            for (int i = 0; i < MaxVoices; i++) _voices[i] = new Voice();
+
+            var source = GetComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = true;
+            source.spatialBlend = 0f;
+            source.Play(); // no clip: OnAudioFilterRead supplies the sound
+        }
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        // ---- Main-thread API ----
+
+        public void SetGenre(Genre genre) => _requestedGenre = (int)genre;
+        public void SetPlaying(bool playing) => _playing = playing;
+        public void PlayAttackNote() => _melodyRequests.Enqueue(0);
+        public void PlayCritAccent() => _melodyRequests.Enqueue(1);
+        public void PlayPowerChord() => _melodyRequests.Enqueue(2);
+
+        // ---- Audio thread ----
+
+        void OnAudioFilterRead(float[] data, int channels)
+        {
+            int frames = data.Length / channels;
+            // Two separate mixes: the backing music and the attack effects, each with its own switch.
+            // Master switch and volume, then each mix's own switch and volume.
+            float master = _soundOn ? volume * _masterVolume : 0f;
+            float musicVol = _musicOn ? master * _musicVolume * 1.25f : 0f;     // 0.8 default ~ the old level
+            float effectsVol = _effectsOn ? master * _effectsVolume * 1.25f : 0f;
+            bool playing = _playing;
+            float stepFade = 1f / (_sampleRate * 0.5f);
+            float attackStep = 1f / (_sampleRate * AttackSeconds);
+            float releaseStep = 1f / (_sampleRate * ReleaseSeconds);
+            float maxRing = _sampleRate * MaxRingSeconds;
+
+            for (int f = 0; f < frames; f++)
+            {
+                if (_sampleClock >= _nextStepTime) SequencerStep(playing);
+                ProcessMelodyRequests(playing);
+                if (_pendingCount > 0) FirePendingNotes();
+
+                _master = Mathf.MoveTowards(_master, playing ? 1f : 0f, stepFade);
+
+                float musicL = 0f, musicR = 0f, fxL = 0f, fxR = 0f;
+                for (int v = 0; v < MaxVoices; v++)
+                {
+                    var voice = _voices[v];
+                    if (!voice.Active) continue;
+
+                    int i = voice.Index;
+                    int next = i + 1 >= voice.Length ? 0 : i + 1;
+                    float s = voice.Buffer[i];
+                    // Karplus-Strong: average two neighbours and lose a little energy each pass.
+                    voice.Buffer[i] = (s + voice.Buffer[next]) * 0.5f * voice.Decay;
+                    voice.Index = next;
+
+                    // Fade in over a couple of milliseconds (no click on the pluck), and fade
+                    // out smoothly when a note is released or stolen (no click on the cut).
+                    if (voice.Releasing)
+                    {
+                        voice.Env -= releaseStep;
+                        if (voice.Env <= 0f)
+                        {
+                            voice.Active = false;
+                            continue;
+                        }
+                    }
+                    else if (voice.Env < 1f)
+                    {
+                        voice.Env = Mathf.Min(1f, voice.Env + attackStep);
+                    }
+
+                    float out1 = s * voice.Gain * voice.Env;
+                    if (voice.IsEffect)
+                    {
+                        fxL += out1 * (1f - voice.Pan);
+                        fxR += out1 * voice.Pan;
+                    }
+                    else
+                    {
+                        musicL += out1 * (1f - voice.Pan);
+                        musicR += out1 * voice.Pan;
+                    }
+
+                    voice.Age += 1f;
+                    if (!voice.Releasing && voice.Age > maxRing) voice.Releasing = true;
+                }
+
+                float left = SoftClip((musicL * musicVol + fxL * effectsVol) * _master);
+                float right = SoftClip((musicR * musicVol + fxR * effectsVol) * _master);
+
+                int o = f * channels;
+                if (channels == 1)
+                {
+                    data[o] = (left + right) * 0.5f;
+                }
+                else
+                {
+                    data[o] = left;
+                    data[o + 1] = right;
+                    for (int c = 2; c < channels; c++) data[o + c] = 0f;
+                }
+                _sampleClock++;
+            }
+        }
+
+        void SequencerStep(bool playing)
+        {
+            int requested = _requestedGenre;
+            if (requested != _activeGenre)
+            {
+                _activeGenre = requested;
+                _style = GenreStyle.For((Genre)requested);
+                _step = 0;
+                _bar = 0;
+            }
+
+            var style = _style;
+            float eighth = _sampleRate * 60f / style.Bpm / 2f;
+            // Swing: on-beat eighths are long, off-beat ones short.
+            float length = (_step % 2 == 0) ? eighth * 2f * style.Swing : eighth * 2f * (1f - style.Swing);
+            _nextStepTime = _sampleClock + (long)length;
+
+            if (playing)
+            {
+                var chord = style.Chords[_bar % style.Chords.Length];
+                PlayStep(style, chord, style.Pattern[_step % style.Pattern.Length], _step);
+            }
+
+            _step++;
+            if (_step >= style.Pattern.Length)
+            {
+                _step = 0;
+                _bar++;
+            }
+        }
+
+        void PlayStep(GenreStyle style, int[] chord, StepAction action, int step)
+        {
+            float accent = step == 0 ? 1f : 0.8f;
+            float bright = style.Brightness;
+            int root = LowestNote(chord);
+
+            switch (action)
+            {
+                case StepAction.StrumDown:
+                    Strum(chord, true, 0.55f * accent, 0.9985f, bright, 0.010f, 6);
+                    break;
+                case StepAction.StrumUp:
+                    Strum(chord, false, 0.35f, 0.998f, bright, 0.008f, 4);
+                    break;
+                case StepAction.MutedDown:
+                    Strum(chord, true, 0.45f, 0.985f, bright * 0.5f, 0.004f, 6);
+                    break;
+                case StepAction.Bass:
+                    Schedule(0, root, 0.6f * accent, 0.999f, bright * 0.7f, 0.4f);
+                    break;
+                case StepAction.Pick2:
+                case StepAction.Pick3:
+                case StepAction.Pick4:
+                case StepAction.Pick5:
+                    int stringIndex = 2 + (action - StepAction.Pick2);
+                    Schedule(0, StringNote(chord, stringIndex), 0.45f, 0.999f, bright, 0.35f + stringIndex * 0.06f);
+                    break;
+                case StepAction.BoogieFifth:
+                    Dyad(root, root + 7, accent, bright);
+                    break;
+                case StepAction.BoogieSixth:
+                    Dyad(root, root + 9, accent, bright);
+                    break;
+                case StepAction.BoogieSeventh:
+                    Dyad(root, root + 10, accent, bright);
+                    break;
+            }
+        }
+
+        void Dyad(int low, int high, float accent, float bright)
+        {
+            Schedule(0, low, 0.5f * accent, 0.993f, bright * 0.7f, 0.4f);
+            Schedule((long)(_sampleRate * 0.006f), high, 0.4f * accent, 0.993f, bright * 0.7f, 0.5f);
+        }
+
+        void Strum(int[] chord, bool down, float velocity, float decay, float bright, float spreadSeconds, int maxStrings, bool isEffect = false)
+        {
+            long gap = (long)(_sampleRate * spreadSeconds);
+            int played = 0;
+            for (int k = 0; k < 6 && played < maxStrings; k++)
+            {
+                int s = down ? k : 5 - k;
+                if (chord[s] < 0) continue;
+                // Up strums only catch the top strings.
+                if (!down && s < 2) continue;
+                float pan = 0.3f + s * 0.08f;
+                Schedule(gap * played, chord[s], velocity * (down ? 1f : 0.8f), decay, bright, pan, isEffect);
+                played++;
+            }
+        }
+
+        void ProcessMelodyRequests(bool playing)
+        {
+            while (_melodyRequests.TryDequeue(out int kind))
+            {
+                if (!playing || _style == null) continue;
+                var scale = _style.MelodyScale;
+                switch (kind)
+                {
+                    case 0:
+                        // Wander up and down the scale so attacks sound like a melody.
+                        int move = (int)(NextRandom() * 5f) - 2;
+                        _melodyPos = Mathf.Clamp(_melodyPos + (move == 0 ? 1 : move), 0, scale.Length - 1);
+                        Schedule(0, scale[_melodyPos], 0.5f, 0.9993f, 0.6f, 0.65f, true);
+                        break;
+                    case 1:
+                        // Crit: a bright double-stop at the top of the scale.
+                        Schedule(0, scale[scale.Length - 1], 0.55f, 0.9995f, 0.7f, 0.7f, true);
+                        Schedule((long)(_sampleRate * 0.012f), scale[scale.Length - 3], 0.45f, 0.9995f, 0.7f, 0.6f, true);
+                        break;
+                    case 2:
+                        var chord = _style.Chords[_bar % _style.Chords.Length];
+                        Strum(chord, true, 0.8f, 0.9992f, 0.75f, 0.006f, 6, true);
+                        break;
+                }
+            }
+        }
+
+        void Schedule(long delaySamples, int midi, float velocity, float decay, float brightness, float pan, bool isEffect = false)
+        {
+            if (midi < 0 || _pendingCount >= MaxPending) return;
+            _pending[_pendingCount++] = new PendingNote
+            {
+                Time = _sampleClock + delaySamples, Midi = midi, Velocity = velocity,
+                Decay = decay, Brightness = brightness, Pan = pan, IsEffect = isEffect
+            };
+        }
+
+        void FirePendingNotes()
+        {
+            for (int i = _pendingCount - 1; i >= 0; i--)
+            {
+                if (_pending[i].Time > _sampleClock) continue;
+                Pluck(_pending[i]);
+                _pending[i] = _pending[--_pendingCount];
+            }
+        }
+
+        void Pluck(PendingNote note)
+        {
+            // Too many notes ringing: let the oldest fade out rather than cutting it dead.
+            int sounding = 0;
+            Voice oldestSounding = null;
+            foreach (var v in _voices)
+            {
+                if (!v.Active || v.Releasing) continue;
+                sounding++;
+                if (oldestSounding == null || v.Age > oldestSounding.Age) oldestSounding = v;
+            }
+            if (sounding >= MaxSounding && oldestSounding != null) oldestSounding.Releasing = true;
+
+            // Take a free voice; if none, the quietest fading one.
+            Voice voice = null;
+            float lowestEnv = float.MaxValue;
+            foreach (var v in _voices)
+            {
+                if (!v.Active) { voice = v; break; }
+                if (v.Releasing && v.Env < lowestEnv) { lowestEnv = v.Env; voice = v; }
+            }
+            if (voice == null) voice = oldestSounding;
+            if (voice == null) return;
+
+            float freq = 440f * Mathf.Pow(2f, (note.Midi - 69) / 12f);
+            int length = Mathf.Clamp(Mathf.RoundToInt(_sampleRate / freq - 0.5f), 2, MaxDelay);
+
+            // Fill the string with a burst of noise, softened by a two-pole low-pass so the
+            // pluck sounds like a finger or pick rather than a hiss. Brightness sets the tone.
+            float smooth = Mathf.Lerp(0.9f, 0.55f, note.Brightness);
+            float p1 = 0f, p2 = 0f, sum = 0f, peak = 0f;
+            for (int i = 0; i < length; i++)
+            {
+                float noise = NextRandom() * 2f - 1f;
+                p1 = p1 * smooth + noise * (1f - smooth);
+                p2 = p2 * smooth + p1 * (1f - smooth);
+                voice.Buffer[i] = p2;
+                sum += p2;
+            }
+            // Remove any DC offset (it causes thumps) and normalise the level.
+            float mean = sum / length;
+            for (int i = 0; i < length; i++)
+            {
+                voice.Buffer[i] -= mean;
+                peak = Mathf.Max(peak, Mathf.Abs(voice.Buffer[i]));
+            }
+            float norm = peak > 0.0001f ? 0.5f / peak : 0f;
+            for (int i = 0; i < length; i++) voice.Buffer[i] *= norm;
+
+            voice.Length = length;
+            voice.Index = 0;
+            voice.Decay = note.Decay;
+            voice.Gain = note.Velocity * 1.5f;
+            voice.Pan = note.Pan;
+            voice.Age = 0f;
+            voice.Env = 0f;
+            voice.IsEffect = note.IsEffect;
+            voice.Releasing = false;
+            voice.Active = true;
+        }
+
+        int LowestNote(int[] chord)
+        {
+            foreach (int n in chord)
+                if (n >= 0) return n;
+            return 40;
+        }
+
+        int StringNote(int[] chord, int index)
+        {
+            for (int i = index; i < 6; i++)
+                if (chord[i] >= 0) return chord[i];
+            for (int i = index - 1; i >= 0; i--)
+                if (chord[i] >= 0) return chord[i];
+            return -1;
+        }
+
+        float NextRandom()
+        {
+            // xorshift: System.Random and UnityEngine.Random aren't safe to use here.
+            _rng ^= _rng << 13;
+            _rng ^= _rng >> 17;
+            _rng ^= _rng << 5;
+            return (_rng & 0xFFFFFF) / 16777216f;
+        }
+
+        static float SoftClip(float x) => x / (1f + Mathf.Abs(x));
+    }
+}

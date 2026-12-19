@@ -1,0 +1,643 @@
+using MusicWorld.Music;
+using MusicWorld.Player;
+using MusicWorld.UI;
+using MusicWorld.World;
+using UnityEngine;
+
+namespace MusicWorld.Core
+{
+    /// <summary>
+    /// Runs one busking set: the permit's time slot, spawning passers-by and the tally.
+    /// Flow: ChooseStyle (once) -> Map -> TownHall (buy permits) -> Map -> venue with a permit -> Briefing (shop)
+    /// -> Playing (timed set) -> straight back to the Map, with a summary of the set...
+    /// Picking a venue on the map rebuilds the busking spot for that venue.
+    /// </summary>
+    public class BuskingSession : MonoBehaviour
+    {
+        public enum Phase
+        {
+            ChooseStyle,
+            Map,
+            TownHall,
+            JobCentre,
+            Workplace,
+            Home,
+            Briefing,
+            Playing
+        }
+
+        /// <summary>Passers-by spawn just beyond this x and are removed past it.</summary>
+        public const float StreetHalfWidth = 10.5f;
+        public const float StreetMinY = -0.6f;
+        public const float StreetMaxY = 3.4f;
+
+        [Tooltip("Real seconds per set (the permit's time slot).")]
+        public float setDuration = 60f;
+
+        public Phase CurrentPhase { get; private set; } = Phase.ChooseStyle;
+        public bool IsPlaying => CurrentPhase == Phase.Playing;
+        public float TimeLeft { get; private set; }
+
+        // This set's tally.
+        public int SetTips { get; private set; }
+        public int SetNewFans { get; private set; }
+        public int SetListeners { get; private set; }
+        public int SetLikedIt { get; private set; }
+        public int SetWalkedAway { get; private set; }
+        public int SetPassedBy { get; private set; }
+        /// <summary>Did a news reporter come and take notes this set, and were they won over?</summary>
+        public bool SetReporterVisited { get; private set; }
+        public bool SetReporterWon { get; private set; }
+
+        /// <summary>
+        /// Chance a news reporter turns up during a set. TESTING: every set, until one is won over;
+        /// then no more that day. (The plan is about 0.3, i.e. 1 set in 3.)
+        /// </summary>
+        public const float ReporterChance = 1f;
+        float _reporterAt = -1f; // seconds left on the set when the reporter arrives; below 0 = none this set
+        /// <summary>Experience earned per style this set.</summary>
+        public readonly System.Collections.Generic.Dictionary<Genre, float> SetXp = new System.Collections.Generic.Dictionary<Genre, float>();
+
+        void EarnXp(Genre genre, float xp)
+        {
+            if (!Career.Knows(genre)) return;
+            SetXp[genre] = (SetXp.TryGetValue(genre, out var had) ? had : 0f) + xp;
+            if (Career.AddGenreXp(genre, xp) > 0)
+                FloatingText.Popup(_busker.transform.position + new Vector3(0f, 2.2f, 0f),
+                    $"{genre} level {Career.GenreLevel(genre)}!  +1 skill point", Genres.ColorOf(genre), 24);
+        }
+
+        /// <summary>
+        /// Lessons at home: learn a new style, or practise a known one with a teacher.
+        /// Either way it costs money and an hour.
+        /// </summary>
+        public bool CanTakeLesson => CurrentPhase == Phase.Home && GameClock.Hour < GameClock.BedtimeHour;
+
+        public bool TakeLesson(GenreLesson lesson)
+        {
+            if (!CanTakeLesson) return false;
+            bool ok = Career.Knows(lesson.Genre) ? Career.TryTakeLesson(lesson.Genre) : Career.TryLearn(lesson);
+            if (!ok) return false;
+            GameClock.Advance(60);
+            RefreshTimeOfDay();
+            return true;
+        }
+
+        public Venue CurrentVenue => Venue.All[Mathf.Clamp(Career.VenueIndex, 0, Venue.All.Length - 1)];
+        public string LocationName => Career.Location == Career.Home ? "Home"
+            : Career.Location == Career.AtTownHall ? TownHall.Name
+            : Career.Location == Career.AtJobCentre ? JobCentre.Name
+            : Career.IsWorkplace(Career.Location) ? JobCentre.ByLocation(Career.Location).Workplace
+            : CurrentVenue.Name;
+        /// <summary>Dusk look from 6pm, following the in-game clock.</summary>
+        public bool IsEvening => GameClock.IsEvening;
+
+        /// <summary>The permit being used at the current venue (set on arrival).</summary>
+        public Permit ActivePermit { get; private set; }
+
+        /// <summary>A permit for this venue whose window is running right now, or null.</summary>
+        public static Permit CurrentPermit(int venueIndex) =>
+            Career.Permits.Find(p => p.VenueIndex == venueIndex && GameClock.Minutes >= p.StartMinutes && GameClock.Minutes < p.EndMinutes);
+
+        /// <summary>The next permit for this venue that hasn't started yet (today or a later day), or null.</summary>
+        public static Permit NextPermit(int venueIndex)
+        {
+            Permit next = null;
+            foreach (var p in Career.Permits)
+                if (p.VenueIndex == venueIndex && p.StartMinutes > GameClock.Minutes && (next == null || p.StartMinutes < next.StartMinutes))
+                    next = p;
+            return next;
+        }
+
+        /// <summary>The permit's time slot, e.g. "14:00 - 15:00".</summary>
+        public string PermitSlot => ActivePermit != null
+            ? ActivePermit.SlotText
+            : GameClock.TimeText;
+
+        int _playingStartMinute;
+        int _setMinutes = GameClock.SetMinutes;
+        /// <summary>Real seconds this set lasts: a full hour of game time, or less at the end of a permit.</summary>
+        public float SetLength => setDuration * _setMinutes / GameClock.SetMinutes;
+
+        /// <summary>True after a set until the player dismisses the summary on the map.</summary>
+        public bool ShowLastSetSummary { get; set; }
+
+        /// <summary>In-game minute of the day during the set (for the clock face), or the current time otherwise.</summary>
+        public float ClockMinuteOfDay
+        {
+            get
+            {
+                if (!IsPlaying) return GameClock.MinuteOfDay;
+                float elapsed01 = 1f - Mathf.Clamp01(TimeLeft / SetLength);
+                return _playingStartMinute + elapsed01 * _setMinutes;
+            }
+        }
+
+        /// <summary>In-game clock shown during the set, e.g. "12:35".</summary>
+        public string Clock
+        {
+            get
+            {
+                if (!IsPlaying) return GameClock.TimeText;
+                float elapsed01 = 1f - Mathf.Clamp01(TimeLeft / SetLength);
+                return GameClock.Format(_playingStartMinute + Mathf.FloorToInt(elapsed01 * _setMinutes));
+            }
+        }
+
+        /// <summary>Walking there: the time passes, and it tires you a little and makes you a bit hungry.</summary>
+        /// <summary>A train journey chosen on the map for the next trip (used once, by Walk).</summary>
+        public TrainTrip PlannedTrain { get; set; }
+
+        void Walk(int location)
+        {
+            // By train: quicker, and only the walking legs tire you, but there's a fare.
+            var trip = PlannedTrain;
+            PlannedTrain = null;
+            if (trip != null && trip.From == Career.Location && trip.To == location && Career.Cash >= trip.Fare)
+            {
+                Career.Cash -= trip.Fare;
+                GameClock.Advance(trip.Minutes);
+                Career.Energy = Mathf.Max(0f, Career.Energy - Career.WalkEnergyCost(trip.WalkMinutes));
+                Career.GetHungry(Career.WalkHunger(trip.WalkMinutes));
+                return;
+            }
+            int minutes = TravelTo(location);
+            if (minutes <= 0) return;
+            GameClock.Advance(minutes);
+            Career.Energy = Mathf.Max(0f, Career.Energy - Career.WalkEnergyCost(minutes));
+            Career.GetHungry(Career.WalkHunger(minutes));
+        }
+
+        /// <summary>Minutes to walk there from where we are, along the roads (further takes longer).</summary>
+        public int TravelTo(int location) => location == Career.Location ? 0 : TownMap.TravelMinutes(Career.Location, location);
+
+        /// <summary>
+        /// The permit you'd use if you went to this venue now: the earliest one for today that hasn't started
+        /// by the time you arrive. Arriving early is fine: the set starts at the permit's time.
+        /// </summary>
+        public Permit UsablePermit(int venueIndex)
+        {
+            int arrival = GameClock.Minutes + TravelTo(venueIndex);
+            Permit best = null;
+            foreach (var p in Career.Permits)
+            {
+                if (p.VenueIndex != venueIndex || p.Day != arrival / GameClock.MinutesPerDay) continue;
+                if (!p.HasRoomForSetAt(arrival)) continue;
+                if (best == null || p.StartMinutes < best.StartMinutes) best = p;
+            }
+            return best;
+        }
+
+        /// <summary>Can we go and play here now? Needs the venue unlocked and a permit for later today.</summary>
+        public bool CanPlayAt(int venueIndex) =>
+            Venue.All[venueIndex].IsOpen(Career.Fans) && UsablePermit(venueIndex) != null;
+
+        /// <summary>Is the Town Hall open when we'd get there?</summary>
+        public bool CanVisitTownHall() =>
+            Career.Location == Career.AtTownHall
+                ? TownHall.IsOpenAt(GameClock.Minutes)
+                : TownHall.IsOpenAt(GameClock.Minutes + TravelTo(Career.AtTownHall));
+
+        /// <summary>Go to the Town Hall to buy permits.</summary>
+        public void VisitTownHall()
+        {
+            if (!CanVisitTownHall()) return;
+            Walk(Career.AtTownHall);
+            Career.Location = Career.AtTownHall;
+            RefreshTimeOfDay();
+            CurrentPhase = Phase.TownHall;
+        }
+
+        /// <summary>Is the Job Centre open when we'd get there?</summary>
+        public bool CanVisitJobCentre() =>
+            JobCentre.IsOpenAt(GameClock.Minutes + TravelTo(Career.AtJobCentre));
+
+        /// <summary>Go to the Job Centre to find a job.</summary>
+        public void VisitJobCentre()
+        {
+            if (!CanVisitJobCentre()) return;
+            Walk(Career.AtJobCentre);
+            Career.Location = Career.AtJobCentre;
+            RefreshTimeOfDay();
+            CurrentPhase = Phase.JobCentre;
+        }
+
+        /// <summary>Why a job on the board can't be taken, or null if it can.</summary>
+        public string WhyCantTakeJob(Job job)
+        {
+            if (Career.HasJob(job.Id)) return "Hired";
+            foreach (int id in Career.Jobs)
+                if (job.ClashesWith(JobCentre.All[id])) return $"Clashes with {JobCentre.All[id].Title.ToLowerInvariant()}";
+            return null;
+        }
+
+        /// <summary>Sign up for a job: from now on its shifts are yours to work.</summary>
+        public bool TakeJob(Job job)
+        {
+            if (CurrentPhase != Phase.JobCentre || WhyCantTakeJob(job) != null) return false;
+            Career.Jobs.Add(job.Id);
+            return true;
+        }
+
+        /// <summary>Hand in your notice.</summary>
+        public bool QuitJob(Job job)
+        {
+            if (CurrentPhase != Phase.JobCentre) return false;
+            return Career.Jobs.Remove(job.Id);
+        }
+
+        /// <summary>Walk to a job's workplace (shown on the map once you're hired).</summary>
+        public void GoToWork(Job job)
+        {
+            if (!Career.HasJob(job.Id)) return;
+            Walk(job.Location);
+            Career.Location = job.Location;
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+            LastJobResult = null;
+            CurrentPhase = Phase.Workplace;
+        }
+
+        /// <summary>The job whose workplace the busker is at, or null.</summary>
+        public Job JobHere => JobCentre.ByLocation(Career.Location);
+
+        /// <summary>What happened on the last shift, shown at the workplace.</summary>
+        public string LastJobResult { get; private set; }
+
+        /// <summary>Is there a shift of this job today that hasn't ended yet (and wasn't worked)?</summary>
+        public static bool ShiftLeftToday(Job job) =>
+            job.WorksOn(GameClock.Weekday) && GameClock.MinuteOfDay < job.EndHour * 60 && !Career.WorkedShiftToday(job.Id);
+
+        /// <summary>Minutes of today's shift that are left to work from now (all of it if early).</summary>
+        public static int ShiftMinutesLeft(Job job) =>
+            Mathf.Clamp(job.EndHour * 60 - Mathf.Max(GameClock.MinuteOfDay, job.StartHour * 60), 0, job.ShiftHours * 60);
+
+        /// <summary>Pay for working from now to the end of today's shift: the full wage, less any time you're late.</summary>
+        public static int ShiftPayFromNow(Job job) =>
+            Mathf.RoundToInt(job.Pay * ShiftMinutesLeft(job) / (job.ShiftHours * 60f));
+
+        /// <summary>Why today's shift can't be worked from here and now, or null if it can.</summary>
+        public string WhyCantWorkShift(Job job)
+        {
+            if (Career.Location != job.Location) return "Not at work";
+            if (Career.WorkedShiftToday(job.Id)) return "Done today";
+            if (!job.WorksOn(GameClock.Weekday)) return "No shift today";
+            if (GameClock.MinuteOfDay >= job.EndHour * 60) return "Shift's over";
+            if (Career.Starving) return "Too hungry";
+            if (Career.Energy < job.Energy * ShiftMinutesLeft(job) / (job.ShiftHours * 60f)) return "Too tired";
+            return null;
+        }
+
+        /// <summary>
+        /// Work today's shift: wait for it to start if you're early, then work to the end. Late? You're paid
+        /// for the time you work. The hours pass, it tires you out and makes you hungry, and it pays.
+        /// </summary>
+        public bool TryWorkShift(Job job)
+        {
+            if (CurrentPhase != Phase.Workplace || WhyCantWorkShift(job) != null) return false;
+            int minutes = ShiftMinutesLeft(job);
+            int pay = ShiftPayFromNow(job);
+            bool late = GameClock.MinuteOfDay > job.StartHour * 60;
+            float share = minutes / (job.ShiftHours * 60f);
+            int wait = Mathf.Max(0, job.StartHour * 60 - GameClock.MinuteOfDay);
+            GameClock.Advance(wait);    // early: wait for the shift to start
+            GameClock.Advance(minutes); // (the usual hunger as time passes)
+            Career.GetHungry(JobCentre.HungerPerWorkHour * minutes / 60f);
+            Career.Energy = Mathf.Max(0f, Career.Energy - job.Energy * share);
+            Career.Cash += pay;
+            Career.ShiftWorkedDay[job.Id] = GameClock.DayIndex;
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+            int h = minutes / 60, m = minutes % 60;
+            string hours = (h > 0 ? $"{h} hour{(h == 1 ? "" : "s")}" : "") + (h > 0 && m > 0 ? " " : "") + (m > 0 ? $"{m} minutes" : "");
+            LastJobResult = $"You {job.DoneText} for {hours} and earned ${pay}{(late ? " (docked for turning up late)" : "")}. It's now {GameClock.TimeText}.";
+            return true;
+        }
+
+        /// <summary>Buys a permit of 1, 2 or 4 hours from the given hour, or (allDay) the venue's whole day.</summary>
+        public bool TryBuyPermit(int venueIndex, int day, int hour, int hours = 1, bool allDay = false)
+        {
+            var venue = Venue.All[venueIndex];
+            if (allDay && !TownHall.AllDayWindow(venueIndex, day, out hour, out hours)) return false;
+            if (!allDay && !TownHall.AvailableHours(venueIndex, day, hours).Contains(hour)) return false;
+            if (Overlaps(venueIndex, day, hour, hours)) return false;
+            int price = TownHall.PriceFor(venue, hours, allDay);
+            if (Career.Cash < price) return false;
+            Career.Cash -= price;
+            Career.Permits.Add(new Permit { VenueIndex = venueIndex, Day = day, StartHour = hour, Hours = hours, AllDay = allDay });
+            return true;
+        }
+
+        /// <summary>Do we already hold a permit for this venue covering any of these hours?</summary>
+        public static bool Overlaps(int venueIndex, int day, int hour, int hours) =>
+            Career.Permits.Exists(p => p.VenueIndex == venueIndex && p.Day == day &&
+                                       hour < p.StartHour + p.Hours && p.StartHour < hour + hours);
+
+        /// <summary>Throws away permits with no room left for a full set.</summary>
+        public static void DropExpiredPermits() =>
+            Career.Permits.RemoveAll(p => !p.HasRoomForSetAt(GameClock.Minutes));
+
+        /// <summary>Kill an hour before the next gig.</summary>
+        public void WaitAnHour()
+        {
+            if (GameClock.Hour >= GameClock.BedtimeHour) return;
+            GameClock.Advance(60);
+            RefreshTimeOfDay();
+        }
+
+        /// <summary>Go home: rest, sleep and learn skills there.</summary>
+        public void GoHome()
+        {
+            Walk(Career.Home);
+            Career.Location = Career.Home;
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+            CurrentPhase = Phase.Home;
+        }
+
+        /// <summary>Resting passes an hour at home (handy for waiting for things to open), any time before bed.</summary>
+        public bool CanRest => GameClock.Hour < GameClock.BedtimeHour;
+
+        /// <summary>Is there anything to go and do on the map right now (a venue to play or the Town Hall)?</summary>
+        public bool AnythingToDoNow()
+        {
+            if (CanVisitTownHall() || CanVisitJobCentre()) return true;
+            foreach (int id in Career.Jobs)
+                if (ShiftLeftToday(JobCentre.All[id])) return true;
+            for (int i = 0; i < Venue.All.Length; i++)
+                if (CanPlayAt(i)) return true;
+            return false;
+        }
+
+        /// <summary>Go home (if not there already) and rest for an hour to get some energy back.</summary>
+        public void RestAtHome()
+        {
+            if (!CanRest) return;
+            Walk(Career.Home);
+            GameClock.Advance(60);
+            Career.Location = Career.Home;
+            Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Career.NapEnergy);
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+        }
+
+        /// <summary>Head home, sleep, and start again the next morning, fully rested.</summary>
+        public void GoHomeAndSleep()
+        {
+            GameClock.SleepUntilMorning();
+            Career.Location = Career.Home;
+            Career.Energy = Career.MaxEnergy;
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+        }
+
+        void RefreshTimeOfDay()
+        {
+            if (_scene != null) _scene.ApplyTimeOfDay(IsEvening);
+        }
+
+        Busker _busker;
+        VenueScene _scene;
+        public VenueScene Scene => _scene;
+        UnityEngine.Rendering.Universal.Light2D _globalLight;
+        Vector3 _buskerPosition;
+        float _spawnTimer;
+
+        public void Init(Busker busker, UnityEngine.Rendering.Universal.Light2D globalLight, Vector3 buskerPosition)
+        {
+            _busker = busker;
+            _globalLight = globalLight;
+            _buskerPosition = buskerPosition;
+            LoadVenue(CurrentVenue);
+            if (Career.HasChosenStartingGenre) CurrentPhase = Phase.Map;
+            else PreviewStyle(Genre.Folk);
+        }
+
+        /// <summary>Builds the busking spot for a venue, replacing the previous one.</summary>
+        void LoadVenue(Venue venue)
+        {
+            if (_scene != null)
+            {
+                if (_scene.Venue == venue)
+                {
+                    _scene.ApplyTimeOfDay(IsEvening);
+                    return;
+                }
+                Destroy(_scene.gameObject);
+            }
+            _scene = VenueScene.Create(venue, _globalLight, _buskerPosition);
+            _scene.ApplyTimeOfDay(IsEvening);
+        }
+
+        /// <summary>Clicked a venue on the map: load its scene and show the permit.</summary>
+        public void SelectVenue(int index)
+        {
+            // Any venue can be visited, permit or not; you just can't start a set without one.
+            var venue = Venue.All[index];
+            Walk(index);
+            ActivePermit = UsablePermit(index);
+            Career.Location = index;
+            Career.VenueIndex = index;
+            ClearStreet();
+            _busker.ClearCoins();
+            LoadVenue(venue);
+            CurrentPhase = Phase.Briefing;
+        }
+
+        public void ShowMap()
+        {
+            CurrentPhase = Phase.Map;
+            DropExpiredPermits();
+            if (_scene != null) _scene.ApplyTimeOfDay(IsEvening);
+        }
+
+        /// <summary>On the start screen: play a style so the player can hear it before choosing.</summary>
+        public void PreviewStyle(Genre genre)
+        {
+            PreviewGenre = genre;
+            if (GuitarSynth.Instance != null)
+            {
+                GuitarSynth.Instance.SetGenre(genre);
+                GuitarSynth.Instance.SetPlaying(true);
+            }
+        }
+
+        public Genre PreviewGenre { get; private set; } = Genre.Folk;
+
+        /// <summary>Locks in the style the busker knows at the start.</summary>
+        public void ChooseStartingStyle(Genre genre)
+        {
+            Career.ChooseStartingGenre(genre);
+            _busker.SetGenre(genre);
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
+            CurrentPhase = Phase.Map;
+        }
+
+        public void StartSet()
+        {
+            if (ActivePermit == null || !Career.CanGig || !ActivePermit.HasRoomForSetAt(GameClock.Minutes)) return;
+            // Arrived early? Wait for the permit's start. A set is an hour, or whatever's left of the permit.
+            if (GameClock.Minutes < ActivePermit.StartMinutes) GameClock.AdvanceTo(ActivePermit.StartMinutes);
+            RefreshTimeOfDay();
+            ClearStreet();
+            SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = 0;
+            SetXp.Clear();
+            SetReporterVisited = SetReporterWon = false;
+            _setMinutes = ActivePermit.SetMinutesAt(GameClock.Minutes);
+            TimeLeft = SetLength;
+            // Now and then the local paper sends someone along to listen.
+            bool reporterDone = Career.ReporterWonDay == GameClock.DayIndex; // one story a day
+            _reporterAt = _setMinutes >= 40 && !reporterDone && Random.value < ReporterChance ? SetLength * Random.Range(0.45f, 0.75f) : -1f;
+            _playingStartMinute = GameClock.MinuteOfDay;
+            _busker.ClearCoins();
+            _spawnTimer = 0.5f;
+            CurrentPhase = Phase.Playing;
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(true);
+        }
+
+        void EndSet()
+        {
+            Career.SetsPlayed++;
+            GameClock.Advance(_setMinutes);
+            Career.GetHungry(Career.GigHunger * _setMinutes / GameClock.SetMinutes);
+            ActivePermit = null;
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
+            ClearStreet();
+            // A happy reporter files a story; it's in tomorrow morning's paper.
+            if (SetReporterWon)
+            {
+                Genre genre = _busker.CurrentGenre;
+                float most = -1f;
+                foreach (var kv in SetXp)
+                    if (kv.Value > most) { most = kv.Value; genre = kv.Key; }
+                Career.PendingArticle = NewspaperArticle.Write(GameClock.DayIndex, _playingStartMinute, CurrentVenue.Name, genre,
+                    SetListeners, SetNewFans, SetTips, SetLikedIt, _reporterName);
+            }
+            // Straight back to the map, with a short summary of how it went.
+            ShowLastSetSummary = true;
+            ShowMap();
+        }
+
+
+        void Update()
+        {
+            FloatingText.Tick(Time.deltaTime);
+            if (!IsPlaying) return;
+
+            TimeLeft -= Time.deltaTime;
+            // Playing is tiring: a full set uses up GigEnergyCost.
+            Career.Energy = Mathf.Max(0f, Career.Energy - Career.GigEnergyCost * Time.deltaTime / setDuration);
+            // Practice makes perfect: time spent playing a style builds its skill.
+            EarnXp(_busker.CurrentGenre, Career.PlayXpPerSecond * Time.deltaTime);
+            if (TimeLeft <= 0f)
+            {
+                TimeLeft = 0f;
+                EndSet();
+                return;
+            }
+
+            if (_reporterAt > 0f && TimeLeft <= _reporterAt)
+            {
+                _reporterAt = -1f;
+                // A tough crowd: a much bigger bar than an ordinary passer-by, with a taste of their own.
+                float resistance = Random.Range(18f, 30f) * (1f + 0.35f * Career.SetsPlayed) * PasserBy.ReporterToughness;
+                PasserBy.SpawnReporter(_busker, this, Random.value < 0.5f ? 1f : -1f, Random.Range(StreetMinY + 0.6f, StreetMaxY - 0.6f),
+                    resistance, CurrentVenue.RollPreferredGenre());
+            }
+
+            _spawnTimer -= Time.deltaTime;
+            if (_spawnTimer <= 0f)
+            {
+                int groupSize = SpawnGroup();
+                // Busier as the slot goes on, and a little busier each set.
+                float progress = 1f - TimeLeft / SetLength;
+                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / (CurrentVenue.SpawnMultiplier * CurrentVenue.CrowdAt(GameClock.Hour));
+                // Bigger groups mean a longer gap before the next, so the street doesn't flood.
+                _spawnTimer = interval * Random.Range(0.7f, 1.3f) * (1f + 0.6f * (groupSize - 1));
+            }
+        }
+
+        /// <summary>Chance that each extra group member shares the group's favourite style.</summary>
+        const float GroupSharedTasteChance = 0.75f;
+
+        /// <summary>
+        /// Spawns a group of 1-4 people walking together. Groups tend to share a taste in music:
+        /// one roll sets the group's style, and each member usually has it too.
+        /// Returns the group size.
+        /// </summary>
+        int SpawnGroup()
+        {
+            var venue = CurrentVenue;
+            // Mostly singles and pairs, sometimes threes and fours.
+            float r = Random.value;
+            int size = r < 0.4f ? 1 : r < 0.72f ? 2 : r < 0.9f ? 3 : 4;
+
+            float dir = Random.value < 0.5f ? 1f : -1f;
+            float laneY = Random.Range(StreetMinY + 0.6f, StreetMaxY - 0.6f);
+            int set = Career.SetsPlayed;
+            float speed = Random.Range(1.3f, 2.3f) * venue.SpeedMultiplier; // the group walks together
+            Genre groupGenre = venue.RollPreferredGenre();
+            var group = new PasserBy.Group();
+
+            for (int i = 0; i < size; i++)
+            {
+                // Bunched up: side by side in two rows, a little apart along the street.
+                float back = (i / 2) * 0.75f + Random.Range(0f, 0.2f);
+                float side = (i % 2 == 0 ? -0.3f : 0.3f) * (size > 1 ? 1f : 0f) + Random.Range(-0.1f, 0.1f);
+                var pos = new Vector3(-dir * (StreetHalfWidth + back), Mathf.Clamp(laneY + side, StreetMinY + 0.2f, StreetMaxY - 0.2f), 0f);
+
+                Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
+                float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set);
+                // Small change: about $1-2, a little more as word gets around (capped), scaled by the venue.
+                int tip = Mathf.Max(1, Mathf.RoundToInt(Random.Range(1f, 1.45f) * (1f + 0.04f * Mathf.Min(set, 25)) * venue.TipMultiplier));
+                PasserBy.Spawn(_busker, this, pos, dir, resistance, speed * Random.Range(0.97f, 1.03f), tip, genre, group);
+            }
+            return size;
+        }
+
+        void ClearStreet()
+        {
+            foreach (var p in PasserBy.All.ToArray())
+                if (p != null) Destroy(p.gameObject);
+            // Notes in flight destroy themselves once their target is gone.
+            FloatingText.Clear();
+        }
+
+        // Called by passers-by.
+        public void OnDefeated(int tip, bool becameFan, bool likedGenre)
+        {
+            if (tip > 0) _busker.AddCoin();
+            SetTips += tip;
+            Career.Cash += tip;
+            SetListeners++;
+            if (likedGenre) SetLikedIt++;
+            EarnXp(_busker.CurrentGenre, Career.WinXp);
+            if (becameFan)
+            {
+                SetNewFans++;
+                Career.Fans++;
+            }
+        }
+
+        public void OnWalkedAway() => SetWalkedAway++;
+
+        /// <summary>Extra tip from a listener who enjoyed their favourite style.</summary>
+        public void OnBonusTip(int tip)
+        {
+            if (!IsPlaying) return;
+            SetTips += tip;
+            Career.Cash += tip;
+            _busker.AddCoin();
+        }
+        public void OnPassedBy() => SetPassedBy++;
+
+        public void OnReporterVisited(bool won, string reporterName)
+        {
+            SetReporterVisited = true;
+            SetReporterWon = won;
+            if (won) Career.ReporterWonDay = GameClock.DayIndex;
+            _reporterName = reporterName;
+        }
+        string _reporterName;
+    }
+}
