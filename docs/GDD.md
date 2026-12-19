@@ -254,7 +254,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     tab on the bottom of the rim. During a set it follows the set's time and has a bar underneath for how much
     of the set is left. **[Prototype]**
   - A **ticker tape** along the top (between the name and cash pills, or just under them on a narrow screen)
-    scrolls the next 24 hours: what's happening now, your permits starting and ending, your work shifts, venues,
+    shows the next 24 hours. At its front, held still, is the current time and anything happening now (a running
+    permit or shift). After it the rest scrolls: your permits starting and ending, your work shifts, venues,
     the Town Hall and Job Centre opening and closing, the morning paper and bedtime. Permits are coral, shifts
     green; it loops, and pauses while the mouse is over it. **[Prototype]**
   - Times in text use a 12-hour clock: "2:20 pm", and opening hours and permits

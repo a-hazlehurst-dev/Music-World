@@ -154,7 +154,8 @@ namespace MusicWorld.UI
         // ---------- Ticker tape: the next 24 hours ----------
 
         const float TickerSpeed = 80f; // pixels a second
-        string _tickerText;
+        string _tickerText, _tickerNow;
+        float _tickerNowWidth;
         float _tickerWidth, _tickerPos, _tickerLastTime = -1f;
         int _tickerKey = int.MinValue;
         GUIStyle _tickerStyle;
@@ -179,12 +180,24 @@ namespace MusicWorld.UI
             if (key != _tickerKey || _tickerText == null)
             {
                 _tickerKey = key;
+                // What's happening now stays still at the front with the time; what's coming up scrolls after it.
+                var now = new System.Text.StringBuilder();
+                now.Append("<b><color=#").Append(Hex(Palette.Butter)).Append(">Now ").Append(GameClock.TimeText).Append("</color></b>");
                 var sb = new System.Text.StringBuilder();
                 string sep = "<color=#" + Hex(Palette.Butter) + ">      •      </color>";
                 foreach (var item in Upcoming.Next24Hours())
+                {
+                    if (item.Kind == Upcoming.Kind.Now)
+                    {
+                        now.Append("  <color=#").Append(Hex(TickerColor(item.Kind))).Append('>').Append(item.Text).Append("</color>");
+                        continue;
+                    }
                     sb.Append("<b><color=#").Append(Hex(Palette.Butter)).Append('>').Append(Upcoming.WhenText(item)).Append("</color></b>  ")
                       .Append("<color=#").Append(Hex(TickerColor(item.Kind))).Append('>').Append(item.Text).Append("</color>").Append(sep);
+                }
                 if (sb.Length == 0) sb.Append("Nothing planned for the next 24 hours").Append(sep);
+                _tickerNow = now.ToString();
+                _tickerNowWidth = _tickerStyle.CalcSize(new GUIContent(_tickerNow)).x;
                 _tickerText = sb.ToString();
                 _tickerWidth = Mathf.Max(200f, _tickerStyle.CalcSize(new GUIContent(_tickerText)).x);
             }
@@ -204,7 +217,15 @@ namespace MusicWorld.UI
             Pill(tag, Palette.Butter);
             GUI.Label(tag, "<b>Next 24h</b>", Centred(_small));
 
-            var inner = new Rect(tag.xMax + 10, r.y, r.xMax - tag.xMax - 26, r.height);
+            // The current time (and anything happening now) holds still; if it won't fit, it's cut short.
+            float nowW = Mathf.Min(_tickerNowWidth + 4, (r.xMax - tag.xMax - 26) * 0.6f);
+            var nowRect = new Rect(tag.xMax + 12, r.y, nowW, r.height);
+            GUI.BeginGroup(nowRect);
+            GUI.Label(new Rect(0, 0, _tickerNowWidth + 20, r.height), _tickerNow, _tickerStyle);
+            GUI.EndGroup();
+            Pill(new Rect(nowRect.xMax + 10, r.y + 12, 3, r.height - 24), Palette.Butter); // divider
+
+            var inner = new Rect(nowRect.xMax + 24, r.y, r.xMax - nowRect.xMax - 40, r.height);
             GUI.BeginGroup(inner);
             for (float x = -_tickerPos; x < inner.width; x += _tickerWidth)
                 GUI.Label(new Rect(x, 0, _tickerWidth + 20, inner.height), _tickerText, _tickerStyle);
