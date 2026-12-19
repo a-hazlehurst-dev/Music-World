@@ -106,7 +106,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Matching genre: music hits harder (x1.5). Other genres: weaker (x0.7). **[Prototype]**
   - Feedback: big coloured damage numbers mean a match, small grey numbers mean no interest. **[Prototype]**
 - Resistance reaches zero, so they're "defeated":
-  - They stop and join the crowd to listen, and give a tip. **[Prototype]**
+  - They stop and join the crowd to listen. Only some tip: 20% normally, 40% if it's their favourite style, and always if they become a fan. **[Prototype]**
   - They say something in a speech bubble, like "That's interesting". **[Prototype]**
 - Defeated by a critical hit: they become a fan and say "I LOVE THIS!". **[Prototype, with a heart marker]**
 - Fans stay until the end of the set, never get bored, and stay even if their group wanders off. **[Prototype]**
@@ -114,8 +114,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   a friend replies "See ya!". **[Prototype]**
 - Listeners who don't like the current style get bored and walk away ("Not my thing..."). **[Prototype]**
 - Listeners enjoying their favourite style stay much longer (their listening time runs at about a third
-  of the speed), and if they enjoyed it for a while they drop an extra tip when they leave. **[Prototype]**
-- Matching genre tips generously: x2.5 the base tip when won over with their favourite style (x2 more on a crit). **[Prototype]**
+  of the speed), and if they enjoyed it for a while they may drop an extra $1 when they leave (15%, fans 35%). **[Prototype]**
+- Tips are small change: a base of about $1-2 (a little more as you play more sets, capped after 25), times the venue's tip
+  multiplier, x1.5 for their favourite style and x1.5 on a crit. A typical early set earns around $30. **[Prototype]**
 - Not won over in time: they walk straight past and are lost. **[Prototype]**
 - Fans can be fans of more than one performer. **[Later, needs rival buskers]**
 - Returning fans who seek you out at later sets. **[Later]**
@@ -186,6 +187,13 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 ## Economy and upgrades
 
 - **Tips** (cash) pay for permits and lessons; powers use skill points, not money. Equipment later. **[Prototype]**
+- **Jobs** top up cash. The **Job Centre** is a pin on the town map (Mon-Fri 09-17, Sat 09-13, Sun closed). **[Prototype]**
+  - Each day the board has 3 shifts picked from: hand out leaflets (2h, ~$10), wash up at the café (3h, ~$19),
+    stack shelves (4h, ~$28), walk some dogs (1h, ~$7), help at a market stall (2h, ~$13), deliver parcels
+    (3h, ~$22), wash cars (2h, ~$11). New jobs every day; each can be worked once. **[Prototype]**
+  - You work a shift straight away: the hours pass, it uses energy (10-35) and makes you a bit hungrier,
+    and it pays a fixed wage. Some jobs must be started by a certain time. You can't work if too tired or starving. **[Prototype]**
+  - Steady but dull: busking pays better when it goes well, jobs pay the same every time. **[Prototype]**
   - Prototype upgrades: Louder Amp (power), Faster Strumming (attack speed), Stage Presence
     (critical chance, so more fans), Power Chord (area skill).
 - **Fans** unlock better venues **[Prototype]** and better equipment **[Later]**.

@@ -82,6 +82,9 @@ namespace MusicWorld.UI
                 case BuskingSession.Phase.TownHall:
                     DrawTownHall();
                     break;
+                case BuskingSession.Phase.JobCentre:
+                    DrawJobCentre();
+                    break;
                 case BuskingSession.Phase.Home:
                     if (_newspaperOpen) DrawNewspaper();
                     else DrawHome();
@@ -294,7 +297,7 @@ namespace MusicWorld.UI
                 ? "It's late. Time to go home and sleep."
                 : Career.Starving ? "You're starving and can't play. Go home and eat."
                 : !Career.CanGig ? $"You're worn out (energy {Career.EnergyShown}). A gig needs {Career.GigEnergyCost:0}: go home to rest or sleep."
-                : !_session.AnythingToDoNow() ? "Nothing's open to you right now (no permit for today, Town Hall closed). Wait an hour, or go home to rest or sleep."
+                : !_session.AnythingToDoNow() ? "Nothing's open to you right now (no permit for today, Town Hall and Job Centre closed). Wait an hour, or go home to rest or sleep."
                 : $"Buy permits at the Town Hall, then click a venue with a permit for today. A set takes 1 hour; travelling takes {GameClock.TravelMinutes} min."), _small);
             y += 36;
 
@@ -370,6 +373,7 @@ namespace MusicWorld.UI
             }
 
             DrawTownHallPin(town);
+            DrawJobCentrePin(town);
             DrawHomePin(town);
             DrawHero(town);
             GUI.EndGroup();
@@ -514,6 +518,7 @@ namespace MusicWorld.UI
         static Vector2 MapPositionOf(int location) =>
             location == Career.Home ? HomeMapPosition
             : location == Career.AtTownHall ? TownHall.MapPosition
+            : location == Career.AtJobCentre ? JobCentre.MapPosition
             : Venue.All[Mathf.Clamp(location, 0, Venue.All.Length - 1)].MapPosition;
 
         bool Travelling => _travelArrive != null;
@@ -710,6 +715,86 @@ namespace MusicWorld.UI
 
             if (canGo && !Travelling && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
                 TravelThen(Career.AtTownHall, _session.VisitTownHall);
+        }
+
+        void DrawJobCentrePin(Rect map)
+        {
+            bool canGo = _session.CanVisitJobCentre();
+            var centre = new Vector2(map.x + JobCentre.MapPosition.x * map.width, map.y + JobCentre.MapPosition.y * map.height);
+            var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
+            bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
+            float size = hover && canGo ? 80 : 68;
+
+            // An office block: a teal square with rows of little windows.
+            var body = new Rect(centre.x - size / 2, centre.y - size / 2, size, size);
+            Pill(new Rect(body.x + 3, body.y + 6, size, size), new Color(0.24f, 0.26f, 0.34f, 0.2f));
+            Pill(new Rect(body.x - 5, body.y - 5, size + 10, size + 10), Palette.Cream);
+            Pill(body, canGo ? Palette.Teal : Disabled);
+            for (int r = 0; r < 2; r++)
+                for (int c = 0; c < 3; c++)
+                    Pill(new Rect(body.x + size * (0.14f + c * 0.26f), body.y + size * (0.2f + r * 0.3f), size * 0.2f, size * 0.2f),
+                        canGo ? Palette.Cream : Color.Lerp(Disabled, Palette.Cream, 0.5f));
+
+            int weekday = GameClock.Weekday;
+            var (open, close) = JobCentre.Hours[weekday];
+            string status = canGo
+                ? (Career.Location == Career.AtJobCentre ? "Open · you're here" : $"Open until {close:00}:00")
+                : open == close ? "Closed today" : $"Closed · today {JobCentre.HoursText(weekday)}";
+            string label = $"<b>{JobCentre.Name}</b>\n<size=17>{status}</size>";
+            var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
+            Pill(labelRect, Palette.Cream);
+            GUI.Label(labelRect, label, _textCentre);
+
+            if (canGo && !Travelling && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
+                TravelThen(Career.AtJobCentre, _session.VisitJobCentre);
+        }
+
+        /// <summary>The Job Centre: today's shifts. Pick one and work it now.</summary>
+        void DrawJobCentre()
+        {
+            var panel = Panel(1300, 900);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
+
+            GUI.Label(new Rect(x, y, w, 56), "Job Centre: today's jobs", _title);
+            y += 60;
+            var week = new System.Text.StringBuilder();
+            for (int d = 0; d < 7; d++)
+                week.Append(d == 0 ? "" : "   ").Append(GameClock.ShortDayNames[d]).Append(' ').Append(JobCentre.HoursText(d));
+            GUI.Label(new Rect(x, y, w, 30), "Steady money when tips are thin. A shift starts now and uses up time and energy. New jobs every day.", _small);
+            y += 30;
+            GUI.Label(new Rect(x, y, w, 30), $"Open {week}", _small);
+            y += 40;
+            GUI.Label(new Rect(x, y, w, 34), $"It's {GameClock.TimeText}   ·   Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Cash ${Career.Cash}", _text);
+            y += 50;
+
+            var jobs = JobCentre.JobsFor(GameClock.DayIndex);
+            float cardH = 150;
+            for (int i = 0; i < jobs.Count; i++)
+            {
+                var job = jobs[i];
+                var card = new Rect(x, y, w, cardH);
+                string why = _session.WhyCantWork(i);
+                Pill(card, why == "Done today" ? Color.Lerp(Card, Disabled, 0.5f) : Card);
+                GUI.Label(new Rect(card.x + 24, card.y + 12, card.width - 360, 40), $"<b>{job.Title}</b>   <size=20>${job.Pay}</size>", _text);
+                GUI.Label(new Rect(card.x + 24, card.y + 52, card.width - 360, 34), job.Description, _small);
+                string startBy = job.LatestStartHour >= 18 ? "" : $"   ·   start by {GameClock.Format(job.LatestStartHour * 60)}";
+                GUI.Label(new Rect(card.x + 24, card.y + 92, card.width - 360, 34),
+                    $"{job.Hours} hour{(job.Hours == 1 ? "" : "s")}   ·   uses {job.Energy:0} energy{startBy}", _small);
+                string label = why ?? $"Work until {GameClock.Format(GameClock.MinuteOfDay + job.Hours * 60)}";
+                if (Button(new Rect(card.xMax - 320, card.y + (cardH - 66) / 2, 296, 66), label, why == null ? Palette.Leaf : Disabled, why == null))
+                    _session.TryWorkJob(i);
+                y += cardH + 14;
+            }
+
+            if (_session.LastJobResult != null)
+            {
+                var result = new Rect(x, y + 4, w, 52);
+                Pill(result, Color.Lerp(Palette.Leaf, Palette.Cream, 0.65f));
+                GUI.Label(new Rect(result.x + 24, result.y, result.width - 48, result.height), _session.LastJobResult, _text);
+            }
+
+            if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back to map", Card, true))
+                _session.ShowMap();
         }
 
         void DrawSetSummary(Rect map)

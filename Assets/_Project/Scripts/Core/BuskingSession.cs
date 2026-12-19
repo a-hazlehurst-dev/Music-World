@@ -19,6 +19,7 @@ namespace MusicWorld.Core
             ChooseStyle,
             Map,
             TownHall,
+            JobCentre,
             Home,
             Briefing,
             Playing
@@ -84,6 +85,7 @@ namespace MusicWorld.Core
         public Venue CurrentVenue => Venue.All[Mathf.Clamp(Career.VenueIndex, 0, Venue.All.Length - 1)];
         public string LocationName => Career.Location == Career.Home ? "Home"
             : Career.Location == Career.AtTownHall ? TownHall.Name
+            : Career.Location == Career.AtJobCentre ? JobCentre.Name
             : CurrentVenue.Name;
         /// <summary>Dusk look from 6pm, following the in-game clock.</summary>
         public bool IsEvening => GameClock.IsEvening;
@@ -154,6 +156,55 @@ namespace MusicWorld.Core
             CurrentPhase = Phase.TownHall;
         }
 
+        /// <summary>Is the Job Centre open when we'd get there?</summary>
+        public bool CanVisitJobCentre() =>
+            JobCentre.IsOpenAt(GameClock.Minutes + TravelTo(Career.AtJobCentre));
+
+        /// <summary>Go to the Job Centre to find a shift.</summary>
+        public void VisitJobCentre()
+        {
+            if (!CanVisitJobCentre()) return;
+            GameClock.Advance(TravelTo(Career.AtJobCentre));
+            Career.Location = Career.AtJobCentre;
+            RefreshTimeOfDay();
+            LastJobResult = null;
+            CurrentPhase = Phase.JobCentre;
+        }
+
+        /// <summary>What happened on the last shift, shown at the Job Centre.</summary>
+        public string LastJobResult { get; private set; }
+
+        /// <summary>Why a job on today's board can't be worked right now, or null if it can.</summary>
+        public string WhyCantWork(int index)
+        {
+            var jobs = JobCentre.JobsFor(GameClock.DayIndex);
+            if (index < 0 || index >= jobs.Count) return "Gone";
+            var job = jobs[index];
+            if (Career.JobDoneToday(index)) return "Done today";
+            if (GameClock.Hour > job.LatestStartHour || (GameClock.Hour == job.LatestStartHour && GameClock.Minute > 0)) return "Too late today";
+            if (GameClock.MinuteOfDay + job.Hours * 60 > GameClock.BedtimeHour * 60) return "Too late today";
+            if (Career.Starving) return "Too hungry";
+            if (Career.Energy < job.Energy) return "Too tired";
+            return null;
+        }
+
+        /// <summary>Work a shift now: the hours pass, it tires you out and makes you hungry, and it pays.</summary>
+        public bool TryWorkJob(int index)
+        {
+            if (CurrentPhase != Phase.JobCentre || WhyCantWork(index) != null) return false;
+            var job = JobCentre.JobsFor(GameClock.DayIndex)[index];
+            if (Career.JobsDoneDay != GameClock.DayIndex) { Career.JobsDone.Clear(); Career.JobsDoneDay = GameClock.DayIndex; }
+            Career.JobsDone.Add(index);
+            GameClock.Advance(job.Hours * 60);
+            Career.GetHungry(JobCentre.HungerPerWorkHour * job.Hours);
+            Career.Energy = Mathf.Max(0f, Career.Energy - job.Energy);
+            Career.Cash += job.Pay;
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+            LastJobResult = $"You {job.DoneText} for {job.Hours} hour{(job.Hours == 1 ? "" : "s")} and earned ${job.Pay}. It's now {GameClock.TimeText}.";
+            return true;
+        }
+
         /// <summary>Buys a permit of 1, 2 or 4 hours from the given hour, or (allDay) the venue's whole day.</summary>
         public bool TryBuyPermit(int venueIndex, int day, int hour, int hours = 1, bool allDay = false)
         {
@@ -201,7 +252,7 @@ namespace MusicWorld.Core
         /// <summary>Is there anything to go and do on the map right now (a venue to play or the Town Hall)?</summary>
         public bool AnythingToDoNow()
         {
-            if (CanVisitTownHall()) return true;
+            if (CanVisitTownHall() || CanVisitJobCentre()) return true;
             for (int i = 0; i < Venue.All.Length; i++)
                 if (CanPlayAt(i)) return true;
             return false;
@@ -425,7 +476,8 @@ namespace MusicWorld.Core
 
                 Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
                 float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set);
-                int tip = Mathf.Max(1, Mathf.RoundToInt((Random.Range(1, 4) + set) * venue.TipMultiplier));
+                // Small change: about $1-2, a little more as word gets around (capped), scaled by the venue.
+                int tip = Mathf.Max(1, Mathf.RoundToInt(Random.Range(1f, 1.45f) * (1f + 0.04f * Mathf.Min(set, 25)) * venue.TipMultiplier));
                 PasserBy.Spawn(_busker, this, pos, dir, resistance, speed * Random.Range(0.97f, 1.03f), tip, genre, group);
             }
             return size;
@@ -442,7 +494,7 @@ namespace MusicWorld.Core
         // Called by passers-by.
         public void OnDefeated(int tip, bool becameFan, bool likedGenre)
         {
-            _busker.AddCoin();
+            if (tip > 0) _busker.AddCoin();
             SetTips += tip;
             Career.Cash += tip;
             SetListeners++;

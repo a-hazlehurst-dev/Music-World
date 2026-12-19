@@ -66,6 +66,10 @@ namespace MusicWorld.World
         const float EnjoyingTimeRate = 0.35f;
         /// <summary>Seconds of enjoying their style before a listener drops an extra tip on leaving.</summary>
         const float BonusTipAfter = 3f;
+        /// <summary>Chance a listener tips when won over (most just listen).</summary>
+        public const float TipChance = 0.2f, TipChanceLiked = 0.4f;
+        /// <summary>Chance a happy listener drops an extra $1 on the way out.</summary>
+        const float BonusTipChance = 0.15f, BonusTipChanceFan = 0.35f;
         Vector3 _listenSpot;
         float _flashTimer;
 
@@ -283,9 +287,9 @@ namespace MusicWorld.World
                     if (CurrentState == State.Listening && _listenTimeLeft <= 0f)
                     {
                         // Happy listeners who enjoyed their style throw in an extra tip on the way out.
-                        if (_enjoyedTime >= BonusTipAfter)
+                        if (_enjoyedTime >= BonusTipAfter && Random.value < (IsFan ? BonusTipChanceFan : BonusTipChance))
                         {
-                            int bonus = Mathf.Max(1, Mathf.RoundToInt(_tipBase * (IsFan ? 1.5f : 1f)));
+                            int bonus = 1;
                             FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.55f, 0.38f), 1.5f, 15);
                             FloatingText.Popup(transform.position + Vector3.up * 0.3f, "+$" + bonus, Palette.Leaf, 18);
                             _session.OnBonusTip(bonus);
@@ -562,9 +566,12 @@ namespace MusicWorld.World
             CurrentState = State.Listening;
             _barRoot.gameObject.SetActive(false);
 
-            // Their favourite style makes them much more generous.
-            float tip = _tipBase * (liked ? 2.5f : 1f) * (critical ? 2f : 1f);
-            int tipAmount = Mathf.Max(1, Mathf.RoundToInt(tip));
+            // Not everyone who listens tips. Their favourite style makes them likelier to, and a bit more
+            // generous; new fans always tip.
+            float tipChance = critical ? 1f : liked ? TipChanceLiked : TipChance;
+            int tipAmount = Random.value < tipChance
+                ? Mathf.Max(1, Mathf.RoundToInt(_tipBase * (liked ? 1.5f : 1f) * (critical ? 1.5f : 1f)))
+                : 0;
             IsFan = critical;
 
             if (IsFan)
@@ -576,7 +583,7 @@ namespace MusicWorld.World
             {
                 FloatingText.Bubble(transform, Pick(InterestedLines), Palette.Ink, 2f, 16);
             }
-            FloatingText.Popup(transform.position + Vector3.up * 0.3f, "+$" + tipAmount, Palette.Leaf, 18);
+            if (tipAmount > 0) FloatingText.Popup(transform.position + Vector3.up * 0.3f, "+$" + tipAmount, Palette.Leaf, 18);
 
             // Gather around the busker's pitch: mostly behind (towards the street, where the crowd
             // slows walkers down), some at the front sides. The front centre stays clear so the

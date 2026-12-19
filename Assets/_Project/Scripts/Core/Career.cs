@@ -136,9 +136,15 @@ namespace MusicWorld.Core
         /// <summary>Index into Venue.All of where the next permit is for.</summary>
         public static int VenueIndex;
 
-        /// <summary>Where the busker is: a venue index, or Home / AtTownHall.</summary>
+        /// <summary>Where the busker is: a venue index, or Home / AtTownHall / AtJobCentre.</summary>
         public const int Home = -2;
         public const int AtTownHall = -1;
+        public const int AtJobCentre = -3;
+
+        /// <summary>Jobs already worked today (indices into today's board), and which day that was.</summary>
+        public static readonly HashSet<int> JobsDone = new HashSet<int>();
+        public static int JobsDoneDay = -1;
+        public static bool JobDoneToday(int index) => JobsDoneDay == GameClock.DayIndex && JobsDone.Contains(index);
         public static int Location = Home;
 
         /// <summary>Permits bought at the Town Hall and not used yet.</summary>
@@ -265,6 +271,8 @@ namespace MusicWorld.Core
         {
             PendingArticle = null;
             ReporterWonDay = -1;
+            JobsDone.Clear();
+            JobsDoneDay = -1;
             Clippings.Clear();
             Cash = StartingCash;
             Location = Home;
