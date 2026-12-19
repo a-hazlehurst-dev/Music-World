@@ -106,6 +106,17 @@ namespace MusicWorld.Core
         /// <summary>True after a set until the player dismisses the summary on the map.</summary>
         public bool ShowLastSetSummary { get; set; }
 
+        /// <summary>In-game minute of the day during the set (for the clock face), or the current time otherwise.</summary>
+        public float ClockMinuteOfDay
+        {
+            get
+            {
+                if (!IsPlaying) return GameClock.MinuteOfDay;
+                float elapsed01 = 1f - Mathf.Clamp01(TimeLeft / SetLength);
+                return _playingStartMinute + elapsed01 * _setMinutes;
+            }
+        }
+
         /// <summary>In-game clock shown during the set, e.g. "12:35".</summary>
         public string Clock
         {

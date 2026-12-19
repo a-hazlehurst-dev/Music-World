@@ -103,15 +103,17 @@ namespace MusicWorld.UI
             Pill(new Rect(16, 14, leftWidth, 52), Palette.Cream);
             GUI.Label(new Rect(38, 14, leftWidth, 52), where, _text);
 
-            // Centre: the clock and how much of the permit is left.
+            // Centre: a 12-hour clock face and how much of the set is left.
             if (_session.IsPlaying)
             {
-                var clockRect = new Rect(_w / 2 - 110, 14, 220, 66);
-                Pill(clockRect, Palette.Cream);
-                GUI.Label(new Rect(clockRect.x, clockRect.y, clockRect.width, 52), _session.Clock, _bigCentre);
+                const float d = 112;
+                var face = new Rect(_w / 2 - d / 2, 10, d, d);
+                DrawClockFace(face, _session.ClockMinuteOfDay);
+                var bar = new Rect(face.x + 6, face.yMax + 8, d - 12, 10);
                 float left01 = _session.TimeLeft / _session.SetLength;
-                Pill(new Rect(clockRect.x + 30, clockRect.yMax - 16, clockRect.width - 60, 8), Palette.PavingTile);
-                Pill(new Rect(clockRect.x + 30, clockRect.yMax - 16, (clockRect.width - 60) * left01, 8), Palette.Coral);
+                Pill(new Rect(bar.x - 2, bar.y - 2, bar.width + 4, bar.height + 4), Palette.Cream);
+                Pill(bar, Palette.PavingTile);
+                Pill(new Rect(bar.x, bar.y, bar.width * left01, bar.height), Palette.Coral);
             }
 
             // Right: music toggle, then money and fans.
@@ -149,6 +151,49 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(pill.x + 22, pill.y, moneyW, 52), money, _text);
             GUI.DrawTexture(new Rect(pill.x + 22 + moneyW, pill.y + 15, 24, 24), _heart);
             GUI.Label(new Rect(pill.x + 22 + moneyW + 30, pill.y, fansW + 10, 52), fans, _text);
+        }
+
+        /// <summary>An analogue 12-hour clock: hour marks, hour and minute hands, and "am"/"pm".</summary>
+        void DrawClockFace(Rect face, float minuteOfDay)
+        {
+            var c = face.center;
+            float rad = face.width / 2f;
+            Dot(new Rect(face.x + 2, face.y + 5, face.width, face.height), new Color(0.24f, 0.26f, 0.34f, 0.2f)); // shadow
+            Dot(face, Palette.Ink);                                                                                     // rim
+            Dot(new Rect(face.x + 5, face.y + 5, face.width - 10, face.height - 10), Palette.Cream);
+
+            // Hour marks: bigger at 12, 3, 6 and 9.
+            for (int h = 0; h < 12; h++)
+            {
+                float a = h * 30f * Mathf.Deg2Rad;
+                bool major = h % 3 == 0;
+                float r = rad - (major ? 15 : 13), s = major ? 9 : 5;
+                var p = new Vector2(c.x + Mathf.Sin(a) * r, c.y - Mathf.Cos(a) * r);
+                Dot(new Rect(p.x - s / 2, p.y - s / 2, s, s), major ? Palette.Ink : new Color(0.55f, 0.56f, 0.62f));
+            }
+
+            float minute = minuteOfDay % 60f;
+            float hour12 = (minuteOfDay / 60f) % 12f;
+            bool pm = (minuteOfDay % GameClock.MinutesPerDay) >= 12 * 60;
+            GUI.Label(new Rect(face.x, c.y + rad * 0.22f, face.width, 24), $"<size=15>{(pm ? "pm" : "am")}</size>", _textCentre);
+
+            ClockHand(c, hour12 * 30f, rad * 0.5f, 7, Palette.Ink);
+            ClockHand(c, minute * 6f, rad * 0.74f, 4, Palette.Coral);
+            Dot(new Rect(c.x - 6, c.y - 6, 12, 12), Palette.Ink);
+        }
+
+        /// <summary>A hand pointing up from the centre, turned clockwise by degrees.</summary>
+        void ClockHand(Vector2 centre, float degrees, float length, float width, Color color)
+        {
+            var oldMatrix = GUI.matrix;
+            var oldColor = GUI.color;
+            var pivot = new Vector3(centre.x, centre.y, 0f);
+            GUI.matrix = oldMatrix * Matrix4x4.TRS(pivot, Quaternion.Euler(0f, 0f, degrees), Vector3.one) *
+                         Matrix4x4.TRS(-pivot, Quaternion.identity, Vector3.one);
+            GUI.color = color;
+            GUI.DrawTexture(new Rect(centre.x - width / 2f, centre.y - length, width, length + width / 2f), Texture2D.whiteTexture);
+            GUI.color = oldColor;
+            GUI.matrix = oldMatrix;
         }
 
         void DrawGenreButtons()
