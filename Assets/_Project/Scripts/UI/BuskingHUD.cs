@@ -66,6 +66,12 @@ namespace MusicWorld.UI
             if (!Career.HasNewspaperToRead) _newspaperOpen = false;
 
             DrawTopBar();
+            if (_optionsOpen)
+            {
+                DrawOptions();
+                DrawCornerClock();
+                return;
+            }
             switch (_session.CurrentPhase)
             {
                 case BuskingSession.Phase.Playing:
@@ -107,21 +113,12 @@ namespace MusicWorld.UI
             Pill(new Rect(InfoLeft, 14, leftWidth, 52), Palette.Cream);
             GUI.Label(new Rect(InfoLeft + 22, 14, leftWidth, 52), where, _text);
 
-            // Right: music toggle, then money and fans.
-            var synth = GuitarSynth.Instance;
+            // Right: the Options button, then money and fans.
             float x = _w - 16;
-            if (synth != null)
-            {
-                var effectsRect = new Rect(x - 190, 14, 190, 52);
-                if (Button(effectsRect, synth.EffectsOn ? "Effects: On" : "Effects: Off",
-                        synth.EffectsOn ? Palette.Leaf : Disabled, true))
-                    synth.EffectsOn = !synth.EffectsOn;
-                var musicRect = new Rect(effectsRect.x - 10 - 180, 14, 180, 52);
-                if (Button(musicRect, synth.MusicOn ? "Music: On" : "Music: Off",
-                        synth.MusicOn ? Palette.Leaf : Disabled, true))
-                    synth.MusicOn = !synth.MusicOn;
-                x = musicRect.x - 12;
-            }
+            var optionsRect = new Rect(x - 170, 14, 170, 52);
+            if (Button(optionsRect, _optionsOpen ? "Close" : "Options", _optionsOpen ? Palette.Butter : Card, true))
+                SetOptionsOpen(!_optionsOpen);
+            x = optionsRect.x - 12;
 
             string energy = (Career.Energy < Career.TiredThreshold ? $"<color=#B03A2E>Energy {Career.EnergyShown}</color>" : $"Energy {Career.EnergyShown}") + "   ·   " +
                             (Career.Hungry ? $"<color=#B03A2E>Food {Career.FullnessShown}</color>" : $"Food {Career.FullnessShown}");
@@ -142,6 +139,112 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(pill.x + 22, pill.y, moneyW, 52), money, _text);
             GUI.DrawTexture(new Rect(pill.x + 22 + moneyW, pill.y + 15, 24, 24), _heart);
             GUI.Label(new Rect(pill.x + 22 + moneyW + 30, pill.y, fansW + 10, 52), fans, _text);
+        }
+
+        // ---------- Options ----------
+
+        bool _optionsOpen;
+        int _draggingSlider = -1;
+
+        /// <summary>Opening the options mid-set pauses the game (the music keeps playing so you can hear the levels).</summary>
+        void SetOptionsOpen(bool open)
+        {
+            _optionsOpen = open;
+            _draggingSlider = -1;
+            Time.timeScale = open ? 0f : 1f;
+        }
+
+        void OnDisable()
+        {
+            if (_optionsOpen) Time.timeScale = 1f;
+        }
+
+        void DrawOptions()
+        {
+            var panel = Panel(960, 600);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
+            GUI.Label(new Rect(x, y, w, 56), "Options", _title);
+            y += 64;
+            GUI.Label(new Rect(x, y, w, 30), _session.IsPlaying ? "The set is paused while this is open." : "Sound settings are remembered next time you play.", _small);
+            y += 54;
+
+            var synth = GuitarSynth.Instance;
+            if (synth == null)
+            {
+                GUI.Label(new Rect(x, y, w, 40), "No sound device found.", _text);
+            }
+            else
+            {
+                bool soundOn = synth.SoundOn;
+                VolumeRow(ref y, x, w, 0, "Sound (master)", "Everything", synth.SoundOn, synth.MasterVolume, true,
+                    on => synth.SoundOn = on, v => synth.MasterVolume = v);
+                VolumeRow(ref y, x, w, 1, "Music", "Backing chords  ·  key M", synth.MusicOn, synth.MusicVolume, soundOn,
+                    on => synth.MusicOn = on, v => synth.MusicVolume = v);
+                VolumeRow(ref y, x, w, 2, "Sound effects", "Notes, crits, Power Chord  ·  key N", synth.EffectsOn, synth.EffectsVolume, soundOn,
+                    on => synth.EffectsOn = on, v => synth.EffectsVolume = v);
+            }
+
+            if (Button(new Rect(panel.xMax - 44 - 240, panel.yMax - 100, 240, 66), _session.IsPlaying ? "Back to the set" : "Done", ButtonTeal, true))
+                SetOptionsOpen(false);
+        }
+
+        /// <summary>One row: an on/off checkbox, the name, a volume slider and the percentage.</summary>
+        void VolumeRow(ref float y, float x, float w, int id, string name, string desc, bool on, float volume, bool parentOn,
+            System.Action<bool> setOn, System.Action<float> setVolume)
+        {
+            var row = new Rect(x, y, w, 104);
+            Pill(row, Card);
+
+            // Checkbox.
+            var box = new Rect(row.x + 24, row.y + 30, 44, 44);
+            bool hover = box.Contains(Event.current.mousePosition);
+            Pill(box, Palette.UiText);
+            Pill(new Rect(box.x + 4, box.y + 4, box.width - 8, box.height - 8), hover ? Color.white : Palette.Cream);
+            if (on) Pill(new Rect(box.x + 11, box.y + 11, box.width - 22, box.height - 22), Palette.Leaf);
+            if (GUI.Button(new Rect(box.x - 6, box.y - 6, box.width + 12, box.height + 12), GUIContent.none, GUIStyle.none))
+                setOn(!on);
+
+            bool active = on && parentOn;
+            GUI.Label(new Rect(box.xMax + 20, row.y + 14, 300, 40), $"<b>{name}</b>", _text);
+            GUI.Label(new Rect(box.xMax + 20, row.y + 54, 360, 34), on ? desc : "Off", _small);
+
+            // Slider.
+            var track = new Rect(row.x + 430, row.y + 46, row.width - 430 - 130, 12);
+            float v = Slider(track, volume, id);
+            if (v != volume) setVolume(v);
+            GUI.Label(new Rect(track.xMax + 20, row.y, 90, row.height), $"{Mathf.RoundToInt(v * 100)}%", _textRight);
+            y += row.height + 16;
+        }
+
+        /// <summary>A horizontal slider: click or drag anywhere on it. Dimmed (but still usable) when its sound is off.</summary>
+        float Slider(Rect track, float value, int id)
+        {
+            var e = Event.current;
+            var hit = new Rect(track.x - 14, track.y - 22, track.width + 28, track.height + 44);
+            if (e.type == EventType.MouseDown && e.button == 0 && hit.Contains(e.mousePosition))
+            {
+                _draggingSlider = id;
+                value = Mathf.Clamp01((e.mousePosition.x - track.x) / track.width);
+                e.Use();
+            }
+            else if (e.type == EventType.MouseDrag && _draggingSlider == id)
+            {
+                value = Mathf.Clamp01((e.mousePosition.x - track.x) / track.width);
+                e.Use();
+            }
+            else if (e.type == EventType.MouseUp && _draggingSlider == id)
+            {
+                _draggingSlider = -1;
+            }
+
+            Pill(track, Palette.PavingTile);
+            Pill(new Rect(track.x, track.y, track.width * value, track.height), Palette.Teal);
+            float kx = track.x + track.width * value;
+            bool hot = _draggingSlider == id || hit.Contains(e.mousePosition);
+            float ks = hot ? 36 : 32;
+            Dot(new Rect(kx - ks / 2, track.center.y - ks / 2, ks, ks), Palette.UiText);
+            Dot(new Rect(kx - ks / 2 + 4, track.center.y - ks / 2 + 4, ks - 8, ks - 8), Palette.Cream);
+            return value;
         }
 
         const float CornerClockSize = 100;

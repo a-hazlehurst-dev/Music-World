@@ -44,8 +44,43 @@ namespace MusicWorld.Music
             }
         }
 
+        const string SoundOnKey = "MusicWorld.SoundOn";
+        const string MasterVolumeKey = "MusicWorld.MasterVolume";
+        const string MusicVolumeKey = "MusicWorld.MusicVolume";
+        const string EffectsVolumeKey = "MusicWorld.EffectsVolume";
+
+        /// <summary>All sound on/off (the master switch), remembered between sessions.</summary>
+        public bool SoundOn
+        {
+            get => _soundOn;
+            set { _soundOn = value; PlayerPrefs.SetInt(SoundOnKey, value ? 1 : 0); }
+        }
+
+        /// <summary>Master volume, 0-1, remembered between sessions.</summary>
+        public float MasterVolume
+        {
+            get => _masterVolume;
+            set { _masterVolume = Mathf.Clamp01(value); PlayerPrefs.SetFloat(MasterVolumeKey, _masterVolume); }
+        }
+
+        /// <summary>Backing music volume, 0-1, remembered between sessions.</summary>
+        public float MusicVolume
+        {
+            get => _musicVolume;
+            set { _musicVolume = Mathf.Clamp01(value); PlayerPrefs.SetFloat(MusicVolumeKey, _musicVolume); }
+        }
+
+        /// <summary>Sound effects (attack notes, crits, Power Chord) volume, 0-1, remembered between sessions.</summary>
+        public float EffectsVolume
+        {
+            get => _effectsVolume;
+            set { _effectsVolume = Mathf.Clamp01(value); PlayerPrefs.SetFloat(EffectsVolumeKey, _effectsVolume); }
+        }
+
         volatile bool _musicOn = true;
         volatile bool _effectsOn = true;
+        volatile bool _soundOn = true;
+        volatile float _masterVolume = 1f, _musicVolume = 0.8f, _effectsVolume = 0.8f;
 
         // ---- Shared with the audio thread ----
         volatile int _requestedGenre;
@@ -107,6 +142,10 @@ namespace MusicWorld.Music
             Instance = this;
             _musicOn = PlayerPrefs.GetInt(MusicOnKey, 1) == 1;
             _effectsOn = PlayerPrefs.GetInt(EffectsOnKey, 1) == 1;
+            _soundOn = PlayerPrefs.GetInt(SoundOnKey, 1) == 1;
+            _masterVolume = PlayerPrefs.GetFloat(MasterVolumeKey, 1f);
+            _musicVolume = PlayerPrefs.GetFloat(MusicVolumeKey, 0.8f);
+            _effectsVolume = PlayerPrefs.GetFloat(EffectsVolumeKey, 0.8f);
             _sampleRate = AudioSettings.outputSampleRate;
             for (int i = 0; i < MaxVoices; i++) _voices[i] = new Voice();
 
@@ -136,8 +175,10 @@ namespace MusicWorld.Music
         {
             int frames = data.Length / channels;
             // Two separate mixes: the backing music and the attack effects, each with its own switch.
-            float musicVol = _musicOn ? volume : 0f;
-            float effectsVol = _effectsOn ? volume : 0f;
+            // Master switch and volume, then each mix's own switch and volume.
+            float master = _soundOn ? volume * _masterVolume : 0f;
+            float musicVol = _musicOn ? master * _musicVolume * 1.25f : 0f;     // 0.8 default ~ the old level
+            float effectsVol = _effectsOn ? master * _effectsVolume * 1.25f : 0f;
             bool playing = _playing;
             float stepFade = 1f / (_sampleRate * 0.5f);
             float attackStep = 1f / (_sampleRate * AttackSeconds);

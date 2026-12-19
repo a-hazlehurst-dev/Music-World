@@ -89,6 +89,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Rock palm-muted power chords, Blues twelve-bar shuffle. **[Prototype]**
 - Every note attack plays a melody note from the genre's scale; crits add a bright double-stop and
   Power Chord plays a big strum. **[Prototype]**
+- **Options page** (the Options button, top right, any time): three rows, Sound (master), Music and
+  Sound effects, each with an on/off checkbox and a volume slider (0-100%). Settings are remembered
+  between sessions. Opening it during a set pauses the set. Keys M and N still toggle music and effects. **[Prototype]**
 - Vocals, more instruments, recorded songs, sound effects. **[Later]**
 
 ## Passers-by
