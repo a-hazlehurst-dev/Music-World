@@ -91,39 +91,19 @@ namespace MusicWorld.UI
                     break;
             }
             if (paperWaiting) DrawNewspaperIcon();
+            DrawCornerClock();
         }
 
         // ---------- HUD ----------
 
         void DrawTopBar()
         {
-            // Left: where and when.
-            // Outside a set the time is a small clock face at the end of this pill (during a set, a big one sits in the middle).
+            // Left: where and when (the clock face sits in the corner, left of this; see DrawCornerClock).
             string where = $"{Career.BuskerName}, {Career.BuskerAge}  ·  {_session.LocationName}  ·  {GameClock.DateText}" +
                            (_session.IsPlaying ? $"  ·  {_session.PermitSlot}" : "");
             float leftWidth = _text.CalcSize(new GUIContent(where)).x + 44;
-            Pill(new Rect(16, 14, leftWidth + (_session.IsPlaying ? 0 : 100), 52), Palette.Cream);
-            GUI.Label(new Rect(38, 14, leftWidth, 52), where, _text);
-            if (!_session.IsPlaying)
-            {
-                var face = new Rect(16 + leftWidth - 6, 10, 60, 60);
-                DrawClockFace(face, GameClock.MinuteOfDay, false);
-                // Too small for am/pm inside the face: it goes beside it.
-                GUI.Label(new Rect(face.xMax + 4, 14, 44, 52), GameClock.Hour < 12 ? "am" : "pm", _small);
-            }
-
-            // Centre: a 12-hour clock face and how much of the set is left.
-            if (_session.IsPlaying)
-            {
-                const float d = 112;
-                var face = new Rect(_w / 2 - d / 2, 10, d, d);
-                DrawClockFace(face, _session.ClockMinuteOfDay);
-                var bar = new Rect(face.x + 6, face.yMax + 8, d - 12, 10);
-                float left01 = _session.TimeLeft / _session.SetLength;
-                Pill(new Rect(bar.x - 2, bar.y - 2, bar.width + 4, bar.height + 4), Palette.Cream);
-                Pill(bar, Palette.PavingTile);
-                Pill(new Rect(bar.x, bar.y, bar.width * left01, bar.height), Palette.Coral);
-            }
+            Pill(new Rect(InfoLeft, 14, leftWidth, 52), Palette.Cream);
+            GUI.Label(new Rect(InfoLeft + 22, 14, leftWidth, 52), where, _text);
 
             // Right: music toggle, then money and fans.
             var synth = GuitarSynth.Instance;
@@ -148,8 +128,8 @@ namespace MusicWorld.UI
             {
                 // Mid-set the clock takes the middle, so the busker's condition sits under the left pill.
                 float condW = _small.CalcSize(new GUIContent(energy)).x + 40;
-                Pill(new Rect(16, 72, condW, 36), Palette.Cream);
-                GUI.Label(new Rect(36, 72, condW, 36), energy, _small);
+                Pill(new Rect(InfoLeft, 72, condW, 36), Palette.Cream);
+                GUI.Label(new Rect(InfoLeft + 20, 72, condW, 36), energy, _small);
             }
             string fans = $"{Career.Fans} fans";
             float moneyW = _text.CalcSize(new GUIContent(money)).x;
@@ -160,6 +140,27 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(pill.x + 22, pill.y, moneyW, 52), money, _text);
             GUI.DrawTexture(new Rect(pill.x + 22 + moneyW, pill.y + 15, 24, 24), _heart);
             GUI.Label(new Rect(pill.x + 22 + moneyW + 30, pill.y, fansW + 10, 52), fans, _text);
+        }
+
+        const float CornerClockSize = 100;
+        GUIStyle _clockTab;
+        /// <summary>Left edge of the top bar's info pill, to the right of the corner clock.</summary>
+        static float InfoLeft => 16 + CornerClockSize + 14;
+
+        /// <summary>
+        /// The game clock: a 12-hour face in the top-left corner, all game long. During a set it follows the
+        /// set's time, with a bar underneath for how much of the set is left. Drawn last, on top of panels.
+        /// </summary>
+        void DrawCornerClock()
+        {
+            var face = new Rect(16, 10, CornerClockSize, CornerClockSize);
+            DrawClockFace(face, _session.ClockMinuteOfDay);
+            if (!_session.IsPlaying) return;
+            var bar = new Rect(face.x + 8, face.yMax + 16, face.width - 16, 10); // below the am/pm tab
+            float left01 = Mathf.Clamp01(_session.TimeLeft / _session.SetLength);
+            Pill(new Rect(bar.x - 2, bar.y - 2, bar.width + 4, bar.height + 4), Palette.Cream);
+            Pill(bar, Palette.PavingTile);
+            Pill(new Rect(bar.x, bar.y, bar.width * left01, bar.height), Palette.Coral);
         }
 
         /// <summary>An analogue 12-hour clock: hour marks, hour and minute hands, and "am"/"pm".</summary>
@@ -187,13 +188,24 @@ namespace MusicWorld.UI
             float hour12 = (minuteOfDay / 60f) % 12f;
             bool pm = (minuteOfDay % GameClock.MinutesPerDay) >= 12 * 60;
             int amPmSize = Mathf.Max(11, Mathf.RoundToInt(15 * k));
-            if (amPmInside)
-                GUI.Label(new Rect(face.x, c.y + rad * 0.2f, face.width, 24 * Mathf.Max(k, 0.7f)), $"<size={amPmSize}>{(pm ? "pm" : "am")}</size>", _textCentre);
+
 
             ClockHand(c, hour12 * 30f, rad * 0.5f, Mathf.Max(3f, 7 * k), Palette.Ink);
             ClockHand(c, minute * 6f, rad * 0.74f, Mathf.Max(2f, 4 * k), Palette.Coral);
             float hub = Mathf.Max(6f, 12 * k);
             Dot(new Rect(c.x - hub / 2, c.y - hub / 2, hub, hub), Palette.Ink);
+            if (amPmInside)
+            {
+                // A little tab on the bottom of the rim, clear of the hands.
+                var tab = new Rect(c.x - 22 * k, face.yMax - 15 * k, 44 * k, 24 * k);
+                Pill(tab, Palette.Ink);
+                if (_clockTab == null)
+                {
+                    _clockTab = new GUIStyle(_textCentre);
+                    _clockTab.normal.textColor = Palette.Cream;
+                }
+                GUI.Label(tab, $"<size={amPmSize}><b>{(pm ? "pm" : "am")}</b></size>", _clockTab);
+            }
         }
 
         /// <summary>A hand pointing up from the centre, turned clockwise by degrees.</summary>
@@ -1264,7 +1276,7 @@ namespace MusicWorld.UI
         GUIStyle _masthead, _headline, _standfirst, _column, _caption;
         bool _newspaperOpen;
 
-        Rect NewspaperIconRect => new Rect(24, 90, 150, 170);
+        Rect NewspaperIconRect => new Rect(8, 140, 150, 170); // under the corner clock
 
         /// <summary>A folded paper with a "NEW" badge, bobbing gently until it's clicked.</summary>
         void DrawNewspaperIcon()
