@@ -25,7 +25,7 @@ namespace MusicWorld.World
         /// <summary>How long a set started at this time can run: an hour, or less if the permit ends sooner.</summary>
         public int SetMinutesAt(int absoluteMinutes) => System.Math.Min(GameClock.SetMinutes, EndMinutes - System.Math.Max(absoluteMinutes, StartMinutes));
         public Venue Venue => Venue.All[VenueIndex];
-        public string SlotText => $"{GameClock.Format(StartHour * 60)}-{GameClock.Format(StartHour * 60 + Hours * 60)}";
+        public string SlotText => GameClock.FormatHours(StartHour, StartHour + Hours);
         public string LengthText => AllDay ? "all day" : Hours == 1 ? "1 hour" : $"{Hours} hours";
         public string DayText => Day == GameClock.DayIndex ? "Today"
             : Day == GameClock.DayIndex + 1 ? "Tomorrow"
@@ -59,7 +59,7 @@ namespace MusicWorld.World
         public static string HoursText(int weekday)
         {
             var (open, close) = Hours[weekday];
-            return open == close ? "Closed" : $"{open:00}:00-{close:00}:00";
+            return open == close ? "Closed" : GameClock.FormatHours(open, close);
         }
 
         /// <summary>Permit lengths on sale, in hours (0 = all day).</summary>

@@ -688,7 +688,7 @@ namespace MusicWorld.UI
                     var slots = new System.Text.StringBuilder();
                     foreach (var p in Career.Permits)
                         if (p.VenueIndex == i && p.Day == GameClock.DayIndex + d)
-                            slots.Append(slots.Length == 0 ? "" : ", ").Append(p.Hours == 1 ? GameClock.Format(p.StartHour * 60) : $"{p.StartHour}-{p.StartHour + p.Hours}");
+                            slots.Append(slots.Length == 0 ? "" : ", ").Append(p.Hours == 1 ? GameClock.FormatHour(p.StartHour) : GameClock.FormatHours(p.StartHour, p.StartHour + p.Hours));
                     if (slots.Length > 0)
                     {
                         GUI.Label(new Rect(cell.x, cell.y + 4, cell.width, 34), v.HoursText(weekday), Centred(_small));
@@ -751,7 +751,7 @@ namespace MusicWorld.UI
 
             int weekday = GameClock.Weekday;
             string status = canGo
-                ? (Career.Location == Career.AtTownHall ? "Open · you're here" : $"Open until {TownHall.Hours[weekday].close:00}:00")
+                ? (Career.Location == Career.AtTownHall ? "Open · you're here" : $"Open until {GameClock.FormatHour(TownHall.Hours[weekday].close)}")
                 : TownHall.Hours[weekday].open == TownHall.Hours[weekday].close ? "Closed today" : $"Closed · today {TownHall.HoursText(weekday)}";
             string label = $"<b>{TownHall.Name}</b>\n<size=17>{status}</size>";
             var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
@@ -783,7 +783,7 @@ namespace MusicWorld.UI
             int weekday = GameClock.Weekday;
             var (open, close) = JobCentre.Hours[weekday];
             string status = canGo
-                ? (Career.Location == Career.AtJobCentre ? "Open · you're here" : $"Open until {close:00}:00")
+                ? (Career.Location == Career.AtJobCentre ? "Open · you're here" : $"Open until {GameClock.FormatHour(close)}")
                 : open == close ? "Closed today" : $"Closed · today {JobCentre.HoursText(weekday)}";
             string label = $"<b>{JobCentre.Name}</b>\n<size=17>{status}</size>";
             var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
@@ -957,7 +957,7 @@ namespace MusicWorld.UI
                     bool taken = BuskingSession.Overlaps(_deskVenue, chosenDay, allDayStart, allDayHours);
                     bool affordable = !taken && Career.Cash >= price;
                     string label = taken ? "You already have a permit in that window" :
-                        $"Buy all day: {GameClock.Format(allDayStart * 60)}-{GameClock.Format((allDayStart + allDayHours) * 60)} ({allDayHours} hours)  ${price}";
+                        $"Buy all day: {GameClock.FormatHours(allDayStart, allDayStart + allDayHours)} ({allDayHours} hours)  ${price}";
                     if (Button(new Rect(x, y, Mathf.Min(w, 760), 56), label, affordable ? ButtonTeal : Disabled, affordable))
                         _session.TryBuyPermit(_deskVenue, chosenDay, allDayStart, allDayHours, true);
                     y += 62;
@@ -978,7 +978,7 @@ namespace MusicWorld.UI
                     bool owned = BuskingSession.Overlaps(_deskVenue, chosenDay, h, length);
                     bool affordable = !owned && Career.Cash >= TownHall.PriceFor(venue, length, false);
                     Color c = owned ? Palette.Coral : affordable ? ButtonTeal : Disabled;
-                    string slotLabel = length == 1 ? GameClock.Format(h * 60) : $"{h:00}-{h + length:00}";
+                    string slotLabel = length == 1 ? GameClock.FormatHour(h) : GameClock.FormatHours(h, h + length);
                     if (Button(r, owned ? $"{slotLabel} yours" : slotLabel, c, affordable))
                         _session.TryBuyPermit(_deskVenue, chosenDay, h, length);
                 }

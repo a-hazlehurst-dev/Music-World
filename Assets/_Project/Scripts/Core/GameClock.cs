@@ -61,11 +61,25 @@ namespace MusicWorld.Core
             Career.GetHungry(Career.NightHunger); // wake up peckish
         }
 
+        /// <summary>12-hour time, e.g. "2:20 pm" or "12:00 am" for midnight.</summary>
         public static string Format(int minuteOfDay)
         {
             minuteOfDay = ((minuteOfDay % MinutesPerDay) + MinutesPerDay) % MinutesPerDay;
-            return $"{minuteOfDay / 60:00}:{minuteOfDay % 60:00}";
+            int h = minuteOfDay / 60;
+            return $"{Hour12(h)}:{minuteOfDay % 60:00} {(h < 12 ? "am" : "pm")}";
         }
+
+        /// <summary>A whole hour, short, e.g. "9am", "12pm", "12am" (midnight; 24 also means midnight).</summary>
+        public static string FormatHour(int hour)
+        {
+            hour = ((hour % 24) + 24) % 24;
+            return $"{Hour12(hour)}{(hour < 12 ? "am" : "pm")}";
+        }
+
+        /// <summary>A range of whole hours, e.g. "9am-5pm".</summary>
+        public static string FormatHours(int fromHour, int toHour) => $"{FormatHour(fromHour)}-{(toHour % 24 == 0 ? "midnight" : FormatHour(toHour))}";
+
+        static int Hour12(int hour) => hour % 12 == 0 ? 12 : hour % 12;
 
         static GameClock() => Reset();
     }

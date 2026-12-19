@@ -86,7 +86,7 @@ namespace MusicWorld.World
         public string HoursText(int weekday)
         {
             var (open, close) = Hours[weekday];
-            return open == close ? "Closed" : $"{open:00}:00-{(close == 24 ? "00" : close.ToString("00"))}:00";
+            return open == close ? "Closed" : MusicWorld.Core.GameClock.FormatHours(open, close);
         }
 
         /// <summary>How busy it is at this hour compared to normal (rush hours, lunchtime, evenings).</summary>

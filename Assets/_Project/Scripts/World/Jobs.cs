@@ -45,7 +45,7 @@ namespace MusicWorld.World
         public static string HoursText(int weekday)
         {
             var (open, close) = Hours[weekday];
-            return open == close ? "Closed" : $"{open:00}:00-{close:00}:00";
+            return open == close ? "Closed" : GameClock.FormatHours(open, close);
         }
 
         // Title, description, hours, pay range, energy, latest start, what you did.
