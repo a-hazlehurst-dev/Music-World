@@ -281,6 +281,14 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   tug-of-war. **[Later]**
 - Calendar / weekly planner for permits, in the spirit of a Football Manager fixture list. **[Prototype: Calendar view on the map]**
 
+## UI readability
+
+- Only buttons react to the mouse (their fill lightens on hover). Labels, cards, speech bubbles and other
+  text never change colour on hover or click. **[Prototype]**
+- All UI text is at least 4.5:1 contrast against its background (WCAG AA): dark text on the light panels,
+  a darker coral for titles, a dark red for warnings, button fills lightened if needed (e.g. Rock and
+  Blues), and speech-bubble text darkened as needed. Floating numbers get a full dark outline. **[Prototype]**
+
 ## Prototype scope summary
 
 In: static busker, passers-by spawning and walking past, genre select (pick a starting style, learn the rest via lessons), auto attacks,

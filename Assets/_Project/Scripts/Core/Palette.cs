@@ -56,5 +56,58 @@ namespace MusicWorld.Core
         public static readonly Color LampLight = Hex("#FFD9A0");
 
         public static Color Pick(Color[] colors) => colors[Random.Range(0, colors.Length)];
+
+        // ---- Readable text ----
+
+        /// <summary>Dark text for the UI: at least 4.5:1 against every panel, card and button colour we use.</summary>
+        public static readonly Color UiText = new Color(0.16f, 0.17f, 0.23f);
+        /// <summary>Secondary (smaller, softer) UI text, still at least 4.5:1 on the light panels.</summary>
+        public static readonly Color UiTextSoft = new Color(0.30f, 0.32f, 0.39f);
+        /// <summary>Warnings (tired, hungry) in text: a dark red that stays readable on cream.</summary>
+        public const string WarningHex = "#B03A2E";
+
+        static float Channel(float c) => c <= 0.03928f ? c / 12.92f : Mathf.Pow((c + 0.055f) / 1.055f, 2.4f);
+        static float Luminance(Color c) => 0.2126f * Channel(c.r) + 0.7152f * Channel(c.g) + 0.0722f * Channel(c.b);
+
+        /// <summary>WCAG contrast ratio between two colours (1 to 21).</summary>
+        public static float Contrast(Color a, Color b)
+        {
+            float la = Luminance(a), lb = Luminance(b);
+            return (Mathf.Max(la, lb) + 0.05f) / (Mathf.Min(la, lb) + 0.05f);
+        }
+
+        /// <summary>The same hue, darkened just enough to reach the given contrast against a light background.</summary>
+        public static Color Readable(Color text, Color background, float minContrast = 4.5f)
+        {
+            var c = text;
+            for (int i = 0; i < 20 && Contrast(c, background) < minContrast; i++)
+                c = new Color(c.r * 0.88f, c.g * 0.88f, c.b * 0.88f, text.a);
+            return c;
+        }
+
+        /// <summary>A background lightened just enough for dark text on it to reach the given contrast.</summary>
+        public static Color ReadableFill(Color fill, Color text, float minContrast = 4.5f)
+        {
+            var c = fill;
+            for (int i = 0; i < 20 && Contrast(text, c) < minContrast; i++)
+                c = Color.Lerp(c, Color.white, 0.12f);
+            c.a = fill.a;
+            return c;
+        }
+
+        /// <summary>
+        /// Text styles keep the same look when the mouse is over them or they're pressed: Unity's default
+        /// label turns its text white on hover, which made labels hard to read. Only buttons change on hover
+        /// (their fill lightens), and that's drawn separately.
+        /// </summary>
+        public static GUIStyle NoHover(GUIStyle s)
+        {
+            foreach (var state in new[] { s.hover, s.active, s.focused, s.onNormal, s.onHover, s.onActive, s.onFocused })
+            {
+                state.textColor = s.normal.textColor;
+                state.background = s.normal.background;
+            }
+            return s;
+        }
     }
 }

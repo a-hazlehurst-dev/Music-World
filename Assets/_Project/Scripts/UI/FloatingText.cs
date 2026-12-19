@@ -107,13 +107,17 @@ namespace MusicWorld.UI
                     // Tail pointing down at the speaker.
                     float tail = 12f * uiScale;
                     GUI.DrawTexture(new Rect(guiPos.x - tail * 0.5f - 6f * uiScale, rect.yMax - 1f, tail, tail), _tail);
-                    style.normal.textColor = e.Color;
+                    // Speech bubbles are white: darken the text colour as needed for 4.5:1, and never change on hover.
+                    var bubbleText = Palette.Readable(e.Color, Color.white);
+                    style.normal.textColor = bubbleText;
+                    Palette.NoHover(style);
                     if (e.Heart)
                     {
                         // Bubble background, then the text on the left and a heart after it.
                         GUI.Box(rect, GUIContent.none, _bubbleStyle);
                         _plainStyle.fontSize = style.fontSize;
-                        _plainStyle.normal.textColor = e.Color;
+                        _plainStyle.normal.textColor = bubbleText;
+                        Palette.NoHover(_plainStyle);
                         var textRect = new Rect(rect.x, rect.y, size.x, size.y);
                         GUI.Label(textRect, content, _plainStyle);
                         GUI.DrawTexture(new Rect(textRect.xMax - 10f, rect.y + (size.y - heartSize) / 2f, heartSize, heartSize), _heart);
@@ -125,10 +129,17 @@ namespace MusicWorld.UI
                 }
                 else
                 {
-                    // Soft outline: draw the text offset in ink first.
-                    style.normal.textColor = new Color(Palette.Ink.r, Palette.Ink.g, Palette.Ink.b, alpha * 0.85f);
-                    GUI.Label(new Rect(rect.x + 1.5f, rect.y + 1.5f, rect.width, rect.height), content, style);
+                    // A full dark outline all round, so the numbers stand out on any background.
+                    style.normal.textColor = new Color(Palette.UiText.r, Palette.UiText.g, Palette.UiText.b, alpha);
+                    Palette.NoHover(style);
+                    float o = 1.5f * uiScale;
+                    GUI.Label(new Rect(rect.x - o, rect.y, rect.width, rect.height), content, style);
+                    GUI.Label(new Rect(rect.x + o, rect.y, rect.width, rect.height), content, style);
+                    GUI.Label(new Rect(rect.x, rect.y - o, rect.width, rect.height), content, style);
+                    GUI.Label(new Rect(rect.x, rect.y + o, rect.width, rect.height), content, style);
+                    GUI.Label(new Rect(rect.x + o, rect.y + o, rect.width, rect.height), content, style);
                     style.normal.textColor = new Color(e.Color.r, e.Color.g, e.Color.b, alpha);
+                    Palette.NoHover(style);
                     GUI.Label(rect, content, style);
                 }
                 GUI.color = old;

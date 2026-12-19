@@ -29,6 +29,8 @@ namespace MusicWorld.UI
         static readonly Color Card = new Color(0.95f, 0.92f, 0.86f);
         static readonly Color ButtonTeal = new Color(0.35f, 0.66f, 0.70f);
         static readonly Color Disabled = new Color(0.82f, 0.80f, 0.77f);
+        /// <summary>Screen titles: a deep coral that reads at better than 4.5:1 on the cream panels.</summary>
+        static readonly Color TitleColor = new Color(0.72f, 0.27f, 0.18f);
 
         public void Init(BuskingSession session, Busker busker, Camera cam)
         {
@@ -121,8 +123,8 @@ namespace MusicWorld.UI
                 x = musicRect.x - 12;
             }
 
-            string energy = (Career.Energy < Career.TiredThreshold ? $"<color=#D9675B>Energy {Career.EnergyShown}</color>" : $"Energy {Career.EnergyShown}") + "   ·   " +
-                            (Career.Hungry ? $"<color=#D9675B>Food {Career.FullnessShown}</color>" : $"Food {Career.FullnessShown}");
+            string energy = (Career.Energy < Career.TiredThreshold ? $"<color=#B03A2E>Energy {Career.EnergyShown}</color>" : $"Energy {Career.EnergyShown}") + "   ·   " +
+                            (Career.Hungry ? $"<color=#B03A2E>Food {Career.FullnessShown}</color>" : $"Food {Career.FullnessShown}");
             string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   " : $"Cash ${Career.Cash}   ·   {energy}   ·   ";
             if (_session.IsPlaying)
             {
@@ -203,6 +205,7 @@ namespace MusicWorld.UI
                 {
                     _clockTab = new GUIStyle(_textCentre);
                     _clockTab.normal.textColor = Palette.Cream;
+                    Palette.NoHover(_clockTab);
                 }
                 GUI.Label(tab, $"<size={amPmSize}><b>{(pm ? "pm" : "am")}</b></size>", _clockTab);
             }
@@ -1153,9 +1156,9 @@ namespace MusicWorld.UI
             y += 44;
             bool tooTired = !Career.CanGig;
             GUI.Label(new Rect(x, y, w, 30), Career.Starving
-                ? "<color=#D9675B><b>Too hungry to play.</b></color> Grab a snack from the kiosk, or go home and eat."
+                ? "<color=#B03A2E><b>Too hungry to play.</b></color> Grab a snack from the kiosk, or go home and eat."
                 : tooTired
-                ? $"<color=#D9675B><b>Too tired to play.</b></color> Energy {Career.EnergyShown}, a set needs {Career.GigEnergyCost:0}. Go home and rest."
+                ? $"<color=#B03A2E><b>Too tired to play.</b></color> Energy {Career.EnergyShown}, a set needs {Career.GigEnergyCost:0}. Go home and rest."
                 : $"Energy {Career.EnergyShown}: this set will use about {Career.GigEnergyCost:0}." +
                   (Career.Energy < Career.TiredThreshold ? " You're tired, so you'll strum more slowly." : "") +
                   (Career.Hungry ? " You're hungry, which slows you down too." : ""), _small);
@@ -1315,6 +1318,7 @@ namespace MusicWorld.UI
                 _column = new GUIStyle(_text) { fontSize = 21, alignment = TextAnchor.UpperLeft };
                 _column.normal.textColor = NewsInk;
                 _caption = new GUIStyle(_small) { fontStyle = FontStyle.Italic, alignment = TextAnchor.UpperLeft };
+                foreach (var st in new[] { _masthead, _headline, _standfirst, _column, _caption }) Palette.NoHover(st);
             }
 
             float width = Mathf.Min(1180, _w - 60), height = Mathf.Min(900, _h - 120);
@@ -1409,6 +1413,9 @@ namespace MusicWorld.UI
         bool Button(Rect rect, string label, Color color, bool enabled)
         {
             bool hover = enabled && rect.Contains(Event.current.mousePosition);
+            // Buttons are the only things that change on hover: the fill lightens. The label stays dark,
+            // and the fill is kept light enough for it to read at 4.5:1 or better.
+            color = Palette.ReadableFill(color, Palette.UiText);
             Color fill = hover ? Color.Lerp(color, Color.white, 0.18f) : color;
             Pill(new Rect(rect.x, rect.y + 4, rect.width, rect.height), new Color(0.24f, 0.26f, 0.34f, 0.18f));
             Pill(rect, fill);
@@ -1433,27 +1440,29 @@ namespace MusicWorld.UI
                 fontSize = 22, wordWrap = true, richText = true, alignment = TextAnchor.MiddleLeft,
                 padding = new RectOffset(0, 0, 0, 0)
             };
-            _text.normal.textColor = Palette.Ink;
+            _text.normal.textColor = Palette.UiText;
+            Palette.NoHover(_text); // the styles below copy this, so none of them change on hover
             _textCentre = new GUIStyle(_text) { alignment = TextAnchor.MiddleCenter };
             _textRight = new GUIStyle(_text) { alignment = TextAnchor.MiddleRight };
             _small = new GUIStyle(_text) { fontSize = 18 };
-            _small.normal.textColor = new Color(0.42f, 0.44f, 0.52f);
+            _small.normal.textColor = Palette.UiTextSoft;
             _bigCentre = new GUIStyle(_text) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _title = new GUIStyle(_text) { fontSize = 44, fontStyle = FontStyle.Bold };
-            _title.normal.textColor = Palette.Coral;
+            _title.normal.textColor = TitleColor;
             _statNumber = new GUIStyle(_text) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _statNumberLeft = new GUIStyle(_statNumber) { alignment = TextAnchor.MiddleLeft, fontSize = 26 };
             _statLabel = new GUIStyle(_small) { alignment = TextAnchor.UpperCenter };
             _buttonText = new GUIStyle(_text) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false };
-            _buttonText.normal.textColor = Palette.Ink;
+            _buttonText.normal.textColor = Palette.UiText;
 
             _mapLabel = new GUIStyle(_text) { fontSize = 18, wordWrap = false };
-            _mapLabel.normal.textColor = new Color(0.24f, 0.26f, 0.34f, 0.55f);
+            _mapLabel.normal.textColor = new Color(0.30f, 0.32f, 0.40f); // solid: readable on grass, water and roads
             _field = new GUIStyle(_text) { fontSize = 26, alignment = TextAnchor.MiddleLeft, wordWrap = false };
-            _field.focused.textColor = Palette.Ink;
-            _field.hover.textColor = Palette.Ink;
             _box = new GUIStyle { border = new RectOffset(18, 18, 18, 18) };
             _box.normal.background = PlaceholderArt.RoundedTexture(48, 18);
+            // Re-apply after changing colours, so hover/pressed always match the normal look.
+            foreach (var st in new[] { _text, _textCentre, _textRight, _small, _bigCentre, _title, _statNumber, _statNumberLeft, _statLabel, _buttonText, _mapLabel, _field, _box })
+                Palette.NoHover(st);
 
             _heart = PlaceholderArt.Heart.texture;
             _circle = PlaceholderArt.Circle.texture;
