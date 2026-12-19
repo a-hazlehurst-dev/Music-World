@@ -51,6 +51,18 @@ namespace MusicWorld.UI
             _w = Screen.width / _scale;
             _h = RefHeight;
 
+            // The morning paper waits as an icon; clicking it opens the paper. (Checked before the screen
+            // underneath is drawn, so the click isn't taken by the map or a button behind the icon.)
+            bool paperWaiting = Career.HasNewspaperToRead && !_newspaperOpen &&
+                (_session.CurrentPhase == BuskingSession.Phase.Home || _session.CurrentPhase == BuskingSession.Phase.Map);
+            if (paperWaiting && Event.current.type == EventType.MouseDown && NewspaperIconRect.Contains(Event.current.mousePosition))
+            {
+                _newspaperOpen = true;
+                paperWaiting = false;
+                Event.current.Use();
+            }
+            if (!Career.HasNewspaperToRead) _newspaperOpen = false;
+
             DrawTopBar();
             switch (_session.CurrentPhase)
             {
@@ -61,7 +73,7 @@ namespace MusicWorld.UI
                     DrawChooseStyle();
                     break;
                 case BuskingSession.Phase.Map:
-                    if (Career.HasNewspaperToRead) DrawNewspaper();
+                    if (_newspaperOpen) DrawNewspaper();
                     else DrawMap();
                     break;
                 case BuskingSession.Phase.Briefing:
@@ -71,10 +83,11 @@ namespace MusicWorld.UI
                     DrawTownHall();
                     break;
                 case BuskingSession.Phase.Home:
-                    if (Career.HasNewspaperToRead) DrawNewspaper();
+                    if (_newspaperOpen) DrawNewspaper();
                     else DrawHome();
                     break;
             }
+            if (paperWaiting) DrawNewspaperIcon();
         }
 
         // ---------- HUD ----------
@@ -1105,6 +1118,31 @@ namespace MusicWorld.UI
         static readonly Color Newsprint = new Color(0.96f, 0.94f, 0.89f);
         static readonly Color NewsInk = new Color(0.16f, 0.17f, 0.2f);
         GUIStyle _masthead, _headline, _standfirst, _column, _caption;
+        bool _newspaperOpen;
+
+        Rect NewspaperIconRect => new Rect(24, 90, 150, 170);
+
+        /// <summary>A folded paper with a "NEW" badge, bobbing gently until it's clicked.</summary>
+        void DrawNewspaperIcon()
+        {
+            var area = NewspaperIconRect;
+            bool hover = area.Contains(Event.current.mousePosition);
+            float bob = Mathf.Sin(Time.unscaledTime * 3f) * 4f;
+            var paper = new Rect(area.x + 14, area.y + 16 + bob, 122, 104);
+            Pill(new Rect(paper.x + 4, paper.y + 7, paper.width, paper.height), PanelShadow);
+            Pill(paper, hover ? Color.Lerp(Newsprint, Color.white, 0.5f) : Newsprint);
+            // Masthead, a photo and lines of text.
+            Pill(new Rect(paper.x + 12, paper.y + 12, paper.width - 24, 14), NewsInk);
+            Pill(new Rect(paper.x + 12, paper.y + 34, 40, 40), new Color(0.66f, 0.66f, 0.64f));
+            for (int i = 0; i < 4; i++)
+                Pill(new Rect(paper.x + 60, paper.y + 36 + i * 11, paper.width - 72 - (i == 3 ? 18 : 0), 5), new Color(0.55f, 0.56f, 0.6f));
+            Pill(new Rect(paper.x + 12, paper.y + 84, paper.width - 24, 5), new Color(0.55f, 0.56f, 0.6f));
+            // "NEW" badge.
+            var badge = new Rect(paper.xMax - 46, paper.y - 14, 60, 32);
+            Pill(badge, Palette.Coral);
+            GUI.Label(badge, "<size=17>NEW</size>", _buttonText);
+            GUI.Label(new Rect(area.x - 10, paper.yMax + 10, area.width + 20, 28), hover ? "Read the paper" : "Morning paper", Centred(_small));
+        }
 
         /// <summary>The morning after a reporter was won over: the busker's story in the local paper.</summary>
         void DrawNewspaper()
@@ -1129,7 +1167,7 @@ namespace MusicWorld.UI
             Pill(paper, Newsprint);
             float x = paper.x + 50, w = paper.width - 100, y = paper.y + 24;
 
-            GUI.Label(new Rect(x, y, w, 30), "Good morning! You're in the paper.", Centred(_small));
+            GUI.Label(new Rect(x, y, w, 30), "You're in the paper!", Centred(_small));
             y += 30;
             GUI.Label(new Rect(x, y, w, 78), NewspaperArticle.PaperName, _masthead);
             y += 80;
@@ -1158,7 +1196,10 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(colX, y + 36, colW, bh), article.Body, _column);
 
             if (Button(new Rect(paper.xMax - 50 - 320, paper.yMax - 92, 320, 64), "Put the paper down", ButtonTeal, true))
+            {
                 Career.ReadNewspaper();
+                _newspaperOpen = false;
+            }
         }
 
         /// <summary>A little black-and-white "photo": the busker with a guitar and a couple of onlookers.</summary>

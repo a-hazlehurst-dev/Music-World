@@ -155,7 +155,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     and leave happy. If not, they leave disappointed ("Hmm. Not much of a story."). The set summary
     says which. **[Prototype]**
   - **The newspaper**: a happy reporter files a story in the local paper, *The Daily Strum*. The next
-    morning (on waking, at home or on the map) the front page is shown before anything else: masthead,
+    morning a folded-paper icon with a "NEW" badge bobs at the top left (at home or on the map). Click it
+    to open the front page: masthead,
     date, a headline and story written from how the set went (venue, style, listeners, tips, new fans,
     a passer-by quote), a black-and-white "photo" of the busker and the reporter's byline. "Put the paper
     down" files it in your clippings. One story a day at most. **[Prototype]**
