@@ -190,12 +190,22 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 ## Economy and upgrades
 
 - **Tips** (cash) pay for permits and lessons; powers use skill points, not money. Equipment later. **[Prototype]**
-- **Jobs** top up cash. The **Job Centre** is a pin on the town map (Mon-Fri 09-17, Sat 09-13, Sun closed). **[Prototype]**
-  - Each day the board has 3 shifts picked from: hand out leaflets (2h, ~$10), wash up at the café (3h, ~$19),
-    stack shelves (4h, ~$28), walk some dogs (1h, ~$7), help at a market stall (2h, ~$13), deliver parcels
-    (3h, ~$22), wash cars (2h, ~$11). New jobs every day; each can be worked once. **[Prototype]**
-  - You work a shift straight away: the hours pass, it uses energy (10-35) and makes you a bit hungrier,
-    and it pays a fixed wage. Some jobs must be started by a certain time. You can't work if too tired or starving. **[Prototype]**
+- **Jobs** top up cash. The **Job Centre** is a pin on the town map (Mon-Fri 9am-5pm, Sat 9am-1pm, Sun closed). **[Prototype]**
+  - You get hired at the Job Centre. Each job has its own workplace somewhere in town and fixed shifts each week **[Prototype]**:
+    | Job | Workplace | Shifts | Pay a shift | Energy |
+    |---|---|---|---|---|
+    | Dock worker | Harbour Docks | Mon, Tue, Thu 6am-12pm | $45 | 45 |
+    | Washer-up | Corner Café | Wed, Fri, Sat 11am-2pm | $21 | 25 |
+    | Shelf stacker | Supermarket | Mon, Wed, Fri 7pm-10pm | $24 | 30 |
+    | Parcel sorter | Sorting Office | Tue, Thu, Sat 7am-10am | $22 | 25 |
+    | Library assistant | University Library | Mon, Wed 1pm-5pm | $28 | 20 |
+    | Bar back | The Ferry Inn (Southbank) | Fri, Sat 6pm-11pm | $35 | 35 |
+  - You can hold several jobs, but not two whose shifts overlap. You can quit at the Job Centre. **[Prototype]**
+  - Once hired, the workplace appears on the map (with a green dot on a shift day) and your shifts show in the
+    calendar. To work, travel there (walking or by train) and start the shift. **[Prototype]**
+  - Arrive early and you wait for the shift to start. Arrive late and you're paid only for the time you work
+    (and use less energy). One shift a day; you can't work if too tired or starving. Work adds 2 hunger an hour. **[Prototype]**
+  - Missing shifts has no penalty yet. **[Later: miss too many and you're let go]**
   - Steady but dull: busking pays better when it goes well, jobs pay the same every time. **[Prototype]**
   - Prototype upgrades: Louder Amp (power), Faster Strumming (attack speed), Stage Presence
     (critical chance, so more fans), Power Chord (area skill).
@@ -295,7 +305,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 ## Travel
 
 - The town's roads are a graph: every road is a straight line, junctions are where roads cross, and each
-  place (venues, Home, Town Hall, Job Centre) joins its nearest road by a short footpath (drawn on the map). **[Prototype]**
+  place (venues, Home, Town Hall, Job Centre, workplaces) joins its nearest road by a short footpath (drawn on the map). **[Prototype]**
 - Travel takes the shortest route along roads and paths. Time = route length x 45 minutes per map-width
   (the town centre is about one map wide), rounded to 5 minutes, at least 5. E.g. Home to Central Station
   Underpass 15 min, Home to Market Square 25 min, Home to Old Quarter Underpass 60 min. **[Prototype]**

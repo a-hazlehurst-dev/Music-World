@@ -20,6 +20,7 @@ namespace MusicWorld.Core
             Map,
             TownHall,
             JobCentre,
+            Workplace,
             Home,
             Briefing,
             Playing
@@ -86,6 +87,7 @@ namespace MusicWorld.Core
         public string LocationName => Career.Location == Career.Home ? "Home"
             : Career.Location == Career.AtTownHall ? TownHall.Name
             : Career.Location == Career.AtJobCentre ? JobCentre.Name
+            : Career.IsWorkplace(Career.Location) ? JobCentre.ByLocation(Career.Location).Workplace
             : CurrentVenue.Name;
         /// <summary>Dusk look from 6pm, following the in-game clock.</summary>
         public bool IsEvening => GameClock.IsEvening;
@@ -210,48 +212,105 @@ namespace MusicWorld.Core
         public bool CanVisitJobCentre() =>
             JobCentre.IsOpenAt(GameClock.Minutes + TravelTo(Career.AtJobCentre));
 
-        /// <summary>Go to the Job Centre to find a shift.</summary>
+        /// <summary>Go to the Job Centre to find a job.</summary>
         public void VisitJobCentre()
         {
             if (!CanVisitJobCentre()) return;
             Walk(Career.AtJobCentre);
             Career.Location = Career.AtJobCentre;
             RefreshTimeOfDay();
-            LastJobResult = null;
             CurrentPhase = Phase.JobCentre;
         }
 
-        /// <summary>What happened on the last shift, shown at the Job Centre.</summary>
-        public string LastJobResult { get; private set; }
-
-        /// <summary>Why a job on today's board can't be worked right now, or null if it can.</summary>
-        public string WhyCantWork(int index)
+        /// <summary>Why a job on the board can't be taken, or null if it can.</summary>
+        public string WhyCantTakeJob(Job job)
         {
-            var jobs = JobCentre.JobsFor(GameClock.DayIndex);
-            if (index < 0 || index >= jobs.Count) return "Gone";
-            var job = jobs[index];
-            if (Career.JobDoneToday(index)) return "Done today";
-            if (GameClock.Hour > job.LatestStartHour || (GameClock.Hour == job.LatestStartHour && GameClock.Minute > 0)) return "Too late today";
-            if (GameClock.MinuteOfDay + job.Hours * 60 > GameClock.BedtimeHour * 60) return "Too late today";
-            if (Career.Starving) return "Too hungry";
-            if (Career.Energy < job.Energy) return "Too tired";
+            if (Career.HasJob(job.Id)) return "Hired";
+            foreach (int id in Career.Jobs)
+                if (job.ClashesWith(JobCentre.All[id])) return $"Clashes with {JobCentre.All[id].Title.ToLowerInvariant()}";
             return null;
         }
 
-        /// <summary>Work a shift now: the hours pass, it tires you out and makes you hungry, and it pays.</summary>
-        public bool TryWorkJob(int index)
+        /// <summary>Sign up for a job: from now on its shifts are yours to work.</summary>
+        public bool TakeJob(Job job)
         {
-            if (CurrentPhase != Phase.JobCentre || WhyCantWork(index) != null) return false;
-            var job = JobCentre.JobsFor(GameClock.DayIndex)[index];
-            if (Career.JobsDoneDay != GameClock.DayIndex) { Career.JobsDone.Clear(); Career.JobsDoneDay = GameClock.DayIndex; }
-            Career.JobsDone.Add(index);
-            GameClock.Advance(job.Hours * 60);
-            Career.GetHungry(JobCentre.HungerPerWorkHour * job.Hours);
-            Career.Energy = Mathf.Max(0f, Career.Energy - job.Energy);
-            Career.Cash += job.Pay;
+            if (CurrentPhase != Phase.JobCentre || WhyCantTakeJob(job) != null) return false;
+            Career.Jobs.Add(job.Id);
+            return true;
+        }
+
+        /// <summary>Hand in your notice.</summary>
+        public bool QuitJob(Job job)
+        {
+            if (CurrentPhase != Phase.JobCentre) return false;
+            return Career.Jobs.Remove(job.Id);
+        }
+
+        /// <summary>Walk to a job's workplace (shown on the map once you're hired).</summary>
+        public void GoToWork(Job job)
+        {
+            if (!Career.HasJob(job.Id)) return;
+            Walk(job.Location);
+            Career.Location = job.Location;
             DropExpiredPermits();
             RefreshTimeOfDay();
-            LastJobResult = $"You {job.DoneText} for {job.Hours} hour{(job.Hours == 1 ? "" : "s")} and earned ${job.Pay}. It's now {GameClock.TimeText}.";
+            LastJobResult = null;
+            CurrentPhase = Phase.Workplace;
+        }
+
+        /// <summary>The job whose workplace the busker is at, or null.</summary>
+        public Job JobHere => JobCentre.ByLocation(Career.Location);
+
+        /// <summary>What happened on the last shift, shown at the workplace.</summary>
+        public string LastJobResult { get; private set; }
+
+        /// <summary>Is there a shift of this job today that hasn't ended yet (and wasn't worked)?</summary>
+        public static bool ShiftLeftToday(Job job) =>
+            job.WorksOn(GameClock.Weekday) && GameClock.MinuteOfDay < job.EndHour * 60 && !Career.WorkedShiftToday(job.Id);
+
+        /// <summary>Minutes of today's shift that are left to work from now (all of it if early).</summary>
+        public static int ShiftMinutesLeft(Job job) =>
+            Mathf.Clamp(job.EndHour * 60 - Mathf.Max(GameClock.MinuteOfDay, job.StartHour * 60), 0, job.ShiftHours * 60);
+
+        /// <summary>Pay for working from now to the end of today's shift: the full wage, less any time you're late.</summary>
+        public static int ShiftPayFromNow(Job job) =>
+            Mathf.RoundToInt(job.Pay * ShiftMinutesLeft(job) / (job.ShiftHours * 60f));
+
+        /// <summary>Why today's shift can't be worked from here and now, or null if it can.</summary>
+        public string WhyCantWorkShift(Job job)
+        {
+            if (Career.Location != job.Location) return "Not at work";
+            if (Career.WorkedShiftToday(job.Id)) return "Done today";
+            if (!job.WorksOn(GameClock.Weekday)) return "No shift today";
+            if (GameClock.MinuteOfDay >= job.EndHour * 60) return "Shift's over";
+            if (Career.Starving) return "Too hungry";
+            if (Career.Energy < job.Energy * ShiftMinutesLeft(job) / (job.ShiftHours * 60f)) return "Too tired";
+            return null;
+        }
+
+        /// <summary>
+        /// Work today's shift: wait for it to start if you're early, then work to the end. Late? You're paid
+        /// for the time you work. The hours pass, it tires you out and makes you hungry, and it pays.
+        /// </summary>
+        public bool TryWorkShift(Job job)
+        {
+            if (CurrentPhase != Phase.Workplace || WhyCantWorkShift(job) != null) return false;
+            int minutes = ShiftMinutesLeft(job);
+            int pay = ShiftPayFromNow(job);
+            bool late = GameClock.MinuteOfDay > job.StartHour * 60;
+            float share = minutes / (job.ShiftHours * 60f);
+            int wait = Mathf.Max(0, job.StartHour * 60 - GameClock.MinuteOfDay);
+            GameClock.Advance(wait);    // early: wait for the shift to start
+            GameClock.Advance(minutes); // (the usual hunger as time passes)
+            Career.GetHungry(JobCentre.HungerPerWorkHour * minutes / 60f);
+            Career.Energy = Mathf.Max(0f, Career.Energy - job.Energy * share);
+            Career.Cash += pay;
+            Career.ShiftWorkedDay[job.Id] = GameClock.DayIndex;
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+            int h = minutes / 60, m = minutes % 60;
+            string hours = (h > 0 ? $"{h} hour{(h == 1 ? "" : "s")}" : "") + (h > 0 && m > 0 ? " " : "") + (m > 0 ? $"{m} minutes" : "");
+            LastJobResult = $"You {job.DoneText} for {hours} and earned ${pay}{(late ? " (docked for turning up late)" : "")}. It's now {GameClock.TimeText}.";
             return true;
         }
 
@@ -303,6 +362,8 @@ namespace MusicWorld.Core
         public bool AnythingToDoNow()
         {
             if (CanVisitTownHall() || CanVisitJobCentre()) return true;
+            foreach (int id in Career.Jobs)
+                if (ShiftLeftToday(JobCentre.All[id])) return true;
             for (int i = 0; i < Venue.All.Length; i++)
                 if (CanPlayAt(i)) return true;
             return false;

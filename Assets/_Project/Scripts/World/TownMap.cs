@@ -6,7 +6,7 @@ namespace MusicWorld.World
 {
     /// <summary>
     /// The town's roads as a graph. Every road is a straight line on the map; junctions are where they
-    /// cross, and each place (venues, Home, Town Hall, Job Centre) joins its nearest road by a short path.
+    /// cross, and each place (venues, Home, Town Hall, Job Centre, workplaces) joins its nearest road by a short path.
     /// Travel follows the shortest route along roads and paths, and the further it is, the longer it takes.
     /// Positions are fractions of the town centre map (0..1 across, 0..1 down); the outskirts go beyond.
     /// </summary>
@@ -44,6 +44,7 @@ namespace MusicWorld.World
             yield return Career.Home;
             yield return Career.AtTownHall;
             yield return Career.AtJobCentre;
+            foreach (var job in JobCentre.All) yield return job.Location;
             for (int i = 0; i < Venue.All.Length; i++) yield return i;
         }
 
@@ -51,6 +52,7 @@ namespace MusicWorld.World
             location == Career.Home ? HomePosition
             : location == Career.AtTownHall ? TownHall.MapPosition
             : location == Career.AtJobCentre ? JobCentre.MapPosition
+            : Career.IsWorkplace(location) ? JobCentre.All[Career.WorkplaceJob(location)].MapPosition
             : Venue.All[Mathf.Clamp(location, 0, Venue.All.Length - 1)].MapPosition;
 
         /// <summary>Distance as walked: across counts in full, down is scaled by the map's aspect.</summary>

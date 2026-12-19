@@ -141,10 +141,18 @@ namespace MusicWorld.Core
         public const int AtTownHall = -1;
         public const int AtJobCentre = -3;
 
-        /// <summary>Jobs already worked today (indices into today's board), and which day that was.</summary>
-        public static readonly HashSet<int> JobsDone = new HashSet<int>();
-        public static int JobsDoneDay = -1;
-        public static bool JobDoneToday(int index) => JobsDoneDay == GameClock.DayIndex && JobsDone.Contains(index);
+        /// <summary>Workplaces have location ids from -10 down: job 0 is -10, job 1 is -11, and so on.</summary>
+        public const int FirstWorkplace = -10;
+        public static int WorkplaceLocation(int jobId) => FirstWorkplace - jobId;
+        public static bool IsWorkplace(int location) => location <= FirstWorkplace;
+        public static int WorkplaceJob(int location) => FirstWorkplace - location;
+
+        /// <summary>Jobs the busker has been hired for (ids into JobCentre.All).</summary>
+        public static readonly List<int> Jobs = new List<int>();
+        /// <summary>Job id -> the day its last shift was worked (one shift a day).</summary>
+        public static readonly Dictionary<int, int> ShiftWorkedDay = new Dictionary<int, int>();
+        public static bool HasJob(int jobId) => Jobs.Contains(jobId);
+        public static bool WorkedShiftToday(int jobId) => ShiftWorkedDay.TryGetValue(jobId, out int d) && d == GameClock.DayIndex;
         public static int Location = Home;
 
         /// <summary>Permits bought at the Town Hall and not used yet.</summary>
@@ -276,8 +284,8 @@ namespace MusicWorld.Core
         {
             PendingArticle = null;
             ReporterWonDay = -1;
-            JobsDone.Clear();
-            JobsDoneDay = -1;
+            Jobs.Clear();
+            ShiftWorkedDay.Clear();
             Clippings.Clear();
             Cash = StartingCash;
             Location = Home;

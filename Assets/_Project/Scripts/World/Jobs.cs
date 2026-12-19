@@ -1,24 +1,77 @@
 using System.Collections.Generic;
+using System.Text;
 using MusicWorld.Core;
 using UnityEngine;
 
 namespace MusicWorld.World
 {
-    /// <summary>A day job: a shift of a few hours for a fixed wage. Tiring, but steady money.</summary>
+    /// <summary>
+    /// A part-time job: you get hired at the Job Centre, then go to the workplace on your shift days
+    /// and work the shift there. Steady money when tips are thin, but it costs time and energy.
+    /// </summary>
     public sealed class Job
     {
+        public int Id;
         public string Title;
         public string Description;
-        public int Hours;
+        public string Workplace;
+        public Vector2 MapPosition;
+        /// <summary>Shift days, Monday = 0 .. Sunday = 6.</summary>
+        public int[] Days;
+        public int StartHour, EndHour;
+        /// <summary>Pay for a full shift; turning up late pays only for the time worked.</summary>
         public int Pay;
-        public float Energy;          // energy the shift uses
-        public int LatestStartHour;   // can't start the shift after this hour
-        public string DoneText;       // "You handed out leaflets for 2 hours"
+        /// <summary>Energy a full shift uses.</summary>
+        public float Energy;
+        public string DoneText;       // "loaded boats at the docks"
+
+        /// <summary>The map location id of this job's workplace.</summary>
+        public int Location => Career.WorkplaceLocation(Id);
+        public int ShiftHours => EndHour - StartHour;
+        public bool WorksOn(int weekday) => System.Array.IndexOf(Days, weekday) >= 0;
+
+        /// <summary>"Mon, Tue, Thu".</summary>
+        public string DaysText
+        {
+            get
+            {
+                var sb = new StringBuilder();
+                foreach (int d in Days) sb.Append(sb.Length == 0 ? "" : ", ").Append(GameClock.ShortDayNames[d]);
+                return sb.ToString();
+            }
+        }
+
+        /// <summary>"6am-12pm".</summary>
+        public string HoursText => GameClock.FormatHours(StartHour, EndHour);
+        /// <summary>"Mon, Tue, Thu 6am-12pm".</summary>
+        public string ScheduleText => $"{DaysText} {HoursText}";
+
+        /// <summary>Do this job's shifts overlap another's on any day?</summary>
+        public bool ClashesWith(Job other)
+        {
+            if (other == this) return false;
+            foreach (int d in Days)
+                if (other.WorksOn(d) && StartHour < other.EndHour && other.StartHour < EndHour) return true;
+            return false;
+        }
+
+        /// <summary>The start of the next shift that hasn't ended yet (absolute minutes), from the given time.</summary>
+        public int NextShiftStart(int absoluteMinutes)
+        {
+            int day = absoluteMinutes / GameClock.MinutesPerDay;
+            for (int d = day; d < day + 8; d++)
+            {
+                if (!WorksOn(d % 7)) continue;
+                int end = d * GameClock.MinutesPerDay + EndHour * 60;
+                if (end > absoluteMinutes) return d * GameClock.MinutesPerDay + StartHour * 60;
+            }
+            return int.MaxValue;
+        }
     }
 
     /// <summary>
-    /// The Job Centre: a pin on the town map with its own opening hours. Each day it has a few
-    /// shifts on the board; take one and you work it straight away (time passes, energy drops).
+    /// The Job Centre: a pin on the town map with its own opening hours, and a board of part-time jobs.
+    /// Take a job there; each has its own workplace and weekly shifts.
     /// </summary>
     public static class JobCentre
     {
@@ -29,8 +82,6 @@ namespace MusicWorld.World
         public static readonly (int open, int close)[] Hours =
             { (9, 17), (9, 17), (9, 17), (9, 17), (9, 17), (9, 13), (0, 0) };
 
-        /// <summary>How many shifts are on the board each day.</summary>
-        public const int JobsPerDay = 3;
         /// <summary>Extra hunger per hour of work, on top of the usual.</summary>
         public const float HungerPerWorkHour = 2f;
 
@@ -48,46 +99,30 @@ namespace MusicWorld.World
             return open == close ? "Closed" : GameClock.FormatHours(open, close);
         }
 
-        // Title, description, hours, pay range, energy, latest start, what you did.
-        static readonly (string title, string desc, int hours, int payMin, int payMax, float energy, int latest, string done)[] Pool =
+        /// <summary>Every job going in town. Mon = 0 .. Sun = 6.</summary>
+        public static readonly Job[] All =
         {
-            ("Hand out leaflets", "Stand outside the shops handing out flyers for a new pizza place.", 2, 9, 12, 15f, 15, "handed out leaflets"),
-            ("Wash up at the café", "The café's dishwasher is broken again. Bring rubber gloves.", 3, 17, 21, 25f, 14, "washed up at the café"),
-            ("Stack shelves", "The supermarket needs an extra pair of hands for the delivery.", 4, 26, 30, 35f, 18, "stacked shelves"),
-            ("Walk some dogs", "Three dogs, one lead each, all very excited.", 1, 6, 8, 10f, 18, "walked the dogs"),
-            ("Help at a market stall", "Unload the van and set up the fruit and veg.", 2, 12, 14, 20f, 12, "helped at the market stall"),
-            ("Deliver parcels", "A bag of parcels and a map of the town. Comfy shoes advised.", 3, 20, 24, 30f, 15, "delivered parcels"),
-            ("Wash cars", "A charity car wash in the supermarket car park.", 2, 10, 13, 20f, 16, "washed cars"),
+            new Job { Id = 0, Title = "Dock worker", Workplace = "Harbour Docks", MapPosition = new Vector2(1.1f, 0.5f),
+                Description = "Load and unload the boats. Hard graft and an early start.",
+                Days = new[] { 0, 1, 3 }, StartHour = 6, EndHour = 12, Pay = 45, Energy = 45f, DoneText = "loaded boats at the docks" },
+            new Job { Id = 1, Title = "Washer-up", Workplace = "Corner Café", MapPosition = new Vector2(0.6f, 0.3f),
+                Description = "The lunchtime rush at the café. Bring rubber gloves.",
+                Days = new[] { 2, 4, 5 }, StartHour = 11, EndHour = 14, Pay = 21, Energy = 25f, DoneText = "washed up at the café" },
+            new Job { Id = 2, Title = "Shelf stacker", Workplace = "Supermarket", MapPosition = new Vector2(0.06f, 0.36f),
+                Description = "Unpack the evening delivery and fill the shelves.",
+                Days = new[] { 0, 2, 4 }, StartHour = 19, EndHour = 22, Pay = 24, Energy = 30f, DoneText = "stacked shelves" },
+            new Job { Id = 3, Title = "Parcel sorter", Workplace = "Sorting Office", MapPosition = new Vector2(0.95f, 0.12f),
+                Description = "Sort the morning post into sacks before the vans go out.",
+                Days = new[] { 1, 3, 5 }, StartHour = 7, EndHour = 10, Pay = 22, Energy = 25f, DoneText = "sorted parcels" },
+            new Job { Id = 4, Title = "Library assistant", Workplace = "University Library", MapPosition = new Vector2(1.1f, 0.28f),
+                Description = "Shelve books and say \"shh\". Quiet, easy work.",
+                Days = new[] { 0, 2 }, StartHour = 13, EndHour = 17, Pay = 28, Energy = 20f, DoneText = "shelved books at the library" },
+            new Job { Id = 5, Title = "Bar back", Workplace = "The Ferry Inn", MapPosition = new Vector2(0.3f, 1.1f),
+                Description = "Collect glasses and change the barrels on a busy night.",
+                Days = new[] { 4, 5 }, StartHour = 18, EndHour = 23, Pay = 35, Energy = 35f, DoneText = "worked behind the bar" },
         };
 
-        static int _cachedDay = -1;
-        static readonly List<Job> _today = new List<Job>();
-
-        /// <summary>Today's board. The same jobs all day; a new set tomorrow.</summary>
-        public static List<Job> JobsFor(int day)
-        {
-            if (day == _cachedDay) return _today;
-            _cachedDay = day;
-            _today.Clear();
-            var rng = new System.Random(day * 7919 + 101);
-            var picks = new List<int>();
-            while (picks.Count < JobsPerDay)
-            {
-                int i = rng.Next(Pool.Length);
-                if (!picks.Contains(i)) picks.Add(i);
-            }
-            foreach (int i in picks)
-            {
-                var p = Pool[i];
-                _today.Add(new Job
-                {
-                    Title = p.title, Description = p.desc, Hours = p.hours,
-                    Pay = rng.Next(p.payMin, p.payMax + 1), Energy = p.energy, LatestStartHour = p.latest, DoneText = p.done,
-                });
-            }
-            return _today;
-        }
-
-        public static void ResetCache() => _cachedDay = -1;
+        public static Job ByLocation(int location) =>
+            Career.IsWorkplace(location) ? All[Career.WorkplaceJob(location)] : null;
     }
 }
