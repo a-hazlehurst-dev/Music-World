@@ -66,6 +66,7 @@ namespace MusicWorld.UI
             }
             if (!Career.HasNewspaperToRead) _newspaperOpen = false;
 
+            if (_session.CurrentPhase != BuskingSession.Phase.Map) _choice = null;
             DrawTopBar();
             if (_optionsOpen)
             {
@@ -520,6 +521,8 @@ namespace MusicWorld.UI
                 Pill(blockRects[i], Color.Lerp(blocks[i % blocks.Length], Palette.Cream, 0.35f));
             MapLabel(town, new Vector2(0.2f, 0.02f), "Town Centre");
 
+            DrawRailway(town);
+
             // Paths from each place to its nearest road.
             foreach (int place in TownMap.Places())
                 DrawMapPath(town, TownMap.PositionOf(place), TownMap.PathJoin(place));
@@ -552,7 +555,7 @@ namespace MusicWorld.UI
                 Pill(labelRect, Palette.Cream);
                 GUI.Label(labelRect, label, _textCentre);
 
-                if (open && !Travelling && GUI.Button(new Rect(centre.x - 90, centre.y - 50, 180, 130), GUIContent.none, GUIStyle.none) && MapClickOk)
+                if (open && !Travelling && _choice == null && GUI.Button(new Rect(centre.x - 90, centre.y - 50, 180, 130), GUIContent.none, GUIStyle.none) && MapClickOk)
                 {
                     int venueIndex = i;
                     TravelThen(venueIndex, () => _session.SelectVenue(venueIndex));
@@ -564,6 +567,7 @@ namespace MusicWorld.UI
             DrawHomePin(town);
             DrawRoutePreview(town);
             DrawHero(town);
+            DrawTravelChoice(town);
             GUI.EndGroup();
             if (Event.current.type == EventType.MouseUp) _mapDragging = false;
 
@@ -707,8 +711,6 @@ namespace MusicWorld.UI
         static Vector2 MapPositionOf(int location) => TownMap.PositionOf(location);
 
         bool Travelling => _travelArrive != null;
-        List<Vector2> _travelRoute;
-        float _travelLength;
         float _travelStart, _travelDuration;
         int _travelMinutes;
         System.Action _travelArrive;
@@ -722,13 +724,150 @@ namespace MusicWorld.UI
                 arrive();
                 return;
             }
-            // Along the roads; longer walks take longer to watch too.
-            _travelRoute = TownMap.Route(Career.Location, location);
-            _travelLength = TownMap.RouteLength(_travelRoute);
-            _travelMinutes = _session.TravelTo(location);
+            // If a train would be quicker, ask: walk (free) or take the train (a fare)?
+            var trip = Rail.BestTrip(Career.Location, location);
+            if (trip != null)
+            {
+                _choice = (location, arrive, trip);
+                return;
+            }
+            StartTravel(location, arrive, null);
+        }
+
+        // ---- Walking and the train ----
+
+        /// <summary>A pending "walk or train?" choice on the map.</summary>
+        (int location, System.Action arrive, TrainTrip trip)? _choice;
+
+        // The journey being animated: points on the map, the in-game minute each is reached, and whether that stretch is by train.
+        readonly List<Vector2> _legPoints = new List<Vector2>();
+        readonly List<float> _legMinutes = new List<float>();
+        readonly List<bool> _legTrain = new List<bool>();
+
+        void AddWalk(int from, int to)
+        {
+            if (from == to) return;
+            var route = TownMap.Route(from, to);
+            float length = TownMap.RouteLength(route), minutes = TownMap.TravelMinutes(from, to);
+            float start = _legMinutes.Count > 0 ? _legMinutes[_legMinutes.Count - 1] : 0f, walked = 0f;
+            for (int i = 0; i < route.Count; i++)
+            {
+                if (i > 0) walked += TownMap.Distance(route[i - 1], route[i]);
+                AddPoint(route[i], start + (length > 0f ? walked / length : 1f) * minutes, false);
+            }
+        }
+
+        void AddRide(TrainTrip trip)
+        {
+            float start = _legMinutes.Count > 0 ? _legMinutes[_legMinutes.Count - 1] : 0f;
+            var first = TownMap.PositionOf(trip.Line[0]);
+            AddPoint(first, start + Rail.WaitMinutes, true); // waiting on the platform
+            float total = 0f;
+            for (int i = 1; i < trip.Line.Count; i++) total += TownMap.Distance(TownMap.PositionOf(trip.Line[i - 1]), TownMap.PositionOf(trip.Line[i]));
+            float rode = 0f, rideMinutes = trip.RideMinutes - Rail.WaitMinutes;
+            for (int i = 1; i < trip.Line.Count; i++)
+            {
+                rode += TownMap.Distance(TownMap.PositionOf(trip.Line[i - 1]), TownMap.PositionOf(trip.Line[i]));
+                AddPoint(TownMap.PositionOf(trip.Line[i]), start + Rail.WaitMinutes + rode / total * rideMinutes, true);
+            }
+        }
+
+        void AddPoint(Vector2 p, float minute, bool train)
+        {
+            _legPoints.Add(p);
+            _legMinutes.Add(minute);
+            _legTrain.Add(train);
+        }
+
+        void StartTravel(int location, System.Action arrive, TrainTrip trip)
+        {
+            _choice = null;
+            _legPoints.Clear(); _legMinutes.Clear(); _legTrain.Clear();
+            int from = Career.Location;
+            if (trip == null) AddWalk(from, location);
+            else
+            {
+                AddWalk(from, trip.BoardAt);
+                if (_legPoints.Count == 0) AddPoint(TownMap.PositionOf(from), 0f, false);
+                AddRide(trip);
+                AddWalk(trip.LeaveAt, location);
+            }
+            _travelMinutes = trip != null ? trip.Minutes : _session.TravelTo(location);
             _travelStart = Time.unscaledTime;
-            _travelDuration = Mathf.Clamp(0.5f + TownMap.TravelMinutes(Career.Location, location) / 30f, 0.8f, 3f);
-            _travelArrive = arrive;
+            _travelDuration = Mathf.Clamp(0.5f + _travelMinutes / 30f, 0.8f, 3f);
+            _travelArrive = () =>
+            {
+                _session.PlannedTrain = trip;
+                arrive();
+            };
+        }
+
+        /// <summary>Where the hero is a given number of minutes into the journey, and whether on a train.</summary>
+        Vector2 JourneyAt(float minute, out bool onTrain)
+        {
+            onTrain = false;
+            for (int i = 1; i < _legPoints.Count; i++)
+            {
+                if (minute <= _legMinutes[i])
+                {
+                    float span = _legMinutes[i] - _legMinutes[i - 1];
+                    onTrain = _legTrain[i];
+                    return Vector2.Lerp(_legPoints[i - 1], _legPoints[i], span > 0f ? (minute - _legMinutes[i - 1]) / span : 1f);
+                }
+            }
+            return _legPoints.Count > 0 ? _legPoints[_legPoints.Count - 1] : TownMap.PositionOf(Career.Location);
+        }
+
+        /// <summary>The walk-or-train card, by the place that was clicked.</summary>
+        void DrawTravelChoice(Rect town)
+        {
+            if (_choice == null) return;
+            var (location, arrive, trip) = _choice.Value;
+            var p = TownMap.PositionOf(location);
+            var at = new Vector2(town.x + p.x * town.width, town.y + p.y * town.height);
+            var card = new Rect(at.x - 230, at.y - 250, 460, 196);
+            Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
+            Pill(card, Palette.Cream);
+            GUI.Label(new Rect(card.x + 20, card.y + 8, card.width - 40, 36), "<b>How do you want to get there?</b>", _textCentre);
+
+            int walk = _session.TravelTo(location);
+            float walkFood = Career.WalkHunger(walk) + Career.HungerPerHour * walk / 60f;
+            if (Button(new Rect(card.x + 20, card.y + 50, card.width - 40, 60),
+                    $"<size=20>Walk  {walk} min  ·  free  ·  -{Mathf.CeilToInt(Career.WalkEnergyCost(walk))} energy, -{Mathf.CeilToInt(walkFood)} food</size>", Card, true))
+            {
+                StartTravel(location, arrive, null);
+                return;
+            }
+            bool afford = Career.Cash >= trip.Fare;
+            float trainFood = Career.WalkHunger(trip.WalkMinutes) + Career.HungerPerHour * trip.Minutes / 60f;
+            if (Button(new Rect(card.x + 20, card.y + 120, card.width - 40, 60),
+                    afford ? $"<size=20>Train  {trip.Minutes} min  ·  ${trip.Fare}  ·  -{Mathf.CeilToInt(Career.WalkEnergyCost(trip.WalkMinutes))} energy, -{Mathf.CeilToInt(trainFood)} food</size>"
+                           : $"<size=20>Train  {trip.Minutes} min  ·  ${trip.Fare} (not enough cash)</size>",
+                    afford ? Palette.Teal : Disabled, afford))
+            {
+                StartTravel(location, arrive, trip);
+                return;
+            }
+            // Click anywhere else on the map to cancel.
+            if (Event.current.type == EventType.MouseDown && !card.Contains(Event.current.mousePosition))
+                _choice = null;
+        }
+
+        /// <summary>The railway: dotted track between the stations, drawn over the roads.</summary>
+        void DrawRailway(Rect town)
+        {
+            foreach (var (a, b) in Rail.Tracks)
+            {
+                var pa = TownMap.PositionOf(a); var pb = TownMap.PositionOf(b);
+                var sa = new Vector2(town.x + pa.x * town.width, town.y + pa.y * town.height);
+                var sb = new Vector2(town.x + pb.x * town.width, town.y + pb.y * town.height);
+                float len = (sb - sa).magnitude;
+                for (float d = 0f; d <= len; d += 9f)
+                {
+                    var q = Vector2.Lerp(sa, sb, d / len);
+                    Dot(new Rect(q.x - 4.5f, q.y - 4.5f, 9, 9), ((int)(d / 9f)) % 3 == 0 ? Palette.Cream : new Color(0.36f, 0.38f, 0.46f));
+                }
+            }
         }
 
         int _hoverPlace = int.MinValue;
@@ -746,7 +885,7 @@ namespace MusicWorld.UI
         /// <summary>Hovering a place shows the way there along the roads, as a dotted line.</summary>
         void DrawRoutePreview(Rect town)
         {
-            if (Travelling || _hoverPlace == int.MinValue || _hoverPlace == Career.Location) return;
+            if (Travelling || _choice != null || _hoverPlace == int.MinValue || _hoverPlace == Career.Location) return;
             var route = TownMap.Route(Career.Location, _hoverPlace);
             float length = TownMap.RouteLength(route);
             for (float d = 0.03f; d < length - 0.03f; d += 0.025f)
@@ -759,12 +898,15 @@ namespace MusicWorld.UI
             int minutes = _session.TravelTo(_hoverPlace);
             float energy = Career.WalkEnergyCost(minutes);
             float food = Career.WalkHunger(minutes) + Career.HungerPerHour * minutes / 60f;
+            var train = Rail.BestTrip(Career.Location, _hoverPlace);
             string text = $"<b>{minutes} min walk</b> · arrive {GameClock.Format(GameClock.MinuteOfDay + minutes)}\n" +
-                          $"<size=17>Energy -{Mathf.CeilToInt(energy)}   ·   Food -{Mathf.CeilToInt(food)}</size>";
+                          $"<size=17>Energy -{Mathf.CeilToInt(energy)}   ·   Food -{Mathf.CeilToInt(food)}</size>" +
+                          (train != null ? $"\n<size=17>or <b>train {train.Minutes} min</b> for ${train.Fare}</size>" : "");
             var mid = TownMap.PointAlong(route, length / 2f);
             var at = new Vector2(town.x + mid.x * town.width, town.y + mid.y * town.height);
             float tw = Mathf.Max(_text.CalcSize(new GUIContent($"{minutes} min walk · arrive {GameClock.Format(GameClock.MinuteOfDay + minutes)}")).x, 240) + 36;
-            var card = new Rect(at.x - tw / 2, at.y - 78, tw, 62);
+            float ch = train != null ? 88 : 62;
+            var card = new Rect(at.x - tw / 2, at.y - 16 - ch, tw, ch);
             Pill(new Rect(card.x + 3, card.y + 5, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(card, text, _textCentre);
@@ -792,7 +934,7 @@ namespace MusicWorld.UI
             Pill(labelRect, Palette.Cream);
             GUI.Label(labelRect, $"<b>Home</b>\n<size=17>{status}</size>", _textCentre);
 
-            if (!Travelling && GUI.Button(new Rect(centre.x - 80, centre.y - 50, 160, 160), GUIContent.none, GUIStyle.none) && MapClickOk)
+            if (!Travelling && _choice == null && GUI.Button(new Rect(centre.x - 80, centre.y - 50, 160, 160), GUIContent.none, GUIStyle.none) && MapClickOk)
                 TravelThen(Career.Home, _session.GoHome);
         }
 
@@ -801,18 +943,18 @@ namespace MusicWorld.UI
         {
             Vector2 at;
             float bob = 0f, lift = 46f;
-            bool arrived = false;
+            bool arrived = false, onTrain = false;
             if (Travelling)
             {
                 float t = Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration);
                 float eased = t * t * (3f - 2f * t);
-                float walked = eased * _travelLength;
-                at = TownMap.PointAlong(_travelRoute, walked);
-                bob = Mathf.Abs(Mathf.Sin((Time.unscaledTime - _travelStart) * 16f)) * 6f;
+                float minute = eased * _travelMinutes;
+                at = JourneyAt(minute, out onTrain);
+                bob = onTrain ? 0f : Mathf.Abs(Mathf.Sin((Time.unscaledTime - _travelStart) * 16f)) * 6f;
                 arrived = t >= 1f;
                 // Stand above the pin at each end; walk on the road in between.
-                float fromEnd = Mathf.Min(walked, _travelLength - walked);
-                lift = Mathf.Lerp(46f, 12f, Mathf.Clamp01(fromEnd / 0.05f));
+                float fromEnd = Mathf.Min(minute, _travelMinutes - minute);
+                lift = Mathf.Lerp(46f, 12f, Mathf.Clamp01(fromEnd / 4f));
             }
             else
             {
@@ -827,6 +969,14 @@ namespace MusicWorld.UI
             Dot(new Rect(feet.x + 2, feet.y - 24, 20, 20), Palette.Wood);                                // guitar
             Dot(new Rect(feet.x - 11, feet.y - 52, 22, 22), Palette.Skin[0]);                             // head
             Pill(new Rect(feet.x - 12, feet.y - 54, 24, 10), Palette.Hair[0]);                            // hair
+            if (onTrain)
+            {
+                // Riding: a little train carriage under the hero.
+                Pill(new Rect(feet.x - 40, feet.y - 14, 80, 30), Palette.Teal);
+                for (int w = 0; w < 3; w++) Pill(new Rect(feet.x - 32 + w * 24, feet.y - 8, 16, 12), Palette.Cream);
+                Dot(new Rect(feet.x - 30, feet.y + 10, 12, 12), Palette.UiText);
+                Dot(new Rect(feet.x + 18, feet.y + 10, 12, 12), Palette.UiText);
+            }
 
             if (arrived)
             {
@@ -948,7 +1098,7 @@ namespace MusicWorld.UI
             Pill(labelRect, Palette.Cream);
             GUI.Label(labelRect, label, _textCentre);
 
-            if (canGo && !Travelling && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
+            if (canGo && !Travelling && _choice == null && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
                 TravelThen(Career.AtTownHall, _session.VisitTownHall);
         }
 
@@ -981,7 +1131,7 @@ namespace MusicWorld.UI
             Pill(labelRect, Palette.Cream);
             GUI.Label(labelRect, label, _textCentre);
 
-            if (canGo && !Travelling && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
+            if (canGo && !Travelling && _choice == null && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
                 TravelThen(Career.AtJobCentre, _session.VisitJobCentre);
         }
 

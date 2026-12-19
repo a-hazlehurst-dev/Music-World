@@ -129,8 +129,22 @@ namespace MusicWorld.Core
         }
 
         /// <summary>Walking there: the time passes, and it tires you a little and makes you a bit hungry.</summary>
+        /// <summary>A train journey chosen on the map for the next trip (used once, by Walk).</summary>
+        public TrainTrip PlannedTrain { get; set; }
+
         void Walk(int location)
         {
+            // By train: quicker, and only the walking legs tire you, but there's a fare.
+            var trip = PlannedTrain;
+            PlannedTrain = null;
+            if (trip != null && trip.From == Career.Location && trip.To == location && Career.Cash >= trip.Fare)
+            {
+                Career.Cash -= trip.Fare;
+                GameClock.Advance(trip.Minutes);
+                Career.Energy = Mathf.Max(0f, Career.Energy - Career.WalkEnergyCost(trip.WalkMinutes));
+                Career.GetHungry(Career.WalkHunger(trip.WalkMinutes));
+                return;
+            }
             int minutes = TravelTo(location);
             if (minutes <= 0) return;
             GameClock.Advance(minutes);

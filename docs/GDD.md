@@ -303,7 +303,16 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - The cost is shown before you go: hovering a place shows a card on the route with the walk time, arrival
   time, energy and food it will cost. Town Hall, Job Centre, Home and permit venue pins show minutes away,
   and the corner clock's hands move on as the hero walks. **[Prototype]**
-- Faster travel (bike, bus pass) to buy later. **[Later]**
+- **Trains**: the station underpasses are joined by a railway, a separate network from the roads (drawn as a
+  dotted track): Central to Old Quarter, Central to University, Central to Southbank, University to Southbank. **[Prototype]**
+  - Train time = 5 min wait + track length x 12 min per map-width (walking is 45). Fare $2 + $1 per stop. **[Prototype]**
+  - A journey can walk to a station, ride, and walk on from the station at the other end. Only the walking
+    legs cost energy and extra food; the ride just takes time. **[Prototype]**
+  - When a train route saves at least 10 minutes, clicking a place asks "Walk or Train?" with the time, cost,
+    energy and food for each (Train is greyed out without the fare). Hovering a place also mentions the train
+    option. E.g. Old Quarter Underpass to Home: walk 60 min free, or train 32 min for $3. **[Prototype]**
+  - On the map the hero rides a little train carriage along the track. **[Prototype]**
+- Bikes and bus passes. **[Later]**
 
 ## UI readability
 
