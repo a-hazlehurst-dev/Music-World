@@ -43,7 +43,7 @@ namespace MusicWorld.World
             },
             new Venue
             {
-                Name = "Station Underpass", Theme = VenueTheme.StationUnderpass, FansNeeded = 5,
+                Name = "Central Station Underpass", Theme = VenueTheme.StationUnderpass, FansNeeded = 5,
                 Blurb = "Very busy, but commuters hurry. Likes Pop and Rock.",
                 MapPosition = new Vector2(0.78f, 0.24f), PermitPrice = 8,
                 // Open whenever the trains run; quieter at weekends.
@@ -70,6 +70,34 @@ namespace MusicWorld.World
                 Hours = new[] { (0, 0), (0, 0), (16, 23), (16, 23), (16, 24), (12, 24), (12, 22) },
                 SpawnMultiplier = 1.1f, SpeedMultiplier = 0.9f, TipMultiplier = 1.5f,
                 FavouredGenres = new[] { Genre.Blues, Genre.Rock }
+            },
+            // More station underpasses around the town: same look, each with its own crowd.
+            new Venue
+            {
+                Name = "Old Quarter Underpass", Theme = VenueTheme.StationUnderpass, FansNeeded = 3,
+                Blurb = "A small local station. Steady, older commuters. Likes Folk and Blues.",
+                MapPosition = new Vector2(-0.24f, 0.2f), PermitPrice = 6,
+                Hours = new[] { (6, 22), (6, 22), (6, 22), (6, 22), (6, 22), (8, 20), (0, 0) },
+                SpawnMultiplier = 1.15f, SpeedMultiplier = 1.15f, TipMultiplier = 1f,
+                FavouredGenres = new[] { Genre.Folk, Genre.Blues }
+            },
+            new Venue
+            {
+                Name = "University Underpass", Theme = VenueTheme.StationUnderpass, FansNeeded = 8,
+                Blurb = "Students between lectures: busy, skint, and they love Pop and Rock.",
+                MapPosition = new Vector2(1.24f, 0.22f), PermitPrice = 6,
+                Hours = new[] { (7, 23), (7, 23), (7, 23), (7, 23), (7, 24), (10, 24), (10, 22) },
+                SpawnMultiplier = 1.4f, SpeedMultiplier = 1.25f, TipMultiplier = 0.75f,
+                FavouredGenres = new[] { Genre.Pop, Genre.Rock }
+            },
+            new Venue
+            {
+                Name = "Southbank Underpass", Theme = VenueTheme.StationUnderpass, FansNeeded = 15,
+                Blurb = "Under the river line, near the theatres. Late crowds. Likes Blues and Pop.",
+                MapPosition = new Vector2(0.575f, 1.08f), PermitPrice = 9,
+                Hours = new[] { (6, 24), (6, 24), (6, 24), (6, 24), (6, 24), (8, 24), (8, 23) },
+                SpawnMultiplier = 1.25f, SpeedMultiplier = 1.2f, TipMultiplier = 1.05f,
+                FavouredGenres = new[] { Genre.Blues, Genre.Pop }
             },
         };
 

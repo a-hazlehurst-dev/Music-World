@@ -786,8 +786,9 @@ namespace MusicWorld.UI
             Pill(area, Card);
             float labelW = 260f;
             float colW = (area.width - labelW - 40f) / 7f;
-            float rowH = 84f;
             float top = area.y + 24f;
+            // Venues plus the Town Hall row, squeezed to fit as more venues are added.
+            float rowH = Mathf.Min(84f, (area.height - 76f - 24f - 70f) / (Venue.All.Length + 1));
             int today = GameClock.Weekday;
 
             // Days across the top, starting from today.
@@ -850,7 +851,7 @@ namespace MusicWorld.UI
             }
 
             GUI.Label(new Rect(area.x + 24, top + 76 + (Venue.All.Length + 1) * rowH + 4, area.width - 48, 60),
-                "Opening hours for the week ahead, with your permits in coral. Busy times: the Underpass at rush hour (7-10, 16-19), " +
+                "Opening hours for the week ahead, with your permits in coral. Busy times: the underpasses at rush hour (7-10, 16-19), " +
                 "the Market at lunchtime, the Park in the afternoon and the Riverside late in the evening.", _small);
         }
 
@@ -1031,18 +1032,20 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 30), $"Permits are for one venue: 1, 2 or 4 hours, or all day (longer is cheaper per hour). A set takes an hour; play as many as fit. Buy up to {TownHall.DaysAhead - 1} days ahead.", _small);
             y += 44;
 
-            // Venue tabs.
-            const float tabGap = 12;
-            float tabW = (w - tabGap * (Venue.All.Length - 1)) / Venue.All.Length;
+            // Venue tabs, up to 4 per row.
+            const float tabGap = 12, tabH = 64;
+            int tabsPerRow = Mathf.Min(4, Venue.All.Length);
+            float tabW = (w - tabGap * (tabsPerRow - 1)) / tabsPerRow;
             for (int i = 0; i < Venue.All.Length; i++)
             {
                 var v = Venue.All[i];
                 bool unlocked = v.IsOpen(Career.Fans);
                 Color c = !unlocked ? Disabled : i == _deskVenue ? VenueColor(v.Theme) : Color.Lerp(VenueColor(v.Theme), Palette.Cream, 0.6f);
-                if (Button(new Rect(x + i * (tabW + tabGap), y, tabW, 60), $"{v.Name}  from ${v.PermitPrice}", c, unlocked))
+                var tab = new Rect(x + (i % tabsPerRow) * (tabW + tabGap), y + (i / tabsPerRow) * (tabH + 10), tabW, tabH);
+                if (Button(tab, $"<size=19>{v.Name}</size>\n<size=16>from ${v.PermitPrice}</size>", c, unlocked))
                     _deskVenue = i;
             }
-            y += 76;
+            y += ((Venue.All.Length + tabsPerRow - 1) / tabsPerRow) * (tabH + 10) + 6;
 
             // Day tabs.
             float dayW = (w - 8 * 6) / 7;

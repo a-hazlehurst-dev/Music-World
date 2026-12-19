@@ -223,10 +223,15 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Venue | Opens at | Crowd | Tips | Favoured styles |
 |---|---|---|---|---|
 | Market Square | 0 fans | normal | x1 | none, every taste |
-| Station Underpass | 5 fans | very busy, people hurry | x0.9 | Pop, Rock |
+| Central Station Underpass | 5 fans | very busy, people hurry | x0.9 | Pop, Rock |
+| Old Quarter Underpass (west, outskirts) | 3 fans | steady local commuters; closed Sundays | x1.0 | Folk, Blues |
+| University Underpass (east, outskirts) | 8 fans | students: very busy, skint | x0.75 | Pop, Rock |
+| Southbank Underpass (south, over the river) | 15 fans | late theatre crowds, open till midnight | x1.05 | Blues, Pop |
 | Park Bandstand | 12 fans | quieter, people stroll | x1.2 | Folk, Blues |
 | Riverside | 25 fans | busy-ish, relaxed | x1.5 | Blues, Rock |
 
+- There are several **station underpasses** around the town (same tunnel look and rush hours, 7-10 and 16-19),
+  each with its own crowd, hours and permit price ($6-9). **[Prototype]**
 - Favoured styles are twice as likely to be a passer-by's hidden favourite there.
 
 ## Time and the calendar
