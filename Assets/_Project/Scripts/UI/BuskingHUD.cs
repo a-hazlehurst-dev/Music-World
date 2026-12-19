@@ -144,7 +144,87 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(pill.x + 22, pill.y, moneyW, 52), money, _text);
             GUI.DrawTexture(new Rect(pill.x + 22 + moneyW, pill.y + 15, 24, 24), _heart);
             GUI.Label(new Rect(pill.x + 22 + moneyW + 30, pill.y, fansW + 10, 52), fans, _text);
+
+            // The ticker tape fills the gap between the two pills (or sits under them on a narrow screen).
+            float tickerLeft = InfoLeft + leftWidth + 12, tickerRight = pill.x - 12;
+            if (tickerRight - tickerLeft >= 260) DrawTicker(new Rect(tickerLeft, 14, tickerRight - tickerLeft, 52));
+            else if (!_session.IsPlaying) DrawTicker(new Rect(InfoLeft, 68, _w - 16 - InfoLeft, 34));
         }
+
+        // ---------- Ticker tape: the next 24 hours ----------
+
+        const float TickerSpeed = 80f; // pixels a second
+        string _tickerText;
+        float _tickerWidth, _tickerPos, _tickerLastTime = -1f;
+        int _tickerKey = int.MinValue;
+        GUIStyle _tickerStyle;
+
+        /// <summary>
+        /// A scrolling strip of what's coming up in the next 24 hours: permits, shifts, places opening and
+        /// closing, the paper and bedtime. It loops forever, and stops while the mouse is over it.
+        /// </summary>
+        void DrawTicker(Rect r)
+        {
+            if (_tickerStyle == null)
+            {
+                _tickerStyle = new GUIStyle(_small) { alignment = TextAnchor.MiddleLeft, wordWrap = false, richText = true };
+                _tickerStyle.normal.textColor = Palette.Cream;
+                Palette.NoHover(_tickerStyle);
+            }
+
+            // Rebuild the text when the time or your plans change.
+            int worked = 0;
+            foreach (var kv in Career.ShiftWorkedDay) worked += kv.Value + 1;
+            int key = GameClock.Minutes * 31 + Career.Permits.Count * 7 + Career.Jobs.Count * 3 + worked * 5 + (Career.PendingArticle != null ? 1 : 0);
+            if (key != _tickerKey || _tickerText == null)
+            {
+                _tickerKey = key;
+                var sb = new System.Text.StringBuilder();
+                string sep = "<color=#" + Hex(Palette.Butter) + ">      •      </color>";
+                foreach (var item in Upcoming.Next24Hours())
+                    sb.Append("<b><color=#").Append(Hex(Palette.Butter)).Append('>').Append(Upcoming.WhenText(item)).Append("</color></b>  ")
+                      .Append("<color=#").Append(Hex(TickerColor(item.Kind))).Append('>').Append(item.Text).Append("</color>").Append(sep);
+                if (sb.Length == 0) sb.Append("Nothing planned for the next 24 hours").Append(sep);
+                _tickerText = sb.ToString();
+                _tickerWidth = Mathf.Max(200f, _tickerStyle.CalcSize(new GUIContent(_tickerText)).x);
+            }
+
+            bool hover = r.Contains(Event.current.mousePosition);
+            if (Event.current.type == EventType.Repaint)
+            {
+                float now = Time.unscaledTime;
+                if (_tickerLastTime >= 0f && !hover) _tickerPos += (now - _tickerLastTime) * TickerSpeed;
+                _tickerLastTime = now;
+                if (_tickerPos > _tickerWidth) _tickerPos %= _tickerWidth;
+            }
+
+            Pill(new Rect(r.x + 2, r.y + 4, r.width, r.height), new Color(0.24f, 0.26f, 0.34f, 0.2f));
+            Pill(r, Palette.Ink);
+            var tag = new Rect(r.x + 7, r.y + 7, 118, r.height - 14);
+            Pill(tag, Palette.Butter);
+            GUI.Label(tag, "<b>Next 24h</b>", Centred(_small));
+
+            var inner = new Rect(tag.xMax + 10, r.y, r.xMax - tag.xMax - 26, r.height);
+            GUI.BeginGroup(inner);
+            for (float x = -_tickerPos; x < inner.width; x += _tickerWidth)
+                GUI.Label(new Rect(x, 0, _tickerWidth + 20, inner.height), _tickerText, _tickerStyle);
+            GUI.EndGroup();
+        }
+
+        static Color TickerColor(Upcoming.Kind kind)
+        {
+            Color c = kind == Upcoming.Kind.Now ? Palette.LeafLight
+                : kind == Upcoming.Kind.Permit ? Palette.Coral
+                : kind == Upcoming.Kind.Shift ? Palette.LeafLight
+                : kind == Upcoming.Kind.Paper ? Palette.Butter
+                : kind == Upcoming.Kind.Bedtime ? Palette.Lavender
+                : kind == Upcoming.Kind.Closes ? new Color(0.80f, 0.79f, 0.76f)
+                : Palette.Cream;
+            return Palette.Readable(c, Palette.Ink);
+        }
+
+        static string Hex(Color c) =>
+            $"{Mathf.RoundToInt(Mathf.Clamp01(c.r) * 255):X2}{Mathf.RoundToInt(Mathf.Clamp01(c.g) * 255):X2}{Mathf.RoundToInt(Mathf.Clamp01(c.b) * 255):X2}";
 
         // ---------- Options ----------
 

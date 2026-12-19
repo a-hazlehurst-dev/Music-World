@@ -253,6 +253,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - The clock is an analogue 12-hour face (100 px) in the top-left corner all game long, with an "am"/"pm"
     tab on the bottom of the rim. During a set it follows the set's time and has a bar underneath for how much
     of the set is left. **[Prototype]**
+  - A **ticker tape** along the top (between the name and cash pills, or just under them on a narrow screen)
+    scrolls the next 24 hours: what's happening now, your permits starting and ending, your work shifts, venues,
+    the Town Hall and Job Centre opening and closing, the morning paper and bedtime. Permits are coral, shifts
+    green; it loops, and pauses while the mouse is over it. **[Prototype]**
   - Times in text use a 12-hour clock: "2:20 pm", and opening hours and permits
     as "9am-5pm" (closing at midnight shows as "midnight"). **[Prototype]**
 - Time only moves between gigs: a set takes 1 hour, going anywhere takes as long as the walk along the roads (see Travel below),
