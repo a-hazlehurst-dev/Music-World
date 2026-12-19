@@ -229,7 +229,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 ## Time and the calendar
 
 - An in-game clock tracks the day number, weekday and time. The game starts on Monday, day 1, at 08:30, at home, with $20. **[Prototype]**
-  - All times are shown on a 12-hour clock: "2:20 pm" in the top bar, and opening hours and permits
+  - The top bar shows the time as a small analogue clock face (with am/pm beside it) all through the game.
+  - Times in text use a 12-hour clock: "2:20 pm", and opening hours and permits
     as "9am-5pm" (closing at midnight shows as "midnight"). **[Prototype]**
   - During a set the time shows as an analogue 12-hour clock face at the top centre (hour marks, an ink hour
     hand, a coral minute hand, "am"/"pm"), with a bar underneath for how much of the set is left. **[Prototype]**

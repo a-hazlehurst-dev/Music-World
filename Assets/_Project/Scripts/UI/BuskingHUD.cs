@@ -98,10 +98,19 @@ namespace MusicWorld.UI
         void DrawTopBar()
         {
             // Left: where and when.
-            string where = $"{Career.BuskerName}, {Career.BuskerAge}  ·  {_session.LocationName}  ·  {GameClock.DateText}  ·  {(_session.IsPlaying ? _session.PermitSlot : GameClock.TimeText)}";
+            // Outside a set the time is a small clock face at the end of this pill (during a set, a big one sits in the middle).
+            string where = $"{Career.BuskerName}, {Career.BuskerAge}  ·  {_session.LocationName}  ·  {GameClock.DateText}" +
+                           (_session.IsPlaying ? $"  ·  {_session.PermitSlot}" : "");
             float leftWidth = _text.CalcSize(new GUIContent(where)).x + 44;
-            Pill(new Rect(16, 14, leftWidth, 52), Palette.Cream);
+            Pill(new Rect(16, 14, leftWidth + (_session.IsPlaying ? 0 : 100), 52), Palette.Cream);
             GUI.Label(new Rect(38, 14, leftWidth, 52), where, _text);
+            if (!_session.IsPlaying)
+            {
+                var face = new Rect(16 + leftWidth - 6, 10, 60, 60);
+                DrawClockFace(face, GameClock.MinuteOfDay, false);
+                // Too small for am/pm inside the face: it goes beside it.
+                GUI.Label(new Rect(face.xMax + 4, 14, 44, 52), GameClock.Hour < 12 ? "am" : "pm", _small);
+            }
 
             // Centre: a 12-hour clock face and how much of the set is left.
             if (_session.IsPlaying)
@@ -154,20 +163,22 @@ namespace MusicWorld.UI
         }
 
         /// <summary>An analogue 12-hour clock: hour marks, hour and minute hands, and "am"/"pm".</summary>
-        void DrawClockFace(Rect face, float minuteOfDay)
+        void DrawClockFace(Rect face, float minuteOfDay, bool amPmInside = true)
         {
             var c = face.center;
             float rad = face.width / 2f;
-            Dot(new Rect(face.x + 2, face.y + 5, face.width, face.height), new Color(0.24f, 0.26f, 0.34f, 0.2f)); // shadow
+            float k = face.width / 112f; // sizes below are for a 112-wide face
+            Dot(new Rect(face.x + 2 * k, face.y + 5 * k, face.width, face.height), new Color(0.24f, 0.26f, 0.34f, 0.2f)); // shadow
             Dot(face, Palette.Ink);                                                                                     // rim
-            Dot(new Rect(face.x + 5, face.y + 5, face.width - 10, face.height - 10), Palette.Cream);
+            float rim = Mathf.Max(3f, 5 * k);
+            Dot(new Rect(face.x + rim, face.y + rim, face.width - 2 * rim, face.height - 2 * rim), Palette.Cream);
 
             // Hour marks: bigger at 12, 3, 6 and 9.
             for (int h = 0; h < 12; h++)
             {
                 float a = h * 30f * Mathf.Deg2Rad;
                 bool major = h % 3 == 0;
-                float r = rad - (major ? 15 : 13), s = major ? 9 : 5;
+                float r = rad - (major ? 15 : 13) * k, s = Mathf.Max(2.5f, (major ? 9 : 5) * k);
                 var p = new Vector2(c.x + Mathf.Sin(a) * r, c.y - Mathf.Cos(a) * r);
                 Dot(new Rect(p.x - s / 2, p.y - s / 2, s, s), major ? Palette.Ink : new Color(0.55f, 0.56f, 0.62f));
             }
@@ -175,11 +186,14 @@ namespace MusicWorld.UI
             float minute = minuteOfDay % 60f;
             float hour12 = (minuteOfDay / 60f) % 12f;
             bool pm = (minuteOfDay % GameClock.MinutesPerDay) >= 12 * 60;
-            GUI.Label(new Rect(face.x, c.y + rad * 0.22f, face.width, 24), $"<size=15>{(pm ? "pm" : "am")}</size>", _textCentre);
+            int amPmSize = Mathf.Max(11, Mathf.RoundToInt(15 * k));
+            if (amPmInside)
+                GUI.Label(new Rect(face.x, c.y + rad * 0.2f, face.width, 24 * Mathf.Max(k, 0.7f)), $"<size={amPmSize}>{(pm ? "pm" : "am")}</size>", _textCentre);
 
-            ClockHand(c, hour12 * 30f, rad * 0.5f, 7, Palette.Ink);
-            ClockHand(c, minute * 6f, rad * 0.74f, 4, Palette.Coral);
-            Dot(new Rect(c.x - 6, c.y - 6, 12, 12), Palette.Ink);
+            ClockHand(c, hour12 * 30f, rad * 0.5f, Mathf.Max(3f, 7 * k), Palette.Ink);
+            ClockHand(c, minute * 6f, rad * 0.74f, Mathf.Max(2f, 4 * k), Palette.Coral);
+            float hub = Mathf.Max(6f, 12 * k);
+            Dot(new Rect(c.x - hub / 2, c.y - hub / 2, hub, hub), Palette.Ink);
         }
 
         /// <summary>A hand pointing up from the centre, turned clockwise by degrees.</summary>
