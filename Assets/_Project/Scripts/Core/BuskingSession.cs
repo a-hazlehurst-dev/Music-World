@@ -490,6 +490,7 @@ namespace MusicWorld.Core
             _reporterAt = _setMinutes >= 40 && !reporterDone && Random.value < ReporterChance ? SetLength * Random.Range(0.45f, 0.75f) : -1f;
             _playingStartMinute = GameClock.MinuteOfDay;
             _busker.ClearCoins();
+            _busker.ReturnToPitch();
             _spawnTimer = 0.5f;
             CurrentPhase = Phase.Playing;
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(true);

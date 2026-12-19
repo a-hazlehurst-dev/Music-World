@@ -23,11 +23,23 @@ namespace MusicWorld.Player
 
         public Genre CurrentGenre { get; private set; } = Genre.Folk;
 
+        [Header("Moving about")]
+        [Tooltip("Walking speed while playing (world units a second): a slow shuffle.")]
+        public float moveSpeed = 1.1f;
+        [Tooltip("While moving, powers are multiplied by this (damage, strumming speed, crit chance, Power Chord).")]
+        public float movingPowerFactor = 0.8f;
+        /// <summary>How far the busker can wander from their pitch.</summary>
+        public static readonly Rect MoveArea = Rect.MinMaxRect(-8.5f, -3.0f, 8.5f, 2.6f);
+
+        /// <summary>True while the busker is walking (and for a moment after), when their powers are a little weaker.</summary>
+        public bool IsMoving => _movingFor > 0f;
+        float PowerFactor => IsMoving ? movingPowerFactor : 1f;
+
         // Powers belong to the style being played: each style has its own skill tree.
-        public float Damage => baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, CurrentGenre));
-        /// <summary>Faster with the Strumming upgrade; slower when the busker is tired.</summary>
-        public float AttackInterval => baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, CurrentGenre)) / Career.ConditionFactor;
-        public float CritChance => Mathf.Min(0.9f, baseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, CurrentGenre));
+        public float Damage => baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, CurrentGenre)) * PowerFactor;
+        /// <summary>Faster with the Strumming upgrade; slower when the busker is tired or moving.</summary>
+        public float AttackInterval => baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, CurrentGenre)) / Career.ConditionFactor / PowerFactor;
+        public float CritChance => Mathf.Min(0.9f, baseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, CurrentGenre)) * PowerFactor;
         public int PowerChordLevel => Career.Level(UpgradeId.PowerChord, CurrentGenre);
 
         BuskingSession _session;
@@ -41,6 +53,9 @@ namespace MusicWorld.Player
         float _chordTimer;
         float _pulseTime = -1f;
         float _strumBounce;
+        Transform _ground;
+        Vector3 _pitch;
+        float _movingFor, _walkPhase;
 
         public void Init(BuskingSession session)
         {
@@ -49,6 +64,8 @@ namespace MusicWorld.Player
             // Range indicator lives on the ground, under everyone, so it isn't a child of the busker.
             var ground = new GameObject("BuskerRange").transform;
             ground.position = transform.position;
+            _ground = ground;
+            _pitch = transform.position;
             _rangeFill = PlaceholderArt.CreateShape("RangeFill", PlaceholderArt.Circle, Color.white, ground,
                 Vector3.zero, Vector2.one * range * 2f, -1880);
             _rangeRing = PlaceholderArt.CreateShape("RangeRing", PlaceholderArt.Ring, Color.white, ground,
@@ -132,7 +149,7 @@ namespace MusicWorld.Player
 
         void Start()
         {
-            YSort.Add(gameObject, true);
+            YSort.Add(gameObject, false); // the busker can walk about, so keep sorting by height
         }
 
         void Update()
@@ -146,6 +163,8 @@ namespace MusicWorld.Player
             UpdatePulse();
 
             if (_session == null || !_session.IsPlaying) return;
+
+            ReadMovement();
 
             _attackTimer -= Time.deltaTime;
             if (_attackTimer <= 0f)
@@ -162,13 +181,58 @@ namespace MusicWorld.Player
 
             if (PowerChordLevel > 0)
             {
-                _chordTimer -= Time.deltaTime;
+                _chordTimer -= Time.deltaTime * PowerFactor;
                 if (_chordTimer <= 0f && FindNearestTarget() != null)
                 {
                     PowerChord();
                     _chordTimer = powerChordInterval;
                 }
             }
+        }
+
+        /// <summary>Back to the pitch (start of each set).</summary>
+        public void ReturnToPitch()
+        {
+            transform.position = _pitch;
+            if (_ground != null) _ground.position = _pitch;
+            _movingFor = 0f;
+            if (_look != null) _look.localPosition = Vector3.zero;
+        }
+
+        /// <summary>WASD or the arrow keys walk the busker slowly about the scene; the range ring goes with them.</summary>
+        void ReadMovement()
+        {
+            var kb = Keyboard.current;
+            Vector2 dir = Vector2.zero;
+            if (kb != null)
+            {
+                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) dir.x -= 1f;
+                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) dir.x += 1f;
+                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) dir.y -= 1f;
+                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) dir.y += 1f;
+            }
+            if (dir != Vector2.zero)
+            {
+                dir = dir.normalized;
+                var p = transform.position;
+                // Up and down the street is a bit slower, like the passers-by (it's further in perspective).
+                p.x = Mathf.Clamp(p.x + dir.x * moveSpeed * Time.deltaTime, MoveArea.xMin, MoveArea.xMax);
+                p.y = Mathf.Clamp(p.y + dir.y * moveSpeed * 0.7f * Time.deltaTime, MoveArea.yMin, MoveArea.yMax);
+                transform.position = p;
+                _movingFor = 0.3f; // the debuff lingers a moment after stopping
+                _walkPhase += Time.deltaTime * 9f;
+            }
+            else
+            {
+                _movingFor = Mathf.Max(0f, _movingFor - Time.deltaTime);
+                _walkPhase = 0f;
+            }
+            if (_ground != null) _ground.position = transform.position;
+            // A little bob while walking.
+            if (_look != null) _look.localPosition = new Vector3(0f, dir != Vector2.zero ? Mathf.Abs(Mathf.Sin(_walkPhase)) * 0.06f : 0f, 0f);
+            // The range ring fades a little while moving, to show the powers are weaker.
+            Color c = Genres.ColorOf(CurrentGenre);
+            _rangeRing.color = new Color(c.r, c.g, c.b, IsMoving ? 0.16f : 0.3f);
         }
 
         void ReadGenreKeys()

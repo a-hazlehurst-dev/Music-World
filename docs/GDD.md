@@ -47,6 +47,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Plays automatically at passers-by within range. **[Prototype]**
 - The player can click a passer-by to focus attacks on them while they're in range (a coral ring and
   arrow mark them; faded when out of range). Clicking empty ground goes back to automatic targeting. **[Prototype]**
+- The busker can walk slowly about the scene during a set with WASD or the arrow keys (about 1.1 units a second,
+  slower up and down the street), within a box around the pitch; the range ring goes with them. While walking
+  (and for a moment after) their powers are 20% weaker: damage, strumming speed, crit chance and Power Chord
+  charging. The range ring fades and a "Walking: powers -20%" badge shows. Each set starts back at the pitch. **[Prototype]**
 - The player chooses the music style (genre) at any time, from the styles the busker knows. **[Prototype: keys 1-4 or buttons]**
 - The busker starts out knowing only one style and learns others over time. **[Prototype]**
   - At the start of the game the player picks the style the busker knows (Folk, Pop, Rock or Blues),

@@ -541,11 +541,21 @@ namespace MusicWorld.UI
             string power = Career.Level(UpgradeId.PowerChord, _busker.CurrentGenre) > 0
                 ? "Power Chord: on   ·   "
                 : $"No Power Chord for {_busker.CurrentGenre} yet   ·   ";
-            string hint = power + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   Keys 1-4: style   ·   M: music   ·   N: effects";
+            string hint = power + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   WASD/arrows: walk   ·   Keys 1-4: style   ·   M: music   ·   N: effects";
             float hw = _small.CalcSize(new GUIContent(hint)).x + 40;
             var hintRect = new Rect((_w - hw) / 2f, _h - 52, hw, 38);
             Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.9f));
             GUI.Label(hintRect, hint, Centred(_small));
+
+            // Walking about weakens the powers a little: say so while it's happening.
+            if (_busker.IsMoving)
+            {
+                string moving = $"Walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%";
+                float mw = _small.CalcSize(new GUIContent(moving)).x + 40;
+                var movingRect = new Rect((_w - mw) / 2f, y - 64, mw, 38);
+                Pill(movingRect, Palette.ReadableFill(Palette.Peach, Palette.UiText));
+                GUI.Label(movingRect, $"<b>{moving}</b>", Centred(_small));
+            }
         }
 
         // ---------- Panels ----------
