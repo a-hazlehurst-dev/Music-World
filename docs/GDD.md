@@ -254,7 +254,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     tab on the bottom of the rim. During a set it follows the set's time and has a bar underneath for how much
     of the set is left. **[Prototype]**
   - A **timeline** along the top (between the name and cash pills, or just under them on a narrow screen) shows
-    the next 5 hours split into hours: at 9am it shows 9am, 10am, 11am, 12pm and 1pm. The left edge is now, so
+    the next 5 hours split into hours, each marked by a faint vertical line: at 9am it shows 9am, 10am, 11am, 12pm and 1pm. The left edge is now, so
     it only moves when game time moves (during a set, walking, waiting, working or sleeping); midnight shows the
     day's name. Booked time shows as coloured bars, named when there's room: permits in coral (a permit from 10am
     to 1pm fills that stretch), work shifts in green, bedtime (11pm-8am) in lavender. **[Prototype]**

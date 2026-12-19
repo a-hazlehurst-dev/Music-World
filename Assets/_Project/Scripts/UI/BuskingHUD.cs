@@ -224,9 +224,9 @@ namespace MusicWorld.UI
             {
                 float x = X(h * 60f);
                 if (x > inner.width) break;
-                var tick = new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.35f);
                 if (x < -1f) continue; // this hour has started: it's gone off the left edge
-                Pill(new Rect(x, labelH, 2, r.height - labelH - 4), tick);
+                // A faint, almost see-through line on the hour, top to bottom (a plain rectangle, not a rounded pill).
+                Line(new Rect(x, 0, 2, r.height), new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.12f));
                 int hourOfDay = h % 24;
                 string label = hourOfDay == 0 ? $"<b>{GameClock.ShortDayNames[(h / 24) % 7]}</b>" : GameClock.FormatHour(hourOfDay);
                 GUI.Label(new Rect(x + 5, 2, 80, labelH), label, _timelineHour);
@@ -234,7 +234,16 @@ namespace MusicWorld.UI
             GUI.EndGroup();
 
             // Now: a butter line at the left edge.
-            Pill(new Rect(inner.x - 2, r.y + 6, 4, r.height - 12), Palette.Butter);
+            Line(new Rect(inner.x - 2, r.y + 6, 3, r.height - 12), Palette.Butter);
+        }
+
+        /// <summary>A plain filled rectangle (Pill's rounded corners make a mess of very thin shapes).</summary>
+        static void Line(Rect rect, Color color)
+        {
+            var old = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = old;
         }
 
         /// <summary>One booked stretch on the timeline, clipped to what's visible, with its name if there's room.</summary>
