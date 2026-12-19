@@ -67,6 +67,7 @@ namespace MusicWorld.UI
             if (!Career.HasNewspaperToRead) _newspaperOpen = false;
 
             if (_session.CurrentPhase != BuskingSession.Phase.Map) _choice = null;
+            UpdatePassing();
             DrawTopBar();
             if (_optionsOpen)
             {
@@ -104,6 +105,7 @@ namespace MusicWorld.UI
                     break;
             }
             if (paperWaiting) DrawNewspaperIcon();
+            DrawPassing();
             DrawCornerClock();
         }
 
@@ -151,6 +153,64 @@ namespace MusicWorld.UI
             else if (!_session.IsPlaying) DrawTimeline(new Rect(InfoLeft, 68, _w - 16 - InfoLeft, 34));
         }
 
+        // ---------- Time passing (waiting, resting, working, eating, lessons, sleep) ----------
+
+        System.Action _passDone;
+        string _passLabel;
+        float _passStart, _passDuration;
+        int _passMinutes;
+        bool Passing => _passDone != null;
+
+        /// <summary>
+        /// Lets game time run forward over a moment of real time instead of jumping: the clock hands and the
+        /// timeline move along, then the action (which really moves the clock on) runs at the end.
+        /// Buttons and the map wait until it's done.
+        /// </summary>
+        void PassTime(int minutes, string label, System.Action done)
+        {
+            if (Passing || Travelling) return;
+            if (minutes <= 0) { done(); return; }
+            _passDone = done;
+            _passLabel = label;
+            _passMinutes = minutes;
+            _passStart = Time.unscaledTime;
+            // About 1.5 seconds an hour, between 1 and 5 seconds.
+            _passDuration = Mathf.Clamp(minutes / 60f * 1.5f, 1f, 5f);
+        }
+
+        float PassProgress => Passing ? Mathf.Clamp01((Time.unscaledTime - _passStart) / _passDuration) : 0f;
+
+        /// <summary>Game minutes still to be added to the clock by a walk or time passing that's being shown.</summary>
+        float PendingMinutes =>
+            Travelling ? Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration) * _travelMinutes
+            : Passing ? EaseInOut(PassProgress) * _passMinutes
+            : 0f;
+
+        static float EaseInOut(float t) => t * t * (3f - 2f * t);
+
+        /// <summary>Runs the action once the time has finished passing.</summary>
+        void UpdatePassing()
+        {
+            if (!Passing || PassProgress < 1f) return;
+            var done = _passDone;
+            _passDone = null;
+            done();
+        }
+
+        /// <summary>A small card saying what's happening while time passes, with the time ticking on.</summary>
+        void DrawPassing()
+        {
+            if (!Passing) return;
+            float minute = (GameClock.MinuteOfDay + PendingMinutes) % GameClock.MinutesPerDay;
+            var card = new Rect(_w / 2f - 230, 150, 460, 104);
+            Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
+            Pill(card, Palette.Cream);
+            GUI.Label(new Rect(card.x, card.y + 10, card.width, 44), $"<b>{_passLabel}…</b>   {GameClock.Format(Mathf.FloorToInt(minute))}", _textCentre);
+            var bar = new Rect(card.x + 30, card.y + 66, card.width - 60, 14);
+            Pill(bar, Palette.PavingTile);
+            Pill(new Rect(bar.x, bar.y, Mathf.Max(14f, bar.width * PassProgress), bar.height), Palette.Teal);
+        }
+
         // ---------- Timeline: the next few hours ----------
 
         /// <summary>Hours shown on the timeline at once.</summary>
@@ -162,9 +222,7 @@ namespace MusicWorld.UI
         {
             get
             {
-                float minuteOfDay = _session.ClockMinuteOfDay;
-                if (Travelling) minuteOfDay += Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration) * _travelMinutes;
-                return GameClock.DayIndex * GameClock.MinutesPerDay + minuteOfDay;
+                return GameClock.DayIndex * GameClock.MinutesPerDay + _session.ClockMinuteOfDay + PendingMinutes;
             }
         }
 
@@ -379,10 +437,7 @@ namespace MusicWorld.UI
         {
             var face = new Rect(16, 10, CornerClockSize, CornerClockSize);
             // While walking on the map, the hands move on through the trip.
-            float minuteOfDay = _session.ClockMinuteOfDay;
-            if (Travelling)
-                minuteOfDay += Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration) * _travelMinutes;
-            DrawClockFace(face, minuteOfDay);
+            DrawClockFace(face, _session.ClockMinuteOfDay + PendingMinutes);
             if (!_session.IsPlaying) return;
             var bar = new Rect(face.x + 8, face.yMax + 16, face.width - 16, 10); // below the am/pm tab
             float left01 = Mathf.Clamp01(_session.TimeLeft / _session.SetLength);
@@ -591,7 +646,7 @@ namespace MusicWorld.UI
             if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200, y + 2, 200, 52), "Go home", Palette.Lavender, true))
                 TravelThen(Career.Home, _session.GoHome);
             if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200 - 12 - 180, y + 2, 180, 52), "Wait 1 hour", late ? Disabled : ButtonTeal, !late))
-                _session.WaitAnHour();
+                PassTime(60, "Waiting", _session.WaitAnHour);
             y += 64;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + (late
                 ? "It's late. Time to go home and sleep."
@@ -739,7 +794,7 @@ namespace MusicWorld.UI
         Vector2 _lastMouse;
 
         /// <summary>A click on the map counts only if the mouse didn't drag the map around first.</summary>
-        bool MapClickOk => _mouseInMap && _mapDragDistance < 8f;
+        bool MapClickOk => _mouseInMap && _mapDragDistance < 8f && !Passing;
 
         void HandleMapPanning(Rect map)
         {
@@ -1456,7 +1511,10 @@ namespace MusicWorld.UI
                 ? (GameClock.MinuteOfDay < job.StartHour * 60 ? $"Wait and work {job.HoursText}" : $"Work until {GameClock.FormatHour(job.EndHour)}")
                 : why;
             if (Button(new Rect(x, y, 420, 70), label, why == null ? Palette.Leaf : Disabled, why == null))
-                _session.TryWorkShift(job);
+            {
+                int workMinutes = Mathf.Max(0, job.StartHour * 60 - GameClock.MinuteOfDay) + BuskingSession.ShiftMinutesLeft(job);
+                PassTime(workMinutes, "Working", () => _session.TryWorkShift(job));
+            }
             y += 90;
 
             if (_session.LastJobResult != null)
@@ -1668,7 +1726,11 @@ namespace MusicWorld.UI
                 bool canEat = Career.CanBuy(food);
                 string what = $"{food.Name}  ${food.Price}  +{food.Fills:0}" + (food.Minutes > 0 ? $"  ({food.Minutes} min)" : "");
                 if (Button(new Rect(fx, y, fw, 52), what, canEat ? Palette.Butter : Disabled, canEat))
-                    Career.TryEat(food);
+                {
+                    var eat = food;
+                    if (eat.Minutes > 0) PassTime(eat.Minutes, "Eating", () => Career.TryEat(eat));
+                    else Career.TryEat(eat);
+                }
             }
             y += 64;
 
@@ -1676,9 +1738,12 @@ namespace MusicWorld.UI
             float bw = (w - 24) / 3;
             bool fullEnergy = Career.Energy >= Career.MaxEnergy;
             if (Button(new Rect(x, y, bw, 66), fullEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
-                _session.RestAtHome();
+                PassTime(_session.TravelTo(Career.Home) + 60, "Resting", _session.RestAtHome);
             if (Button(new Rect(x + bw + 12, y, bw, 66), $"Sleep until {GameClock.Format(GameClock.WakeUpHour * 60)}", Palette.Lavender, true))
-                _session.GoHomeAndSleep();
+            {
+                int wake = (GameClock.Hour < GameClock.WakeUpHour ? GameClock.DayIndex : GameClock.DayIndex + 1) * GameClock.MinutesPerDay + GameClock.WakeUpHour * 60;
+                PassTime(wake - GameClock.Minutes, "Sleeping", _session.GoHomeAndSleep);
+            }
             bool late = GameClock.Hour >= GameClock.BedtimeHour;
             if (Button(new Rect(x + (bw + 12) * 2, y, bw, 66), "Head out to the map", late ? Disabled : Palette.Coral, !late))
             {
@@ -1857,7 +1922,10 @@ namespace MusicWorld.UI
                 }
                 if (known) title += "   <size=16>(click for details)</size>";
                 if (ShopRow(x, y, w, title, desc, label, enabled ? (known ? Genres.ColorOf(g) : ButtonTeal) : Disabled, enabled))
-                    _session.TakeLesson(lesson);
+                {
+                    var taking = lesson;
+                    PassTime(60, "In a lesson", () => _session.TakeLesson(taking));
+                }
                 // Click a learned style to see its level and which powers work with it.
                 if (known && _session.CurrentPhase == BuskingSession.Phase.Home && !Travelling &&
                     GUI.Button(new Rect(x, y, w - 240, RowHeight), GUIContent.none, GUIStyle.none))
@@ -2030,7 +2098,7 @@ namespace MusicWorld.UI
             Pill(new Rect(rect.x, rect.y + 4, rect.width, rect.height), new Color(0.24f, 0.26f, 0.34f, 0.18f));
             Pill(rect, fill);
             GUI.Label(rect, label, _buttonText);
-            if (!enabled || Travelling) return false;
+            if (!enabled || Travelling || Passing) return false;
             // Invisible button on top does the clicking.
             return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }

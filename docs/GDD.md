@@ -263,6 +263,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Time only moves between gigs: a set takes 1 hour, going anywhere takes as long as the walk along the roads (see Travel below),
   the player can wait an hour, and going home to sleep skips to 08:00 (the same day if it's after midnight). After 23:00 the
   busker has to go home. **[Prototype]**
+- Time never jumps: waiting, resting, eating a hot meal, a lesson, a work shift and sleeping all run the clock
+  forward over a moment (about 1.5 seconds per game hour, 1 to 5 seconds), with the clock hands and the timeline
+  moving along and a small "Resting… 10:40 am" card with a progress bar. Buttons wait until it's done. **[Prototype]**
 - Venues have opening hours per weekday; a set can only start if the venue stays open for the whole hour: **[Prototype]**
 
 | Venue | Mon | Tue | Wed | Thu | Fri | Sat | Sun |
