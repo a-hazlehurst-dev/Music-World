@@ -248,6 +248,13 @@ namespace MusicWorld.World
                     break;
 
                 case State.Listening:
+                    // A tip to drop? Over to the guitar case first.
+                    if (_tipToDrop > 0)
+                    {
+                        WalkToCase(dt);
+                        break;
+                    }
+                    KeepNearBusker();
                     transform.position = Vector3.MoveTowards(transform.position, _listenSpot, 2.5f * dt);
                     if ((transform.position - _listenSpot).sqrMagnitude > 0.0004f)
                     {
@@ -289,10 +296,12 @@ namespace MusicWorld.World
                         // Happy listeners who enjoyed their style throw in an extra tip on the way out.
                         if (_enjoyedTime >= BonusTipAfter && Random.value < (IsFan ? BonusTipChanceFan : BonusTipChance))
                         {
-                            int bonus = 1;
+                            // They pop a coin in the case on their way out.
                             FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.55f, 0.38f), 1.5f, 15);
-                            FloatingText.Popup(transform.position + Vector3.up * 0.3f, "+$" + bonus, Palette.Leaf, 18);
-                            _session.OnBonusTip(bonus);
+                            _tipToDrop = 1;
+                            _leaveAfterTip = true;
+                            SayGoodbyeToFans(this, 0.8f);
+                            break;
                         }
                         else if (Random.value < 0.5f)
                         {
@@ -306,6 +315,7 @@ namespace MusicWorld.World
 
                 case State.Following:
                     // Waiting with friends who are listening; can still be won over.
+                    KeepNearBusker();
                     transform.position = Vector3.MoveTowards(transform.position, _listenSpot, 2.5f * dt);
                     if ((transform.position - _listenSpot).sqrMagnitude > 0.0004f) _rig.Walk(2.5f, dt);
                     else _rig.StandStill();
@@ -586,7 +596,9 @@ namespace MusicWorld.World
             {
                 FloatingText.Bubble(transform, Pick(InterestedLines), Palette.Ink, 2f, 16);
             }
-            if (tipAmount > 0) FloatingText.Popup(transform.position + Vector3.up * 0.3f, "+$" + tipAmount, Palette.Leaf, 18);
+            // A tip goes in the guitar case: they walk over and drop it in before settling down to listen.
+            _tipToDrop = tipAmount;
+            _caseSide = transform.position.x < _busker.CasePosition.x ? -1f : 1f;
 
             // Gather around the busker's pitch: mostly behind (towards the street, where the crowd
             // slows walkers down), some at the front sides. The front centre stays clear so the
@@ -615,7 +627,62 @@ namespace MusicWorld.World
             }
             _listenTimeLeft = Random.Range(6f, 10f) * (IsFan ? 1.5f : 1f) * (liked ? 1.5f : 1f);
 
-            _session.OnDefeated(tipAmount, IsFan, liked);
+            _session.OnDefeated(0, IsFan, liked); // the tip counts once it's in the case
+        }
+
+        // ---- Tipping at the guitar case, and keeping near the busker ----
+
+        int _tipToDrop;
+        bool _leaveAfterTip;
+        float _caseSide = 1f, _dropPause;
+
+        /// <summary>A tip still on its way to the case (counted at the end of the set if they don't get there).</summary>
+        public int PendingTip => _tipToDrop;
+        public void ForgetPendingTip() => _tipToDrop = 0;
+
+        /// <summary>Walk to the side of the guitar case, pause, drop the coins in, then go back to listening (or leave).</summary>
+        void WalkToCase(float dt)
+        {
+            var spot = _busker.CasePosition + new Vector3(_caseSide * 0.85f, 0.1f, 0f);
+            if ((transform.position - spot).sqrMagnitude > 0.0025f)
+            {
+                transform.position = Vector3.MoveTowards(transform.position, spot, 2.5f * dt);
+                _rig.Walk(2.5f, dt);
+                _dropPause = 0.45f;
+                return;
+            }
+            _rig.StandStill();
+            _dropPause -= dt;
+            if (_dropPause > 0f) return;
+            int tip = _tipToDrop;
+            _tipToDrop = 0;
+            FloatingText.Popup(_busker.CasePosition + Vector3.up * 0.3f, "+$" + tip, Palette.Leaf, 18);
+            _session.OnTipDropped(tip);
+            if (_leaveAfterTip) Leave();
+        }
+
+        /// <summary>Furthest a listening group stands from the busker (across; less up and down), well inside the range.</summary>
+        const float CrowdMaxRadius = 2.6f;
+
+        /// <summary>
+        /// When the busker walks off, the crowd shuffles after them a little: just enough to stay within
+        /// earshot (inside the busker's range), keeping their place around them.
+        /// </summary>
+        void KeepNearBusker()
+        {
+            var group = MyGroup;
+            if (!group.HasSpot) return;
+            var busker = _busker.transform.position;
+            var d = group.Spot - busker;
+            float r = Mathf.Sqrt((d.x / 1.4f) * (d.x / 1.4f) + (d.y / 0.8f) * (d.y / 0.8f));
+            bool moved = false;
+            if (r > CrowdMaxRadius)
+            {
+                group.Spot = busker + d * (CrowdMaxRadius / r);
+                moved = true;
+            }
+            if (group.Spot.y < busker.y - 1.4f) { group.Spot.y = busker.y - 1.4f; moved = true; }
+            if (moved || (_listenSpot - SpotInGroup()).sqrMagnitude > 0.0001f) _listenSpot = SpotInGroup();
         }
 
         Vector3 SpotInGroup()

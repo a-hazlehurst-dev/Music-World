@@ -52,6 +52,13 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   (and for a moment after) their powers are 20% weaker: damage, strumming speed, crit chance and Power Chord
   charging. The range ring fades and a "Walking: powers -20%" badge shows. Each set starts back at the pitch. **[Prototype]**
   The open guitar case (where the tips land) stays put on the pitch while the busker walks about. **[Prototype]**
+- When the busker walks off, the listening crowd shuffles after them a little: each group keeps its place
+  around the busker but never stands further than about 3.6 units across (2 up or down) from them, well
+  inside the range, so they stay in earshot. **[Prototype]**
+- Tips go in the guitar case: a listener who tips walks over to the side of the case, pauses, and drops
+  the coins in ("+$3" pops up over the case, a coin lands in it, and a bright "clink-clink" plays on the
+  effects mix, a little different each time). The tip counts when it lands; anyone still on the way when
+  the set ends has it counted anyway. Leaving bonus tips are dropped in the case on the way out. **[Prototype]**
 - The player chooses the music style (genre) at any time, from the styles the busker knows. **[Prototype: keys 1-4 or buttons]**
 - The busker starts out knowing only one style and learns others over time. **[Prototype]**
   - At the start of the game the player picks the style the busker knows (Folk, Pop, Rock or Blues),

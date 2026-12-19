@@ -503,6 +503,9 @@ namespace MusicWorld.Core
             Career.GetHungry(Career.GigHunger * _setMinutes / GameClock.SetMinutes);
             ActivePermit = null;
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
+            // Anyone still on their way to the case with a tip: it counts.
+            foreach (var p in PasserBy.All)
+                if (p != null && p.PendingTip > 0) { OnTipDropped(p.PendingTip); p.ForgetPendingTip(); }
             ClearStreet();
             // A happy reporter files a story; it's in tomorrow morning's paper.
             if (SetReporterWon)
@@ -623,12 +626,14 @@ namespace MusicWorld.Core
         public void OnWalkedAway() => SetWalkedAway++;
 
         /// <summary>Extra tip from a listener who enjoyed their favourite style.</summary>
-        public void OnBonusTip(int tip)
+        /// <summary>A listener has dropped a tip in the guitar case.</summary>
+        public void OnTipDropped(int tip)
         {
-            if (!IsPlaying) return;
+            if (tip <= 0) return;
             SetTips += tip;
             Career.Cash += tip;
             _busker.AddCoin();
+            if (GuitarSynth.Instance != null && IsPlaying) GuitarSynth.Instance.PlayCoin();
         }
         public void OnPassedBy() => SetPassedBy++;
 

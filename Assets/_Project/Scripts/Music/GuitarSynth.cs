@@ -169,6 +169,66 @@ namespace MusicWorld.Music
         public void PlayCritAccent() => _melodyRequests.Enqueue(1);
         public void PlayPowerChord() => _melodyRequests.Enqueue(2);
 
+        // ---- Coin drop: a bright little "clink-clink" when a tip lands in the guitar case ----
+
+        int _coinRequests; // bumped from the game thread, taken by the audio thread
+        /// <summary>A tip lands in the case. On the effects mix, and it plays even between sets.</summary>
+        public void PlayCoin() => System.Threading.Interlocked.Increment(ref _coinRequests);
+
+        /// <summary>One bell-like ding: a few inharmonic partials (like struck metal) dying away fast.</summary>
+        struct Ding { public bool Active; public float Delay, Freq, Amp, Decay, P1, P2, P3; }
+        readonly Ding[] _dings = new Ding[12];
+        readonly System.Random _coinRng = new System.Random(1234);
+
+        void StartDing(float freq, float amp, float delaySeconds)
+        {
+            for (int i = 0; i < _dings.Length; i++)
+            {
+                if (_dings[i].Active) continue;
+                _dings[i] = new Ding
+                {
+                    Active = true, Delay = delaySeconds * _sampleRate, Freq = freq, Amp = amp,
+                    Decay = Mathf.Exp(-1f / (_sampleRate * 0.11f)), // ~0.1 s ring: crisp, not a gong
+                };
+                return;
+            }
+        }
+
+        /// <summary>Two coins: a ding, then a higher one just after, each a touch different every time.</summary>
+        void TakeCoinRequests()
+        {
+            int n = System.Threading.Interlocked.Exchange(ref _coinRequests, 0);
+            for (int k = 0; k < Mathf.Min(n, 3); k++)
+            {
+                float vary = 1f + ((float)_coinRng.NextDouble() - 0.5f) * 0.06f;
+                float lag = k * 0.05f;
+                StartDing(1975.5f * vary, 0.2f, lag);          // B6
+                StartDing(2637f * vary, 0.17f, lag + 0.07f);  // E7, a fourth up: "clink-clink"
+            }
+        }
+
+        float CoinSample()
+        {
+            float sum = 0f;
+            float w = 2f * Mathf.PI / _sampleRate;
+            for (int i = 0; i < _dings.Length; i++)
+            {
+                if (!_dings[i].Active) continue;
+                ref var d = ref _dings[i];
+                if (d.Delay > 0f) { d.Delay -= 1f; continue; }
+                sum += d.Amp * (Mathf.Sin(d.P1) + 0.45f * Mathf.Sin(d.P2) + 0.2f * Mathf.Sin(d.P3));
+                d.P1 += w * d.Freq;
+                d.P2 += w * d.Freq * 2.76f;
+                d.P3 += w * d.Freq * 5.4f;
+                if (d.P1 > 6.2831853f) d.P1 -= 6.2831853f;
+                if (d.P2 > 6.2831853f) d.P2 -= 6.2831853f;
+                if (d.P3 > 6.2831853f) d.P3 -= 6.2831853f;
+                d.Amp *= d.Decay;
+                if (d.Amp < 0.0005f) d.Active = false;
+            }
+            return sum;
+        }
+
         // ---- Audio thread ----
 
         void OnAudioFilterRead(float[] data, int channels)
@@ -185,6 +245,7 @@ namespace MusicWorld.Music
             float releaseStep = 1f / (_sampleRate * ReleaseSeconds);
             float maxRing = _sampleRate * MaxRingSeconds;
 
+            TakeCoinRequests();
             for (int f = 0; f < frames; f++)
             {
                 if (_sampleClock >= _nextStepTime) SequencerStep(playing);
@@ -238,8 +299,9 @@ namespace MusicWorld.Music
                     if (!voice.Releasing && voice.Age > maxRing) voice.Releasing = true;
                 }
 
-                float left = SoftClip((musicL * musicVol + fxL * effectsVol) * _master);
-                float right = SoftClip((musicR * musicVol + fxR * effectsVol) * _master);
+                float coin = CoinSample() * effectsVol; // not faded with the set: a tip can land as it ends
+                float left = SoftClip((musicL * musicVol + fxL * effectsVol) * _master + coin);
+                float right = SoftClip((musicR * musicVol + fxR * effectsVol) * _master + coin);
 
                 int o = f * channels;
                 if (channels == 1)

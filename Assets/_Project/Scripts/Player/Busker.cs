@@ -123,6 +123,9 @@ namespace MusicWorld.Player
 
         }
 
+        /// <summary>Where the open guitar case sits on the pitch (it doesn't move with the busker).</summary>
+        public Vector3 CasePosition => _coinParent != null ? _coinParent.position : transform.position + new Vector3(0f, -0.75f, 0f);
+
         /// <summary>A coin lands in the guitar case for each tip (up to a handful).</summary>
         public void AddCoin()
         {
