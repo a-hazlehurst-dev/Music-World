@@ -676,7 +676,7 @@ namespace MusicWorld.World
         /// <summary>A reporter's bar compared with an ordinary passer-by's.</summary>
         public const float ReporterToughness = 2.5f;
 
-        static readonly string[] ReporterHelloLines = { "Local press! Don't mind me", "Evening Echo, just listening", "Keep playing, I'm writing" };
+        static readonly string[] ReporterHelloLines = { "Local press! Don't mind me", "Daily Strum, just listening", "Keep playing, I'm writing" };
         static readonly string[] ReporterNoteLines = { "*scribble scribble*", "Hmm, interesting...", "Local talent...", "*taps pen*", "Noted.", "Catchy..." };
         static readonly string[] ReporterWonLines = { "Now THAT'S a story!", "Front page material!", "Wow. Just wow." };
         static readonly string[] ReporterHappyByeLines = { "Watch this week's paper!", "Great stuff, thank you!", "You'll be in the paper!" };
@@ -764,7 +764,7 @@ namespace MusicWorld.World
                 FloatingText.Bubble(transform, Pick(ReporterDisappointedLines), new Color(0.45f, 0.47f, 0.55f), 2.2f, 15);
             if (_notepad != null) Destroy(_notepad.gameObject);
             if (_pen != null) Destroy(_pen.gameObject);
-            _session.OnReporterVisited(ReporterWon);
+            _session.OnReporterVisited(ReporterWon, Profile.Name);
             Leave();
         }
 

@@ -144,7 +144,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     get a seat stands at the end of the bench and grumbles ("I'll stand, shall I?"). **[Prototype]**
   - Trees have trunks and stand well away from the shop windows (in the Market they're on the near
     side of the square). **[Prototype]**
-- **News reporter**: a special passer-by (about 1 set in 3 they turn up partway through). Men or women,
+- **News reporter**: a special passer-by (planned: about 1 set in 3, partway through. **For testing: every set
+  until one is won over, then no more that day**). Men or women,
   working age, in a trench coat and a hat with a press card. They walk straight to the busker, stand to
   one side with a notepad and scribble ("Hmm, interesting...", "Local talent...") for 10-13 seconds,
   then walk on. **[Prototype]**
@@ -153,7 +154,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Win them over before they finish and they're delighted ("Front page material!"), get a heart,
     and leave happy. If not, they leave disappointed ("Hmm. Not much of a story."). The set summary
     says which. **[Prototype]**
-  - What the article does: a write-up in the local paper that brings more passers-by or fans, better or
+  - **The newspaper**: a happy reporter files a story in the local paper, *The Daily Strum*. The next
+    morning (on waking, at home or on the map) the front page is shown before anything else: masthead,
+    date, a headline and story written from how the set went (venue, style, listeners, tips, new fans,
+    a passer-by quote), a black-and-white "photo" of the busker and the reporter's byline. "Put the paper
+    down" files it in your clippings. One story a day at most. **[Prototype]**
+  - What the article does for you: a write-up that brings more passers-by or fans, better or
     worse depending on how the set was going while they watched. **[Later]**
 - Gender and age change how people look (busker included): women have longer hair and sometimes a
   dress; men have short hair and sometimes a beard or, when older, a balding head; teens are smaller;

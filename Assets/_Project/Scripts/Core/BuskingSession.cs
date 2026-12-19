@@ -47,8 +47,11 @@ namespace MusicWorld.Core
         public bool SetReporterVisited { get; private set; }
         public bool SetReporterWon { get; private set; }
 
-        /// <summary>Chance a news reporter turns up during a set, and when (as a share of the set).</summary>
-        public const float ReporterChance = 0.3f;
+        /// <summary>
+        /// Chance a news reporter turns up during a set. TESTING: every set, until one is won over;
+        /// then no more that day. (The plan is about 0.3, i.e. 1 set in 3.)
+        /// </summary>
+        public const float ReporterChance = 1f;
         float _reporterAt = -1f; // seconds left on the set when the reporter arrives; below 0 = none this set
         /// <summary>Experience earned per style this set.</summary>
         public readonly System.Collections.Generic.Dictionary<Genre, float> SetXp = new System.Collections.Generic.Dictionary<Genre, float>();
@@ -320,7 +323,8 @@ namespace MusicWorld.Core
             _setMinutes = ActivePermit.SetMinutesAt(GameClock.Minutes);
             TimeLeft = SetLength;
             // Now and then the local paper sends someone along to listen.
-            _reporterAt = _setMinutes >= 40 && Random.value < ReporterChance ? SetLength * Random.Range(0.45f, 0.75f) : -1f;
+            bool reporterDone = Career.ReporterWonDay == GameClock.DayIndex; // one story a day
+            _reporterAt = _setMinutes >= 40 && !reporterDone && Random.value < ReporterChance ? SetLength * Random.Range(0.45f, 0.75f) : -1f;
             _playingStartMinute = GameClock.MinuteOfDay;
             _busker.ClearCoins();
             _spawnTimer = 0.5f;
@@ -336,6 +340,16 @@ namespace MusicWorld.Core
             ActivePermit = null;
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
             ClearStreet();
+            // A happy reporter files a story; it's in tomorrow morning's paper.
+            if (SetReporterWon)
+            {
+                Genre genre = _busker.CurrentGenre;
+                float most = -1f;
+                foreach (var kv in SetXp)
+                    if (kv.Value > most) { most = kv.Value; genre = kv.Key; }
+                Career.PendingArticle = NewspaperArticle.Write(GameClock.DayIndex, _playingStartMinute, CurrentVenue.Name, genre,
+                    SetListeners, SetNewFans, SetTips, SetLikedIt, _reporterName);
+            }
             // Straight back to the map, with a short summary of how it went.
             ShowLastSetSummary = true;
             ShowMap();
@@ -453,10 +467,13 @@ namespace MusicWorld.Core
         }
         public void OnPassedBy() => SetPassedBy++;
 
-        public void OnReporterVisited(bool won)
+        public void OnReporterVisited(bool won, string reporterName)
         {
             SetReporterVisited = true;
             SetReporterWon = won;
+            if (won) Career.ReporterWonDay = GameClock.DayIndex;
+            _reporterName = reporterName;
         }
+        string _reporterName;
     }
 }

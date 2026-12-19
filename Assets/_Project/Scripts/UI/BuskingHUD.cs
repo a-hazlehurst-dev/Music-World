@@ -61,7 +61,8 @@ namespace MusicWorld.UI
                     DrawChooseStyle();
                     break;
                 case BuskingSession.Phase.Map:
-                    DrawMap();
+                    if (Career.HasNewspaperToRead) DrawNewspaper();
+                    else DrawMap();
                     break;
                 case BuskingSession.Phase.Briefing:
                     DrawBriefing();
@@ -70,7 +71,8 @@ namespace MusicWorld.UI
                     DrawTownHall();
                     break;
                 case BuskingSession.Phase.Home:
-                    DrawHome();
+                    if (Career.HasNewspaperToRead) DrawNewspaper();
+                    else DrawHome();
                     break;
             }
         }
@@ -728,7 +730,7 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(card.x + 22, card.y + 204, card.width - 44, 56), xp.Length > 0 ? xp.ToString() : "No experience this set", _small);
             if (_session.SetReporterVisited)
                 GUI.Label(new Rect(card.x + 22, card.y + 262, card.width - 44, 34), _session.SetReporterWon
-                    ? "<b>A news reporter</b> loved your set and left happy."
+                    ? "<b>A news reporter</b> loved your set! Look out for tomorrow's paper."
                     : "<b>A news reporter</b> wasn't won over and left disappointed.", _small);
             if (Button(new Rect(card.xMax - 22 - 120, card.y + 8, 120, 40), "OK", ButtonTeal, true))
                 _session.ShowLastSetSummary = false;
@@ -1096,6 +1098,94 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(row.x + 22, row.y + 3, w - 300, 30), title, _text);
             GUI.Label(new Rect(row.x + 22, row.y + 31, w - 300, 26), description, _small);
             return Button(new Rect(row.xMax - 220, row.y + 8, 200, 44), buttonLabel, buttonColor, enabled);
+        }
+
+        // ---------- Newspaper ----------
+
+        static readonly Color Newsprint = new Color(0.96f, 0.94f, 0.89f);
+        static readonly Color NewsInk = new Color(0.16f, 0.17f, 0.2f);
+        GUIStyle _masthead, _headline, _standfirst, _column, _caption;
+
+        /// <summary>The morning after a reporter was won over: the busker's story in the local paper.</summary>
+        void DrawNewspaper()
+        {
+            var article = Career.PendingArticle;
+            if (_masthead == null)
+            {
+                _masthead = new GUIStyle(_text) { fontSize = 66, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false };
+                _masthead.normal.textColor = NewsInk;
+                _headline = new GUIStyle(_text) { fontSize = 46, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperLeft };
+                _headline.normal.textColor = NewsInk;
+                _standfirst = new GUIStyle(_text) { fontSize = 24, fontStyle = FontStyle.Italic, alignment = TextAnchor.UpperLeft };
+                _standfirst.normal.textColor = new Color(0.3f, 0.31f, 0.36f);
+                _column = new GUIStyle(_text) { fontSize = 21, alignment = TextAnchor.UpperLeft };
+                _column.normal.textColor = NewsInk;
+                _caption = new GUIStyle(_small) { fontStyle = FontStyle.Italic, alignment = TextAnchor.UpperLeft };
+            }
+
+            float width = Mathf.Min(1180, _w - 60), height = Mathf.Min(900, _h - 120);
+            var paper = new Rect((_w - width) / 2f, 92 + (_h - 92 - height) / 2f, width, height);
+            Pill(new Rect(paper.x + 8, paper.y + 12, paper.width, paper.height), PanelShadow);
+            Pill(paper, Newsprint);
+            float x = paper.x + 50, w = paper.width - 100, y = paper.y + 24;
+
+            GUI.Label(new Rect(x, y, w, 30), "Good morning! You're in the paper.", Centred(_small));
+            y += 30;
+            GUI.Label(new Rect(x, y, w, 78), NewspaperArticle.PaperName, _masthead);
+            y += 80;
+            Pill(new Rect(x, y, w, 4), NewsInk);
+            GUI.Label(new Rect(x, y + 6, w, 30), article.DateLine, Centred(_small));
+            Pill(new Rect(x, y + 38, w, 2), NewsInk);
+            y += 54;
+
+            float hh = _headline.CalcHeight(new GUIContent(article.Headline), w);
+            GUI.Label(new Rect(x, y, w, hh), article.Headline, _headline);
+            y += hh + 6;
+            float sh = _standfirst.CalcHeight(new GUIContent(article.Standfirst), w);
+            GUI.Label(new Rect(x, y, w, sh), article.Standfirst, _standfirst);
+            y += sh + 14;
+
+            // Left: a photo of the busker at work. Right: the story.
+            float picW = Mathf.Min(420, w * 0.4f), picH = picW * 0.72f;
+            var pic = new Rect(x, y, picW, picH);
+            DrawNewspaperPhoto(pic);
+            float ch = _caption.CalcHeight(new GUIContent(article.Caption), picW);
+            GUI.Label(new Rect(x, pic.yMax + 8, picW, ch), article.Caption, _caption);
+
+            float colX = x + picW + 34, colW = w - picW - 34;
+            GUI.Label(new Rect(colX, y, colW, 28), $"<b>{article.Byline}</b>", _small);
+            float bh = _column.CalcHeight(new GUIContent(article.Body), colW);
+            GUI.Label(new Rect(colX, y + 36, colW, bh), article.Body, _column);
+
+            if (Button(new Rect(paper.xMax - 50 - 320, paper.yMax - 92, 320, 64), "Put the paper down", ButtonTeal, true))
+                Career.ReadNewspaper();
+        }
+
+        /// <summary>A little black-and-white "photo": the busker with a guitar and a couple of onlookers.</summary>
+        void DrawNewspaperPhoto(Rect r)
+        {
+            Pill(r, new Color(0.72f, 0.72f, 0.7f));
+            Pill(new Rect(r.x, r.y + r.height * 0.62f, r.width, r.height * 0.38f), new Color(0.62f, 0.62f, 0.6f)); // pavement
+            float u = r.width / 420f;
+            void Person(float cx, float feetY, float s, Color shirt)
+            {
+                Pill(new Rect(cx - 26 * u * s, feetY - 60 * u * s, 18 * u * s, 60 * u * s), new Color(0.25f, 0.25f, 0.27f));
+                Pill(new Rect(cx + 8 * u * s, feetY - 60 * u * s, 18 * u * s, 60 * u * s), new Color(0.25f, 0.25f, 0.27f));
+                Pill(new Rect(cx - 36 * u * s, feetY - 140 * u * s, 72 * u * s, 86 * u * s), shirt);
+                Pill(new Rect(cx - 30 * u * s, feetY - 200 * u * s, 60 * u * s, 60 * u * s), new Color(0.84f, 0.83f, 0.8f));
+            }
+            float feet = r.y + r.height * 0.88f;
+            Person(r.x + r.width * 0.16f, feet - 30 * u, 0.8f, new Color(0.5f, 0.5f, 0.5f));
+            Person(r.x + r.width * 0.84f, feet - 24 * u, 0.85f, new Color(0.42f, 0.42f, 0.44f));
+            float bx = r.x + r.width * 0.5f;
+            Person(bx, feet, 1f, new Color(0.88f, 0.88f, 0.86f));
+            // Guitar across the body, and the open case at their feet.
+            Pill(new Rect(bx - 6 * u, feet - 108 * u, 70 * u, 52 * u), new Color(0.35f, 0.35f, 0.36f));
+            Pill(new Rect(bx - 62 * u, feet - 96 * u, 66 * u, 14 * u), new Color(0.3f, 0.3f, 0.3f));
+            Pill(new Rect(bx + 50 * u, feet - 26 * u, 110 * u, 36 * u), new Color(0.3f, 0.3f, 0.31f));
+            // Halftone-ish frame.
+            Pill(new Rect(r.x, r.y, r.width, 3), NewsInk);
+            Pill(new Rect(r.x, r.yMax - 3, r.width, 3), NewsInk);
         }
 
         // ---------- Drawing helpers ----------

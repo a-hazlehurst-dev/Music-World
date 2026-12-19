@@ -246,8 +246,26 @@ namespace MusicWorld.Core
             return true;
         }
 
+        /// <summary>A newspaper story waiting to be read the morning after a reporter was won over.</summary>
+        public static NewspaperArticle PendingArticle;
+        /// <summary>The day a reporter was last won over (no more reporters come that day).</summary>
+        public static int ReporterWonDay = -1;
+        /// <summary>Stories already read, newest last.</summary>
+        public static readonly List<NewspaperArticle> Clippings = new List<NewspaperArticle>();
+        public static bool HasNewspaperToRead => PendingArticle != null && PendingArticle.Day < GameClock.DayIndex;
+
+        public static void ReadNewspaper()
+        {
+            if (PendingArticle == null) return;
+            Clippings.Add(PendingArticle);
+            PendingArticle = null;
+        }
+
         public static void Reset()
         {
+            PendingArticle = null;
+            ReporterWonDay = -1;
+            Clippings.Clear();
             Cash = StartingCash;
             Location = Home;
             Energy = MaxEnergy;
