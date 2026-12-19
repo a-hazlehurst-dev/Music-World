@@ -298,6 +298,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Underpass 15 min, Home to Market Square 25 min, Home to Old Quarter Underpass 60 min. **[Prototype]**
 - The hero walks along the route on the map (longer walks take longer to watch); hovering a place shows the
   route as a dotted line, and pins show how many minutes away they are. **[Prototype]**
+- Walking costs energy (10 per hour of walking) and extra hunger (4 per hour, on top of the usual 4 per hour
+  as time passes). E.g. Home to the Job Centre and back (70 min) uses about 12 energy and 9 food. **[Prototype]**
+- The cost is shown before you go: hovering a place shows a card on the route with the walk time, arrival
+  time, energy and food it will cost. Town Hall, Job Centre, Home and permit venue pins show minutes away,
+  and the corner clock's hands move on as the hero walks. **[Prototype]**
 - Faster travel (bike, bus pass) to buy later. **[Later]**
 
 ## UI readability

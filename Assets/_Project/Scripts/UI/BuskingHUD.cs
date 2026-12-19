@@ -260,7 +260,11 @@ namespace MusicWorld.UI
         void DrawCornerClock()
         {
             var face = new Rect(16, 10, CornerClockSize, CornerClockSize);
-            DrawClockFace(face, _session.ClockMinuteOfDay);
+            // While walking on the map, the hands move on through the trip.
+            float minuteOfDay = _session.ClockMinuteOfDay;
+            if (Travelling)
+                minuteOfDay += Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration) * _travelMinutes;
+            DrawClockFace(face, minuteOfDay);
             if (!_session.IsPlaying) return;
             var bar = new Rect(face.x + 8, face.yMax + 16, face.width - 16, 10); // below the am/pm tab
             float left01 = Mathf.Clamp01(_session.TimeLeft / _session.SetLength);
@@ -706,6 +710,7 @@ namespace MusicWorld.UI
         List<Vector2> _travelRoute;
         float _travelLength;
         float _travelStart, _travelDuration;
+        int _travelMinutes;
         System.Action _travelArrive;
 
         /// <summary>Walks the little busker across the map to a location, then runs the action on arrival.</summary>
@@ -720,6 +725,7 @@ namespace MusicWorld.UI
             // Along the roads; longer walks take longer to watch too.
             _travelRoute = TownMap.Route(Career.Location, location);
             _travelLength = TownMap.RouteLength(_travelRoute);
+            _travelMinutes = _session.TravelTo(location);
             _travelStart = Time.unscaledTime;
             _travelDuration = Mathf.Clamp(0.5f + TownMap.TravelMinutes(Career.Location, location) / 30f, 0.8f, 3f);
             _travelArrive = arrive;
@@ -748,6 +754,20 @@ namespace MusicWorld.UI
                 var p = TownMap.PointAlong(route, d);
                 Dot(new Rect(town.x + p.x * town.width - 5, town.y + p.y * town.height - 5, 10, 10), TitleColor);
             }
+
+            // What the walk costs, half-way along the route: time, arrival, energy and food.
+            int minutes = _session.TravelTo(_hoverPlace);
+            float energy = Career.WalkEnergyCost(minutes);
+            float food = Career.WalkHunger(minutes) + Career.HungerPerHour * minutes / 60f;
+            string text = $"<b>{minutes} min walk</b> · arrive {GameClock.Format(GameClock.MinuteOfDay + minutes)}\n" +
+                          $"<size=17>Energy -{Mathf.CeilToInt(energy)}   ·   Food -{Mathf.CeilToInt(food)}</size>";
+            var mid = TownMap.PointAlong(route, length / 2f);
+            var at = new Vector2(town.x + mid.x * town.width, town.y + mid.y * town.height);
+            float tw = Mathf.Max(_text.CalcSize(new GUIContent($"{minutes} min walk · arrive {GameClock.Format(GameClock.MinuteOfDay + minutes)}")).x, 240) + 36;
+            var card = new Rect(at.x - tw / 2, at.y - 78, tw, 62);
+            Pill(new Rect(card.x + 3, card.y + 5, card.width, card.height), PanelShadow);
+            Pill(card, Palette.Cream);
+            GUI.Label(card, text, _textCentre);
         }
 
         /// <summary>A small house pin for home (not clickable: use Rest or Sleep).</summary>
@@ -921,7 +941,7 @@ namespace MusicWorld.UI
 
             int weekday = GameClock.Weekday;
             string status = canGo
-                ? (Career.Location == Career.AtTownHall ? "Open · you're here" : $"Open until {GameClock.FormatHour(TownHall.Hours[weekday].close)}")
+                ? (Career.Location == Career.AtTownHall ? "Open · you're here" : $"Open till {GameClock.FormatHour(TownHall.Hours[weekday].close)} · {_session.TravelTo(Career.AtTownHall)} min")
                 : TownHall.Hours[weekday].open == TownHall.Hours[weekday].close ? "Closed today" : $"Closed · today {TownHall.HoursText(weekday)}";
             string label = $"<b>{TownHall.Name}</b>\n<size=17>{status}</size>";
             var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
@@ -954,7 +974,7 @@ namespace MusicWorld.UI
             int weekday = GameClock.Weekday;
             var (open, close) = JobCentre.Hours[weekday];
             string status = canGo
-                ? (Career.Location == Career.AtJobCentre ? "Open · you're here" : $"Open until {GameClock.FormatHour(close)}")
+                ? (Career.Location == Career.AtJobCentre ? "Open · you're here" : $"Open till {GameClock.FormatHour(close)} · {_session.TravelTo(Career.AtJobCentre)} min")
                 : open == close ? "Closed today" : $"Closed · today {JobCentre.HoursText(weekday)}";
             string label = $"<b>{JobCentre.Name}</b>\n<size=17>{status}</size>";
             var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);

@@ -128,6 +128,16 @@ namespace MusicWorld.Core
             }
         }
 
+        /// <summary>Walking there: the time passes, and it tires you a little and makes you a bit hungry.</summary>
+        void Walk(int location)
+        {
+            int minutes = TravelTo(location);
+            if (minutes <= 0) return;
+            GameClock.Advance(minutes);
+            Career.Energy = Mathf.Max(0f, Career.Energy - Career.WalkEnergyCost(minutes));
+            Career.GetHungry(Career.WalkHunger(minutes));
+        }
+
         /// <summary>Minutes to walk there from where we are, along the roads (further takes longer).</summary>
         public int TravelTo(int location) => location == Career.Location ? 0 : TownMap.TravelMinutes(Career.Location, location);
 
@@ -162,7 +172,7 @@ namespace MusicWorld.Core
         public void VisitTownHall()
         {
             if (!CanVisitTownHall()) return;
-            GameClock.Advance(TravelTo(Career.AtTownHall));
+            Walk(Career.AtTownHall);
             Career.Location = Career.AtTownHall;
             RefreshTimeOfDay();
             CurrentPhase = Phase.TownHall;
@@ -176,7 +186,7 @@ namespace MusicWorld.Core
         public void VisitJobCentre()
         {
             if (!CanVisitJobCentre()) return;
-            GameClock.Advance(TravelTo(Career.AtJobCentre));
+            Walk(Career.AtJobCentre);
             Career.Location = Career.AtJobCentre;
             RefreshTimeOfDay();
             LastJobResult = null;
@@ -251,7 +261,7 @@ namespace MusicWorld.Core
         /// <summary>Go home: rest, sleep and learn skills there.</summary>
         public void GoHome()
         {
-            GameClock.Advance(TravelTo(Career.Home));
+            Walk(Career.Home);
             Career.Location = Career.Home;
             DropExpiredPermits();
             RefreshTimeOfDay();
@@ -274,7 +284,8 @@ namespace MusicWorld.Core
         public void RestAtHome()
         {
             if (!CanRest) return;
-            GameClock.Advance(TravelTo(Career.Home) + 60);
+            Walk(Career.Home);
+            GameClock.Advance(60);
             Career.Location = Career.Home;
             Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Career.NapEnergy);
             DropExpiredPermits();
@@ -335,7 +346,7 @@ namespace MusicWorld.Core
             var venue = Venue.All[index];
             if (!CanPlayAt(index)) return;
             ActivePermit = UsablePermit(index);
-            GameClock.Advance(TravelTo(index));
+            Walk(index);
             Career.Location = index;
             Career.VenueIndex = index;
             ClearStreet();

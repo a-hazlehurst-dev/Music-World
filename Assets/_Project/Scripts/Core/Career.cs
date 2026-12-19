@@ -183,6 +183,11 @@ namespace MusicWorld.Core
         /// <summary>Tiredness and hunger together: slows the strumming.</summary>
         public static float ConditionFactor => TiredFactor * HungerFactor;
 
+        /// <summary>Walking costs energy and a little extra hunger (on top of the usual hunger as time passes).</summary>
+        public const float WalkEnergyPerHour = 10f, WalkHungerPerHour = 4f;
+        public static float WalkEnergyCost(int minutes) => WalkEnergyPerHour * minutes / 60f;
+        public static float WalkHunger(int minutes) => WalkHungerPerHour * minutes / 60f;
+
         public static void GetHungry(float amount) => Fullness = UnityEngine.Mathf.Clamp(Fullness - amount, 0f, MaxFullness);
 
         /// <summary>Food you can buy: at home, and a snack from a kiosk at the venue.</summary>
