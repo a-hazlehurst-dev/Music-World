@@ -101,6 +101,15 @@ namespace MusicWorld.World
             },
         };
 
+        /// <summary>Is it open at this moment (absolute game minutes)?</summary>
+        public bool IsOpenAt(int absoluteMinutes)
+        {
+            int weekday = (absoluteMinutes / MusicWorld.Core.GameClock.MinutesPerDay) % 7;
+            int minute = absoluteMinutes % MusicWorld.Core.GameClock.MinutesPerDay;
+            var (open, close) = Hours[weekday];
+            return open != close && minute >= open * 60 && minute < close * 60;
+        }
+
         public bool IsClosedAllDay(int weekday) => Hours[weekday].open == Hours[weekday].close;
 
         /// <summary>Can a set of the given length start at this weekday and minute of the day?</summary>

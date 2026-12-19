@@ -533,29 +533,41 @@ namespace MusicWorld.UI
             for (int i = 0; i < Venue.All.Length; i++)
             {
                 var v = Venue.All[i];
-                bool open = _session.CanPlayAt(i);
                 var centre = new Vector2(town.x + v.MapPosition.x * town.width, town.y + v.MapPosition.y * town.height);
                 bool hover = _mouseInMap && new Rect(centre.x - 90, centre.y - 50, 180, 120).Contains(Event.current.mousePosition);
                 if (hover) { hovered = v; _hoverPlace = i; }
-                float size = hover && open ? 80 : 68;
-                Color c = open ? VenueColor(v.Theme) : Disabled;
+                float size = hover ? 80 : 68;
+                Color c = VenueColor(v.Theme);
 
                 Dot(new Rect(centre.x - size / 2 + 3, centre.y - size / 2 + 6, size, size), new Color(0.24f, 0.26f, 0.34f, 0.2f));
                 Dot(new Rect(centre.x - size / 2 - 5, centre.y - size / 2 - 5, size + 10, size + 10), Palette.Cream);
                 Dot(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), c);
-                GUI.Label(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), open ? (i + 1).ToString() : "?", _bigCentre);
+                GUI.Label(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), (i + 1).ToString(), _bigCentre);
 
-                var permit = open ? _session.UsablePermit(i) : null;
-                string status = !v.IsOpen(Career.Fans) ? $"Needs {v.FansNeeded} fans"
-                    : permit != null ? $"Permit {permit.SlotText}" + (i == Career.Location ? " · here" : $" · {_session.TravelTo(i)} min")
-                    : v.IsClosedAllDay(GameClock.Weekday) ? "Closed today" : $"No permit · {v.HoursText(GameClock.Weekday)}";
+                // Open now? A green dot if so, red if closed (top right of the pin).
+                bool openNow = v.IsOpenAt(GameClock.Minutes);
+                var dot = new Rect(centre.x + size / 2 - 18, centre.y - size / 2 - 6, 24, 24);
+                Dot(dot, Palette.Cream);
+                Dot(new Rect(dot.x + 4, dot.y + 4, 16, 16), openNow ? OpenGreen : ClosedRed);
+
+                // Permit: a ticket on the top left, in colour if it's running now, greyed out if it's for later.
+                var current = BuskingSession.CurrentPermit(i);
+                var next = current == null ? BuskingSession.NextPermit(i) : null;
+                if (current != null || next != null)
+                    DrawPermitTicket(new Rect(centre.x - size / 2 - 14, centre.y - size / 2 - 10, 38, 28), current != null);
+
+                string away = i == Career.Location ? "here" : $"{_session.TravelTo(i)} min";
+                string status = current != null ? $"Permit now, till {GameClock.FormatHour(current.StartHour + current.Hours)} · {away}"
+                    : next != null ? $"Permit {next.DayText} {next.SlotText} · {away}"
+                    : v.IsClosedAllDay(GameClock.Weekday) ? $"Closed today · {away}"
+                    : $"{(openNow ? "Open" : "Closed")} · {v.HoursText(GameClock.Weekday)} · {away}";
                 string label = $"<b>{v.Name}</b>\n<size=17>{status}</size>";
                 float lw = Mathf.Max(Mathf.Max(_text.CalcSize(new GUIContent(v.Name)).x, _small.CalcSize(new GUIContent(status)).x) + 40, 170);
                 var labelRect = new Rect(centre.x - lw / 2, centre.y + size / 2 + 10, lw, 62);
                 Pill(labelRect, Palette.Cream);
                 GUI.Label(labelRect, label, _textCentre);
 
-                if (open && !Travelling && _choice == null && GUI.Button(new Rect(centre.x - 90, centre.y - 50, 180, 130), GUIContent.none, GUIStyle.none) && MapClickOk)
+                if (!Travelling && _choice == null && GUI.Button(new Rect(centre.x - 90, centre.y - 50, 180, 130), GUIContent.none, GUIStyle.none) && MapClickOk)
                 {
                     int venueIndex = i;
                     TravelThen(venueIndex, () => _session.SelectVenue(venueIndex));
@@ -853,7 +865,28 @@ namespace MusicWorld.UI
                 _choice = null;
         }
 
-        /// <summary>The railway: dotted track between the stations, drawn over the roads.</summary>
+        static readonly Color OpenGreen = new Color(0.2f, 0.68f, 0.36f);
+        static readonly Color ClosedRed = new Color(0.86f, 0.24f, 0.2f);
+
+        /// <summary>A little permit ticket: coral with a "P" when it's running now, grey when it's for later.</summary>
+        void DrawPermitTicket(Rect r, bool active)
+        {
+            Pill(new Rect(r.x + 2, r.y + 4, r.width, r.height), PanelShadow);
+            Pill(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), Palette.Cream);
+            Pill(r, active ? Palette.Coral : new Color(0.72f, 0.72f, 0.72f));
+            if (_ticketText == null)
+            {
+                _ticketText = new GUIStyle(_textCentre) { fontStyle = FontStyle.Bold };
+                Palette.NoHover(_ticketText);
+            }
+            _ticketText.normal.textColor = active ? Palette.UiText : new Color(0.22f, 0.22f, 0.22f);
+            Palette.NoHover(_ticketText);
+            GUI.Label(r, "<size=18>P</size>", _ticketText);
+        }
+
+        GUIStyle _ticketText;
+
+        /// <summary>The railway: faint dotted track between the stations, barely there under the roads' pins.</summary>
         void DrawRailway(Rect town)
         {
             foreach (var (a, b) in Rail.Tracks)
@@ -865,7 +898,7 @@ namespace MusicWorld.UI
                 for (float d = 0f; d <= len; d += 9f)
                 {
                     var q = Vector2.Lerp(sa, sb, d / len);
-                    Dot(new Rect(q.x - 4.5f, q.y - 4.5f, 9, 9), ((int)(d / 9f)) % 3 == 0 ? Palette.Cream : new Color(0.36f, 0.38f, 0.46f));
+                    if (((int)(d / 9f)) % 3 != 0) Dot(new Rect(q.x - 4f, q.y - 4f, 8, 8), new Color(0.36f, 0.38f, 0.46f, 0.16f));
                 }
             }
         }
@@ -1461,7 +1494,8 @@ namespace MusicWorld.UI
             var panel = Panel(1120, 660);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
 
-            GUI.Label(new Rect(x, y, w, 56), "Busking permit", _title);
+            var permit = _session.ActivePermit;
+            GUI.Label(new Rect(x, y, w, 56), permit != null ? "Busking permit" : "No permit here", _title);
             y += 62;
             GUI.Label(new Rect(x, y, w, 30), _session.CurrentVenue.Blurb, _small);
             y += 32;
@@ -1483,9 +1517,17 @@ namespace MusicWorld.UI
             if (Button(new Rect(x + w - 260, y, 260, 44), $"Snack ${Career.Snack.Price}  +{Career.Snack.Fills:0}", canSnack ? Palette.Butter : Disabled, canSnack))
                 Career.TryEat(Career.Snack);
             y += 54;
-            var permit = _session.ActivePermit;
             bool early = permit != null && GameClock.Minutes < permit.StartMinutes;
-            if (early)
+            if (permit == null)
+            {
+                var next = BuskingSession.NextPermit(Career.VenueIndex);
+                var v = _session.CurrentVenue;
+                GUI.Label(new Rect(x, y, w, 30), next != null
+                    ? $"<color={Palette.WarningHex}><b>Your permit here is for {next.DayText} {next.SlotText}.</b></color> You can't play until then."
+                    : $"<color={Palette.WarningHex}><b>You don't have a permit for here.</b></color> Buy one at the Town Hall. {(v.IsOpenAt(GameClock.Minutes) ? "Open now" : "Closed now")}, today {v.HoursText(GameClock.Weekday)}.", _small);
+                y += 34;
+            }
+            else if (early)
             {
                 GUI.Label(new Rect(x, y, w, 30), $"It's {GameClock.TimeText}. You're early: starting the set waits until {GameClock.Format(permit.StartHour * 60)}.", _small);
                 y += 34;
@@ -1518,8 +1560,8 @@ namespace MusicWorld.UI
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back to map", Card, true))
                 _session.ShowMap();
             if (Button(new Rect(panel.x + 44 + 280, panel.yMax - 100, panel.width - 88 - 280, 66),
-                    Career.Starving ? "Too hungry" : tooTired ? "Too tired" : early ? $"Wait until {GameClock.Format(permit.StartHour * 60)} and start" : "Start set",
-                    tooTired ? Disabled : Palette.Coral, !tooTired))
+                    permit == null ? "No permit" : Career.Starving ? "Too hungry" : tooTired ? "Too tired" : early ? $"Wait until {GameClock.Format(permit.StartHour * 60)} and start" : "Start set",
+                    tooTired || permit == null ? Disabled : Palette.Coral, !tooTired && permit != null))
                 _session.StartSet();
         }
 

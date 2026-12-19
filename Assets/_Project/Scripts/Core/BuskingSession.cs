@@ -93,6 +93,20 @@ namespace MusicWorld.Core
         /// <summary>The permit being used at the current venue (set on arrival).</summary>
         public Permit ActivePermit { get; private set; }
 
+        /// <summary>A permit for this venue whose window is running right now, or null.</summary>
+        public static Permit CurrentPermit(int venueIndex) =>
+            Career.Permits.Find(p => p.VenueIndex == venueIndex && GameClock.Minutes >= p.StartMinutes && GameClock.Minutes < p.EndMinutes);
+
+        /// <summary>The next permit for this venue that hasn't started yet (today or a later day), or null.</summary>
+        public static Permit NextPermit(int venueIndex)
+        {
+            Permit next = null;
+            foreach (var p in Career.Permits)
+                if (p.VenueIndex == venueIndex && p.StartMinutes > GameClock.Minutes && (next == null || p.StartMinutes < next.StartMinutes))
+                    next = p;
+            return next;
+        }
+
         /// <summary>The permit's time slot, e.g. "14:00 - 15:00".</summary>
         public string PermitSlot => ActivePermit != null
             ? ActivePermit.SlotText
@@ -357,10 +371,10 @@ namespace MusicWorld.Core
         /// <summary>Clicked a venue on the map: load its scene and show the permit.</summary>
         public void SelectVenue(int index)
         {
+            // Any venue can be visited, permit or not; you just can't start a set without one.
             var venue = Venue.All[index];
-            if (!CanPlayAt(index)) return;
-            ActivePermit = UsablePermit(index);
             Walk(index);
+            ActivePermit = UsablePermit(index);
             Career.Location = index;
             Career.VenueIndex = index;
             ClearStreet();

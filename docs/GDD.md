@@ -203,9 +203,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Venues and the town map
 
-- Between sets the player picks where to busk on a clickable town map; clicking a venue you hold a
-  permit for (today, not yet started) loads that venue's scene and shows the permit. **[Prototype]**
-- Each venue pin shows your permit time, or "No permit" with today's hours. **[Prototype]**
+- Between sets the player picks where to busk on a clickable town map. Every venue can always be visited,
+  permit or not; walking there loads its scene. A set can only start with a permit running there: without
+  one the briefing says "No permit here" (and when your next permit there is) and Start is disabled. **[Prototype]**
+- Each venue pin is always in its colour, with a dot at the top right: green if the venue is open now, red if closed.
+  A coral "P" ticket means you hold a permit that is running now; a grey ticket means a permit there for later.
+  The label shows the permit time (or the venue's hours) and minutes away. **[Prototype]**
 - The town map is bigger than the screen: it opens on the Town Centre (where today's venues are)
   and can be dragged or scrolled to explore the outskirts: Suburbs, Woods, Old Quarter, University,
   Harbour and Southbank, with ring roads and bridges. These are room for more venues later
@@ -304,7 +307,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   time, energy and food it will cost. Town Hall, Job Centre, Home and permit venue pins show minutes away,
   and the corner clock's hands move on as the hero walks. **[Prototype]**
 - **Trains**: the station underpasses are joined by a railway, a separate network from the roads (drawn as a
-  dotted track): Central to Old Quarter, Central to University, Central to Southbank, University to Southbank. **[Prototype]**
+  very faint dotted track, barely visible): Central to Old Quarter, Central to University, Central to Southbank, University to Southbank. **[Prototype]**
   - Train time = 5 min wait + track length x 12 min per map-width (walking is 45). Fare $2 + $1 per stop. **[Prototype]**
   - A journey can walk to a station, ride, and walk on from the station at the other end. Only the walking
     legs cost energy and extra food; the ride just takes time. **[Prototype]**
