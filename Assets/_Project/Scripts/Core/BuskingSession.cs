@@ -383,8 +383,8 @@ namespace MusicWorld.Core
             RefreshTimeOfDay();
         }
 
-        /// <summary>Sleep at home until energy is full: whenever you like, for as long as that takes.</summary>
-        public void SleepUntilRested() => SleepFor(Career.SleepMinutesToFull);
+        /// <summary>Sleep at home until rested (energy full and sleep pressure gone, up to 8 hours): whenever you like.</summary>
+        public void SleepUntilRested() => SleepFor(Career.SleepMinutesToRested);
 
         /// <summary>Sleep for this long (e.g. woken up early): energy comes back at the sleep rate for the time slept.</summary>
         public void SleepFor(int minutes)

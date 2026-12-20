@@ -164,9 +164,9 @@ namespace MusicWorld.Core
         // Fatigue: each gig tires the busker out; resting at home brings the energy back.
         public const float MaxEnergy = 100f;
         /// <summary>Energy a full set uses up. You need this much to start one.</summary>
-        public const float GigEnergyCost = 35f;
+        public const float GigEnergyCost = 45f;
         /// <summary>Energy back from an hour's rest at home. A night's sleep fills it up.</summary>
-        public const float NapEnergy = 20f;
+        public const float NapEnergy = 35f;
         /// <summary>Below this the busker is worn out and strums more slowly.</summary>
         public const float TiredThreshold = 40f;
         public static float Energy = MaxEnergy;
@@ -180,11 +180,25 @@ namespace MusicWorld.Core
         public const float GigHunger = 6f;
         /// <summary>Fullness lost overnight.</summary>
         public const float NightHunger = 15f;
-        /// <summary>Energy back per hour asleep (the same as a rest): from empty to full in 5 hours.</summary>
+        /// <summary>Energy back per hour asleep (the same as a rest): from empty to full in about 3 hours.</summary>
         public const float SleepEnergyPerHour = NapEnergy;
-        /// <summary>How long a sleep until full energy takes, in minutes (to the next quarter hour).</summary>
-        public static int SleepMinutesToFull =>
-            Energy >= MaxEnergy ? 0 : UnityEngine.Mathf.CeilToInt((MaxEnergy - Energy) / SleepEnergyPerHour * 4f) * 15;
+        /// <summary>The longest a "sleep till rested" lasts (a good night).</summary>
+        public const int MaxSleepMinutes = 8 * 60;
+
+        /// <summary>
+        /// How long a sleep until rested takes, in minutes (to the next quarter hour): until energy is full
+        /// (quick) and the sleep pressure built up from being awake has drained (slow), up to a good night's 8 hours.
+        /// </summary>
+        public static int SleepMinutesToRested
+        {
+            get
+            {
+                float energyHours = Energy >= MaxEnergy ? 0f : (MaxEnergy - Energy) / SleepEnergyPerHour;
+                float pressureHours = SleepPressure / PressurePerHourAsleep;
+                float hours = UnityEngine.Mathf.Max(energyHours, UnityEngine.Mathf.Min(pressureHours, MaxSleepMinutes / 60f));
+                return UnityEngine.Mathf.CeilToInt(hours * 4f - 0.001f) * 15;
+            }
+        }
         /// <summary>Below this the busker is hungry and plays more slowly.</summary>
         public const float HungryThreshold = 30f;
         public static float Fullness = MaxFullness;
@@ -197,7 +211,7 @@ namespace MusicWorld.Core
         public static float ConditionFactor => TiredFactor * HungerFactor;
 
         /// <summary>Walking costs energy and a little extra hunger (on top of the usual hunger as time passes).</summary>
-        public const float WalkEnergyPerHour = 10f, WalkHungerPerHour = 4f;
+        public const float WalkEnergyPerHour = 15f, WalkHungerPerHour = 4f;
         public static float WalkEnergyCost(int minutes) => WalkEnergyPerHour * minutes / 60f;
         public static float WalkHunger(int minutes) => WalkHungerPerHour * minutes / 60f;
 
@@ -285,57 +299,74 @@ namespace MusicWorld.Core
             PendingArticle = null;
         }
 
-        // ---- Sleep and grumpiness ----
+        // ---- Sleepiness (a body clock) and grumpiness ----
+        //
+        // Sleepiness follows a natural sleep-wake cycle, made of two parts:
+        //  - sleep pressure builds the longer you're awake and drains while you sleep;
+        //  - the body clock (circadian rhythm) adds to it at night (sleepiest around 2-6am, with a smaller
+        //    dip after lunch) and takes away from it in the early evening, when you're most alert.
+        // High sleepiness risks the busker turning grumpy.
 
-        /// <summary>Sleep the busker needs in any 24 hours; less than this and they may turn grumpy.</summary>
-        public const int SleepNeededMinutes = 7 * 60;
-        /// <summary>Chance each hour awake of turning grumpy with no sleep at all in the last 24 hours (less with some sleep).</summary>
-        public const float GrumpyChancePerHour = 0.25f;
+        /// <summary>Sleep pressure gained per hour awake, and lost per hour asleep.</summary>
+        public const float PressurePerHourAwake = 1.5f, PressurePerHourAsleep = 3f;
+        /// <summary>How much the body clock swings sleepiness up and down over the day.</summary>
+        public const float BodyClockSwing = 10f, AfternoonDip = 4f, SleepinessBase = 30f;
+        /// <summary>Above this sleepiness, each hour awake risks turning grumpy (more the sleepier you are).</summary>
+        public const float GrumpyFrom = 70f;
+        /// <summary>Chance each hour of turning grumpy when sleepiness is maxed out.</summary>
+        public const float GrumpyChancePerHour = 0.3f;
         /// <summary>While grumpy, powers are multiplied by this (damage, strumming speed, crit chance).</summary>
         public const float GrumpyPowerFactor = 0.85f;
         /// <summary>A sleep at least this long shakes off the grumpiness.</summary>
         public const int GrumpyCureSleepMinutes = 60;
 
-        /// <summary>Sleeps as (start, end) in absolute game minutes, recent ones only.</summary>
-        public static readonly List<(int start, int end)> Sleeps = new List<(int, int)>();
+        /// <summary>0..100: builds while awake, drains while asleep.</summary>
+        public static float SleepPressure = 10f;
         public static bool Grumpy;
         /// <summary>Set when the busker has just turned grumpy, so the screen can say so once.</summary>
         public static bool JustGotGrumpy;
 
-        /// <summary>Minutes slept in the 24 hours up to this moment.</summary>
-        public static int SleptInLastDay(int now)
+        /// <summary>The body clock's push towards (+) or away from (-) sleep at a minute of the day.</summary>
+        public static float BodyClock(float minuteOfDay)
         {
-            int from = now - GameClock.MinutesPerDay, total = 0;
-            foreach (var (start, end) in Sleeps)
-                total += System.Math.Max(0, System.Math.Min(end, now) - System.Math.Max(start, from));
-            return total;
+            float h = minuteOfDay / 60f;
+            return BodyClockSwing * UnityEngine.Mathf.Cos(2f * UnityEngine.Mathf.PI * (h - 4f) / 24f)
+                 + AfternoonDip * UnityEngine.Mathf.Cos(2f * UnityEngine.Mathf.PI * (h - 14f) / 12f);
         }
 
-        /// <summary>How short of 7 hours' sleep in the last day the busker is, 0..1.</summary>
-        public static float SleepDebt01 =>
-            UnityEngine.Mathf.Clamp01((SleepNeededMinutes - SleptInLastDay(GameClock.Minutes)) / (float)SleepNeededMinutes);
+        static float SleepinessWith(float pressure, float minuteOfDay) =>
+            UnityEngine.Mathf.Clamp(pressure + BodyClock(minuteOfDay) + SleepinessBase, 0f, 100f);
 
+        /// <summary>How sleepy the busker is right now, 0..100.</summary>
+        public static float Sleepiness => SleepinessWith(SleepPressure, GameClock.MinuteOfDay);
+        public static int SleepinessShown => UnityEngine.Mathf.RoundToInt(Sleepiness);
+        public static bool Sleepy => Sleepiness >= GrumpyFrom;
+
+        /// <summary>Asleep for a while: pressure drains, and a long enough sleep cures grumpiness.</summary>
         public static void RecordSleep(int start, int end)
         {
             if (end <= start) return;
-            Sleeps.Add((start, end));
-            Sleeps.RemoveAll(s => s.end < end - 2 * GameClock.MinutesPerDay);
+            SleepPressure = UnityEngine.Mathf.Max(0f, SleepPressure - PressurePerHourAsleep * (end - start) / 60f);
             if (end - start >= GrumpyCureSleepMinutes) Grumpy = false;
         }
 
-        /// <summary>Each in-game hour awake, short of sleep, there's a chance the busker turns grumpy.</summary>
+        /// <summary>Awake as time passes: pressure builds, and each hour while very sleepy there's a chance of turning grumpy.</summary>
         public static void OnTimePassed(int from, int to)
         {
-            for (int hour = from / 60 + 1; hour <= to / 60; hour++)
+            int prev = from;
+            for (int hour = from / 60 + 1; hour * 60 <= to; hour++)
             {
-                if (Grumpy) return;
-                float debt = UnityEngine.Mathf.Clamp01((SleepNeededMinutes - SleptInLastDay(hour * 60)) / (float)SleepNeededMinutes);
-                if (debt > 0f && UnityEngine.Random.value < GrumpyChancePerHour * debt)
+                SleepPressure = UnityEngine.Mathf.Min(100f, SleepPressure + PressurePerHourAwake * (hour * 60 - prev) / 60f);
+                prev = hour * 60;
+                if (Grumpy) continue;
+                float over = UnityEngine.Mathf.Clamp01((SleepinessWith(SleepPressure, prev % GameClock.MinutesPerDay) - GrumpyFrom) / (100f - GrumpyFrom));
+                if (over > 0f && UnityEngine.Random.value < GrumpyChancePerHour * over)
                 {
                     Grumpy = true;
                     JustGotGrumpy = true;
                 }
             }
+            SleepPressure = UnityEngine.Mathf.Min(100f, SleepPressure + PressurePerHourAwake * (to - prev) / 60f);
         }
 
         public static float GrumpyFactor => Grumpy ? GrumpyPowerFactor : 1f;
@@ -357,8 +388,7 @@ namespace MusicWorld.Core
             VenueIndex = 0;
             GameClock.Reset();
             // The game starts at 8:30 on Monday after a good night's sleep.
-            Sleeps.Clear();
-            Sleeps.Add((GameClock.Minutes - 8 * 60, GameClock.Minutes));
+            SleepPressure = 10f;
             Grumpy = JustGotGrumpy = false;
             BuskerName = "Sam";
             BuskerGender = World.Gender.Male;

@@ -33,13 +33,14 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - The player names the busker and picks their gender (female or male) at the start.
   Every busker starts at 18. **[Prototype]**
 - Static: stands on a pitch and cannot move. **[Prototype]**
-- **Energy (fatigue):** the busker has 100 energy. A set uses 35, drained over the set, and a set
-  can only start with at least 35, so a fresh busker manages two gigs before needing a rest.
+- **Energy (fatigue):** the busker has 100 energy. It goes up and down quickly (the slow, sleep-driven
+  tiredness is **sleepiness**, below). A set uses 45, drained over the set, and a set can only start with at
+  least 45, so a fresh busker manages two gigs before needing a rest.
   Below 40 energy they're tired and strum more slowly (down to 70% speed when empty).
   You can see it: below 40 energy the busker hunches (up to 10% shorter, a little wider, leaning over) and
   greys and fades (up to 65% grey, 25% see-through), and their notes shrink (down to 60% size when empty).
   It eases in and out as energy changes. **[Prototype]**
-  On the Home screen, resting for an hour gives back 20; sleeping lasts until energy is full (20 an hour, so 5 hours from empty).
+  On the Home screen, resting for an hour gives back 35; sleep gives back 35 an hour (under 3 hours from empty).
   Energy shows in the top bar and on the permit screen. **[Prototype]**
 - **Hunger (food):** the busker has 100 food. It drops 4 per in-game hour awake, 6 extra per set,
   and 15 overnight. Below 30 they're hungry and strum more slowly (down to 75% when empty, on top
@@ -89,7 +90,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     price, skill points to spend, and each power's level for that style, the style levels it unlocks
     at, and an Unlock button.
     The in-set hint says whether Power Chord is on for the style being played. **[Prototype]**
-  - There's always a way forward: the map's Go home is always available, and at home Sleep is there whenever energy isn't full. When nothing on the map is usable right now, the map says so and suggests waiting or resting. **[Prototype]**
+  - There's always a way forward: the map's Go home is always available, and at home Sleep is there whenever the hero isn't fully rested. When nothing on the map is usable right now, the map says so and suggests waiting or resting. **[Prototype]**
   - Levels show on the genre buttons, on the Home screen (xp progress) and in the last-set summary
     (xp earned per style); a level-up pops up over the busker. **[Prototype]**
   - Styles not yet learned show as locked on the genre buttons.
@@ -247,9 +248,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Home, a house pin on the map). Clicking somewhere else walks the figure across the map first
   (about 1-2 seconds), then the scene or screen opens. **[Prototype]**
 - Going home (the Home pin or the Go home button) opens the **Home screen**: energy bar, Rest 1 hour
-  (+20 energy; works even with full energy, to pass the time), Sleep till full (shows how long and when you'll wake; greyed out
-  when already rested; while sleeping, a "Wake up" button stops early and you keep the energy from the time
-  slept, 20 an hour), Head out to the map, and the skills shop
+  (+35 energy; works even with full energy, to pass the time), Sleep till rested (until energy is full and the
+  sleep pressure has drained, up to 8 hours; shows how long and when you'll wake; greyed out when fully rested;
+  while sleeping, a "Wake up" button stops early and you keep what the time slept gave you), Head out to the
+  map, and the skills shop
   (lessons and upgrades). The shop is only at home, never on the permit screen before a set. **[Prototype]**
 - Each venue has its own look, crowd and taste in music: **[Prototype]**
 
@@ -284,15 +286,21 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Times in text use a 12-hour clock: "2:20 pm", and opening hours and permits
     as "9am-5pm" (closing at midnight shows as "midnight"). **[Prototype]**
 - Time only moves between gigs: a set takes 1 hour, going anywhere takes as long as the walk along the roads (see Travel below),
-  the player can wait an hour, and sleeping lasts until energy is full. There is **no bedtime**: when to sleep is
+  the player can wait an hour, and sleeping lasts until rested (at most 8 hours). There is **no bedtime**: when to sleep is
   always the player's choice, and nothing is locked late at night (wait, rest, head out, lessons). **[Prototype]**
-- **Sleep and grumpiness**: the busker needs 7 hours' sleep in any 24 hours. Short of that, each hour awake
-  there's a chance they turn **Grumpy**: 25% an hour with no sleep at all, less the more they've slept
-  (e.g. after 6 hours' sleep and a 16-hour day, about a third of days; after 8 hours, never). Grumpy is a
-  temporary debuff: powers -15% (damage, strumming speed, crit chance) until they sleep for an hour or more.
-  It shows as a little grey rain cloud over the hero's head, "Grumpy" in red in the top bar, a notice when it
-  starts, and on the Home screen (which also warns when sleep in the last day is under 7 hours). The game
-  starts after a full night's sleep. **[Prototype]**
+- **Sleepiness (body clock) and grumpiness**: separate from energy, a slow-moving **sleepiness** score (0-100)
+  follows a natural sleep-wake (circadian) rhythm. It's made of two parts: **sleep pressure**, which builds
+  slowly while awake (1.5 an hour) and drains while asleep (3 an hour), so it reflects how much sleep the hero
+  has had over the last few days; and the **body clock**, which adds up to about +14 at night (sleepiest 2-6am,
+  with a small dip after lunch) and takes about 10 off in the early evening, when the hero is most alert.
+  Sleepiness = 30 + pressure + body clock. **[Prototype]**
+  - Above 70, each hour awake risks turning **Grumpy** (up to 30% an hour at 100). Grumpy is a temporary
+    debuff: powers -15% (damage, strumming speed, crit chance) until they sleep for an hour or more. **[Prototype]**
+  - Simulated over a week: sleeping 11pm-7am never gets grumpy; midnight-8am rarely (8%); 1am-8am every night
+    (Neon Row) gets grumpy after about 4 days; 3am-8am after about 2. **[Prototype]**
+  - Shown as "Sleepy N" in the top bar (red above 70), a lavender sleepiness bar on the Home screen with a mark
+    at 70, a little grey rain cloud over the hero's head while grumpy, and a notice when it starts. The game
+    starts after a good night's sleep. **[Prototype]**
 - Time never jumps: waiting, resting, eating a hot meal, a lesson, a work shift and sleeping all run the clock
   forward over a moment (about 1.5 seconds per game hour, 1 to 5 seconds), with the clock hands and the timeline
   moving along and a small "Resting… 10:40 am" card with a progress bar. Buttons wait until it's done. **[Prototype]**
@@ -355,8 +363,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Underpass 15 min, Home to Market Square 25 min, Home to Old Quarter Underpass 60 min. **[Prototype]**
 - The hero walks along the route on the map (longer walks take longer to watch); hovering a place shows the
   route as a dotted line, and pins show how many minutes away they are. **[Prototype]**
-- Walking costs energy (10 per hour of walking) and extra hunger (4 per hour, on top of the usual 4 per hour
-  as time passes). E.g. Home to the Job Centre and back (70 min) uses about 12 energy and 9 food. **[Prototype]**
+- Walking costs energy (15 per hour of walking) and extra hunger (4 per hour, on top of the usual 4 per hour
+  as time passes). E.g. Home to the Job Centre and back (70 min) uses about 18 energy and 9 food. **[Prototype]**
 - The cost is shown before you go: hovering a place shows a card on the route with the walk time, arrival
   time, energy and food it will cost. Town Hall, Job Centre, Home and permit venue pins show minutes away,
   and the corner clock's hands move on as the hero walks. **[Prototype]**

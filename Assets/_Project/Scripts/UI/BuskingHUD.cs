@@ -131,6 +131,7 @@ namespace MusicWorld.UI
 
             string energy = (Career.Energy < Career.TiredThreshold ? $"<color=#B03A2E>Energy {Career.EnergyShown}</color>" : $"Energy {Career.EnergyShown}") + "   ·   " +
                             (Career.Hungry ? $"<color=#B03A2E>Food {Career.FullnessShown}</color>" : $"Food {Career.FullnessShown}") +
+                            (Career.Sleepy ? $"   ·   <color=#B03A2E>Sleepy {Career.SleepinessShown}</color>" : $"   ·   Sleepy {Career.SleepinessShown}") +
                             (Career.Grumpy ? "   ·   <color=#B03A2E><b>Grumpy</b></color>" : "");
             string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   " : $"Cash ${Career.Cash}   ·   {energy}   ·   ";
             if (_session.IsPlaying)
@@ -257,7 +258,7 @@ namespace MusicWorld.UI
             var card = new Rect(_w / 2f - 320, 270, 640, 96);
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.ReadableFill(Palette.Peach, Palette.UiText));
-            GUI.Label(new Rect(card.x, card.y + 8, card.width, 40), "<b>Grumpy!</b>  Not enough sleep in the last day.", _textCentre);
+            GUI.Label(new Rect(card.x, card.y + 8, card.width, 40), "<b>Grumpy!</b>  Too sleepy for too long.", _textCentre);
             GUI.Label(new Rect(card.x, card.y + 48, card.width, 34),
                 $"Powers -{Mathf.RoundToInt((1f - Career.GrumpyPowerFactor) * 100)}% until you sleep for an hour or more.", Centred(_small));
         }
@@ -1799,6 +1800,13 @@ namespace MusicWorld.UI
             Pill(foodBar, Card);
             Pill(new Rect(foodBar.x, foodBar.y, foodBar.width * Career.Fullness / Career.MaxFullness, foodBar.height),
                 Career.Hungry ? Palette.Coral : Palette.Butter);
+            y += 26;
+            // Sleepiness bar: the body clock. A faint line across it marks where grumpiness starts to be a risk.
+            var sleepBar = new Rect(x, y, w, 18);
+            Pill(sleepBar, Card);
+            Pill(new Rect(sleepBar.x, sleepBar.y, Mathf.Max(18f, sleepBar.width * Career.Sleepiness / 100f), sleepBar.height),
+                Career.Sleepy ? Palette.Coral : Palette.Lavender);
+            Line(new Rect(sleepBar.x + sleepBar.width * Career.GrumpyFrom / 100f, sleepBar.y - 3, 2, sleepBar.height + 6), Palette.UiTextSoft);
             y += 30;
 
             // Food: sandwiches are quick, a hot meal takes half an hour.
@@ -1821,11 +1829,12 @@ namespace MusicWorld.UI
             bool fullEnergy = Career.Energy >= Career.MaxEnergy;
             if (Button(new Rect(x, y, bw, 66), fullEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
                 PassTime(_session.TravelTo(Career.Home) + 60, "Resting", _session.RestAtHome);
-            // Sleep until full energy: as long as that takes, from whenever you choose to go to bed.
-            int sleepMinutes = Career.SleepMinutesToFull;
-            string sleepLabel = fullEnergy ? "Fully rested"
-                : $"Sleep till full\n<size=16>{(sleepMinutes >= 60 ? $"{sleepMinutes / 60}h{(sleepMinutes % 60 > 0 ? $" {sleepMinutes % 60}m" : "")}" : $"{sleepMinutes}m")}, wake {GameClock.Format((GameClock.MinuteOfDay + sleepMinutes) % GameClock.MinutesPerDay)}</size>";
-            if (Button(new Rect(x + bw + 12, y, bw, 66), sleepLabel, fullEnergy ? Disabled : Palette.Lavender, !fullEnergy))
+            // Sleep until rested (energy back quickly, sleepiness more slowly, up to 8 hours), from whenever you choose.
+            int sleepMinutes = Career.SleepMinutesToRested;
+            bool rested = sleepMinutes <= 0;
+            string sleepLabel = rested ? "Fully rested"
+                : $"Sleep till rested\n<size=16>{(sleepMinutes >= 60 ? $"{sleepMinutes / 60}h{(sleepMinutes % 60 > 0 ? $" {sleepMinutes % 60}m" : "")}" : $"{sleepMinutes}m")}, wake {GameClock.Format((GameClock.MinuteOfDay + sleepMinutes) % GameClock.MinutesPerDay)}</size>";
+            if (Button(new Rect(x + bw + 12, y, bw, 66), sleepLabel, rested ? Disabled : Palette.Lavender, !rested))
                 PassTime(sleepMinutes, "Sleeping", _session.SleepUntilRested, "Wake up", _session.SleepFor);
             // There's no bedtime: sleeping is always the player's choice, and you can head out at any hour.
             if (Button(new Rect(x + (bw + 12) * 2, y, bw, 66), "Head out to the map", Palette.Coral, true))
@@ -1834,9 +1843,9 @@ namespace MusicWorld.UI
                 _session.ShowMap();
             }
             y += 76;
-            int slept = Career.SleptInLastDay(GameClock.Minutes);
-            string sleepNote = Career.Grumpy ? "<color=#B03A2E><b>Grumpy</b> from too little sleep: powers down until you sleep an hour or more.</color>"
-                : slept < Career.SleepNeededMinutes ? $"<color=#B03A2E>Only {slept / 60}h {slept % 60}m sleep in the last day (needs 7h): you may turn grumpy.</color>" : "";
+            string sleepNote = Career.Grumpy ? "<color=#B03A2E><b>Grumpy</b> from lack of sleep: powers down until you sleep an hour or more.</color>"
+                : Career.Sleepy ? $"<color=#B03A2E>Very sleepy ({Career.SleepinessShown}): you may turn grumpy. Sleepiness builds while you're awake and peaks at night.</color>"
+                : $"Sleepiness {Career.SleepinessShown}: builds while awake, drains in sleep, and follows your body clock (sleepiest 2-6am, most alert early evening).";
             GUI.Label(new Rect(x, y, w, 30), sleepNote != "" ? sleepNote : $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping lasts until your energy is full.", _small);
             y += 44;
 
