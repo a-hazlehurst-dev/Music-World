@@ -121,6 +121,49 @@ namespace MusicWorld.Player
             PlaceholderArt.CreateShape("SoundHole", PlaceholderArt.Circle, Palette.Ink, _guitar,
                 new Vector3(-0.04f, 0.04f, 0f), Vector2.one * 0.08f, 9);
 
+            // Remember the true colours, so tiredness can grey them out and back again.
+            _lookRenderers = _look.GetComponentsInChildren<SpriteRenderer>(true);
+            _lookColors = new Color[_lookRenderers.Length];
+            for (int i = 0; i < _lookRenderers.Length; i++) _lookColors[i] = _lookRenderers[i].color;
+            _tiredShown = -1f; // re-apply the current tiredness to the new look
+        }
+
+        // ---- Looking tired ----
+
+        SpriteRenderer[] _lookRenderers;
+        Color[] _lookColors;
+        float _tiredShown = -1f;
+
+        /// <summary>0 while the busker has energy to spare; rises to 1 as energy runs out below the tired line.</summary>
+        public static float Tiredness => Mathf.Clamp01((Career.TiredThreshold - Career.Energy) / Career.TiredThreshold);
+
+        /// <summary>Notes shrink as the busker tires: full size when fresh, 60% when exhausted.</summary>
+        public float NoteScale => Mathf.Lerp(1f, 0.6f, Tiredness);
+
+        /// <summary>
+        /// Worn out, the busker hunches (shorter, a little wider, leaning over) and looks grey and faded.
+        /// Eases in and out as energy changes.
+        /// </summary>
+        void UpdateTiredLook()
+        {
+            if (_look == null) return;
+            float target = Tiredness;
+            float t = _tiredShown < 0f ? target : Mathf.MoveTowards(_tiredShown, target, Time.deltaTime * 0.8f);
+            if (Mathf.Abs(t - _tiredShown) < 0.002f) return;
+            _tiredShown = t;
+
+            _look.localScale = new Vector3(1f + 0.04f * t, 1f - 0.1f * t, 1f);
+            _look.localRotation = Quaternion.Euler(0f, 0f, 6f * t);
+            if (_lookRenderers == null) return;
+            for (int i = 0; i < _lookRenderers.Length; i++)
+            {
+                if (_lookRenderers[i] == null) continue;
+                var c = _lookColors[i];
+                float grey = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+                var faded = Color.Lerp(c, new Color(grey, grey, grey, c.a), 0.65f * t);
+                faded.a = c.a * (1f - 0.25f * t);
+                _lookRenderers[i].color = faded;
+            }
         }
 
         /// <summary>Where the open guitar case sits on the pitch (it doesn't move with the busker).</summary>
@@ -159,6 +202,7 @@ namespace MusicWorld.Player
         void Update()
         {
             ReadGenreKeys();
+            UpdateTiredLook();
             if (_session != null && _session.IsPlaying) ReadMouseFocus();
             UpdateFocusMarker();
 

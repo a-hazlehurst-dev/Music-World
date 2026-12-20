@@ -36,6 +36,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - **Energy (fatigue):** the busker has 100 energy. A set uses 35, drained over the set, and a set
   can only start with at least 35, so a fresh busker manages two gigs before needing a rest.
   Below 40 energy they're tired and strum more slowly (down to 70% speed when empty).
+  You can see it: below 40 energy the busker hunches (up to 10% shorter, a little wider, leaning over) and
+  greys and fades (up to 65% grey, 25% see-through), and their notes shrink (down to 60% size when empty).
+  It eases in and out as energy changes. **[Prototype]**
   On the Home screen, resting for an hour gives back 20; sleeping fills it up.
   Energy shows in the top bar and on the permit screen. **[Prototype]**
 - **Hunger (food):** the busker has 100 food. It drops 4 per in-game hour awake, 6 extra per set,

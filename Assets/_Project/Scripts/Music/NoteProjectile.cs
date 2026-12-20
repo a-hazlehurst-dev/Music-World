@@ -19,6 +19,7 @@ namespace MusicWorld.Music
         {
             var go = new GameObject("Note");
             go.transform.position = busker.transform.position + new Vector3(0.2f, 0.75f, 0f);
+            go.transform.localScale = Vector3.one * busker.NoteScale; // a tired busker's notes come out smaller
             var note = go.AddComponent<NoteProjectile>();
             note._busker = busker;
             note._target = target;
