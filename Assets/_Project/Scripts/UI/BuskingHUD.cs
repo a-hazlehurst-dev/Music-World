@@ -1346,10 +1346,14 @@ namespace MusicWorld.UI
             Dot(new Rect(fx - 10, fy - 56, 20, 20), Palette.Skin[0]);              // face
             Dot(new Rect(fx - 11, fy - 60, 22, 9), Palette.Hair[0]);               // fringe
             // Guitar across the body: the neck angled up to the left, then the body over the hip.
-            var oldMatrix = GUI.matrix;
-            GUIUtility.RotateAroundPivot(-25f, new Vector2(fx - 1, fy - 29));
-            Line(new Rect(fx - 23, fy - 30.5f, 24, 3), Palette.GuitarNeck);
-            GUI.matrix = oldMatrix;
+            // (The neck is a chain of small dots, not a rotated bar: rotating inside the scaled, scrolled map
+            // group put the bar in the wrong place.)
+            for (int i = 0; i <= 12; i++)
+            {
+                float t = i / 12f;
+                Dot(new Rect(fx + 6 - 23 * t - 2, fy - 29 - 13 * t - 2, 4, 4), Palette.GuitarNeck);
+            }
+            Dot(new Rect(fx - 20.5f, fy - 45, 7, 6), Palette.GuitarNeck);         // headstock
             Dot(new Rect(fx - 2, fy - 30, 17, 15), Palette.Guitar);
             Dot(new Rect(fx + 2, fy - 35, 12, 11), Palette.Guitar);
             Dot(new Rect(fx + 5, fy - 27, 5, 5), Palette.UiText);                  // sound hole
