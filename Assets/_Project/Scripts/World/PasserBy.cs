@@ -885,7 +885,7 @@ namespace MusicWorld.World
 
         /// <summary>
         /// A police officer on patrol: rare. They stroll along the street at a steady beat, stop by the
-        /// busker to check the permit ("All in order, carry on"), then walk on. Your music doesn't work
+        /// busker to check the permit ("All in order, carry on", or a $10 fine if you're busking without one), then walk on. Your music doesn't work
         /// on them (notes don't target them), and they don't tip or become fans.
         /// </summary>
         public bool IsOfficer { get; private set; }
@@ -893,11 +893,13 @@ namespace MusicWorld.World
         public const float OfficerCheckTime = 4f;
         static readonly string[] OfficerHelloLines = { "Evening. Permit, please?", "Afternoon. Got a permit?", "Just a routine check." };
         static readonly string[] OfficerOkLines = { "All in order. Carry on!", "Lovely. Keep it down-ish.", "That's fine. Nice tune." };
+        static readonly string[] OfficerFineLines = { "No permit? That's a $10 fine.", "No permit, I'm afraid. $10 fine.", "Busking without a permit: $10." };
         static readonly string[] OfficerPatrolLines = { "*whistles*", "Mind how you go.", "Evening all." };
         static readonly Color Uniform = new Color(0.16f, 0.2f, 0.34f);
         static readonly Color OfficerInk = new Color(0.16f, 0.22f, 0.42f);
         static bool _spawningOfficer;
         bool _permitChecked;
+        bool _fined;
         float _checkTimeLeft;
         float _patrolStopX;
 
@@ -957,13 +959,16 @@ namespace MusicWorld.World
                 _permitChecked = true;
                 _checkTimeLeft = OfficerCheckTime;
                 FloatingText.Bubble(transform, Pick(OfficerHelloLines), OfficerInk, 1.8f, 15);
-                _session.OnOfficerCheck();
+                _fined = _session.OnOfficerCheck() > 0;
             }
             _rig.StandStill();
             float before = _checkTimeLeft;
             _checkTimeLeft -= dt;
             if (before > OfficerCheckTime * 0.45f && _checkTimeLeft <= OfficerCheckTime * 0.45f)
-                FloatingText.Bubble(transform, Pick(OfficerOkLines), new Color(0.2f, 0.55f, 0.38f), 1.8f, 15);
+            {
+                if (_fined) FloatingText.Bubble(transform, Pick(OfficerFineLines), new Color(0.69f, 0.23f, 0.18f), 2.2f, 16, true);
+                else FloatingText.Bubble(transform, Pick(OfficerOkLines), new Color(0.2f, 0.55f, 0.38f), 1.8f, 15);
+            }
             if (_checkTimeLeft > 0f) return;
             Leave(); // on with the beat
         }

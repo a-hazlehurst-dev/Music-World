@@ -626,11 +626,12 @@ namespace MusicWorld.UI
             GUI.Label(hintRect, hint, Centred(_small));
 
             // Walking about, or playing worn out, weakens the powers: say so while it's happening.
-            if (_busker.IsMoving || Career.WornOut)
+            if (_busker.IsMoving || Career.WornOut || (_session.PlayingWithoutPermit && !_session.SetOfficerChecked))
             {
                 string moving = string.Join("   ·   ", new[] {
                     _busker.IsMoving ? $"Walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%" : null,
-                    Career.WornOut ? $"Worn out: powers -{Mathf.RoundToInt((1f - Career.WornOutFactor) * 100)}%" : null }
+                    Career.WornOut ? $"Worn out: powers -{Mathf.RoundToInt((1f - Career.WornOutFactor) * 100)}%" : null,
+                    _session.PlayingWithoutPermit && !_session.SetOfficerChecked ? $"No permit: ${BuskingSession.NoPermitFine} fine if the police check" : null }
                     .Where(t => t != null));
                 float mw = _small.CalcSize(new GUIContent(moving)).x + 40;
                 var movingRect = new Rect((_w - mw) / 2f, y - 64, mw, 38);
@@ -771,8 +772,7 @@ namespace MusicWorld.UI
             y += 64;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + (Career.Starving ? "You're starving and can't play. Go home and eat."
                 : !Career.CanGig ? $"You're completely spent (energy {Career.EnergyShown}): rest here, or go home to rest better or sleep."
-                : !_session.AnythingToDoNow() ? "Nothing's open to you right now (no permit or shift today, Town Hall and Job Centre closed). Rest an hour here, or go home to rest or sleep."
-                : $"Buy permits at the Town Hall, then click a venue with a permit for today. A set takes 1 hour; walking takes longer the further you go (along the roads)."), _small);
+                : $"Click any venue to busk (a set takes 1 hour). Without a permit from the Town Hall, a passing police officer fines you ${BuskingSession.NoPermitFine}. Walking takes longer the further you go."), _small);
             y += 36;
 
             var map = new Rect(x, y, w, panel.yMax - y - 30);
@@ -1651,7 +1651,8 @@ namespace MusicWorld.UI
 
         void DrawSetSummary(Rect map)
         {
-            var card = new Rect(map.x + 16, map.y + 16, 500, _session.SetReporterVisited ? 306 : 272);
+            bool fined = _session.SetFine > 0 || (_session.SetOfficerChecked && _session.PlayingWithoutPermit);
+            var card = new Rect(map.x + 16, map.y + 16, 500, 272 + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0));
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
@@ -1682,6 +1683,9 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(card.x + 22, card.y + 262, card.width - 44, 34), _session.SetReporterWon
                     ? "<b>A news reporter</b> loved your set! Look out for tomorrow's paper."
                     : "<b>A news reporter</b> wasn't won over and left disappointed.", _small);
+            if (fined)
+                GUI.Label(new Rect(card.x + 22, card.y + 262 + (_session.SetReporterVisited ? 34 : 0), card.width - 44, 34),
+                    $"<color=#B03A2E><b>Fined ${_session.SetFine}</b></color> by the police for busking without a permit.", _small);
             if (Button(new Rect(card.xMax - 22 - 120, card.y + 8, 120, 40), "OK", ButtonTeal, true))
                 _session.ShowLastSetSummary = false;
         }
@@ -1977,14 +1981,14 @@ namespace MusicWorld.UI
             {
                 var next = BuskingSession.NextPermit(Career.VenueIndex);
                 var v = _session.CurrentVenue;
-                GUI.Label(new Rect(x, y, w, 30), next != null
-                    ? $"<color={Palette.WarningHex}><b>Your permit here is for {next.DayText} {next.SlotText}.</b></color> You can't play until then."
-                    : $"<color={Palette.WarningHex}><b>You don't have a permit for here.</b></color> Buy one at the Town Hall. {(v.IsOpenAt(GameClock.Minutes) ? "Open now" : "Closed now")}, today {v.HoursText(GameClock.Weekday)}.", _small);
+                GUI.Label(new Rect(x, y, w, 30), $"<color={Palette.WarningHex}><b>No permit for now.</b></color> You can still busk, but if a police officer checks, it's a ${BuskingSession.NoPermitFine} fine." +
+                    (next != null ? $" Your permit here is for {next.DayText} {next.SlotText}." : "") +
+                    (v.IsOpenAt(GameClock.Minutes) ? "" : $" It's outside opening hours ({v.HoursText(GameClock.Weekday)}), so it's quieter."), _small);
                 y += 34;
             }
             else if (early)
             {
-                GUI.Label(new Rect(x, y, w, 30), $"It's {GameClock.TimeText}. You're early: starting the set waits until {GameClock.Format(permit.StartHour * 60)}.", _small);
+                GUI.Label(new Rect(x, y, w, 30), $"It's {GameClock.TimeText}. You're early: wait until {GameClock.Format(permit.StartHour * 60)} for your permit, or play now without it (${BuskingSession.NoPermitFine} fine if the police check).", _small);
                 y += 34;
             }
             else if (permit != null && permit.Hours > 1)
@@ -2002,7 +2006,7 @@ namespace MusicWorld.UI
             y += 6;
 
             const string howTo =
-                "You can't move: your music does the work. Notes fly at passers-by and wear down their " +
+                "Your music does the work (walk with WASD or the arrows, but your powers dip while moving). Notes fly at passers-by and wear down their " +
                 "resistance. At zero they stop, listen and tip. Win someone over with a critical hit and they become a fan.\n" +
                 "Everyone secretly likes one style. The right one hits harder and keeps listeners around; " +
                 "the wrong one makes them wander off. Take lessons at home to learn more styles.";
@@ -2014,10 +2018,22 @@ namespace MusicWorld.UI
 
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back to map", Card, true))
                 _session.ShowMap();
-            if (Button(new Rect(panel.x + 44 + 280, panel.yMax - 100, panel.width - 88 - 280, 66),
-                    permit == null ? "No permit" : Career.Starving ? "Too hungry" : tooTired ? "Too tired" : early ? $"Wait until {GameClock.Format(permit.StartHour * 60)} and start" : "Start set",
-                    tooTired || permit == null ? Disabled : Palette.Coral, !tooTired && permit != null))
-                _session.StartSet();
+            // With a permit running: start. Without one: busk anyway (risking a fine). Early for a permit: either.
+            float sx = panel.x + 44 + 280, sw = panel.width - 88 - 280;
+            bool blocked = tooTired; // (too tired also covers starving)
+            string blockedLabel = Career.Starving ? "Too hungry" : "Too tired";
+            if (early)
+            {
+                float half = (sw - 12) / 2;
+                if (Button(new Rect(sx, panel.yMax - 100, half, 66), blocked ? blockedLabel : "Play now, no permit", blocked ? Disabled : Palette.Butter, !blocked))
+                    _session.StartSet(false);
+                if (Button(new Rect(sx + half + 12, panel.yMax - 100, half, 66), blocked ? blockedLabel : $"Wait until {GameClock.Format(permit.StartHour * 60)} and start", blocked ? Disabled : Palette.Coral, !blocked))
+                    _session.StartSet();
+            }
+            else if (Button(new Rect(sx, panel.yMax - 100, sw, 66),
+                    blocked ? blockedLabel : permit == null ? "Start set without a permit" : "Start set",
+                    blocked ? Disabled : permit == null ? Palette.Butter : Palette.Coral, !blocked))
+                _session.StartSet(permit != null);
         }
 
         float DrawShop(float x, float y, float w)

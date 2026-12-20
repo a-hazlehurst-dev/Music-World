@@ -22,7 +22,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Core loop
 
-1. Buy a permit for a location, day and time slot at the Town Hall. **[Prototype]**
+1. Buy a permit for a location, day and time slot at the Town Hall, or busk without one and risk a $10 police fine. **[Prototype]**
 2. Play the set. Passers-by walk past; your music "attacks" them. **[Prototype]**
 3. Win them over for tips and fans. **[Prototype]**
 4. Spend tips on upgrades; fan count opens new venues and better equipment. **[Prototype: upgrades. Later: venues and equipment]**
@@ -193,11 +193,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     worse depending on how the set was going while they watched. **[Later]**
 - **Police officer on patrol**: rare (1 set in 4, arriving at a random point in the set). A uniformed
   officer (peaked cap with badge, hi-vis stripe) walks the beat slowly along the street in the busker's lane,
-  stops just short of the busker to check the permit ("Evening. Permit, please?", then "All in order. Carry on!"),
-  then walks on. Your music doesn't work on them, and they don't tip, join the crowd or count as passers-by.
+  stops just short of the busker to check the permit ("Evening. Permit, please?", then "All in order. Carry on!",
+  or "No permit? That's a $10 fine." if you're busking without one), then walks on. Your music doesn't work on them, and they don't tip, join the crowd or count as passers-by.
   The whole visit takes about 25 seconds. **[Prototype]**
-  - Ideas for later: a fine or being moved on without a valid permit, or for playing outside permit hours, or
-    an officer who can be won over and turns a blind eye. **[Later]**
+  - Ideas for later: being moved on, bigger fines for repeat offenders, or an officer who can be won over
+    and turns a blind eye. **[Later]**
 - Gender and age change how people look (busker included): women have longer hair and sometimes a
   dress; men have short hair and sometimes a beard or, when older, a balding head; teens are smaller;
   hair greys from the late 50s; people over 72 are a little shorter and carry a walking stick. **[Prototype]**
@@ -246,8 +246,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 ## Venues and the town map
 
 - Between sets the player picks where to busk on a clickable town map. Every venue can always be visited,
-  permit or not; walking there loads its scene. A set can only start with a permit running there: without
-  one the briefing says "No permit here" (and when your next permit there is) and Start is disabled. **[Prototype]**
+  permit or not; walking there loads its scene. You can **busk anywhere, permit or not**: without a running
+  permit the briefing warns "No permit for now" (and says when your permit there is) and the button reads
+  "Start set without a permit" (a one-hour set, right away). If a police officer checks while you're playing
+  without one, you're fined $10 (or whatever cash you have); a "No permit" badge shows during the set and the
+  fine shows on the Last set card. Outside a venue's opening hours the street is half as busy. Early for a
+  permit? Choose "Play now, no permit" or "Wait until X and start". **[Prototype]**
 - Each venue pin is always in its colour, with a dot at the top right: green if the venue is open now, red if closed.
   A coral "P" ticket means you hold a permit that is running now; a grey ticket means a permit there for later.
   The label shows the permit time (or the venue's hours) and minutes away. **[Prototype]**

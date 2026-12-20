@@ -55,12 +55,22 @@ namespace MusicWorld.Core
         /// </summary>
         public const float ReporterChance = 1f;
         float _reporterAt = -1f;
+        /// <summary>Outside a venue's opening hours (busking without a permit) the street is quieter.</summary>
+        public const float ClosedCrowdFactor = 0.5f;
         /// <summary>Chance a police officer on patrol comes by during a set (rare).</summary>
         public const float OfficerChance = 0.25f;
         float _officerAt = -1f; // seconds left on the set when the officer arrives; below 0 = none this set
         /// <summary>Did a police officer check your permit this set?</summary>
         public bool SetOfficerChecked { get; private set; }
-        public void OnOfficerCheck() => SetOfficerChecked = true; // seconds left on the set when the reporter arrives; below 0 = none this set
+        /// <summary>A police officer checks the permit: no permit means a fine. Returns the fine paid (0 if all in order).</summary>
+        public int OnOfficerCheck()
+        {
+            SetOfficerChecked = true;
+            if (!PlayingWithoutPermit || CurrentPhase != Phase.Playing) return 0;
+            SetFine = Mathf.Min(NoPermitFine, Mathf.Max(0, Career.Cash));
+            Career.Cash -= SetFine;
+            return NoPermitFine;
+        } // seconds left on the set when the reporter arrives; below 0 = none this set
         /// <summary>Experience earned per style this set.</summary>
         public readonly System.Collections.Generic.Dictionary<Genre, float> SetXp = new System.Collections.Generic.Dictionary<Genre, float>();
 
@@ -197,7 +207,8 @@ namespace MusicWorld.Core
             return best;
         }
 
-        /// <summary>Can we go and play here now? Needs the venue unlocked and a permit for later today.</summary>
+        /// <summary>Can we go and play here now with a permit? Needs the venue unlocked and a permit for later today.
+        /// (You can busk anywhere without one too, at the risk of a fine.)</summary>
         public bool CanPlayAt(int venueIndex) =>
             Venue.All[venueIndex].IsOpen(Career.Fans) && UsablePermit(venueIndex) != null;
 
@@ -495,17 +506,32 @@ namespace MusicWorld.Core
             CurrentPhase = Phase.Map;
         }
 
-        public void StartSet()
+        /// <summary>Playing this set without a valid permit (allowed, but a police officer will fine you).</summary>
+        public bool PlayingWithoutPermit { get; private set; }
+        /// <summary>The fine for being caught busking without a permit.</summary>
+        public const int NoPermitFine = 10;
+        /// <summary>Fined by the police this set (the amount actually paid).</summary>
+        public int SetFine { get; private set; }
+
+        /// <summary>
+        /// Start a set. With a permit (usePermit and one held here), arriving early waits for its start and the
+        /// set is an hour or whatever's left of it. Without one you can still busk for an hour, right now,
+        /// but a patrolling police officer will fine you.
+        /// </summary>
+        public void StartSet(bool usePermit = true)
         {
-            if (ActivePermit == null || !Career.CanGig || !ActivePermit.HasRoomForSetAt(GameClock.Minutes)) return;
+            if (!Career.CanGig) return;
+            var permit = usePermit && ActivePermit != null && ActivePermit.HasRoomForSetAt(GameClock.Minutes) ? ActivePermit : null;
+            PlayingWithoutPermit = permit == null;
             // Arrived early? Wait for the permit's start. A set is an hour, or whatever's left of the permit.
-            if (GameClock.Minutes < ActivePermit.StartMinutes) GameClock.AdvanceTo(ActivePermit.StartMinutes);
+            if (permit != null && GameClock.Minutes < permit.StartMinutes) GameClock.AdvanceTo(permit.StartMinutes);
             RefreshTimeOfDay();
             ClearStreet();
             SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = 0;
             SetXp.Clear();
             SetReporterVisited = SetReporterWon = false;
-            _setMinutes = ActivePermit.SetMinutesAt(GameClock.Minutes);
+            _setMinutes = permit != null ? permit.SetMinutesAt(GameClock.Minutes) : GameClock.SetMinutes;
+            SetFine = 0;
             TimeLeft = SetLength;
             // Now and then the local paper sends someone along to listen.
             bool reporterDone = Career.ReporterWonDay == GameClock.DayIndex; // one story a day
@@ -587,7 +613,7 @@ namespace MusicWorld.Core
                 int groupSize = SpawnGroup();
                 // Busier as the slot goes on, and a little busier each set.
                 float progress = 1f - TimeLeft / SetLength;
-                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / (CurrentVenue.SpawnMultiplier * CurrentVenue.CrowdAt(GameClock.Hour));
+                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / (CurrentVenue.SpawnMultiplier * CurrentVenue.CrowdAt(GameClock.Hour) * (CurrentVenue.IsOpenAt(GameClock.Minutes) ? 1f : ClosedCrowdFactor));
                 // Bigger groups mean a longer gap before the next, so the street doesn't flood.
                 _spawnTimer = interval * Random.Range(0.7f, 1.3f) * (1f + 0.6f * (groupSize - 1));
             }
