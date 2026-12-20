@@ -891,7 +891,8 @@ namespace MusicWorld.World
         public bool IsOfficer { get; private set; }
         /// <summary>How long they stand and check the permit, in seconds.</summary>
         public const float OfficerCheckTime = 4f;
-        static readonly string[] OfficerHelloLines = { "Evening. Permit, please?", "Afternoon. Got a permit?", "Just a routine check." };
+        static readonly string[] OfficerHelloLines = { "Let's see this permit...", "*checks the ticket*", "Just a routine check." };
+        static readonly string[] OfficerNoTicketLines = { "Where's your permit?", "No ticket on show?", "Got a permit, have you?" };
         static readonly string[] OfficerOkLines = { "All in order. Carry on!", "Lovely. Keep it down-ish.", "That's fine. Nice tune." };
         static readonly string[] OfficerFineLines = { "No permit? That's a $10 fine.", "No permit, I'm afraid. $10 fine.", "Busking without a permit: $10." };
         static readonly string[] OfficerPatrolLines = { "*whistles*", "Mind how you go.", "Evening all." };
@@ -900,8 +901,9 @@ namespace MusicWorld.World
         static bool _spawningOfficer;
         bool _permitChecked;
         bool _fined;
+        bool _ticketWasThere;
         float _checkTimeLeft;
-        float _patrolStopX;
+        Vector3 _patrolStop;
 
         public static PasserBy SpawnOfficer(Busker busker, BuskingSession session, float direction, float laneY)
         {
@@ -932,8 +934,8 @@ namespace MusicWorld.World
             PlaceholderArt.CreateRounded("CapBand", 0.01f, Palette.Ink, _rig.Body, new Vector3(0f, 1.09f, 0f), new Vector2(0.38f, 0.035f), 6);
             PlaceholderArt.CreateRounded("CapBadge", 0.02f, new Color(0.85f, 0.87f, 0.9f), _rig.Body, new Vector3(0f, 1.15f, 0f), new Vector2(0.08f, 0.08f), 7);
             PlaceholderArt.CreateRounded("HiVis", 0.01f, new Color(0.85f, 0.95f, 0.2f), _rig.Body, new Vector3(0f, 0.6f, 0f), new Vector2(0.34f, 0.06f), 7);
-            // They stop for a word just before they reach the busker.
-            _patrolStopX = _busker.transform.position.x - _direction * 1.6f;
+            // They head for the permit ticket by the guitar case (or where it should be) to check it.
+            _patrolStop = _busker.TicketPosition + new Vector3(-_direction * 0.42f, -0.12f, 0f);
             _noteTimer = Random.Range(3f, 5f);
         }
 
@@ -941,11 +943,13 @@ namespace MusicWorld.World
         {
             if (!_permitChecked)
             {
-                // Strolling towards the busker.
-                float x = transform.position.x;
-                if ((_patrolStopX - x) * _direction > 0.02f)
+                // Strolling along the beat, then over to the ticket by the case.
+                if ((transform.position - _patrolStop).sqrMagnitude > 0.0025f)
                 {
-                    transform.position = new Vector3(Mathf.MoveTowards(x, _patrolStopX, _speed * dt), transform.position.y, 0f);
+                    // Keep to their lane until nearly there, then cut across to the case.
+                    var target = Mathf.Abs(transform.position.x - _patrolStop.x) > 2.5f
+                        ? new Vector3(_patrolStop.x - _direction * 2.5f, transform.position.y, 0f) : _patrolStop;
+                    transform.position = Vector3.MoveTowards(transform.position, target, _speed * dt);
                     _rig.Walk(_speed, dt);
                     _noteTimer -= dt;
                     if (_noteTimer <= 0f)
@@ -955,13 +959,17 @@ namespace MusicWorld.World
                     }
                     return;
                 }
-                // Stop and check the permit.
+                // Stop, bend down and look at the ticket (or for one).
                 _permitChecked = true;
                 _checkTimeLeft = OfficerCheckTime;
-                FloatingText.Bubble(transform, Pick(OfficerHelloLines), OfficerInk, 1.8f, 15);
+                _ticketWasThere = _busker.PermitTicketShown;
+                FloatingText.Bubble(transform, _ticketWasThere ? Pick(OfficerHelloLines) : Pick(OfficerNoTicketLines), OfficerInk, 1.8f, 15);
                 _fined = _session.OnOfficerCheck() > 0;
             }
             _rig.StandStill();
+            // Lean over the ticket for the first part of the check, then straighten up.
+            float lean = _checkTimeLeft > OfficerCheckTime * 0.45f ? 1f : Mathf.Clamp01((_checkTimeLeft - OfficerCheckTime * 0.3f) / (OfficerCheckTime * 0.15f));
+            _rig.Body.localRotation = Quaternion.Euler(0f, 0f, -_direction * 14f * lean);
             float before = _checkTimeLeft;
             _checkTimeLeft -= dt;
             if (before > OfficerCheckTime * 0.45f && _checkTimeLeft <= OfficerCheckTime * 0.45f)
@@ -970,6 +978,7 @@ namespace MusicWorld.World
                 else FloatingText.Bubble(transform, Pick(OfficerOkLines), new Color(0.2f, 0.55f, 0.38f), 1.8f, 15);
             }
             if (_checkTimeLeft > 0f) return;
+            _rig.Body.localRotation = Quaternion.identity;
             Leave(); // on with the beat
         }
 

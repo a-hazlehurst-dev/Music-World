@@ -193,8 +193,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     worse depending on how the set was going while they watched. **[Later]**
 - **Police officer on patrol**: rare (1 set in 4, arriving at a random point in the set). A uniformed
   officer (peaked cap with badge, hi-vis stripe) walks the beat slowly along the street in the busker's lane,
-  stops just short of the busker to check the permit ("Evening. Permit, please?", then "All in order. Carry on!",
-  or "No permit? That's a $10 fine." if you're busking without one), then walks on. Your music doesn't work on them, and they don't tip, join the crowd or count as passers-by.
+  keeps to their lane, then cuts across to the **permit ticket** by the guitar case, leans over to check it
+  ("Let's see this permit...", then "All in order. Carry on!"), or, with no ticket there, "Where's your permit?"
+  then "No permit? That's a $10 fine."), straightens up and walks on.
+  - **The permit ticket**: when you play with a permit, a little cream ticket (coral stripe, green stamp) sits on
+    the pavement just right of the guitar case for the whole set. Without a permit there's no ticket. **[Prototype]** Your music doesn't work on them, and they don't tip, join the crowd or count as passers-by.
   The whole visit takes about 25 seconds. **[Prototype]**
   - Ideas for later: being moved on, bigger fines for repeat offenders, or an officer who can be won over
     and turns a blind eye. **[Later]**

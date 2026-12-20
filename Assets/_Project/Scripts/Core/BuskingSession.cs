@@ -541,6 +541,7 @@ namespace MusicWorld.Core
             _playingStartMinute = GameClock.MinuteOfDay;
             _busker.ClearCoins();
             _busker.ReturnToPitch();
+            _busker.ShowPermitTicket(!PlayingWithoutPermit);
             _spawnTimer = 0.5f;
             CurrentPhase = Phase.Playing;
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(true);
@@ -552,6 +553,7 @@ namespace MusicWorld.Core
             GameClock.Advance(_setMinutes);
             Career.GetHungry(Career.GigHunger * _setMinutes / GameClock.SetMinutes);
             ActivePermit = null;
+            _busker.ShowPermitTicket(false);
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
             // Anyone still on their way to the case with a tip: it counts.
             foreach (var p in PasserBy.All)

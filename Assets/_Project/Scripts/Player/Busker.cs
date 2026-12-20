@@ -92,6 +92,19 @@ namespace MusicWorld.Player
             PlaceholderArt.CreateRounded("Lining", 0.14f, Palette.CaseLining, guitarCase, Vector3.zero, new Vector2(0.98f, 0.28f), 11);
             _coinParent = guitarCase;
 
+            // The busking permit, propped on the pavement beside the case: only there when playing with one.
+            var ticket = new GameObject("PermitTicket").transform;
+            ticket.position = guitarCase.position + TicketOffset;
+            YSort.Add(ticket.gameObject, true);
+            PlaceholderArt.CreateRounded("TicketShadow", 0.03f, new Color(0f, 0f, 0f, 0.25f), ticket, new Vector3(0.02f, -0.03f, 0f), new Vector2(0.34f, 0.24f), 9);
+            PlaceholderArt.CreateRounded("Ticket", 0.03f, Palette.Cream, ticket, Vector3.zero, new Vector2(0.34f, 0.24f), 10);
+            PlaceholderArt.CreateRounded("TicketStripe", 0.01f, Palette.Coral, ticket, new Vector3(0f, 0.07f, 0f), new Vector2(0.34f, 0.07f), 11);
+            PlaceholderArt.CreateRounded("TicketLine1", 0.005f, new Color(0.45f, 0.42f, 0.4f), ticket, new Vector3(-0.03f, -0.02f, 0f), new Vector2(0.2f, 0.025f), 11);
+            PlaceholderArt.CreateRounded("TicketLine2", 0.005f, new Color(0.45f, 0.42f, 0.4f), ticket, new Vector3(-0.05f, -0.07f, 0f), new Vector2(0.16f, 0.025f), 11);
+            PlaceholderArt.CreateRounded("TicketStamp", 0.03f, Palette.Leaf, ticket, new Vector3(0.11f, -0.05f, 0f), new Vector2(0.07f, 0.07f), 11);
+            _permitTicket = ticket;
+            _permitTicket.gameObject.SetActive(false);
+
             SetGenre(CurrentGenre);
         }
 
@@ -185,6 +198,14 @@ namespace MusicWorld.Player
         }
 
         /// <summary>Where the open guitar case sits on the pitch (it doesn't move with the busker).</summary>
+        /// <summary>Where the permit ticket sits, relative to the guitar case (on the pavement, just to its right).</summary>
+        static readonly Vector3 TicketOffset = new Vector3(0.82f, -0.08f, 0f);
+        Transform _permitTicket;
+        /// <summary>Show the permit ticket by the case (playing with a permit) or take it away.</summary>
+        public void ShowPermitTicket(bool show) { if (_permitTicket != null) _permitTicket.gameObject.SetActive(show); }
+        public bool PermitTicketShown => _permitTicket != null && _permitTicket.gameObject.activeSelf;
+        /// <summary>Where the ticket is (or would be): the police officer goes there to check it.</summary>
+        public Vector3 TicketPosition => CasePosition + TicketOffset;
         public Vector3 CasePosition => _coinParent != null ? _coinParent.position : transform.position + new Vector3(0f, -0.75f, 0f);
 
         /// <summary>A coin lands in the guitar case for each tip (up to a handful).</summary>
