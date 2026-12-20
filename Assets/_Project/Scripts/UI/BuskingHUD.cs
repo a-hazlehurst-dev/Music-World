@@ -130,31 +130,59 @@ namespace MusicWorld.UI
             x = optionsRect.x - 12;
 
             string energy = (Career.Energy < Career.TiredThreshold ? $"<color=#B03A2E>Energy {Career.EnergyShown}</color>" : $"Energy {Career.EnergyShown}") + "   ·   " +
-                            (Career.Hungry ? $"<color=#B03A2E>Food {Career.FullnessShown}</color>" : $"Food {Career.FullnessShown}") +
-                            (Career.Sleepy ? $"   ·   <color=#B03A2E>Sleepy {Career.SleepinessShown}</color>" : $"   ·   Sleepy {Career.SleepinessShown}") +
-                            (Career.Grumpy ? "   ·   <color=#B03A2E><b>Grumpy</b></color>" : "");
-            string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   " : $"Cash ${Career.Cash}   ·   {energy}   ·   ";
+                            (Career.Hungry ? $"<color=#B03A2E>Food {Career.FullnessShown}</color>" : $"Food {Career.FullnessShown}") + "   ·   ";
+            string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   " : $"Cash ${Career.Cash}   ·   {energy}";
             if (_session.IsPlaying)
             {
                 // Mid-set the clock takes the middle, so the busker's condition sits under the left pill.
-                float condW = _small.CalcSize(new GUIContent(energy)).x + 40;
+                float textW = _small.CalcSize(new GUIContent(energy)).x;
+                float condW = textW + SleepySegment(0, 0, 36, _small, false) + 40;
                 Pill(new Rect(InfoLeft, 72, condW, 36), Palette.Cream);
-                GUI.Label(new Rect(InfoLeft + 20, 72, condW, 36), energy, _small);
+                GUI.Label(new Rect(InfoLeft + 20, 72, textW + 4, 36), energy, _small);
+                SleepySegment(InfoLeft + 20 + textW, 72, 36, _small, true);
             }
             string fans = $"{Career.Fans} fans";
             float moneyW = _text.CalcSize(new GUIContent(money)).x;
+            float sleepyW = _session.IsPlaying ? 0f : SleepySegment(0, 0, 52, _text, false);
             float fansW = _text.CalcSize(new GUIContent(fans)).x;
-            float pillW = moneyW + fansW + 34 + 44;
+            float pillW = moneyW + sleepyW + fansW + 34 + 44;
             var pill = new Rect(x - pillW, 14, pillW, 52);
             Pill(pill, Palette.Cream);
-            GUI.Label(new Rect(pill.x + 22, pill.y, moneyW, 52), money, _text);
-            GUI.DrawTexture(new Rect(pill.x + 22 + moneyW, pill.y + 15, 24, 24), _heart);
-            GUI.Label(new Rect(pill.x + 22 + moneyW + 30, pill.y, fansW + 10, 52), fans, _text);
+            GUI.Label(new Rect(pill.x + 22, pill.y, moneyW + 4, 52), money, _text);
+            if (!_session.IsPlaying) SleepySegment(pill.x + 22 + moneyW, pill.y, 52, _text, true);
+            GUI.DrawTexture(new Rect(pill.x + 22 + moneyW + sleepyW, pill.y + 15, 24, 24), _heart);
+            GUI.Label(new Rect(pill.x + 22 + moneyW + sleepyW + 30, pill.y, fansW + 10, 52), fans, _text);
 
             // The timeline fills the gap between the two pills (or sits under them on a narrow screen).
             float lineLeft = InfoLeft + leftWidth + 12, lineRight = pill.x - 12;
             if (lineRight - lineLeft >= 300) DrawTimeline(new Rect(lineLeft, 14, lineRight - lineLeft, 52));
             else if (!_session.IsPlaying) DrawTimeline(new Rect(InfoLeft, 68, _w - 16 - InfoLeft, 34));
+        }
+
+        const float SleepyBarWidth = 90f;
+
+        /// <summary>
+        /// "Sleepy" with a little progress bar for sleepiness (lavender, coral once grumpiness is a risk, with a
+        /// tick where that starts), then "Grumpy" if they are. Returns its width; draws it only if asked.
+        /// </summary>
+        float SleepySegment(float x, float y, float height, GUIStyle style, bool draw)
+        {
+            const string label = "Sleepy ";
+            string after = (Career.Grumpy ? "  <color=#B03A2E><b>Grumpy</b></color>" : "") + "   ·   ";
+            float labelW = style.CalcSize(new GUIContent(label)).x;
+            float afterW = style.CalcSize(new GUIContent(after)).x;
+            if (draw)
+            {
+                GUI.Label(new Rect(x, y, labelW + 4, height), Career.Sleepy ? "<color=#B03A2E>Sleepy</color> " : label, style);
+                var bar = new Rect(x + labelW, y + height / 2f - 7f, SleepyBarWidth, 14f);
+                Pill(bar, Palette.PavingTile);
+                float fill = Career.Sleepiness / 100f;
+                if (fill > 0.005f)
+                    Pill(new Rect(bar.x, bar.y, Mathf.Max(14f, bar.width * fill), bar.height), Career.Sleepy ? Palette.Coral : Palette.Lavender);
+                Line(new Rect(bar.x + bar.width * Career.GrumpyFrom / 100f, bar.y - 2, 2, bar.height + 4), Palette.UiTextSoft);
+                GUI.Label(new Rect(bar.xMax, y, afterW + 4, height), after, style);
+            }
+            return labelW + SleepyBarWidth + afterW;
         }
 
         // ---------- Time passing (waiting, resting, working, eating, lessons, sleep) ----------
@@ -1844,8 +1872,8 @@ namespace MusicWorld.UI
             }
             y += 76;
             string sleepNote = Career.Grumpy ? "<color=#B03A2E><b>Grumpy</b> from lack of sleep: powers down until you sleep an hour or more.</color>"
-                : Career.Sleepy ? $"<color=#B03A2E>Very sleepy ({Career.SleepinessShown}): you may turn grumpy. Sleepiness builds while you're awake and peaks at night.</color>"
-                : $"Sleepiness {Career.SleepinessShown}: builds while awake, drains in sleep, and follows your body clock (sleepiest 2-6am, most alert early evening).";
+                : Career.Sleepy ? "<color=#B03A2E>Very sleepy: you may turn grumpy. Sleepiness builds while you're awake and peaks at night.</color>"
+                : "Sleepiness (the lavender bar): builds while awake, drains in sleep, and follows your body clock (sleepiest 2-6am, most alert early evening).";
             GUI.Label(new Rect(x, y, w, 30), sleepNote != "" ? sleepNote : $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping lasts until your energy is full.", _small);
             y += 44;
 

@@ -310,9 +310,11 @@ namespace MusicWorld.Core
         /// <summary>Sleep pressure gained per hour awake, and lost per hour asleep.</summary>
         public const float PressurePerHourAwake = 1.5f, PressurePerHourAsleep = 3f;
         /// <summary>How much the body clock swings sleepiness up and down over the day.</summary>
-        public const float BodyClockSwing = 10f, AfternoonDip = 4f, SleepinessBase = 30f;
+        public const float BodyClockSwing = 10f, AfternoonDip = 4f;
+        /// <summary>Sleep pressure and body clock are scaled up by this to make the 0..100 score (0 = not tired at all).</summary>
+        public const float SleepinessScale = 1.5f;
         /// <summary>Above this sleepiness, each hour awake risks turning grumpy (more the sleepier you are).</summary>
-        public const float GrumpyFrom = 70f;
+        public const float GrumpyFrom = 60f;
         /// <summary>Chance each hour of turning grumpy when sleepiness is maxed out.</summary>
         public const float GrumpyChancePerHour = 0.3f;
         /// <summary>While grumpy, powers are multiplied by this (damage, strumming speed, crit chance).</summary>
@@ -321,7 +323,7 @@ namespace MusicWorld.Core
         public const int GrumpyCureSleepMinutes = 60;
 
         /// <summary>0..100: builds while awake, drains while asleep.</summary>
-        public static float SleepPressure = 70f;
+        public static float SleepPressure = 0f;
         public static bool Grumpy;
         /// <summary>Set when the busker has just turned grumpy, so the screen can say so once.</summary>
         public static bool JustGotGrumpy;
@@ -335,7 +337,7 @@ namespace MusicWorld.Core
         }
 
         static float SleepinessWith(float pressure, float minuteOfDay) =>
-            UnityEngine.Mathf.Clamp(pressure + BodyClock(minuteOfDay) + SleepinessBase, 0f, 100f);
+            UnityEngine.Mathf.Clamp((pressure + BodyClock(minuteOfDay)) * SleepinessScale, 0f, 100f);
 
         /// <summary>How sleepy the busker is right now, 0..100.</summary>
         public static float Sleepiness => SleepinessWith(SleepPressure, GameClock.MinuteOfDay);
@@ -387,8 +389,7 @@ namespace MusicWorld.Core
             SetsPlayed = 0;
             VenueIndex = 0;
             GameClock.Reset();
-            // The game starts at 8:30 on Monday with sleepiness maxed out (100): sleep first, or risk turning grumpy.
-            SleepPressure = 70f; // with the morning body clock, that reads 100
+            SleepPressure = 0f; // the game starts with the hero not tired at all (sleepiness 0)
             Grumpy = JustGotGrumpy = false;
             BuskerName = "Sam";
             BuskerGender = World.Gender.Male;

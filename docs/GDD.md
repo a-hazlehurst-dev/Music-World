@@ -293,16 +293,15 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   slowly while awake (1.5 an hour) and drains while asleep (3 an hour), so it reflects how much sleep the hero
   has had over the last few days; and the **body clock**, which adds up to about +14 at night (sleepiest 2-6am,
   with a small dip after lunch) and takes about 10 off in the early evening, when the hero is most alert.
-  Sleepiness = 30 + pressure + body clock. **[Prototype]**
-  - Above 70, each hour awake risks turning **Grumpy** (up to 30% an hour at 100). Grumpy is a temporary
+  Sleepiness = 1.5 x (pressure + body clock), from 0 (not tired at all) to 100. **[Prototype]**
+  - Above 60, each hour awake risks turning **Grumpy** (up to 30% an hour at 100). Grumpy is a temporary
     debuff: powers -15% (damage, strumming speed, crit chance) until they sleep for an hour or more. **[Prototype]**
-  - Simulated over a week: sleeping 11pm-7am never gets grumpy; midnight-8am rarely (8%); 1am-8am every night
-    (Neon Row) gets grumpy after about 4 days; 3am-8am after about 2. **[Prototype]**
-  - Shown as "Sleepy N" in the top bar (red above 70), a lavender sleepiness bar on the Home screen with a mark
-    at 70, a little grey rain cloud over the hero's head while grumpy, and a notice when it starts. **[Prototype]**
-  - The game starts with sleepiness at the maximum (100, from a sleep pressure of 70). Staying up risks turning
-    grumpy fast (about 3 in 4 within 4 hours); an 8-hour sleep brings it down to about 67, and it takes a few
-    good nights to get back to the normal ~45 on waking. **[Prototype]**
+  - Simulated over a week: sleeping 11pm-7am or midnight-8am never gets grumpy; 1am-8am every night
+    (Neon Row) usually does after about 5 days; 2am-8am after about 3; 3am-8am after about 2. **[Prototype]**
+  - Shown as "Sleepy" with a little progress bar in the top bar (lavender, coral above 60, with a tick at 60),
+    a lavender sleepiness bar on the Home screen with the same mark, a little grey rain cloud over the hero's head while grumpy, and a notice when it starts. **[Prototype]**
+  - The game starts with the hero not tired at all (sleepiness 0). On a normal day it rises to about 40 by
+    11pm and is back near 0 after a night's sleep. **[Prototype]**
 - Time never jumps: waiting, resting, eating a hot meal, a lesson, a work shift and sleeping all run the clock
   forward over a moment (about 1.5 seconds per game hour, 1 to 5 seconds), with the clock hands and the timeline
   moving along and a small "Resting… 10:40 am" card with a progress bar. Buttons wait until it's done. **[Prototype]**
