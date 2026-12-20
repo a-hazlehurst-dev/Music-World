@@ -384,12 +384,15 @@ namespace MusicWorld.Core
         }
 
         /// <summary>Sleep at home until energy is full: whenever you like, for as long as that takes.</summary>
-        public void SleepUntilRested()
+        public void SleepUntilRested() => SleepFor(Career.SleepMinutesToFull);
+
+        /// <summary>Sleep for this long (e.g. woken up early): energy comes back at the sleep rate for the time slept.</summary>
+        public void SleepFor(int minutes)
         {
             Walk(Career.Home);
-            GameClock.Sleep(Career.SleepMinutesToFull);
+            GameClock.Sleep(minutes);
             Career.Location = Career.Home;
-            Career.Energy = Career.MaxEnergy;
+            Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Career.SleepEnergyPerHour * minutes / 60f);
             DropExpiredPermits();
             RefreshTimeOfDay();
         }

@@ -157,7 +157,8 @@ namespace MusicWorld.UI
         // ---------- Time passing (waiting, resting, working, eating, lessons, sleep) ----------
 
         System.Action _passDone;
-        string _passLabel;
+        System.Action<int> _passStop; // optional: stop early, with the whole minutes that have passed
+        string _passLabel, _passStopLabel;
         float _passStart, _passDuration;
         int _passMinutes;
         bool Passing => _passDone != null;
@@ -167,11 +168,13 @@ namespace MusicWorld.UI
         /// timeline move along, then the action (which really moves the clock on) runs at the end.
         /// Buttons and the map wait until it's done.
         /// </summary>
-        void PassTime(int minutes, string label, System.Action done)
+        void PassTime(int minutes, string label, System.Action done, string stopLabel = null, System.Action<int> stopEarly = null)
         {
             if (Passing || Travelling) return;
             if (minutes <= 0) { done(); return; }
             _passDone = done;
+            _passStop = stopEarly;
+            _passStopLabel = stopLabel;
             _passLabel = label;
             _passMinutes = minutes;
             _passStart = Time.unscaledTime;
@@ -195,7 +198,19 @@ namespace MusicWorld.UI
             if (!Passing || PassProgress < 1f) return;
             var done = _passDone;
             _passDone = null;
+            _passStop = null;
             done();
+        }
+
+        /// <summary>Stop part-way (e.g. wake up early): only the time that has passed so far counts.</summary>
+        void StopPassingEarly()
+        {
+            if (!Passing || _passStop == null) return;
+            int passed = Mathf.FloorToInt(PendingMinutes);
+            var stop = _passStop;
+            _passDone = null;
+            _passStop = null;
+            stop(passed);
         }
 
         /// <summary>A small card saying what's happening while time passes, with the time ticking on.</summary>
@@ -203,13 +218,25 @@ namespace MusicWorld.UI
         {
             if (!Passing) return;
             float minute = (GameClock.MinuteOfDay + PendingMinutes) % GameClock.MinutesPerDay;
-            var card = new Rect(_w / 2f - 230, 150, 460, 104);
+            var card = new Rect(_w / 2f - 230, 150, 460, _passStop != null ? 176 : 104);
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(new Rect(card.x, card.y + 10, card.width, 44), $"<b>{_passLabel}…</b>   {GameClock.Format(Mathf.FloorToInt(minute))}", _textCentre);
             var bar = new Rect(card.x + 30, card.y + 66, card.width - 60, 14);
             Pill(bar, Palette.PavingTile);
             Pill(new Rect(bar.x, bar.y, Mathf.Max(14f, bar.width * PassProgress), bar.height), Palette.Teal);
+
+            // Stop early (e.g. "Wake up"). Drawn by hand: ordinary buttons are switched off while time passes.
+            if (_passStop != null)
+            {
+                var btn = new Rect(card.x + (card.width - 240) / 2f, card.y + 100, 240, 56);
+                Color fill = Palette.ReadableFill(Palette.Butter, Palette.UiText);
+                if (btn.Contains(Event.current.mousePosition)) fill = Color.Lerp(fill, Color.white, 0.18f);
+                Pill(new Rect(btn.x, btn.y + 4, btn.width, btn.height), new Color(0.24f, 0.26f, 0.34f, 0.18f));
+                Pill(btn, fill);
+                GUI.Label(btn, _passStopLabel ?? "Stop", _buttonText);
+                if (GUI.Button(btn, GUIContent.none, GUIStyle.none)) StopPassingEarly();
+            }
         }
 
         // ---------- Timeline: the next few hours ----------
@@ -1776,7 +1803,7 @@ namespace MusicWorld.UI
             string sleepLabel = fullEnergy ? "Fully rested"
                 : $"Sleep till full\n<size=16>{(sleepMinutes >= 60 ? $"{sleepMinutes / 60}h{(sleepMinutes % 60 > 0 ? $" {sleepMinutes % 60}m" : "")}" : $"{sleepMinutes}m")}, wake {GameClock.Format((GameClock.MinuteOfDay + sleepMinutes) % GameClock.MinutesPerDay)}</size>";
             if (Button(new Rect(x + bw + 12, y, bw, 66), sleepLabel, fullEnergy ? Disabled : Palette.Lavender, !fullEnergy))
-                PassTime(sleepMinutes, "Sleeping", _session.SleepUntilRested);
+                PassTime(sleepMinutes, "Sleeping", _session.SleepUntilRested, "Wake up", _session.SleepFor);
             // There's no bedtime: sleeping is always the player's choice, and you can head out at any hour.
             if (Button(new Rect(x + (bw + 12) * 2, y, bw, 66), "Head out to the map", Palette.Coral, true))
             {
