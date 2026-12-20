@@ -97,6 +97,7 @@ namespace MusicWorld.Player
             _focusMarker.enabled = _focusArrow.enabled = false;
 
             RebuildLook();
+            BuildChair();
 
             // Open guitar case in front, collecting coins. It stays put on the pitch when the busker walks about
             // (it isn't a child of the busker), and sorts by its own height on the pavement.
@@ -138,6 +139,79 @@ namespace MusicWorld.Player
         }
 
         Transform _look;
+        CharacterRig _rig;
+
+        // ---- The chair (bought at the music store) ----
+
+        /// <summary>The store item that gives the busker a chair at every set.</summary>
+        public const string ChairItem = "Folding chair";
+        /// <summary>Sitting shrinks the music's reach to this share of the range.</summary>
+        public const float SittingRangeFactor = 0.75f;
+        /// <summary>Energy recovered per set (one game hour) while sitting, instead of the set's usual drain.</summary>
+        public const float SittingEnergyPerSet = 15f;
+        /// <summary>How close to the chair you need to be to sit down (press C).</summary>
+        public const float SitReach = 1.6f;
+        /// <summary>Where the chair stands, relative to the pitch: just behind and left of the busker's spot.</summary>
+        static readonly Vector3 ChairOffset = new Vector3(-1.25f, 0.3f, 0f);
+        const float SitDrop = 0.2f;
+        Transform _chair;
+        public bool IsSitting { get; private set; }
+        public bool HasChair => Career.Inventory.Contains(ChairItem);
+        public bool ChairOut => _chair != null && _chair.gameObject.activeSelf;
+        public bool NearChair => ChairOut && (transform.position - (_chair.position - new Vector3(0f, 0.05f, 0f))).sqrMagnitude <= SitReach * SitReach;
+        /// <summary>How far the music reaches right now: less while sitting.</summary>
+        public float Range => range * (IsSitting ? SittingRangeFactor : 1f);
+
+        void BuildChair()
+        {
+            var chair = new GameObject("Chair").transform;
+            chair.position = _pitch + ChairOffset;
+            YSort.Add(chair.gameObject, true);
+            var wood = Palette.Wood;
+            var dark = Color.Lerp(Palette.Wood, Palette.Ink, 0.35f);
+            PlaceholderArt.CreateShape("ChairShadow", PlaceholderArt.Circle, Palette.Shadow, chair, Vector3.zero, new Vector2(0.7f, 0.18f), 0);
+            PlaceholderArt.CreateRounded("BackLegL", 0.02f, dark, chair, new Vector3(-0.22f, 0.55f, 0f), new Vector2(0.06f, 1.1f), 1);
+            PlaceholderArt.CreateRounded("BackLegR", 0.02f, dark, chair, new Vector3(0.22f, 0.55f, 0f), new Vector2(0.06f, 1.1f), 1);
+            PlaceholderArt.CreateRounded("BackRest", 0.05f, wood, chair, new Vector3(0f, 0.92f, 0f), new Vector2(0.52f, 0.2f), 2);
+            PlaceholderArt.CreateRounded("BackRail", 0.02f, wood, chair, new Vector3(0f, 0.7f, 0f), new Vector2(0.48f, 0.06f), 2);
+            PlaceholderArt.CreateRounded("FrontLegL", 0.02f, dark, chair, new Vector3(-0.2f, 0.17f, 0f), new Vector2(0.06f, 0.34f), 3);
+            PlaceholderArt.CreateRounded("FrontLegR", 0.02f, dark, chair, new Vector3(0.2f, 0.17f, 0f), new Vector2(0.06f, 0.34f), 3);
+            PlaceholderArt.CreateRounded("Seat", 0.04f, wood, chair, new Vector3(0f, 0.38f, 0f), new Vector2(0.56f, 0.12f), 4);
+            _chair = chair;
+            _chair.gameObject.SetActive(false);
+        }
+
+        /// <summary>Put the chair out at the start of a set (if you own one), or away.</summary>
+        public void SetChairOut(bool show)
+        {
+            StandUp();
+            if (_chair != null) _chair.gameObject.SetActive(show && HasChair);
+        }
+
+        void SitDown()
+        {
+            if (!NearChair || IsSitting) return;
+            IsSitting = true;
+            transform.position = _chair.position - new Vector3(0f, 0.05f, 0f); // just in front of the backrest
+            if (_ground != null) _ground.position = transform.position;
+            if (_rig != null)
+            {
+                _rig.LegLeft.localScale = new Vector3(1f, 0.45f, 1f);
+                _rig.LegRight.localScale = new Vector3(1f, 0.45f, 1f);
+            }
+        }
+
+        void StandUp()
+        {
+            if (!IsSitting) return;
+            IsSitting = false;
+            if (_rig != null)
+            {
+                _rig.LegLeft.localScale = Vector3.one;
+                _rig.LegRight.localScale = Vector3.one;
+            }
+            if (_look != null) _look.localPosition = Vector3.zero;
+        }
 
         /// <summary>Rebuilds the busker's body and guitar, e.g. after the player picks a gender.</summary>
         public void RebuildLook()
@@ -149,6 +223,7 @@ namespace MusicWorld.Player
             _look.SetParent(transform, false);
             var rig = CharacterRig.Build(_look, Palette.BuskerShirt, Palette.Skin[0], Palette.Hair[0], 1.1f,
                 Career.BuskerGender, Career.BuskerAge, 1234);
+            _rig = rig;
 
             // Acoustic guitar held across the body.
             PlaceholderArt.CreateRounded("Neck", 0.03f, Palette.GuitarNeck, rig.Body,
@@ -312,8 +387,9 @@ namespace MusicWorld.Player
         /// <summary>Back to the pitch (start of each set).</summary>
         public void ReturnToPitch()
         {
+            StandUp();
             transform.position = _pitch;
-            if (_ground != null) _ground.position = _pitch;
+            if (_ground != null) { _ground.position = _pitch; _ground.localScale = Vector3.one; }
             _movingFor = 0f;
             if (_look != null) _look.localPosition = Vector3.zero;
         }
@@ -330,6 +406,23 @@ namespace MusicWorld.Player
                 if (kb.sKey.isPressed || kb.downArrowKey.isPressed) dir.y -= 1f;
                 if (kb.wKey.isPressed || kb.upArrowKey.isPressed) dir.y += 1f;
             }
+            // C sits down on the chair when you're beside it, or stands up again. You can't walk while
+            // sitting: the movement keys do nothing until you stand (press C).
+            if (kb != null && kb.cKey.wasPressedThisFrame)
+            {
+                if (IsSitting) StandUp();
+                else SitDown();
+            }
+            if (IsSitting)
+            {
+                _movingFor = 0f;
+                if (_look != null) _look.localPosition = new Vector3(0f, -SitDrop, 0f);
+                if (_ground != null)
+                    _ground.localScale = Vector3.one * Mathf.MoveTowards(_ground.localScale.x, SittingRangeFactor, Time.deltaTime * 2f);
+                return;
+            }
+            if (_ground != null && _ground.localScale.x < 1f)
+                _ground.localScale = Vector3.one * Mathf.MoveTowards(_ground.localScale.x, 1f, Time.deltaTime * 2f);
             if (dir != Vector2.zero)
             {
                 dir = dir.normalized;
@@ -375,7 +468,7 @@ namespace MusicWorld.Player
         SpriteRenderer _focusArrow;
 
         bool FocusInRange => Focus != null && Focus.CanBeHit &&
-                             (Focus.transform.position - transform.position).sqrMagnitude <= range * range;
+                             (Focus.transform.position - transform.position).sqrMagnitude <= Range * Range;
 
         /// <summary>Click a passer-by to focus attacks on them; click empty ground to go back to automatic.</summary>
         void ReadMouseFocus()
@@ -429,7 +522,7 @@ namespace MusicWorld.Player
         {
             if (FocusInRange) return Focus;
             PasserBy best = null;
-            float bestSqr = range * range;
+            float bestSqr = Range * Range;
             foreach (var p in PasserBy.All)
             {
                 if (!p.CanBeHit) continue;
@@ -462,7 +555,7 @@ namespace MusicWorld.Player
             foreach (var p in targets)
             {
                 if (p == null || !p.CanBeHit) continue;
-                if ((p.transform.position - transform.position).sqrMagnitude <= range * range)
+                if ((p.transform.position - transform.position).sqrMagnitude <= Range * Range)
                     ResolveHit(p, scale, CurrentGenre);
             }
             _pulseTime = 0f;

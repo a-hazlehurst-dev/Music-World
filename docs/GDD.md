@@ -293,9 +293,16 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   the riverside road south of the Market Square (about 35 minutes' walk from home, 15 from the Town Hall; it
   first sat east of the Town Hall, hidden under the Home pin). Open Mon-Wed 10-6,
   Thu-Fri 10-8, Sat 9-6, Sun 11-4; greyed out when closed, like the other pins. Inside, the shelves show what's
-  coming: spare strings $6, guitar picks $2, capo $12, busking sign $15, small amp $90, better guitar $160, each
-  marked "coming soon" (nothing is for sale until items are added). **[Prototype]**
-  - Buying gear into the inventory, and what each item does. **[Later]**
+  coming: a folding chair $30 (for sale), then spare strings $6, guitar picks $2, capo $12, busking sign $15 and
+  small amp $90, marked "coming soon". **[Prototype]**
+  - **Folding chair** ($30), the first item for sale: buying it puts it in your **Equipment** (the profile's
+    inventory section, renamed). From then on a wooden chair stands at the pitch (behind and left of the busker's
+    spot) at every set. Press **C** beside it to sit down: the busker drops onto the seat (legs tucked), the range
+    ring shrinks, and while sitting the music's range is **25% smaller** (5.2 to 3.9) and, instead of the set's
+    usual drain of 45 energy, they get back **15 energy per set**. You can't walk while sitting: the movement keys
+    do nothing until you press C again to stand. A "Sitting: range -25%, resting" badge shows, and the hint says
+    "C: sit on your chair" when you're next to it. Sim: 10 s sitting took energy 50 to 52.5; 10 s standing 52.5 to 45.
+  - The rest of the shelf (strings, picks, capo, sign, amp): "coming soon". **[Later]**
 - **Hero profile**: click the little hero on the town map (a coral ring and "Click for your profile" show on
   hover) to open their profile page. It shows name, age, job and starting style; fans, sets played, cash, news
   stories and styles known; condition (energy, food, sleepiness) and any penalties in force (worn out, tired,

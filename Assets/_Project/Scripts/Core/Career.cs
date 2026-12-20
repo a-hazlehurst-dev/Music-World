@@ -189,6 +189,15 @@ namespace MusicWorld.Core
         /// <summary>The hero's inventory (items come later): names of what they carry, in InventorySlots slots.</summary>
         public static readonly List<string> Inventory = new List<string>();
         public const int InventorySlots = 8;
+        public static bool Owns(string item) => Inventory.Contains(item);
+        /// <summary>Buy an item into the inventory (one of each, while there's a free slot).</summary>
+        public static bool TryBuyItem(string item, int price)
+        {
+            if (Owns(item) || Cash < price || Inventory.Count >= InventorySlots) return false;
+            Cash -= price;
+            Inventory.Add(item);
+            return true;
+        }
 
         public static readonly List<World.Permit> Permits = new List<World.Permit>();
 

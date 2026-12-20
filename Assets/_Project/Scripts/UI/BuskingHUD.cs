@@ -645,19 +645,21 @@ namespace MusicWorld.UI
                 : $"No Power Chord for {_busker.CurrentGenre} yet   ·   ";
             var (story, buzz) = Career.NewsBuzz;
             string news = story != null ? $"In the paper: more {story.Genre} fans about   ·   " : "";
-            string hint = power + news + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   WASD/arrows: walk   ·   Keys 1-4: style   ·   M: music   ·   N: effects";
+            string chairHint = _busker.ChairOut ? (_busker.IsSitting ? "C: stand up   ·   " : _busker.NearChair ? "C: sit on your chair   ·   " : "") : "";
+            string hint = chairHint + power + news + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   WASD/arrows: walk   ·   Keys 1-4: style   ·   M: music   ·   N: effects";
             float hw = _small.CalcSize(new GUIContent(hint)).x + 40;
             var hintRect = new Rect((_w - hw) / 2f, _h - 52, hw, 38);
             Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.9f));
             GUI.Label(hintRect, hint, Centred(_small));
 
             // Walking about, or playing worn out, weakens the powers: say so while it's happening.
-            if (_busker.IsMoving || Career.WornOut || (_session.PlayingWithoutPermit && !_session.SetOfficerChecked))
+            if (_busker.IsMoving || Career.WornOut || _busker.IsSitting || (_session.PlayingWithoutPermit && !_session.SetOfficerChecked))
             {
                 string moving = string.Join("   ·   ", new[] {
                     _busker.IsMoving ? $"Walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%" : null,
                     Career.WornOut ? $"Worn out: powers -{Mathf.RoundToInt((1f - Career.WornOutFactor) * 100)}%" : null,
-                    _session.PlayingWithoutPermit && !_session.SetOfficerChecked ? $"No permit: ${BuskingSession.NoPermitFine} fine ticket if the police check" : null }
+                    _session.PlayingWithoutPermit && !_session.SetOfficerChecked ? $"No permit: ${BuskingSession.NoPermitFine} fine ticket if the police check" : null,
+                    _busker.IsSitting ? $"Sitting: range -{Mathf.RoundToInt((1f - Busker.SittingRangeFactor) * 100)}%, resting" : null }
                     .Where(t => t != null));
                 float mw = _small.CalcSize(new GUIContent(moving)).x + 40;
                 var movingRect = new Rect((_w - mw) / 2f, y - 64, mw, 38);
@@ -1457,8 +1459,9 @@ namespace MusicWorld.UI
             y += 46;
 
             // Inventory: empty slots for now (items come later).
-            GUI.Label(new Rect(x, y, w, 34), $"<b>Inventory</b>", _text);
-            GUI.Label(new Rect(x + 160, y + 2, w - 160, 30), Career.Inventory.Count == 0 ? "Nothing yet: items are coming later." : $"{Career.Inventory.Count}/{Career.InventorySlots} slots used", _small);
+            GUI.Label(new Rect(x, y, w, 34), $"<b>Equipment</b>", _text);
+            GUI.Label(new Rect(x + 160, y + 2, w - 160, 30), Career.Inventory.Count == 0 ? "Nothing yet: buy gear at the music store." :
+                $"{Career.Inventory.Count}/{Career.InventorySlots} slots used" + (Career.Owns(Busker.ChairItem) ? $"   ·   Folding chair: out at every set; press C by it to sit (range -{Mathf.RoundToInt((1f - Busker.SittingRangeFactor) * 100)}%, +{Busker.SittingEnergyPerSet:0} energy a set instead of -{Career.GigEnergyCost:0})" : ""), _small);
             y += 40;
             float sg = 10, sw = Mathf.Min(120f, (w - sg * (Career.InventorySlots - 1)) / Career.InventorySlots);
             for (int i = 0; i < Career.InventorySlots; i++)
@@ -1700,18 +1703,28 @@ namespace MusicWorld.UI
                 week.Append(d == 0 ? "" : "   ").Append(GameClock.ShortDayNames[d]).Append(' ').Append(MusicStore.HoursText(d));
             GUI.Label(new Rect(x, y, w, 30), $"Opening hours: {week}", _small);
             y += 34;
-            GUI.Label(new Rect(x, y, w, 30), $"Gear for your busking. <b>New stock arriving soon:</b> items aren't in the game yet, so nothing's for sale today.   ·   Cash ${Career.Cash}", _small);
+            GUI.Label(new Rect(x, y, w, 30), $"Gear for your busking: what you buy goes in your equipment (see your profile). More stock arriving soon.   ·   Cash ${Career.Cash}", _small);
             y += 48;
 
             float gap = 14, cw = (w - gap) / 2f, ch = 96;
             for (int i = 0; i < MusicStore.Shelf.Length; i++)
             {
-                var (name, price, blurb) = MusicStore.Shelf[i];
+                var (name, price, blurb, forSale) = MusicStore.Shelf[i];
                 var card = new Rect(x + (i % 2) * (cw + gap), y + (i / 2) * (ch + gap), cw, ch);
                 Pill(card, Card);
                 GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 200, 36), $"<b>{name}</b>", _text);
                 GUI.Label(new Rect(card.x + 22, card.y + 46, card.width - 200, 40), blurb, _small);
-                Button(new Rect(card.xMax - 170, card.y + (ch - 56) / 2f, 150, 56), $"${price}\n<size=16>coming soon</size>", Disabled, false);
+                var buyRect = new Rect(card.xMax - 170, card.y + (ch - 56) / 2f, 150, 56);
+                if (!forSale)
+                    Button(buyRect, $"${price}\n<size=16>coming soon</size>", Disabled, false);
+                else if (Career.Owns(name))
+                    Button(buyRect, "Owned", Disabled, false);
+                else
+                {
+                    bool canBuy = Career.Cash >= price && Career.Inventory.Count < Career.InventorySlots;
+                    if (Button(buyRect, canBuy ? $"Buy ${price}" : $"${price}\n<size=16>not enough cash</size>", canBuy ? Palette.Leaf : Disabled, canBuy))
+                        Career.TryBuyItem(name, price);
+                }
             }
             y += Mathf.Ceil(MusicStore.Shelf.Length / 2f) * (ch + gap);
 

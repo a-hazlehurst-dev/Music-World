@@ -660,6 +660,7 @@ namespace MusicWorld.Core
             SnapCamera(); // hero in the middle of the screen
             _busker.ShowPermitTicket(!PlayingWithoutPermit);
             _busker.ShowFineTicket(false);
+            _busker.SetChairOut(true); // (only if you own one)
             _spawnTimer = 0.5f;
             CurrentPhase = Phase.Playing;
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(true);
@@ -673,6 +674,7 @@ namespace MusicWorld.Core
             ActivePermit = null;
             _busker.ShowPermitTicket(false);
             _busker.ShowFineTicket(false);
+            _busker.SetChairOut(false);
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
             // Anyone still on their way to the case with a tip: it counts.
             foreach (var p in PasserBy.All)
@@ -701,7 +703,11 @@ namespace MusicWorld.Core
 
             TimeLeft -= Time.deltaTime;
             // Playing is tiring: a full set uses up GigEnergyCost.
-            Career.Energy = Mathf.Max(0f, Career.Energy - Career.GigEnergyCost * Time.deltaTime / setDuration);
+            // Sitting on your chair you get some back instead.
+            if (_busker.IsSitting)
+                Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Busker.SittingEnergyPerSet * Time.deltaTime / setDuration);
+            else
+                Career.Energy = Mathf.Max(0f, Career.Energy - Career.GigEnergyCost * Time.deltaTime / setDuration);
             // Practice makes perfect: time spent playing a style builds its skill.
             EarnXp(_busker.CurrentGenre, Career.PlayXpPerSecond * Time.deltaTime);
             if (TimeLeft <= 0f)

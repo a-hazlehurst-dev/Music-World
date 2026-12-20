@@ -31,15 +31,15 @@ namespace MusicWorld.World
             return open == close ? "Closed" : GameClock.FormatHours(open, close);
         }
 
-        /// <summary>What's on the shelves (not for sale yet: items come later).</summary>
-        public static readonly (string name, int price, string blurb)[] Shelf =
+        /// <summary>What's on the shelves. Only items marked for sale can be bought; the rest are coming later.</summary>
+        public static readonly (string name, int price, string blurb, bool forSale)[] Shelf =
         {
-            ("Spare strings", 6, "A fresh set for when one snaps mid-song"),
-            ("Guitar picks", 2, "A handful of plectrums"),
-            ("Capo", 12, "Play in any key"),
-            ("Busking sign", 15, "\"Tips welcome!\" by the guitar case"),
-            ("Small amp", 90, "Louder, so your music reaches further"),
-            ("Better guitar", 160, "A richer sound"),
+            (Player.Busker.ChairItem, 30, "Sit at your pitch (press C by it): rest a little, but range -25%", true),
+            ("Spare strings", 6, "A fresh set for when one snaps mid-song", false),
+            ("Guitar picks", 2, "A handful of plectrums", false),
+            ("Capo", 12, "Play in any key", false),
+            ("Busking sign", 15, "\"Tips welcome!\" by the guitar case", false),
+            ("Small amp", 90, "Louder, so your music reaches further", false),
         };
     }
 }
