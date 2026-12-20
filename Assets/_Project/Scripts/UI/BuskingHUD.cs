@@ -106,6 +106,7 @@ namespace MusicWorld.UI
                     break;
             }
             if (paperWaiting) DrawNewspaperIcon();
+            DrawGrumpyNotice();
             DrawPassing();
             DrawCornerClock();
         }
@@ -129,7 +130,8 @@ namespace MusicWorld.UI
             x = optionsRect.x - 12;
 
             string energy = (Career.Energy < Career.TiredThreshold ? $"<color=#B03A2E>Energy {Career.EnergyShown}</color>" : $"Energy {Career.EnergyShown}") + "   ·   " +
-                            (Career.Hungry ? $"<color=#B03A2E>Food {Career.FullnessShown}</color>" : $"Food {Career.FullnessShown}");
+                            (Career.Hungry ? $"<color=#B03A2E>Food {Career.FullnessShown}</color>" : $"Food {Career.FullnessShown}") +
+                            (Career.Grumpy ? "   ·   <color=#B03A2E><b>Grumpy</b></color>" : "");
             string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   " : $"Cash ${Career.Cash}   ·   {energy}   ·   ";
             if (_session.IsPlaying)
             {
@@ -237,6 +239,27 @@ namespace MusicWorld.UI
                 GUI.Label(btn, _passStopLabel ?? "Stop", _buttonText);
                 if (GUI.Button(btn, GUIContent.none, GUIStyle.none)) StopPassingEarly();
             }
+        }
+
+        // ---------- Grumpy (too little sleep) ----------
+
+        float _grumpyNoticeUntil;
+
+        /// <summary>When the busker turns grumpy, say so for a few seconds: why, what it does, and how to fix it.</summary>
+        void DrawGrumpyNotice()
+        {
+            if (Career.JustGotGrumpy)
+            {
+                Career.JustGotGrumpy = false;
+                _grumpyNoticeUntil = Time.unscaledTime + 5f;
+            }
+            if (Time.unscaledTime > _grumpyNoticeUntil || !Career.Grumpy) return;
+            var card = new Rect(_w / 2f - 320, 270, 640, 96);
+            Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
+            Pill(card, Palette.ReadableFill(Palette.Peach, Palette.UiText));
+            GUI.Label(new Rect(card.x, card.y + 8, card.width, 40), "<b>Grumpy!</b>  Not enough sleep in the last day.", _textCentre);
+            GUI.Label(new Rect(card.x, card.y + 48, card.width, 34),
+                $"Powers -{Mathf.RoundToInt((1f - Career.GrumpyPowerFactor) * 100)}% until you sleep for an hour or more.", Centred(_small));
         }
 
         // ---------- Timeline: the next few hours ----------
@@ -1811,7 +1834,10 @@ namespace MusicWorld.UI
                 _session.ShowMap();
             }
             y += 76;
-            GUI.Label(new Rect(x, y, w, 30), $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping lasts until your energy is full.", _small);
+            int slept = Career.SleptInLastDay(GameClock.Minutes);
+            string sleepNote = Career.Grumpy ? "<color=#B03A2E><b>Grumpy</b> from too little sleep: powers down until you sleep an hour or more.</color>"
+                : slept < Career.SleepNeededMinutes ? $"<color=#B03A2E>Only {slept / 60}h {slept % 60}m sleep in the last day (needs 7h): you may turn grumpy.</color>" : "";
+            GUI.Label(new Rect(x, y, w, 30), sleepNote != "" ? sleepNote : $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping lasts until your energy is full.", _small);
             y += 44;
 
             if (_homeGenre.HasValue && Career.Knows(_homeGenre.Value)) DrawGenreDetails(_homeGenre.Value, x, y, w);

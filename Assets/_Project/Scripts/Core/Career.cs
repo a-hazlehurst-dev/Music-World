@@ -285,6 +285,61 @@ namespace MusicWorld.Core
             PendingArticle = null;
         }
 
+        // ---- Sleep and grumpiness ----
+
+        /// <summary>Sleep the busker needs in any 24 hours; less than this and they may turn grumpy.</summary>
+        public const int SleepNeededMinutes = 7 * 60;
+        /// <summary>Chance each hour awake of turning grumpy with no sleep at all in the last 24 hours (less with some sleep).</summary>
+        public const float GrumpyChancePerHour = 0.25f;
+        /// <summary>While grumpy, powers are multiplied by this (damage, strumming speed, crit chance).</summary>
+        public const float GrumpyPowerFactor = 0.85f;
+        /// <summary>A sleep at least this long shakes off the grumpiness.</summary>
+        public const int GrumpyCureSleepMinutes = 60;
+
+        /// <summary>Sleeps as (start, end) in absolute game minutes, recent ones only.</summary>
+        public static readonly List<(int start, int end)> Sleeps = new List<(int, int)>();
+        public static bool Grumpy;
+        /// <summary>Set when the busker has just turned grumpy, so the screen can say so once.</summary>
+        public static bool JustGotGrumpy;
+
+        /// <summary>Minutes slept in the 24 hours up to this moment.</summary>
+        public static int SleptInLastDay(int now)
+        {
+            int from = now - GameClock.MinutesPerDay, total = 0;
+            foreach (var (start, end) in Sleeps)
+                total += System.Math.Max(0, System.Math.Min(end, now) - System.Math.Max(start, from));
+            return total;
+        }
+
+        /// <summary>How short of 7 hours' sleep in the last day the busker is, 0..1.</summary>
+        public static float SleepDebt01 =>
+            UnityEngine.Mathf.Clamp01((SleepNeededMinutes - SleptInLastDay(GameClock.Minutes)) / (float)SleepNeededMinutes);
+
+        public static void RecordSleep(int start, int end)
+        {
+            if (end <= start) return;
+            Sleeps.Add((start, end));
+            Sleeps.RemoveAll(s => s.end < end - 2 * GameClock.MinutesPerDay);
+            if (end - start >= GrumpyCureSleepMinutes) Grumpy = false;
+        }
+
+        /// <summary>Each in-game hour awake, short of sleep, there's a chance the busker turns grumpy.</summary>
+        public static void OnTimePassed(int from, int to)
+        {
+            for (int hour = from / 60 + 1; hour <= to / 60; hour++)
+            {
+                if (Grumpy) return;
+                float debt = UnityEngine.Mathf.Clamp01((SleepNeededMinutes - SleptInLastDay(hour * 60)) / (float)SleepNeededMinutes);
+                if (debt > 0f && UnityEngine.Random.value < GrumpyChancePerHour * debt)
+                {
+                    Grumpy = true;
+                    JustGotGrumpy = true;
+                }
+            }
+        }
+
+        public static float GrumpyFactor => Grumpy ? GrumpyPowerFactor : 1f;
+
         public static void Reset()
         {
             PendingArticle = null;
@@ -301,6 +356,10 @@ namespace MusicWorld.Core
             SetsPlayed = 0;
             VenueIndex = 0;
             GameClock.Reset();
+            // The game starts at 8:30 on Monday after a good night's sleep.
+            Sleeps.Clear();
+            Sleeps.Add((GameClock.Minutes - 8 * 60, GameClock.Minutes));
+            Grumpy = JustGotGrumpy = false;
             BuskerName = "Sam";
             BuskerGender = World.Gender.Male;
             Levels.Clear();

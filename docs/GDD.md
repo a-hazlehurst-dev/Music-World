@@ -286,6 +286,13 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Time only moves between gigs: a set takes 1 hour, going anywhere takes as long as the walk along the roads (see Travel below),
   the player can wait an hour, and sleeping lasts until energy is full. There is **no bedtime**: when to sleep is
   always the player's choice, and nothing is locked late at night (wait, rest, head out, lessons). **[Prototype]**
+- **Sleep and grumpiness**: the busker needs 7 hours' sleep in any 24 hours. Short of that, each hour awake
+  there's a chance they turn **Grumpy**: 25% an hour with no sleep at all, less the more they've slept
+  (e.g. after 6 hours' sleep and a 16-hour day, about a third of days; after 8 hours, never). Grumpy is a
+  temporary debuff: powers -15% (damage, strumming speed, crit chance) until they sleep for an hour or more.
+  It shows as a little grey rain cloud over the hero's head, "Grumpy" in red in the top bar, a notice when it
+  starts, and on the Home screen (which also warns when sleep in the last day is under 7 hours). The game
+  starts after a full night's sleep. **[Prototype]**
 - Time never jumps: waiting, resting, eating a hot meal, a lesson, a work shift and sleeping all run the clock
   forward over a moment (about 1.5 seconds per game hour, 1 to 5 seconds), with the clock hands and the timeline
   moving along and a small "Resting… 10:40 am" card with a progress bar. Buttons wait until it's done. **[Prototype]**

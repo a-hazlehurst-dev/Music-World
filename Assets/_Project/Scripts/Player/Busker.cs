@@ -33,7 +33,7 @@ namespace MusicWorld.Player
 
         /// <summary>True while the busker is walking (and for a moment after), when their powers are a little weaker.</summary>
         public bool IsMoving => _movingFor > 0f;
-        float PowerFactor => IsMoving ? movingPowerFactor : 1f;
+        float PowerFactor => (IsMoving ? movingPowerFactor : 1f) * Career.GrumpyFactor; // walking, and grumpy from too little sleep
 
         // Powers belong to the style being played: each style has its own skill tree.
         public float Damage => baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, CurrentGenre)) * PowerFactor;
@@ -121,6 +121,18 @@ namespace MusicWorld.Player
             PlaceholderArt.CreateShape("SoundHole", PlaceholderArt.Circle, Palette.Ink, _guitar,
                 new Vector3(-0.04f, 0.04f, 0f), Vector2.one * 0.08f, 9);
 
+            // A little grey storm cloud over their head while they're grumpy (from too little sleep).
+            _grumpyCloud = new GameObject("GrumpyCloud").transform;
+            _grumpyCloud.SetParent(_look, false);
+            _grumpyCloud.localPosition = new Vector3(0f, 2.05f, 0f);
+            var cloudGrey = new Color(0.52f, 0.54f, 0.6f);
+            PlaceholderArt.CreateShape("Puff", PlaceholderArt.Circle, cloudGrey, _grumpyCloud, new Vector3(-0.16f, 0f, 0f), new Vector2(0.3f, 0.22f), 40);
+            PlaceholderArt.CreateShape("Puff", PlaceholderArt.Circle, cloudGrey, _grumpyCloud, new Vector3(0.02f, 0.07f, 0f), new Vector2(0.34f, 0.28f), 40);
+            PlaceholderArt.CreateShape("Puff", PlaceholderArt.Circle, cloudGrey, _grumpyCloud, new Vector3(0.18f, 0f, 0f), new Vector2(0.28f, 0.2f), 40);
+            PlaceholderArt.CreateRounded("Drop", 0.02f, Palette.Teal, _grumpyCloud, new Vector3(-0.08f, -0.17f, 0f), new Vector2(0.04f, 0.1f), 39);
+            PlaceholderArt.CreateRounded("Drop", 0.02f, Palette.Teal, _grumpyCloud, new Vector3(0.1f, -0.2f, 0f), new Vector2(0.04f, 0.1f), 39);
+            _grumpyCloud.gameObject.SetActive(Career.Grumpy);
+
             // Remember the true colours, so tiredness can grey them out and back again.
             _lookRenderers = _look.GetComponentsInChildren<SpriteRenderer>(true);
             _lookColors = new Color[_lookRenderers.Length];
@@ -130,6 +142,7 @@ namespace MusicWorld.Player
 
         // ---- Looking tired ----
 
+        Transform _grumpyCloud;
         SpriteRenderer[] _lookRenderers;
         Color[] _lookColors;
         float _tiredShown = -1f;
@@ -147,6 +160,11 @@ namespace MusicWorld.Player
         void UpdateTiredLook()
         {
             if (_look == null) return;
+            if (_grumpyCloud != null)
+            {
+                _grumpyCloud.gameObject.SetActive(Career.Grumpy);
+                if (Career.Grumpy) _grumpyCloud.localPosition = new Vector3(Mathf.Sin(Time.time * 1.3f) * 0.05f, 2.05f, 0f);
+            }
             float target = Tiredness;
             float t = _tiredShown < 0f ? target : Mathf.MoveTowards(_tiredShown, target, Time.deltaTime * 0.8f);
             if (Mathf.Abs(t - _tiredShown) < 0.002f) return;

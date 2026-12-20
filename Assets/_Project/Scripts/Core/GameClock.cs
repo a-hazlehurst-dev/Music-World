@@ -42,6 +42,7 @@ namespace MusicWorld.Core
             if (minutes <= 0) return;
             Minutes += minutes;
             Career.GetHungry(Career.HungerPerHour * minutes / 60f);
+            Career.OnTimePassed(Minutes - minutes, Minutes); // short of sleep? might turn grumpy
         }
 
         public static void AdvanceTo(int absoluteMinutes)
@@ -53,6 +54,7 @@ namespace MusicWorld.Core
         public static void Sleep(int minutes)
         {
             if (minutes <= 0) return;
+            Career.RecordSleep(Minutes, Minutes + minutes);
             Minutes += minutes;
             Career.GetHungry(Career.NightHunger * minutes / (8f * 60f)); // a full night's sleep: NightHunger
         }
