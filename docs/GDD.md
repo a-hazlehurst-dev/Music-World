@@ -365,7 +365,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Each set takes one in-game hour. With a longer permit you can leave (go home, eat, rest) and come back
     to play any time during the window: the venue's pin keeps showing the permit. If less than an hour is
     left, the set is cut short to fit (at least 15 minutes left to start one); after that the permit is thrown away. **[Prototype]**
-  - Arrive early and starting the set waits until the permit's start time. **[Prototype]**
+  - Arrive early and starting the set waits until the permit's start time. Waiting counts as resting: energy comes
+    back at the resting rate for where you are (+20 an hour away from home), shown on the button ("resting +N energy"),
+    and time passes visibly. So waiting can get a too-tired busker back on their feet. Arriving early for a job
+    shift rests you the same way. **[Prototype]**
   - A set is one hour. **[Prototype: a 60-second set shown as one in-game hour]**
   - Time of day matters: rush hour is busy but people hurry; evenings are slower but more generous. **[Later]**
   - The council limits how many buskers each area allows; areas can be fully booked. **[Later]**

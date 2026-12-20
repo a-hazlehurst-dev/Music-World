@@ -2027,8 +2027,14 @@ namespace MusicWorld.UI
                 float half = (sw - 12) / 2;
                 if (Button(new Rect(sx, panel.yMax - 100, half, 66), blocked ? blockedLabel : "Play now, no permit", blocked ? Disabled : Palette.Butter, !blocked))
                     _session.StartSet(false);
-                if (Button(new Rect(sx + half + 12, panel.yMax - 100, half, 66), blocked ? blockedLabel : $"Wait until {GameClock.Format(permit.StartHour * 60)} and start", blocked ? Disabled : Palette.Coral, !blocked))
-                    _session.StartSet();
+                // Waiting rests you (energy back at the resting rate), so it can get you past "too tired".
+                int waitMins = permit.StartMinutes - GameClock.Minutes;
+                float waitGain = Mathf.Min(Career.MaxEnergy - Career.Energy, BuskingSession.WaitRestEnergy(waitMins));
+                bool waitBlocked = Career.Starving || Career.Energy + waitGain < Career.MinGigEnergy;
+                string waitLabel = waitBlocked ? blockedLabel
+                    : $"Wait until {GameClock.Format(permit.StartHour * 60)} and start" + (waitGain >= 1f ? $"\n<size=16>resting  +{waitGain:0} energy</size>" : "");
+                if (Button(new Rect(sx + half + 12, panel.yMax - 100, half, 66), waitLabel, waitBlocked ? Disabled : Palette.Coral, !waitBlocked))
+                    PassTime(waitMins, "Waiting (resting)", () => _session.StartSet());
             }
             else if (Button(new Rect(sx, panel.yMax - 100, sw, 66),
                     blocked ? blockedLabel : permit == null ? "Start set without a permit" : "Start set",

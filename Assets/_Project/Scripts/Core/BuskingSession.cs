@@ -320,7 +320,8 @@ namespace MusicWorld.Core
             bool late = GameClock.MinuteOfDay > job.StartHour * 60;
             float share = minutes / (job.ShiftHours * 60f);
             int wait = Mathf.Max(0, job.StartHour * 60 - GameClock.MinuteOfDay);
-            GameClock.Advance(wait);    // early: wait for the shift to start
+            GameClock.Advance(wait);    // early: wait for the shift to start, resting meanwhile
+            Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Career.RestEnergyHere * wait / 60f);
             GameClock.Advance(minutes); // (the usual hunger as time passes)
             Career.GetHungry(JobCentre.HungerPerWorkHour * minutes / 60f);
             Career.Energy = Mathf.Max(0f, Career.Energy - job.Energy * share);
@@ -518,13 +519,24 @@ namespace MusicWorld.Core
         /// set is an hour or whatever's left of it. Without one you can still busk for an hour, right now,
         /// but a patrolling police officer will fine you.
         /// </summary>
+        /// <summary>Energy back from waiting this many minutes (resting where you are).</summary>
+        public static float WaitRestEnergy(int minutes) => Career.RestEnergyHere * minutes / 60f;
+
         public void StartSet(bool usePermit = true)
         {
-            if (!Career.CanGig) return;
+            // Too tired now, but waiting for the permit would rest you enough? That's fine.
+            bool willWait = usePermit && ActivePermit != null && GameClock.Minutes < ActivePermit.StartMinutes;
+            float energyAtStart = Career.Energy + (willWait ? WaitRestEnergy(ActivePermit.StartMinutes - GameClock.Minutes) : 0f);
+            if (Career.Starving || energyAtStart < Career.MinGigEnergy) return;
             var permit = usePermit && ActivePermit != null && ActivePermit.HasRoomForSetAt(GameClock.Minutes) ? ActivePermit : null;
             PlayingWithoutPermit = permit == null;
             // Arrived early? Wait for the permit's start. A set is an hour, or whatever's left of the permit.
-            if (permit != null && GameClock.Minutes < permit.StartMinutes) GameClock.AdvanceTo(permit.StartMinutes);
+            // Waiting is resting: energy comes back at the resting rate for wherever you are.
+            if (permit != null && GameClock.Minutes < permit.StartMinutes)
+            {
+                Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + WaitRestEnergy(permit.StartMinutes - GameClock.Minutes));
+                GameClock.AdvanceTo(permit.StartMinutes);
+            }
             RefreshTimeOfDay();
             ClearStreet();
             SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = 0;
