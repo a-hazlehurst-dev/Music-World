@@ -66,6 +66,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   most of the street (x within ±26), and the camera follows them smoothly, stopping at the scene's ends.
   Passers-by now walk in from just off-screen wherever the camera is (not from the far end of the street) and
   are removed once well off-screen ahead, so the crowd around the busker is as busy as before. **[Prototype]**
+- **Taller scenes too**: the ground now runs down to y -15 (was -7), about twice as deep. The busker can walk down
+  to y -11.5 and the camera follows up and down (it never goes above where it used to sit, so the buildings along
+  the top still frame the pitch). A **second walkway** (a faint path, y -8.6 to -5.6) crosses the lower half:
+  passers-by pick the street or the lower path by how much of each is on screen, so wherever the busker goes
+  there are people to play to. Another staggered row of props sits below the lower path, and people only stop at
+  scenery or go through doors near their own walkway. At the Riverside the river moved down to the bottom edge. **[Prototype]**
 - When the busker walks off, the listening crowd shuffles after them a little: each group keeps its place
   around the busker but never stands further than about 3.6 units across (2 up or down) from them, well
   inside the range, so they stay in earshot. **[Prototype]**

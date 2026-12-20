@@ -19,25 +19,32 @@ namespace MusicWorld.World
         public const float HalfWidth = 30f;
         /// <summary>The props around the pitch repeat this far to each side.</summary>
         const float PropRepeat = 21f;
-        float _propOffset;
+        float _propOffset, _propDrop;
+        /// <summary>How far down the lower row of props sits.</summary>
+        const float LowerPropDrop = -8f;
 
         /// <summary>A prop position, shifted to the copy being built.</summary>
-        Vector3 At(float x, float y) => new Vector3(x + _propOffset, y, 0f);
+        Vector3 At(float x, float y) => new Vector3(x + _propOffset, y + _propDrop, 0f);
 
         /// <summary>Builds a set of props around the pitch, then again on each side along the wider street.</summary>
         void Spread(System.Action place)
         {
-            foreach (float dx in new[] { 0f, -PropRepeat, PropRepeat })
+            // Around the pitch, each side of it, and a staggered row further down (below the lower walkway).
+            foreach (var (dx, dy) in new[] { (0f, 0f), (-PropRepeat, 0f), (PropRepeat, 0f), (-PropRepeat / 2f, LowerPropDrop), (PropRepeat / 2f, LowerPropDrop) })
             {
                 _propOffset = dx;
+                _propDrop = dy;
                 place();
             }
-            _propOffset = 0f;
+            _propOffset = _propDrop = 0f;
         }
 
         /// <summary>Scatter counts were tuned for a 28-wide scene: scale them to keep the same density.</summary>
-        static int Scaled(int count) => Mathf.RoundToInt(count * HalfWidth / 14f);
-        const float Bottom = -7f;
+        static int Scaled(int count) => Mathf.RoundToInt(count * HalfWidth / 14f * (KerbY - Bottom) / 10.5f);
+        /// <summary>The bottom of the scene: well below the screen, so the camera follows the busker down too.</summary>
+        public const float Bottom = -15f;
+        /// <summary>A second walkway across the lower half of the scene (passers-by use it as well as the street).</summary>
+        public const float LowerPathMinY = -8.6f, LowerPathMaxY = -5.6f;
 
         // Background layers sit far behind anything y-sorted.
         const int GroundOrder = -2000;
@@ -118,6 +125,7 @@ namespace MusicWorld.World
                 case VenueTheme.NightStrip: BuildNightStrip(busker); break;
                 default: BuildMarketSquare(busker); break;
             }
+            LowerPath();
             ApplyTimeOfDay(false);
         }
 
@@ -356,7 +364,7 @@ namespace MusicWorld.World
             Row(4.2f, (pos, width, i) => BuildPub(pos, width, fronts[i % fronts.Length], i % 2 == 0));
 
             // The river along the bottom, behind a railing.
-            const float riverTop = -4.15f;
+            const float riverTop = Bottom + 2.85f; // (keeps clear of the lower walkway and props)
             Shape(transform, PlaceholderArt.Square, Hex("#86C9DB"), new Vector3(0f, (riverTop + Bottom) / 2f, 0f),
                 new Vector2(HalfWidth * 2f, riverTop - Bottom), GroundOrder + 3);
             for (int i = 0; i < Scaled(26); i++)
@@ -364,7 +372,7 @@ namespace MusicWorld.World
                 var p = new Vector3(Rand(-HalfWidth, HalfWidth), Rand(Bottom + 0.3f, riverTop - 0.25f), 0f);
                 PlaceholderArt.CreateRounded("Ripple", 0.03f, Hex("#B4E0EA"), transform, p, new Vector2(Rand(0.5f, 1.2f), 0.06f), GroundOrder + 4);
             }
-            var boat = Group("Boat", new Vector3(6.2f, -4.6f, 0f));
+            var boat = Group("Boat", new Vector3(6.2f, riverTop - 0.45f, 0f));
             Shape(boat, PlaceholderArt.HalfCircle, Palette.Coral, new Vector3(0f, 0.1f, 0f), new Vector2(1.8f, -0.7f), GroundOrder + 5);
             PlaceholderArt.CreateRounded("Cabin", 0.06f, Palette.Cream, boat, new Vector3(-0.1f, 0.3f, 0f), new Vector2(0.7f, 0.4f), GroundOrder + 5);
 
@@ -620,6 +628,17 @@ namespace MusicWorld.World
         void Strip(string name, float y, float height, Color color, int order)
         {
             Shape(transform, PlaceholderArt.Square, color, new Vector3(0f, y, 0f), new Vector2(HalfWidth * 2f, height), order);
+        }
+
+        /// <summary>A faint path across the lower half: a second walkway for passers-by.</summary>
+        void LowerPath()
+        {
+            float mid = (LowerPathMinY + LowerPathMaxY) / 2f;
+            Shape(transform, PlaceholderArt.Square, new Color(0f, 0f, 0f, 0.06f), new Vector3(0f, mid, 0f),
+                new Vector2(HalfWidth * 2f, LowerPathMaxY - LowerPathMinY), GroundMarkOrder - 2);
+            foreach (float y in new[] { LowerPathMinY, LowerPathMaxY })
+                Shape(transform, PlaceholderArt.Square, new Color(0f, 0f, 0f, 0.12f), new Vector3(0f, y, 0f),
+                    new Vector2(HalfWidth * 2f, 0.08f), GroundMarkOrder - 1);
         }
 
         void PitchRing(Vector3 busker, Color color)

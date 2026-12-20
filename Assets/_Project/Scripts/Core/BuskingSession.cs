@@ -42,18 +42,46 @@ namespace MusicWorld.Core
         public static bool PastView(float x, float direction) =>
             x * direction > StreetHalfWidth || (x - CameraX) * direction > ViewHalfWidth + 6f;
 
-        /// <summary>The camera follows the busker along the street, stopping at the ends of the scene.</summary>
+        public static float CameraY { get; private set; } = CameraTopY;
+        public static float ViewHalfHeight { get; private set; } = 5.4f;
+        /// <summary>The camera's highest y (shows the buildings along the top, as before).</summary>
+        public const float CameraTopY = 0.7f;
+        /// <summary>The camera sits this far above the busker (so the pitch starts where it always was).</summary>
+        const float CameraAboveBusker = 3.1f;
+
+        /// <summary>The camera follows the busker along the street and up and down, stopping at the scene's edges.</summary>
         void LateUpdate()
         {
             var cam = Camera.main;
             if (cam == null || _busker == null) return;
+            ViewHalfHeight = cam.orthographicSize;
             ViewHalfWidth = cam.orthographicSize * cam.aspect;
             float limit = Mathf.Max(0f, VenueScene.HalfWidth - 0.5f - ViewHalfWidth);
-            float target = Mathf.Clamp(_busker.transform.position.x, -limit, limit);
+            float targetX = Mathf.Clamp(_busker.transform.position.x, -limit, limit);
+            float lowest = Mathf.Min(CameraTopY, VenueScene.Bottom + 0.3f + ViewHalfHeight);
+            float targetY = Mathf.Clamp(_busker.transform.position.y + CameraAboveBusker, lowest, CameraTopY);
             var p = cam.transform.position;
-            p.x = Mathf.Lerp(p.x, target, 1f - Mathf.Exp(-4f * Time.deltaTime));
+            float k = 1f - Mathf.Exp(-4f * Time.deltaTime);
+            p.x = Mathf.Lerp(p.x, targetX, k);
+            p.y = Mathf.Lerp(p.y, targetY, k);
             cam.transform.position = p;
             CameraX = p.x;
+            CameraY = p.y;
+        }
+
+        /// <summary>
+        /// Picks a lane for a passer-by: on the street along the top, or the lower walkway, whichever is on
+        /// screen (by how much of each shows). Returns the lane and the walkway's edges.
+        /// </summary>
+        public static (float lane, float min, float max) PickLane()
+        {
+            float viewMin = CameraY - ViewHalfHeight, viewMax = CameraY + ViewHalfHeight;
+            float upper = Mathf.Max(0f, Mathf.Min(viewMax, StreetMaxY) - Mathf.Max(viewMin, StreetMinY));
+            float lower = Mathf.Max(0f, Mathf.Min(viewMax, VenueScene.LowerPathMaxY) - Mathf.Max(viewMin, VenueScene.LowerPathMinY));
+            bool useLower = upper + lower > 0f ? Random.value * (upper + lower) < lower : false;
+            return useLower
+                ? (Random.Range(VenueScene.LowerPathMinY + 0.6f, VenueScene.LowerPathMaxY - 0.6f), VenueScene.LowerPathMinY, VenueScene.LowerPathMaxY)
+                : (Random.Range(StreetMinY + 0.6f, StreetMaxY - 0.6f), StreetMinY, StreetMaxY);
         }
         public const float StreetMinY = -0.6f;
         public const float StreetMaxY = 3.4f;
@@ -636,7 +664,7 @@ namespace MusicWorld.Core
                 _reporterAt = -1f;
                 // A tough crowd: a much bigger bar than an ordinary passer-by, with a taste of their own.
                 float resistance = Random.Range(18f, 30f) * (1f + 0.35f * Career.SetsPlayed) * PasserBy.ReporterToughness;
-                PasserBy.SpawnReporter(_busker, this, Random.value < 0.5f ? 1f : -1f, Random.Range(StreetMinY + 0.6f, StreetMaxY - 0.6f),
+                PasserBy.SpawnReporter(_busker, this, Random.value < 0.5f ? 1f : -1f, PickLane().lane,
                     resistance, CurrentVenue.RollPreferredGenre());
             }
 
@@ -644,7 +672,7 @@ namespace MusicWorld.Core
             if (_officerAt > 0f && TimeLeft <= _officerAt)
             {
                 _officerAt = -1f;
-                float lane = Mathf.Clamp(_busker.transform.position.y + Random.Range(-0.4f, 0.4f), StreetMinY + 0.4f, StreetMaxY - 0.4f);
+                float lane = PickLane().lane;
                 PasserBy.SpawnOfficer(_busker, this, Random.value < 0.5f ? 1f : -1f, lane);
             }
 
@@ -676,7 +704,7 @@ namespace MusicWorld.Core
             int size = r < 0.4f ? 1 : r < 0.72f ? 2 : r < 0.9f ? 3 : 4;
 
             float dir = Random.value < 0.5f ? 1f : -1f;
-            float laneY = Random.Range(StreetMinY + 0.6f, StreetMaxY - 0.6f);
+            var (laneY, laneMin, laneMax) = PickLane();
             int set = Career.SetsPlayed;
             float speed = Random.Range(1.3f, 2.3f) * venue.SpeedMultiplier; // the group walks together
             Genre groupGenre = venue.RollPreferredGenre();
@@ -687,7 +715,7 @@ namespace MusicWorld.Core
                 // Bunched up: side by side in two rows, a little apart along the street.
                 float back = (i / 2) * 0.75f + Random.Range(0f, 0.2f);
                 float side = (i % 2 == 0 ? -0.3f : 0.3f) * (size > 1 ? 1f : 0f) + Random.Range(-0.1f, 0.1f);
-                var pos = new Vector3(SpawnX(dir) - dir * back, Mathf.Clamp(laneY + side, StreetMinY + 0.2f, StreetMaxY - 0.2f), 0f);
+                var pos = new Vector3(SpawnX(dir) - dir * back, Mathf.Clamp(laneY + side, laneMin + 0.2f, laneMax - 0.2f), 0f);
 
                 Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
                 float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set);

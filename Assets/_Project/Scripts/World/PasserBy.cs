@@ -398,6 +398,7 @@ namespace MusicWorld.World
                 // Ahead of them, on screen, clear of the busker's pitch, and before their door.
                 if (along < 3f || along > doorAlong - 1.5f) continue;
                 if (Mathf.Abs(it.Stand.x) > BuskingSession.StreetHalfWidth - 1.5f || Mathf.Abs(it.Stand.x) < 1.8f) continue;
+                if (Mathf.Abs(it.Stand.y - _laneY) > 5f) continue; // near their walkway, not across the whole scene
                 options.Add(it);
                 total += Profile.StopWeight(it.Kind);
             }
@@ -515,7 +516,7 @@ namespace MusicWorld.World
             foreach (var d in scene.Doors)
             {
                 float along = (d.x - transform.position.x) * _direction;
-                if (along > 5f && Mathf.Abs(d.x) < BuskingSession.StreetHalfWidth - 1f) ahead.Add(d);
+                if (along > 5f && Mathf.Abs(d.x) < BuskingSession.StreetHalfWidth - 1f && Mathf.Abs(d.y - _laneY) < 5f) ahead.Add(d);
             }
             if (ahead.Count == 0) return;
             MyGroup.HasDoor = true;
