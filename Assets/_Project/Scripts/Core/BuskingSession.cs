@@ -46,24 +46,52 @@ namespace MusicWorld.Core
         public static float ViewHalfHeight { get; private set; } = 5.4f;
         /// <summary>The camera's highest y (shows the buildings along the top, as before).</summary>
         public const float CameraTopY = 0.7f;
-        /// <summary>The camera sits this far above the busker (so the pitch starts where it always was).</summary>
-        const float CameraAboveBusker = 3.1f;
+        /// <summary>The camera doesn't move while the busker stays inside this box around the screen's centre
+        /// (half-width, half-height in world units); step outside it and the camera follows.</summary>
+        public const float DeadZoneHalfWidth = 2.2f, DeadZoneHalfHeight = 1.3f;
+        float _camTargetX, _camTargetY;
 
-        /// <summary>The camera follows the busker along the street and up and down, stopping at the scene's edges.</summary>
+        /// <summary>Where the camera can go: it stops at the scene's edges.</summary>
+        Vector2 ClampCamera(float x, float y)
+        {
+            float limit = Mathf.Max(0f, VenueScene.HalfWidth - 0.5f - ViewHalfWidth);
+            float lowest = Mathf.Min(CameraTopY, VenueScene.Bottom + 0.3f + ViewHalfHeight);
+            return new Vector2(Mathf.Clamp(x, -limit, limit), Mathf.Clamp(y, lowest, CameraTopY));
+        }
+
+        /// <summary>Put the camera straight onto the busker, centred (start of a set, new venue).</summary>
+        public void SnapCamera()
+        {
+            var cam = Camera.main;
+            if (cam == null || _busker == null) return;
+            var c = ClampCamera(_busker.transform.position.x, _busker.transform.position.y);
+            _camTargetX = c.x;
+            _camTargetY = c.y;
+            cam.transform.position = new Vector3(c.x, c.y, cam.transform.position.z);
+            CameraX = c.x;
+            CameraY = c.y;
+        }
+
+        /// <summary>The camera keeps the busker in the middle of the screen, with a dead zone: it only moves once
+        /// they walk out of a box around the centre, and stops at the scene's edges.</summary>
         void LateUpdate()
         {
             var cam = Camera.main;
             if (cam == null || _busker == null) return;
             ViewHalfHeight = cam.orthographicSize;
             ViewHalfWidth = cam.orthographicSize * cam.aspect;
-            float limit = Mathf.Max(0f, VenueScene.HalfWidth - 0.5f - ViewHalfWidth);
-            float targetX = Mathf.Clamp(_busker.transform.position.x, -limit, limit);
-            float lowest = Mathf.Min(CameraTopY, VenueScene.Bottom + 0.3f + ViewHalfHeight);
-            float targetY = Mathf.Clamp(_busker.transform.position.y + CameraAboveBusker, lowest, CameraTopY);
+            var b = _busker.transform.position;
+            if (b.x > _camTargetX + DeadZoneHalfWidth) _camTargetX = b.x - DeadZoneHalfWidth;
+            else if (b.x < _camTargetX - DeadZoneHalfWidth) _camTargetX = b.x + DeadZoneHalfWidth;
+            if (b.y > _camTargetY + DeadZoneHalfHeight) _camTargetY = b.y - DeadZoneHalfHeight;
+            else if (b.y < _camTargetY - DeadZoneHalfHeight) _camTargetY = b.y + DeadZoneHalfHeight;
+            var target = ClampCamera(_camTargetX, _camTargetY);
+            _camTargetX = target.x;
+            _camTargetY = target.y;
             var p = cam.transform.position;
-            float k = 1f - Mathf.Exp(-4f * Time.deltaTime);
-            p.x = Mathf.Lerp(p.x, targetX, k);
-            p.y = Mathf.Lerp(p.y, targetY, k);
+            float k = 1f - Mathf.Exp(-6f * Time.deltaTime);
+            p.x = Mathf.Lerp(p.x, target.x, k);
+            p.y = Mathf.Lerp(p.y, target.y, k);
             cam.transform.position = p;
             CameraX = p.x;
             CameraY = p.y;
@@ -498,6 +526,7 @@ namespace MusicWorld.Core
             _globalLight = globalLight;
             _buskerPosition = buskerPosition;
             LoadVenue(CurrentVenue);
+            SnapCamera();
             if (Career.HasChosenStartingGenre) CurrentPhase = Phase.Map;
             else PreviewStyle(Genre.Folk);
         }
@@ -530,6 +559,8 @@ namespace MusicWorld.Core
             ClearStreet();
             _busker.ClearCoins();
             LoadVenue(venue);
+            _busker.ReturnToPitch();
+            SnapCamera();
             CurrentPhase = Phase.Briefing;
         }
 
@@ -608,6 +639,7 @@ namespace MusicWorld.Core
             _playingStartMinute = GameClock.MinuteOfDay;
             _busker.ClearCoins();
             _busker.ReturnToPitch();
+            SnapCamera(); // hero in the middle of the screen
             _busker.ShowPermitTicket(!PlayingWithoutPermit);
             _spawnTimer = 0.5f;
             CurrentPhase = Phase.Playing;
