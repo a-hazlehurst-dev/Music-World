@@ -34,12 +34,16 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Every busker starts at 18. **[Prototype]**
 - Static: stands on a pitch and cannot move. **[Prototype]**
 - **Energy (fatigue):** the busker has 100 energy. It goes up and down quickly (the slow, sleep-driven
-  tiredness is **sleepiness**, below). A set uses 45, drained over the set, and a set can only start with at
-  least 45, so a fresh busker manages two gigs before needing a rest.
+  tiredness is **sleepiness**, below). A set uses 45, drained over the set. You can still start a set with less
+  (anything from 5 up): you're **worn out** while below 45, and your powers (damage, strum speed, crits, Power
+  Chord charge) drop by up to 40% at 0 energy, getting weaker as the set drains you. A "Worn out: powers -N%"
+  badge shows during the set, and the permit screen warns before you start. A fresh busker manages two full-power gigs.
   Below 40 energy they're tired and strum more slowly (down to 70% speed when empty).
   You can see it: below 40 energy the busker hunches (up to 10% shorter, a little wider, leaning over) and
   greys and fades (up to 65% grey, 25% see-through), and their notes shrink (down to 60% size when empty).
   It eases in and out as energy changes. **[Prototype]**
+  You can **rest for an hour anywhere** (the map's Rest button, the permit screen by a venue, a workplace):
+  +20 away from home, +35 at home. Resting also passes time, so it replaces the old Wait 1 hour button.
   On the Home screen, resting for an hour gives back 35; sleep gives back 35 an hour (under 3 hours from empty).
   Energy shows in the top bar and on the permit screen. **[Prototype]**
 - **Hunger (food):** the busker has 100 food. It drops 4 per in-game hour awake, 6 extra per set,

@@ -33,7 +33,7 @@ namespace MusicWorld.Player
 
         /// <summary>True while the busker is walking (and for a moment after), when their powers are a little weaker.</summary>
         public bool IsMoving => _movingFor > 0f;
-        float PowerFactor => (IsMoving ? movingPowerFactor : 1f) * Career.GrumpyFactor; // walking, and grumpy from too little sleep
+        float PowerFactor => (IsMoving ? movingPowerFactor : 1f) * Career.GrumpyFactor * Career.WornOutFactor; // walking, grumpy from too little sleep, and playing worn out
 
         // Powers belong to the style being played: each style has its own skill tree.
         public float Damage => baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, CurrentGenre)) * PowerFactor;

@@ -383,6 +383,16 @@ namespace MusicWorld.Core
             RefreshTimeOfDay();
         }
 
+        /// <summary>Rest for an hour where you are: anywhere works, but it's not as good as resting at home.</summary>
+        public void RestHere()
+        {
+            float gain = Career.RestEnergyHere;
+            GameClock.Advance(60);
+            Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + gain);
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+        }
+
         /// <summary>Sleep at home until rested (energy full and sleep pressure gone, up to 8 hours): whenever you like.</summary>
         public void SleepUntilRested() => SleepFor(Career.SleepMinutesToRested);
 

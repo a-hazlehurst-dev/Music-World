@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using MusicWorld.Core;
 using MusicWorld.Music;
 using MusicWorld.Player;
@@ -624,10 +625,13 @@ namespace MusicWorld.UI
             Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.9f));
             GUI.Label(hintRect, hint, Centred(_small));
 
-            // Walking about weakens the powers a little: say so while it's happening.
-            if (_busker.IsMoving)
+            // Walking about, or playing worn out, weakens the powers: say so while it's happening.
+            if (_busker.IsMoving || Career.WornOut)
             {
-                string moving = $"Walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%";
+                string moving = string.Join("   ·   ", new[] {
+                    _busker.IsMoving ? $"Walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%" : null,
+                    Career.WornOut ? $"Worn out: powers -{Mathf.RoundToInt((1f - Career.WornOutFactor) * 100)}%" : null }
+                    .Where(t => t != null));
                 float mw = _small.CalcSize(new GUIContent(moving)).x + 40;
                 var movingRect = new Rect((_w - mw) / 2f, y - 64, mw, 38);
                 Pill(movingRect, Palette.ReadableFill(Palette.Peach, Palette.UiText));
@@ -747,6 +751,9 @@ namespace MusicWorld.UI
             }
         }
 
+        /// <summary>Label for resting an hour where you are (less energy back away from home).</summary>
+        static string RestHereLabel => Career.Energy >= Career.MaxEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.RestEnergyHere:0}";
+
         void DrawMap()
         {
             var panel = Panel(1500, 960);
@@ -758,12 +765,13 @@ namespace MusicWorld.UI
                 _showCalendar = !_showCalendar;
             if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200, y + 2, 200, 52), "Go home", Palette.Lavender, true))
                 TravelThen(Career.Home, _session.GoHome);
-            if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200 - 12 - 180, y + 2, 180, 52), "Wait 1 hour", ButtonTeal, true))
-                PassTime(60, "Waiting", _session.WaitAnHour);
+            // Resting here is waiting with a bit of energy back (less than at home).
+            if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200 - 12 - 220, y + 2, 220, 52), RestHereLabel, ButtonTeal, true))
+                PassTime(60, "Resting", _session.RestHere);
             y += 64;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + (Career.Starving ? "You're starving and can't play. Go home and eat."
-                : !Career.CanGig ? $"You're worn out (energy {Career.EnergyShown}). A gig needs {Career.GigEnergyCost:0}: go home to rest or sleep."
-                : !_session.AnythingToDoNow() ? "Nothing's open to you right now (no permit or shift today, Town Hall and Job Centre closed). Wait an hour, or go home to rest or sleep."
+                : !Career.CanGig ? $"You're completely spent (energy {Career.EnergyShown}): rest here, or go home to rest better or sleep."
+                : !_session.AnythingToDoNow() ? "Nothing's open to you right now (no permit or shift today, Town Hall and Job Centre closed). Rest an hour here, or go home to rest or sleep."
                 : $"Buy permits at the Town Hall, then click a venue with a permit for today. A set takes 1 hour; walking takes longer the further you go (along the roads)."), _small);
             y += 36;
 
@@ -1612,7 +1620,7 @@ namespace MusicWorld.UI
                     : why == "No shift today" ? "You're not on the rota today." + nextText
                     : why == "Shift's over" ? "Today's shift is over." + nextText
                     : why == "Too hungry" ? "You're too hungry to work. Go and eat first."
-                    : why == "Too tired" ? "You're too tired for this shift. Go home and rest."
+                    : why == "Too tired" ? "You're too tired for this shift. Rest here for an hour, or go home where resting does more."
                     : why;
             }
             GUI.Label(new Rect(x, y, w, 70), info, _text);
@@ -1626,6 +1634,8 @@ namespace MusicWorld.UI
                 int workMinutes = Mathf.Max(0, job.StartHour * 60 - GameClock.MinuteOfDay) + BuskingSession.ShiftMinutesLeft(job);
                 PassTime(workMinutes, "Working", () => _session.TryWorkShift(job));
             }
+            if (Button(new Rect(x + 440, y, 260, 70), RestHereLabel, ButtonTeal, true))
+                PassTime(60, "Resting", _session.RestHere);
             y += 90;
 
             if (_session.LastJobResult != null)
@@ -1815,7 +1825,7 @@ namespace MusicWorld.UI
             y += 62;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   energy {Career.EnergyShown}/{Career.MaxEnergy:0}" +
                 $"   ·   food {Career.FullnessShown}/{Career.MaxFullness:0}" +
-                (Career.Starving ? "   ·   starving: eat before you play" : Career.Energy < Career.GigEnergyCost ? $"   ·   too tired to play (a set needs {Career.GigEnergyCost:0})" : ""), _text);
+                (Career.Starving ? "   ·   starving: eat before you play" : !Career.CanGig ? "   ·   too tired to play" : Career.WornOut ? $"   ·   worn out: you'll play weaker (a set uses {Career.GigEnergyCost:0})" : ""), _text);
             y += 38;
             // Energy bar.
             var bar = new Rect(x, y, w, 18);
@@ -1947,16 +1957,20 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 30), Career.Starving
                 ? "<color=#B03A2E><b>Too hungry to play.</b></color> Grab a snack from the kiosk, or go home and eat."
                 : tooTired
-                ? $"<color=#B03A2E><b>Too tired to play.</b></color> Energy {Career.EnergyShown}, a set needs {Career.GigEnergyCost:0}. Go home and rest."
+                ? $"<color=#B03A2E><b>Too tired to play.</b></color> Energy {Career.EnergyShown}. Rest here (+{Career.RestEnergyHere:0}), or go home where resting does more."
+                : Career.WornOut
+                ? $"<color=#B03A2E><b>Worn out:</b></color> energy {Career.EnergyShown}, less than a set's {Career.GigEnergyCost:0}. You can still play, but your powers are down {Mathf.RoundToInt((1f - Career.WornOutFactor) * 100)}% and get weaker as you tire. Resting first helps."
                 : $"Energy {Career.EnergyShown}: this set will use about {Career.GigEnergyCost:0}." +
                   (Career.Energy < Career.TiredThreshold ? " You're tired, so you'll strum more slowly." : "") +
                   (Career.Hungry ? " You're hungry, which slows you down too." : ""), _small);
             y += 34;
             // A kiosk by the pitch sells snacks.
             bool canSnack = Career.CanBuy(Career.Snack);
-            GUI.Label(new Rect(x, y, w - 280, 44), $"Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   a set uses about {Career.GigHunger + Career.HungerPerHour:0}", _small);
+            GUI.Label(new Rect(x, y, w - 520, 44), $"Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   a set uses about {Career.GigHunger + Career.HungerPerHour:0}", _small);
             if (Button(new Rect(x + w - 260, y, 260, 44), $"Snack ${Career.Snack.Price}  +{Career.Snack.Fills:0}", canSnack ? Palette.Butter : Disabled, canSnack))
                 Career.TryEat(Career.Snack);
+            if (Button(new Rect(x + w - 260 - 12 - 240, y, 240, 44), RestHereLabel, ButtonTeal, true))
+                PassTime(60, "Resting", _session.RestHere);
             y += 54;
             bool early = permit != null && GameClock.Minutes < permit.StartMinutes;
             if (permit == null)

@@ -167,10 +167,20 @@ namespace MusicWorld.Core
         public const float GigEnergyCost = 45f;
         /// <summary>Energy back from an hour's rest at home. A night's sleep fills it up.</summary>
         public const float NapEnergy = 35f;
+        /// <summary>Resting for an hour anywhere but home (a bench, a doorway) gets back less energy than at home.</summary>
+        public const float RestAwayEnergy = 20f;
+        /// <summary>Energy an hour's rest gets back where you are now.</summary>
+        public static float RestEnergyHere => Location == Home ? NapEnergy : RestAwayEnergy;
         /// <summary>Below this the busker is worn out and strums more slowly.</summary>
         public const float TiredThreshold = 40f;
         public static float Energy = MaxEnergy;
-        public static bool CanGig => Energy >= GigEnergyCost && !Starving;
+        /// <summary>You can still play with less than a set's worth of energy, just less well: only completely spent stops you.</summary>
+        public const float MinGigEnergy = 5f;
+        public static bool CanGig => Energy >= MinGigEnergy && !Starving;
+        /// <summary>Playing with less energy than a set needs: powers weaken (down to WornOutPowerMin at 0 energy).</summary>
+        public static bool WornOut => Energy < GigEnergyCost;
+        public const float WornOutPowerMin = 0.6f;
+        public static float WornOutFactor => WornOut ? UnityEngine.Mathf.Lerp(WornOutPowerMin, 1f, Energy / GigEnergyCost) : 1f;
 
         // Hunger: fullness drops as time passes (more while playing); food is bought with tips.
         public const float MaxFullness = 100f;
