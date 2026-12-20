@@ -1349,14 +1349,18 @@ namespace MusicWorld.UI
             // Guitar across the body: the neck angled up to the left, then the body over the hip.
             // (The neck is a chain of small dots, not a rotated bar: rotating inside the scaled, scrolled map
             // group put the bar in the wrong place.)
-            for (int i = 0; i <= 12; i++)
-            {
-                float t = i / 12f;
-                Dot(new Rect(fx + 6 - 23 * t - 2, fy - 29 - 13 * t - 2, 4, 4), Palette.GuitarNeck);
-            }
-            Dot(new Rect(fx - 20.5f, fy - 45, 7, 6), Palette.GuitarNeck);         // headstock
+            // The body gets a dark rim so it stands out against any shirt, and the neck is drawn over it,
+            // running right into the sound hole, so the two clearly join.
+            Dot(new Rect(fx - 3.5f, fy - 31.5f, 20, 18), Palette.GuitarNeck);     // rim
+            Dot(new Rect(fx + 0.5f, fy - 36.5f, 15, 14), Palette.GuitarNeck);
             Dot(new Rect(fx - 2, fy - 30, 17, 15), Palette.Guitar);
             Dot(new Rect(fx + 2, fy - 35, 12, 11), Palette.Guitar);
+            for (int i = 0; i <= 14; i++)
+            {
+                float t = i / 14f;
+                Dot(new Rect(fx + 7 - 25 * t - 2, fy - 28 - 14 * t - 2, 4, 4), Palette.GuitarNeck);
+            }
+            Dot(new Rect(fx - 21.5f, fy - 45.5f, 7, 6), Palette.GuitarNeck);       // headstock
             Dot(new Rect(fx + 5, fy - 27, 5, 5), Palette.UiText);                  // sound hole
             if (onTrain)
             {
