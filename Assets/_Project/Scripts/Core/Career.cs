@@ -157,6 +157,34 @@ namespace MusicWorld.Core
         public static int Location = Home;
 
         /// <summary>Permits bought at the Town Hall and not used yet.</summary>
+        /// <summary>A fine ticket from the police: pay it at the Town Hall within FineDays.</summary>
+        public sealed class Fine
+        {
+            public int Amount;
+            public int Day;          // the day it was given
+            public string Venue;
+            public int DueDay => Day + FineDays; // pay by the end of this day
+            public bool Overdue => GameClock.DayIndex > DueDay;
+            public int DaysLeft => DueDay - GameClock.DayIndex;
+        }
+        public const int FineDays = 7;
+        /// <summary>Unpaid fines, oldest first.</summary>
+        public static readonly List<Fine> Fines = new List<Fine>();
+        public static int FinesOwed => Fines.Sum(f => f.Amount);
+        public static bool HasOverdueFine => Fines.Any(f => f.Overdue);
+        /// <summary>Pay fines, oldest first, as far as the cash goes. Returns how much was paid.</summary>
+        public static int PayFines()
+        {
+            int paid = 0;
+            while (Fines.Count > 0 && Cash >= Fines[0].Amount)
+            {
+                Cash -= Fines[0].Amount;
+                paid += Fines[0].Amount;
+                Fines.RemoveAt(0);
+            }
+            return paid;
+        }
+
         /// <summary>The hero's inventory (items come later): names of what they carry, in InventorySlots slots.</summary>
         public static readonly List<string> Inventory = new List<string>();
         public const int InventorySlots = 8;
@@ -412,6 +440,7 @@ namespace MusicWorld.Core
             ShiftWorkedDay.Clear();
             Clippings.Clear();
             Inventory.Clear();
+            Fines.Clear();
             Cash = StartingCash;
             Location = Home;
             Energy = MaxEnergy;

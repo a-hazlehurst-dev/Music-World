@@ -271,8 +271,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   permit or not; walking there loads its scene. You can **busk anywhere, permit or not**: without a running
   permit the briefing warns "No permit for now" (and says when your permit there is) and the button reads
   "Start set without a permit" (a one-hour set, right away). If a police officer checks while you're playing
-  without one, you're fined $10 (or whatever cash you have); a "No permit" badge shows during the set and the
-  fine shows on the Last set card. Outside a venue's opening hours the street is half as busy. Early for a
+  without one, you get a **$10 fine ticket** (not taken from your cash on the spot): a yellow ticket with a red band
+  lands on the pavement left of the guitar case for the rest of the set, and the Last set card says to pay at the
+  Town Hall within 7 days. Unpaid fines show in red on the map's status line ("Fine $10 due in 5 days"). At the
+  Town Hall a "Pay fines" button beside Back to map pays them, oldest first, as far as your cash goes. If a fine
+  goes **overdue**, the Town Hall won't sell you permits until it's paid. A "No permit" badge shows during the set. Outside a venue's opening hours the street is half as busy. Early for a
   permit? Choose "Play now, no permit" or "Wait until X and start". **[Prototype]**
 - Each venue pin is always in its colour, with a dot at the top right: green if the venue is open now, red if closed.
   A coral "P" ticket means you hold a permit that is running now; a grey ticket means a permit there for later.

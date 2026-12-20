@@ -145,13 +145,14 @@ namespace MusicWorld.Core
         float _officerAt = -1f; // seconds left on the set when the officer arrives; below 0 = none this set
         /// <summary>Did a police officer check your permit this set?</summary>
         public bool SetOfficerChecked { get; private set; }
-        /// <summary>A police officer checks the permit: no permit means a fine. Returns the fine paid (0 if all in order).</summary>
+        /// <summary>A police officer checks the permit: no permit means a fine ticket (left on the ground by the case),
+        /// to be paid at the Town Hall within a week. Returns the fine (0 if all in order).</summary>
         public int OnOfficerCheck()
         {
             SetOfficerChecked = true;
             if (!PlayingWithoutPermit || CurrentPhase != Phase.Playing) return 0;
-            SetFine = Mathf.Min(NoPermitFine, Mathf.Max(0, Career.Cash));
-            Career.Cash -= SetFine;
+            SetFine = NoPermitFine;
+            Career.Fines.Add(new Career.Fine { Amount = NoPermitFine, Day = GameClock.DayIndex, Venue = CurrentVenue.Name });
             return NoPermitFine;
         } // seconds left on the set when the reporter arrives; below 0 = none this set
         /// <summary>Experience earned per style this set.</summary>
@@ -425,6 +426,7 @@ namespace MusicWorld.Core
             if (allDay && !TownHall.AllDayWindow(venueIndex, day, out hour, out hours)) return false;
             if (!allDay && !TownHall.AvailableHours(venueIndex, day, hours).Contains(hour)) return false;
             if (Overlaps(venueIndex, day, hour, hours)) return false;
+            if (Career.HasOverdueFine) return false; // no new permits until overdue fines are paid
             int price = TownHall.PriceFor(venue, hours, allDay);
             if (Career.Cash < price) return false;
             Career.Cash -= price;
@@ -641,6 +643,7 @@ namespace MusicWorld.Core
             _busker.ReturnToPitch();
             SnapCamera(); // hero in the middle of the screen
             _busker.ShowPermitTicket(!PlayingWithoutPermit);
+            _busker.ShowFineTicket(false);
             _spawnTimer = 0.5f;
             CurrentPhase = Phase.Playing;
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(true);
@@ -653,6 +656,7 @@ namespace MusicWorld.Core
             Career.GetHungry(Career.GigHunger * _setMinutes / GameClock.SetMinutes);
             ActivePermit = null;
             _busker.ShowPermitTicket(false);
+            _busker.ShowFineTicket(false);
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
             // Anyone still on their way to the case with a tip: it counts.
             foreach (var p in PasserBy.All)

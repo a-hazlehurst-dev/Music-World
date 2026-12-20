@@ -895,7 +895,7 @@ namespace MusicWorld.World
         static readonly string[] OfficerHelloLines = { "Let's see this permit...", "*checks the ticket*", "Just a routine check." };
         static readonly string[] OfficerNoTicketLines = { "Where's your permit?", "No ticket on show?", "Got a permit, have you?" };
         static readonly string[] OfficerOkLines = { "All in order. Carry on!", "Lovely. Keep it down-ish.", "That's fine. Nice tune." };
-        static readonly string[] OfficerFineLines = { "No permit? That's a $10 fine.", "No permit, I'm afraid. $10 fine.", "Busking without a permit: $10." };
+        static readonly string[] OfficerFineLines = { "No permit? Here's a $10 ticket.", "That's a $10 fine. Pay at the Town Hall.", "Ticket for you: $10, within the week." };
         static readonly string[] OfficerPatrolLines = { "*whistles*", "Mind how you go.", "Evening all." };
         static readonly Color Uniform = new Color(0.16f, 0.2f, 0.34f);
         static readonly Color OfficerInk = new Color(0.16f, 0.22f, 0.42f);
@@ -975,7 +975,11 @@ namespace MusicWorld.World
             _checkTimeLeft -= dt;
             if (before > OfficerCheckTime * 0.45f && _checkTimeLeft <= OfficerCheckTime * 0.45f)
             {
-                if (_fined) FloatingText.Bubble(transform, Pick(OfficerFineLines), new Color(0.69f, 0.23f, 0.18f), 2.2f, 16, true);
+                if (_fined)
+                {
+                    FloatingText.Bubble(transform, Pick(OfficerFineLines), new Color(0.69f, 0.23f, 0.18f), 2.2f, 16, true);
+                    _busker.ShowFineTicket(true); // the ticket goes down by the case
+                }
                 else FloatingText.Bubble(transform, Pick(OfficerOkLines), new Color(0.2f, 0.55f, 0.38f), 1.8f, 15);
             }
             if (_checkTimeLeft > 0f) return;

@@ -120,6 +120,20 @@ namespace MusicWorld.Player
             _permitTicket = ticket;
             _permitTicket.gameObject.SetActive(false);
 
+            // A police fine ticket: yellow with a red band, left on the pavement on the other side of the case.
+            var fine = new GameObject("FineTicket").transform;
+            fine.position = guitarCase.position + new Vector3(-TicketOffset.x, TicketOffset.y, 0f);
+            YSort.Add(fine.gameObject, true);
+            PlaceholderArt.CreateRounded("FineShadow", 0.03f, new Color(0f, 0f, 0f, 0.25f), fine, new Vector3(0.02f, -0.03f, 0f), new Vector2(0.3f, 0.36f), 9);
+            PlaceholderArt.CreateRounded("Fine", 0.03f, new Color(1f, 0.86f, 0.3f), fine, Vector3.zero, new Vector2(0.3f, 0.36f), 10);
+            PlaceholderArt.CreateRounded("FineBand", 0.01f, new Color(0.82f, 0.2f, 0.18f), fine, new Vector3(0f, 0.11f, 0f), new Vector2(0.3f, 0.08f), 11);
+            PlaceholderArt.CreateRounded("FineLine1", 0.005f, Palette.Ink, fine, new Vector3(0f, -0.01f, 0f), new Vector2(0.2f, 0.025f), 11);
+            PlaceholderArt.CreateRounded("FineLine2", 0.005f, Palette.Ink, fine, new Vector3(0f, -0.07f, 0f), new Vector2(0.2f, 0.025f), 11);
+            PlaceholderArt.CreateRounded("FineLine3", 0.005f, Palette.Ink, fine, new Vector3(-0.03f, -0.13f, 0f), new Vector2(0.14f, 0.025f), 11);
+            fine.localRotation = Quaternion.Euler(0f, 0f, 12f);
+            _fineTicket = fine;
+            _fineTicket.gameObject.SetActive(false);
+
             SetGenre(CurrentGenre);
         }
 
@@ -216,6 +230,9 @@ namespace MusicWorld.Player
         /// <summary>Where the permit ticket sits, relative to the guitar case (on the pavement, just to its right).</summary>
         static readonly Vector3 TicketOffset = new Vector3(0.82f, -0.08f, 0f);
         Transform _permitTicket;
+        Transform _fineTicket;
+        /// <summary>Show the police fine ticket on the ground by the case (given this set) or take it away.</summary>
+        public void ShowFineTicket(bool show) { if (_fineTicket != null) _fineTicket.gameObject.SetActive(show); }
         /// <summary>Show the permit ticket by the case (playing with a permit) or take it away.</summary>
         public void ShowPermitTicket(bool show) { if (_permitTicket != null) _permitTicket.gameObject.SetActive(show); }
         public bool PermitTicketShown => _permitTicket != null && _permitTicket.gameObject.activeSelf;
