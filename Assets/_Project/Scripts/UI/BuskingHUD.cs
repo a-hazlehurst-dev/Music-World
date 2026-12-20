@@ -1351,17 +1351,20 @@ namespace MusicWorld.UI
             // stands out against any shirt, and the neck runs over it into the sound hole so the two join.
             // (The neck is a chain of small dots, not a rotated bar: rotating inside the scaled, scrolled map
             // group put the bar in the wrong place.)
-            Dot(new Rect(fx - 15.5f, fy - 29.5f, 20, 18), Palette.GuitarNeck);    // rim
-            Dot(new Rect(fx - 12.5f, fy - 34.5f, 15, 14), Palette.GuitarNeck);
-            Dot(new Rect(fx - 14, fy - 28, 17, 15), Palette.Guitar);
-            Dot(new Rect(fx - 11, fy - 33, 12, 11), Palette.Guitar);
+            // Two round bouts laid along the neck's line (so the body lines up with the neck without rotating).
+            var lowerBout = new Vector3(fx - 8.2f, fy - 20.3f, 9f);
+            var upperBout = new Vector3(fx - 2.5f, fy - 27.2f, 6.5f);
+            foreach (var bout in new[] { lowerBout, upperBout })                   // rim
+                Dot(new Rect(bout.x - bout.z - 1.6f, bout.y - bout.z - 1.6f, 2 * (bout.z + 1.6f), 2 * (bout.z + 1.6f)), Palette.GuitarNeck);
+            foreach (var bout in new[] { lowerBout, upperBout })
+                Dot(new Rect(bout.x - bout.z, bout.y - bout.z, 2 * bout.z, 2 * bout.z), Palette.Guitar);
             for (int i = 0; i <= 14; i++)
             {
                 float t = i / 14f;
                 Dot(new Rect(fx - 6 + 20 * t - 2, fy - 23 - 24 * t - 2, 4, 4), Palette.GuitarNeck);
             }
             Dot(new Rect(fx + 11.5f, fy - 51, 6, 7), Palette.GuitarNeck);         // headstock
-            Dot(new Rect(fx - 8.5f, fy - 25.5f, 5, 5), Palette.UiText);            // sound hole
+            Dot(new Rect(fx - 8.6f, fy - 25.6f, 5.2f, 5.2f), Palette.UiText);      // sound hole
             if (onTrain)
             {
                 // Riding: a little train carriage under the hero.
