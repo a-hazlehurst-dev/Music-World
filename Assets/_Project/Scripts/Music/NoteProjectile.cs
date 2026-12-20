@@ -1,5 +1,6 @@
 using MusicWorld.Core;
 using MusicWorld.Player;
+using MusicWorld.UI;
 using MusicWorld.World;
 using UnityEngine;
 
@@ -14,13 +15,33 @@ namespace MusicWorld.Music
         PasserBy _target;
         Genre _genre;
         float _wobble;
+        float _damageScale = 1f;
+        int _jumpsLeft;
+
+        /// <summary>How far a chain chord can jump from one listener to the next.</summary>
+        public const float ChainReach = 3.5f;
+        /// <summary>Each jump hits for this share of the hit before it.</summary>
+        public const float ChainFalloff = 0.7f;
 
         public static void Fire(Busker busker, PasserBy target, Genre genre)
         {
-            var go = new GameObject("Note");
-            go.transform.position = busker.transform.position + new Vector3(0.2f, 0.75f, 0f);
-            go.transform.localScale = Vector3.one * busker.NoteScale; // a tired busker's notes come out smaller
+            Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), 1f, 1f, 0);
+        }
+
+        /// <summary>A chain chord note: bigger, hits harder, and jumps on to someone nearby after it lands.</summary>
+        public static void FireChain(Busker busker, PasserBy target, Genre genre, float damageScale, int jumps)
+        {
+            Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), damageScale, 1.7f, jumps);
+        }
+
+        static void Fire(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps)
+        {
+            var go = new GameObject(jumps > 0 || size > 1f ? "ChainNote" : "Note");
+            go.transform.position = from;
+            go.transform.localScale = Vector3.one * busker.NoteScale * size; // a tired busker's notes come out smaller
             var note = go.AddComponent<NoteProjectile>();
+            note._damageScale = damageScale;
+            note._jumpsLeft = jumps;
             note._busker = busker;
             note._target = target;
             note._genre = genre;
@@ -36,6 +57,23 @@ namespace MusicWorld.Music
                 .transform.localRotation = Quaternion.Euler(0f, 0f, 120f);
         }
 
+        /// <summary>The chain jumps from the listener just hit to the nearest other listener in reach.</summary>
+        void Jump()
+        {
+            Vector3 from = _target != null ? _target.transform.position : transform.position;
+            PasserBy next = null;
+            float bestSqr = ChainReach * ChainReach;
+            foreach (var p in PasserBy.All)
+            {
+                if (p == null || p == _target || !p.CanBeHit) continue;
+                float sqr = (p.transform.position - from).sqrMagnitude;
+                if (sqr <= bestSqr) { bestSqr = sqr; next = p; }
+            }
+            if (next == null) return;
+            Fire(_busker, next, _genre, from + new Vector3(0f, 0.6f, 0f), _damageScale * ChainFalloff, 1.4f, _jumpsLeft - 1);
+            FloatingText.Popup(from + Vector3.up * 1.4f, "CHAIN!", Genres.ColorOf(_genre), 16);
+        }
+
         void Update()
         {
             if (_target == null || !_target.CanBeHit)
@@ -48,7 +86,8 @@ namespace MusicWorld.Music
             float step = Speed * Time.deltaTime;
             if (to.magnitude <= step + 0.15f)
             {
-                _busker.ResolveHit(_target, 1f, _genre);
+                _busker.ResolveHit(_target, _damageScale, _genre);
+                if (_jumpsLeft > 0) Jump();
                 Destroy(gameObject);
                 return;
             }

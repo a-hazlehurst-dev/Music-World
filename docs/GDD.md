@@ -96,18 +96,18 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     current level's requirement (at least 100 xp): faster than playing a set (about 60), but
     expensive and no tips come in. **[Prototype]**
   - **Each style has its own skill tree of powers.** Every power (Louder Amp, Faster Strumming, Stage
-    Presence, Power Chord) can be had in every style, but is unlocked separately for each style with
+    Presence, Power Chord, Chain Chord) can be had in every style, but is unlocked separately for each style with
     that style's **skill points** (no money): each level a style gains gives it 1 point, and each
     power level costs 1 point and needs the style at a certain level. Louder Amp and Faster Strumming unlock at Lv 2 (+1 per
-    power level), Stage Presence at Lv 3 (+1 per level), Power Chord at Lv 3 (then 5, 6, 8, 9).
+    power level), Stage Presence at Lv 3 (+1 per level), Power Chord at Lv 3 (then 5, 6, 8, 9), Chain Chord at Lv 4 (then 6, 7, 9, 10).
     E.g. Rock Lv 3 (2 points) lets you unlock Power Chord for Rock; it then fires only while playing
     Rock. Once Pop reaches Lv 3 you can unlock Power Chord for Pop too. With 9 points per style by
-    Lv 10 and 31 power levels in a tree, the player has to choose. Money is kept for other things
+    Lv 10 and 36 power levels in a tree, the player has to choose. Money is kept for other things
     later (equipment). **[Prototype]**
   - At home, clicking a learned style opens its skill tree page: level, xp bar, damage bonus, lesson
     price, skill points to spend, and each power's level for that style, the style levels it unlocks
     at, and an Unlock button.
-    The in-set hint says whether Power Chord is on for the style being played. **[Prototype]**
+    The in-set hint says whether Power Chord (and Chain Chord) is on for the style being played. **[Prototype]**
   - There's always a way forward: the map's Go home is always available, and at home Sleep is there whenever the hero isn't fully rested. When nothing on the map is usable right now, the map says so and suggests waiting or resting. **[Prototype]**
   - Levels show on the genre buttons, on the Home screen (xp progress) and in the last-set summary
     (xp earned per style); a level-up pops up over the busker. **[Prototype]**
@@ -240,7 +240,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Single note | Auto-fires at the nearest passer-by in range | **[Prototype]** |
 | Power Chord (area) | Every few seconds, hits everyone in range | **[Prototype, as an upgrade]** |
 | Slow | Mesmerising riff that slows passers-by | **[Later]** |
-| Chain | A melody that jumps from one passer-by to the next | **[Later]** |
+| Chain Chord | Every 6 seconds (slower when tired or walking), a big note hits the nearest passer-by for 100% of a note's damage (+20% per level), then jumps to the nearest other passer-by within 3.5 units for 70% of that. "CHAIN CHORD!" and "CHAIN!" pop up | **[Prototype, as an upgrade]** |
 | Focused solo | Heavy single-target hit on the toughest passer-by | **[Later]** |
 
 ## Economy and upgrades
@@ -264,7 +264,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Missing shifts has no penalty yet. **[Later: miss too many and you're let go]**
   - Steady but dull: busking pays better when it goes well, jobs pay the same every time. **[Prototype]**
   - Prototype upgrades: Louder Amp (power), Faster Strumming (attack speed), Stage Presence
-    (critical chance, so more fans), Power Chord (area skill).
+    (critical chance, so more fans), Power Chord (area skill), Chain Chord (hits one, then jumps to a second).
 - **Fans** unlock better venues **[Prototype]** and better equipment **[Later]**.
 
 ## Venues and the town map

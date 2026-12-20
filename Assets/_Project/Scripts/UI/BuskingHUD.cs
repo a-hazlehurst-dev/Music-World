@@ -643,6 +643,7 @@ namespace MusicWorld.UI
             string power = Career.Level(UpgradeId.PowerChord, _busker.CurrentGenre) > 0
                 ? "Power Chord: on   ·   "
                 : $"No Power Chord for {_busker.CurrentGenre} yet   ·   ";
+            if (Career.Level(UpgradeId.ChainChord, _busker.CurrentGenre) > 0) power += "Chain Chord: on   ·   ";
             var (story, buzz) = Career.NewsBuzz;
             string news = story != null ? $"In the paper: more {story.Genre} fans about   ·   " : "";
             string chairHint = _busker.ChairOut ? (_busker.IsSitting ? "C: stand up   ·   " : _busker.NearChair ? "C: sit on your chair   ·   " : "") : "";
@@ -1449,7 +1450,7 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x + 300, y + 4, w - 300, 30), $"Range {_busker.range:0.0} for every style   ·   crits hit x{_busker.critMultiplier:0.0} and make fans   ·   walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%", _small);
             y += 40;
             string[] heads = { "Style", "Level", "Damage / note", "Notes / sec", "Crit chance", "Upgrades", "Skill points" };
-            float[] cols = { 0f, 0.15f, 0.29f, 0.45f, 0.6f, 0.73f, 0.9f };
+            float[] cols = { 0f, 0.15f, 0.28f, 0.43f, 0.57f, 0.70f, 0.92f };
             for (int c = 0; c < heads.Length; c++)
                 GUI.Label(new Rect(x + cols[c] * w, y, w * 0.16f, 28), $"<b>{heads[c]}</b>", _small);
             y += 32;
@@ -1471,7 +1472,7 @@ namespace MusicWorld.UI
                 var now = _busker.StatsFor(g, true);
                 var (have, need) = Career.GenreProgress(g);
                 string Now(string bestText, string nowText) => penalised && nowText != bestText ? $"{bestText}\n<color=#B03A2E>now {nowText}</color>" : bestText;
-                string ups = $"Amp {Career.Level(UpgradeId.Volume, g)}   Strum {Career.Level(UpgradeId.Strumming, g)}\nStage {Career.Level(UpgradeId.StagePresence, g)}   Chord {Career.Level(UpgradeId.PowerChord, g)}";
+                string ups = $"Amp {Career.Level(UpgradeId.Volume, g)}  Strum {Career.Level(UpgradeId.Strumming, g)}  Stage {Career.Level(UpgradeId.StagePresence, g)}\nChord {Career.Level(UpgradeId.PowerChord, g)}  Chain {Career.Level(UpgradeId.ChainChord, g)}";
                 string[] cells =
                 {
                     $"<b>{g}</b>",
@@ -1483,7 +1484,7 @@ namespace MusicWorld.UI
                     $"{Career.SkillPoints(g)}",
                 };
                 for (int c = 0; c < cells.Length; c++)
-                    GUI.Label(new Rect(x + cols[c] * w + (c == 0 ? 30 : 0), row.y, (c == 5 ? 0.17f : 0.15f) * w, row.height), cells[c], c == 0 ? _text : _small);
+                    GUI.Label(new Rect(x + cols[c] * w + (c == 0 ? 30 : 0), row.y, (c == 5 ? 0.22f : 0.13f) * w, row.height), cells[c], c == 0 ? _text : _small);
                 y += row.height + 8;
             }
             GUI.Label(new Rect(x, y + 4, w, 30), "Damage per note includes the style's level bonus. A passer-by's favourite style hits harder still. Upgrades are bought at home.", _small);

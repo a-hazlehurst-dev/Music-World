@@ -41,6 +41,7 @@ namespace MusicWorld.Player
         public float AttackInterval => baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, CurrentGenre)) / Career.ConditionFactor / PowerFactor;
         public float CritChance => Mathf.Min(0.9f, baseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, CurrentGenre)) * PowerFactor;
         public int PowerChordLevel => Career.Level(UpgradeId.PowerChord, CurrentGenre);
+        public int ChainChordLevel => Career.Level(UpgradeId.ChainChord, CurrentGenre);
 
         /// <summary>
         /// A style's powers for the profile page, standing still: damage per note (with the style's level bonus),
@@ -66,6 +67,8 @@ namespace MusicWorld.Player
         SpriteRenderer _pulse;
         float _attackTimer;
         float _chordTimer;
+        float _chainTimer = 2.5f;
+        public float chainChordInterval = 6f;
         float _pulseTime = -1f;
         float _strumBounce;
         Transform _ground;
@@ -382,6 +385,30 @@ namespace MusicWorld.Player
                     _chordTimer = powerChordInterval;
                 }
             }
+
+            if (ChainChordLevel > 0)
+            {
+                _chainTimer -= Time.deltaTime * PowerFactor;
+                if (_chainTimer <= 0f)
+                {
+                    var target = FindNearestTarget();
+                    if (target != null)
+                    {
+                        ChainChord(target);
+                        _chainTimer = chainChordInterval;
+                    }
+                }
+            }
+        }
+
+        /// <summary>A big note at the nearest listener that jumps on to a second one nearby.</summary>
+        void ChainChord(PasserBy target)
+        {
+            float scale = 0.8f + 0.2f * ChainChordLevel;
+            NoteProjectile.FireChain(this, target, CurrentGenre, scale, 1);
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayPowerChord();
+            _strumBounce = 1.5f;
+            FloatingText.Popup(transform.position + Vector3.up * 0.8f, "CHAIN CHORD!", Genres.ColorOf(CurrentGenre), 20);
         }
 
         /// <summary>Back to the pitch (start of each set).</summary>

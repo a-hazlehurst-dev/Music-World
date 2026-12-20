@@ -7,7 +7,8 @@ namespace MusicWorld.Music
         Volume,
         Strumming,
         StagePresence,
-        PowerChord
+        PowerChord,
+        ChainChord
     }
 
     /// <summary>
@@ -97,6 +98,12 @@ namespace MusicWorld.Music
                 Id = UpgradeId.PowerChord, Name = "Power Chord (skill)",
                 Description = "Every few seconds, hit everyone in range at once", BaseCost = 40, CostGrowth = 2.0f, MaxLevel = 5,
                 UnlockSkill = 3, SkillStep = 1.5f
+            },
+            new UpgradeDef
+            {
+                Id = UpgradeId.ChainChord, Name = "Chain Chord (skill)",
+                Description = "Every few seconds, a big chord hits your target, then jumps to someone nearby", BaseCost = 40, CostGrowth = 2.0f, MaxLevel = 5,
+                UnlockSkill = 4, SkillStep = 1.5f
             },
         };
     }
