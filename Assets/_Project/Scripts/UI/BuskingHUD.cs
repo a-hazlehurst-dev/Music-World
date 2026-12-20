@@ -1346,22 +1346,22 @@ namespace MusicWorld.UI
             Dot(new Rect(fx - 12, fy - 60, 24, 22), Palette.Hair[0]);              // ginger mop
             Dot(new Rect(fx - 10, fy - 56, 20, 20), Palette.Skin[0]);              // face
             Dot(new Rect(fx - 11, fy - 60, 22, 9), Palette.Hair[0]);               // fringe
-            // Guitar across the body: the neck angled up to the left, then the body over the hip.
+            // Guitar held the way a right-handed player holds it, seen from the front: the body on their right
+            // hip (our left), the neck pointing up past their left shoulder. The body has a dark rim so it
+            // stands out against any shirt, and the neck runs over it into the sound hole so the two join.
             // (The neck is a chain of small dots, not a rotated bar: rotating inside the scaled, scrolled map
             // group put the bar in the wrong place.)
-            // The body gets a dark rim so it stands out against any shirt, and the neck is drawn over it,
-            // running right into the sound hole, so the two clearly join.
-            Dot(new Rect(fx - 3.5f, fy - 31.5f, 20, 18), Palette.GuitarNeck);     // rim
-            Dot(new Rect(fx + 0.5f, fy - 36.5f, 15, 14), Palette.GuitarNeck);
-            Dot(new Rect(fx - 2, fy - 30, 17, 15), Palette.Guitar);
-            Dot(new Rect(fx + 2, fy - 35, 12, 11), Palette.Guitar);
+            Dot(new Rect(fx - 15.5f, fy - 29.5f, 20, 18), Palette.GuitarNeck);    // rim
+            Dot(new Rect(fx - 12.5f, fy - 34.5f, 15, 14), Palette.GuitarNeck);
+            Dot(new Rect(fx - 14, fy - 28, 17, 15), Palette.Guitar);
+            Dot(new Rect(fx - 11, fy - 33, 12, 11), Palette.Guitar);
             for (int i = 0; i <= 14; i++)
             {
                 float t = i / 14f;
-                Dot(new Rect(fx + 7 - 25 * t - 2, fy - 28 - 14 * t - 2, 4, 4), Palette.GuitarNeck);
+                Dot(new Rect(fx - 6 + 20 * t - 2, fy - 23 - 24 * t - 2, 4, 4), Palette.GuitarNeck);
             }
-            Dot(new Rect(fx - 21.5f, fy - 45.5f, 7, 6), Palette.GuitarNeck);       // headstock
-            Dot(new Rect(fx + 5, fy - 27, 5, 5), Palette.UiText);                  // sound hole
+            Dot(new Rect(fx + 11.5f, fy - 51, 6, 7), Palette.GuitarNeck);         // headstock
+            Dot(new Rect(fx - 8.5f, fy - 25.5f, 5, 5), Palette.UiText);            // sound hole
             if (onTrain)
             {
                 // Riding: a little train carriage under the hero.
