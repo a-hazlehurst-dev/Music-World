@@ -21,7 +21,8 @@ namespace MusicWorld.World
             Leaving,
             GoingInside, // stepping through a shop door, then gone
             Visiting,    // stopped at some scenery on the way (bench, tree, bin, shop window...)
-            Reporting    // a news reporter: straight to the busker, takes notes, then goes
+            Reporting,   // a news reporter: straight to the busker, takes notes, then goes
+            Patrolling   // a police officer on the beat: strolls by, checks the busker's permit, moves on
         }
 
         public static readonly List<PasserBy> All = new List<PasserBy>();
@@ -153,7 +154,7 @@ namespace MusicWorld.World
             Resistance = resistance;
             Profile = PersonProfile.Random();
             // Reporters are working adults, men or women.
-            if (_spawningReporter) { Profile.Age = Random.Range(24, 60); Profile.Agenda = Agenda.Errands; } // on the job, no dog
+            if (_spawningReporter || _spawningOfficer) { Profile.Age = Random.Range(24, 60); Profile.Agenda = Agenda.Errands; } // on the job, no dog
             gameObject.name = $"PasserBy: {Profile}";
             _speed = speed * Profile.SpeedFactor;
             _tipBase = tipBase;
@@ -335,6 +336,10 @@ namespace MusicWorld.World
 
                 case State.Reporting:
                     UpdateReporter(dt);
+                    break;
+
+                case State.Patrolling:
+                    UpdatePatrol(dt);
                     break;
 
                 case State.GoingInside:
@@ -874,6 +879,93 @@ namespace MusicWorld.World
             _noteTimer = 2.6f;
             // Stay a little longer to get it all down.
             _reportTimeLeft = Mathf.Max(_reportTimeLeft, 3.5f);
+        }
+
+        // ---- Police officer ----
+
+        /// <summary>
+        /// A police officer on patrol: rare. They stroll along the street at a steady beat, stop by the
+        /// busker to check the permit ("All in order, carry on"), then walk on. Your music doesn't work
+        /// on them (notes don't target them), and they don't tip or become fans.
+        /// </summary>
+        public bool IsOfficer { get; private set; }
+        /// <summary>How long they stand and check the permit, in seconds.</summary>
+        public const float OfficerCheckTime = 4f;
+        static readonly string[] OfficerHelloLines = { "Evening. Permit, please?", "Afternoon. Got a permit?", "Just a routine check." };
+        static readonly string[] OfficerOkLines = { "All in order. Carry on!", "Lovely. Keep it down-ish.", "That's fine. Nice tune." };
+        static readonly string[] OfficerPatrolLines = { "*whistles*", "Mind how you go.", "Evening all." };
+        static readonly Color Uniform = new Color(0.16f, 0.2f, 0.34f);
+        static readonly Color OfficerInk = new Color(0.16f, 0.22f, 0.42f);
+        static bool _spawningOfficer;
+        bool _permitChecked;
+        float _checkTimeLeft;
+        float _patrolStopX;
+
+        public static PasserBy SpawnOfficer(Busker busker, BuskingSession session, float direction, float laneY)
+        {
+            var pos = new Vector3(-direction * (BuskingSession.StreetHalfWidth + 0.3f), laneY, 0f);
+            var group = new Group();
+            _spawningOfficer = true;
+            var p = Spawn(busker, session, pos, direction, 1f, 1f, 0, Genre.Folk, group);
+            _spawningOfficer = false;
+            group.HasDoor = false; // on the beat: they walk the whole street
+            group.HasVisit = false;
+            p.MakeOfficer();
+            return p;
+        }
+
+        void MakeOfficer()
+        {
+            IsOfficer = true;
+            CurrentState = State.Patrolling;
+            _alreadyCounted = true; // not part of the crowd tally
+            _speed = 0.95f;          // a slow, steady beat
+            gameObject.name = $"Police officer: {Profile.Name}";
+            _rig.ShirtColor = Uniform;
+            if (_rig.Shirt != null) _rig.Shirt.color = Uniform;
+            if (_barRoot != null) _barRoot.gameObject.SetActive(false);
+            // A peaked cap with a silver badge, and a hi-vis stripe on the jacket.
+            PlaceholderArt.CreateRounded("CapPeak", 0.02f, Palette.Ink, _rig.Body, new Vector3(0.05f, 1.06f, 0f), new Vector2(0.4f, 0.05f), 5);
+            PlaceholderArt.CreateRounded("Cap", 0.06f, Uniform, _rig.Body, new Vector3(0f, 1.14f, 0f), new Vector2(0.38f, 0.14f), 5);
+            PlaceholderArt.CreateRounded("CapBand", 0.01f, Palette.Ink, _rig.Body, new Vector3(0f, 1.09f, 0f), new Vector2(0.38f, 0.035f), 6);
+            PlaceholderArt.CreateRounded("CapBadge", 0.02f, new Color(0.85f, 0.87f, 0.9f), _rig.Body, new Vector3(0f, 1.15f, 0f), new Vector2(0.08f, 0.08f), 7);
+            PlaceholderArt.CreateRounded("HiVis", 0.01f, new Color(0.85f, 0.95f, 0.2f), _rig.Body, new Vector3(0f, 0.6f, 0f), new Vector2(0.34f, 0.06f), 7);
+            // They stop for a word just before they reach the busker.
+            _patrolStopX = _busker.transform.position.x - _direction * 1.6f;
+            _noteTimer = Random.Range(3f, 5f);
+        }
+
+        void UpdatePatrol(float dt)
+        {
+            if (!_permitChecked)
+            {
+                // Strolling towards the busker.
+                float x = transform.position.x;
+                if ((_patrolStopX - x) * _direction > 0.02f)
+                {
+                    transform.position = new Vector3(Mathf.MoveTowards(x, _patrolStopX, _speed * dt), transform.position.y, 0f);
+                    _rig.Walk(_speed, dt);
+                    _noteTimer -= dt;
+                    if (_noteTimer <= 0f)
+                    {
+                        _noteTimer = Random.Range(5f, 8f);
+                        FloatingText.Bubble(transform, Pick(OfficerPatrolLines), OfficerInk, 1.6f, 14);
+                    }
+                    return;
+                }
+                // Stop and check the permit.
+                _permitChecked = true;
+                _checkTimeLeft = OfficerCheckTime;
+                FloatingText.Bubble(transform, Pick(OfficerHelloLines), OfficerInk, 1.8f, 15);
+                _session.OnOfficerCheck();
+            }
+            _rig.StandStill();
+            float before = _checkTimeLeft;
+            _checkTimeLeft -= dt;
+            if (before > OfficerCheckTime * 0.45f && _checkTimeLeft <= OfficerCheckTime * 0.45f)
+                FloatingText.Bubble(transform, Pick(OfficerOkLines), new Color(0.2f, 0.55f, 0.38f), 1.8f, 15);
+            if (_checkTimeLeft > 0f) return;
+            Leave(); // on with the beat
         }
 
         void Leave()

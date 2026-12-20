@@ -191,6 +191,13 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     down" files it in your clippings. One story a day at most. **[Prototype]**
   - What the article does for you: a write-up that brings more passers-by or fans, better or
     worse depending on how the set was going while they watched. **[Later]**
+- **Police officer on patrol**: rare (1 set in 4, arriving at a random point in the set). A uniformed
+  officer (peaked cap with badge, hi-vis stripe) walks the beat slowly along the street in the busker's lane,
+  stops just short of the busker to check the permit ("Evening. Permit, please?", then "All in order. Carry on!"),
+  then walks on. Your music doesn't work on them, and they don't tip, join the crowd or count as passers-by.
+  The whole visit takes about 25 seconds. **[Prototype]**
+  - Ideas for later: a fine or being moved on without a valid permit, or for playing outside permit hours, or
+    an officer who can be won over and turns a blind eye. **[Later]**
 - Gender and age change how people look (busker included): women have longer hair and sometimes a
   dress; men have short hair and sometimes a beard or, when older, a balding head; teens are smaller;
   hair greys from the late 50s; people over 72 are a little shorter and carry a walking stick. **[Prototype]**

@@ -54,7 +54,13 @@ namespace MusicWorld.Core
         /// then no more that day. (The plan is about 0.3, i.e. 1 set in 3.)
         /// </summary>
         public const float ReporterChance = 1f;
-        float _reporterAt = -1f; // seconds left on the set when the reporter arrives; below 0 = none this set
+        float _reporterAt = -1f;
+        /// <summary>Chance a police officer on patrol comes by during a set (rare).</summary>
+        public const float OfficerChance = 0.25f;
+        float _officerAt = -1f; // seconds left on the set when the officer arrives; below 0 = none this set
+        /// <summary>Did a police officer check your permit this set?</summary>
+        public bool SetOfficerChecked { get; private set; }
+        public void OnOfficerCheck() => SetOfficerChecked = true; // seconds left on the set when the reporter arrives; below 0 = none this set
         /// <summary>Experience earned per style this set.</summary>
         public readonly System.Collections.Generic.Dictionary<Genre, float> SetXp = new System.Collections.Generic.Dictionary<Genre, float>();
 
@@ -504,6 +510,8 @@ namespace MusicWorld.Core
             // Now and then the local paper sends someone along to listen.
             bool reporterDone = Career.ReporterWonDay == GameClock.DayIndex; // one story a day
             _reporterAt = _setMinutes >= 40 && !reporterDone && Random.value < ReporterChance ? SetLength * Random.Range(0.45f, 0.75f) : -1f;
+            SetOfficerChecked = false;
+            _officerAt = Random.value < OfficerChance ? SetLength * Random.Range(0.3f, 0.9f) : -1f;
             _playingStartMinute = GameClock.MinuteOfDay;
             _busker.ClearCoins();
             _busker.ReturnToPitch();
@@ -563,6 +571,14 @@ namespace MusicWorld.Core
                 float resistance = Random.Range(18f, 30f) * (1f + 0.35f * Career.SetsPlayed) * PasserBy.ReporterToughness;
                 PasserBy.SpawnReporter(_busker, this, Random.value < 0.5f ? 1f : -1f, Random.Range(StreetMinY + 0.6f, StreetMaxY - 0.6f),
                     resistance, CurrentVenue.RollPreferredGenre());
+            }
+
+            // Now and then a police officer walks the beat past the pitch.
+            if (_officerAt > 0f && TimeLeft <= _officerAt)
+            {
+                _officerAt = -1f;
+                float lane = Mathf.Clamp(_busker.transform.position.y + Random.Range(-0.4f, 0.4f), StreetMinY + 0.4f, StreetMaxY - 0.4f);
+                PasserBy.SpawnOfficer(_busker, this, Random.value < 0.5f ? 1f : -1f, lane);
             }
 
             _spawnTimer -= Time.deltaTime;
