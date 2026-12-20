@@ -204,6 +204,13 @@ namespace MusicWorld.Core
         /// <summary>Enough to buy a first permit.</summary>
         public const int StartingCash = 20;
 
+        /// <summary>
+        /// Test mode (a tick box on the start screen): the music store is free, a news reporter comes every set
+        /// (until one is won over that day), the police patrol more often, and you start with TestModeCash extra.
+        /// </summary>
+        public static bool TestMode;
+        public const int TestModeCash = 200;
+
         // Fatigue: each gig tires the busker out; resting at home brings the energy back.
         public const float MaxEnergy = 100f;
         /// <summary>Energy a full set uses up. You need this much to start one.</summary>

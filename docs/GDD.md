@@ -181,8 +181,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     get a seat stands at the end of the bench and grumbles ("I'll stand, shall I?"). **[Prototype]**
   - Trees have trunks and stand well away from the shop windows (in the Market they're on the near
     side of the square). **[Prototype]**
-- **News reporter**: a special passer-by (planned: about 1 set in 3, partway through. **For testing: every set
-  until one is won over, then no more that day**). Men or women,
+- **News reporter**: a special passer-by (about 1 set in 3, partway through; **in test mode every set**; either way, no more
+  that day once one is won over). Men or women,
   working age, in a trench coat and a hat with a press card. They walk straight to the busker, stand to
   one side with a notepad and scribble ("Hmm, interesting...", "Local talent...") for 20-24 seconds,
   then walk on. **[Prototype]**
@@ -296,7 +296,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Thu-Fri 10-8, Sat 9-6, Sun 11-4; greyed out when closed, like the other pins. Inside, the shelves show what's
   coming: a folding chair $30 (for sale), then spare strings $6, guitar picks $2, capo $12, busking sign $15 and
   small amp $90, marked "coming soon". **[Prototype]**
-  - **For testing, everything for sale is free** (`MusicStore.FreeForTesting`; the button says "Free (testing; $30)").
+  - **In test mode everything for sale is free** (the button says "Free (testing; $30)").
   - **Folding chair** ($30), the first item for sale: buying it puts it in your **Equipment** (the profile's
     inventory section, renamed). From then on a wooden chair stands at the pitch (behind and left of the busker's
     spot) at every set. Press **C** beside it to sit down: the busker drops onto the seat (legs tucked), the range
@@ -305,6 +305,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     do nothing until you press C again to stand. A "Sitting: range -25%, resting" badge shows, and the hint says
     "C: sit on your chair" when you're next to it. Sim: 10 s sitting took energy 50 to 52.5; 10 s standing 52.5 to 45.
   - The rest of the shelf (strings, picks, capo, sign, amp): "coming soon". **[Later]**
+- **Test mode**: a tick box on the start screen, left of the Start button ("Test mode: free shop, more events,
+  +$200"). When ticked: the music store is free, a news reporter comes every set (until one is won over that day;
+  normally 1 set in 3), the police patrol 60% of sets (normally 25%), and you start with $200 extra. Off by default.
+  **[Prototype]**
 - **Hero profile**: click the little hero on the town map (a coral ring and "Click for your profile" show on
   hover) to open their profile page. It shows name, age, job and starting style; fans, sets played, cash, news
   stories and styles known; condition (energy, food, sleepiness) and any penalties in force (worn out, tired,

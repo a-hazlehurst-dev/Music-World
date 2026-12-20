@@ -752,8 +752,19 @@ namespace MusicWorld.UI
             }
             y += ch + 40;
 
+            // Test mode tick box, left of the start button.
+            var testBox = new Rect(panel.x + 44, panel.yMax - 89, 44, 44);
+            bool testHover = new Rect(testBox.x - 6, testBox.y - 6, 330, 56).Contains(Event.current.mousePosition);
+            Pill(testBox, Palette.UiText);
+            Pill(new Rect(testBox.x + 4, testBox.y + 4, testBox.width - 8, testBox.height - 8), testHover ? Color.white : Palette.Cream);
+            if (Career.TestMode) Pill(new Rect(testBox.x + 11, testBox.y + 11, testBox.width - 22, testBox.height - 22), Palette.Leaf);
+            GUI.Label(new Rect(testBox.xMax + 14, panel.yMax - 100, 270, 36), "<b>Test mode</b>", _text);
+            GUI.Label(new Rect(testBox.xMax + 14, panel.yMax - 66, 270, 30), $"Free shop, more events, +${Career.TestModeCash}", _small);
+            if (GUI.Button(new Rect(testBox.x - 6, testBox.y - 6, 330, 56), GUIContent.none, GUIStyle.none))
+                Career.TestMode = !Career.TestMode;
+
             bool named = !string.IsNullOrWhiteSpace(Career.BuskerName);
-            if (Button(new Rect(panel.x + 44, panel.yMax - 100, panel.width - 88, 66),
+            if (Button(new Rect(panel.x + 44 + 340, panel.yMax - 100, panel.width - 88 - 340, 66),
                     named ? $"Start busking with {_session.PreviewGenre}" : "Give your busker a name", named ? Palette.Coral : Disabled, named))
             {
                 Career.BuskerName = Career.BuskerName.Trim();

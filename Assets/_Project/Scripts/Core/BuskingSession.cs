@@ -134,15 +134,15 @@ namespace MusicWorld.Core
         public bool SetReporterWon { get; private set; }
 
         /// <summary>
-        /// Chance a news reporter turns up during a set. TESTING: every set, until one is won over;
-        /// then no more that day. (The plan is about 0.3, i.e. 1 set in 3.)
+        /// Chance a news reporter turns up during a set: about 1 set in 3, or every set in test mode
+        /// (until one is won over; then no more that day).
         /// </summary>
-        public const float ReporterChance = 1f;
+        public static float ReporterChance => Career.TestMode ? 1f : 0.33f;
         float _reporterAt = -1f;
         /// <summary>Outside a venue's opening hours (busking without a permit) the street is quieter.</summary>
         public const float ClosedCrowdFactor = 0.5f;
         /// <summary>Chance a police officer on patrol comes by during a set (rare).</summary>
-        public const float OfficerChance = 0.25f;
+        public static float OfficerChance => Career.TestMode ? 0.6f : 0.25f;
         float _officerAt = -1f; // seconds left on the set when the officer arrives; below 0 = none this set
         /// <summary>Did a police officer check your permit this set?</summary>
         public bool SetOfficerChecked { get; private set; }
@@ -605,6 +605,7 @@ namespace MusicWorld.Core
         /// <summary>Locks in the style the busker knows at the start.</summary>
         public void ChooseStartingStyle(Genre genre)
         {
+            if (Career.TestMode) Career.Cash += Career.TestModeCash;
             Career.ChooseStartingGenre(genre);
             _busker.SetGenre(genre);
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
