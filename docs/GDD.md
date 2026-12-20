@@ -197,8 +197,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Win them over before they finish and they're delighted ("Front page material!"), get a heart,
     and leave happy. If not, they leave disappointed ("Hmm. Not much of a story."). The set summary
     says which. **[Prototype]**
-  - **The newspaper**: a happy reporter files a story in the local paper, *The Daily Strum*. The next
-    morning a folded-paper icon with a "NEW" badge bobs at the top left (at home or on the map). Click it
+  - **The newspaper**: a happy reporter files a story in the local paper, *The Daily Strum*. The paper
+    comes out at **6am** the next morning: a folded-paper icon with a "NEW" badge bobs at the top left on every
+    screen (map, home, Town Hall, venues, even during a set, where it sits a little lower) and stays until it's
+    clicked. Reading it mid-set pauses the set. Click it
     to open the front page: masthead,
     date, a headline and story written from how the set went (venue, style, listeners, tips, new fans,
     a passer-by quote), a black-and-white "photo" of the busker and the reporter's byline. "Put the paper

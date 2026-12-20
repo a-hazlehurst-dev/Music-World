@@ -55,17 +55,18 @@ namespace MusicWorld.UI
             _w = Screen.width / _scale;
             _h = RefHeight;
 
-            // The morning paper waits as an icon; clicking it opens the paper. (Checked before the screen
-            // underneath is drawn, so the click isn't taken by the map or a button behind the icon.)
-            bool paperWaiting = Career.HasNewspaperToRead && !_newspaperOpen &&
-                (_session.CurrentPhase == BuskingSession.Phase.Home || _session.CurrentPhase == BuskingSession.Phase.Map);
-            if (paperWaiting && Event.current.type == EventType.MouseDown && NewspaperIconRect.Contains(Event.current.mousePosition))
+            // The morning paper comes out at 6am and waits as an icon on every screen (sets included) until
+            // it's clicked; clicking opens the paper. (Checked before the screen underneath is drawn, so the
+            // click isn't taken by the map or a button behind the icon.)
+            bool paperWaiting = Career.HasNewspaperToRead && !_newspaperOpen && !_optionsOpen &&
+                _session.CurrentPhase != BuskingSession.Phase.ChooseStyle;
+            if (paperWaiting && !Passing && Event.current.type == EventType.MouseDown && NewspaperIconRect.Contains(Event.current.mousePosition))
             {
-                _newspaperOpen = true;
+                SetNewspaperOpen(true);
                 paperWaiting = false;
                 Event.current.Use();
             }
-            if (!Career.HasNewspaperToRead) _newspaperOpen = false;
+            if (!Career.HasNewspaperToRead && _newspaperOpen) SetNewspaperOpen(false);
 
             // Clicking the hero on the map opens their profile (checked first, so the pin under them doesn't take it).
             if (_session.CurrentPhase == BuskingSession.Phase.Map && !_profileOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling &&
@@ -86,6 +87,12 @@ namespace MusicWorld.UI
                 DrawCornerClock();
                 return;
             }
+            if (_newspaperOpen)
+            {
+                DrawNewspaper();
+                DrawCornerClock();
+                return;
+            }
             if (_profileOpen)
             {
                 DrawProfile();
@@ -102,8 +109,7 @@ namespace MusicWorld.UI
                     DrawChooseStyle();
                     break;
                 case BuskingSession.Phase.Map:
-                    if (_newspaperOpen) DrawNewspaper();
-                    else DrawMap();
+                    DrawMap();
                     break;
                 case BuskingSession.Phase.Briefing:
                     DrawBriefing();
@@ -121,8 +127,7 @@ namespace MusicWorld.UI
                     DrawWorkplace();
                     break;
                 case BuskingSession.Phase.Home:
-                    if (_newspaperOpen) DrawNewspaper();
-                    else DrawHome();
+                    DrawHome();
                     break;
             }
             if (paperWaiting) DrawNewspaperIcon();
@@ -430,7 +435,7 @@ namespace MusicWorld.UI
 
         void OnDisable()
         {
-            if (_optionsOpen) Time.timeScale = 1f;
+            if (_optionsOpen || _newspaperOpen) Time.timeScale = 1f;
         }
 
         void DrawOptions()
@@ -2361,7 +2366,16 @@ namespace MusicWorld.UI
         GUIStyle _masthead, _headline, _standfirst, _column, _caption;
         bool _newspaperOpen;
 
-        Rect NewspaperIconRect => new Rect(8, 140, 150, 170); // under the corner clock
+        // Under the corner clock (a little lower mid-set, below the set's time bar).
+        Rect NewspaperIconRect => new Rect(8, _session != null && _session.IsPlaying ? 172 : 140, 150, 170);
+
+        /// <summary>Reading the paper mid-set pauses the set, like the options.</summary>
+        void SetNewspaperOpen(bool open)
+        {
+            _newspaperOpen = open;
+            if (_session != null && _session.IsPlaying) Time.timeScale = open ? 0f : 1f;
+            else if (!open && !_optionsOpen) Time.timeScale = 1f;
+        }
 
         /// <summary>A folded paper with a "NEW" badge, bobbing gently until it's clicked.</summary>
         void DrawNewspaperIcon()
@@ -2440,7 +2454,7 @@ namespace MusicWorld.UI
             if (Button(new Rect(paper.xMax - 50 - 320, paper.yMax - 92, 320, 64), "Put the paper down", ButtonTeal, true))
             {
                 Career.ReadNewspaper();
-                _newspaperOpen = false;
+                SetNewspaperOpen(false);
             }
         }
 

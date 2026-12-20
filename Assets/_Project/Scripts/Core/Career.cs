@@ -334,7 +334,10 @@ namespace MusicWorld.Core
         public static int ReporterWonDay = -1;
         /// <summary>Stories already read, newest last.</summary>
         public static readonly List<NewspaperArticle> Clippings = new List<NewspaperArticle>();
-        public static bool HasNewspaperToRead => PendingArticle != null && PendingArticle.Day < GameClock.DayIndex;
+        /// <summary>The paper comes out at this hour the morning after the set.</summary>
+        public const int PaperOutHour = 6;
+        public static bool HasNewspaperToRead => PendingArticle != null &&
+            GameClock.Minutes >= (PendingArticle.Day + 1) * GameClock.MinutesPerDay + PaperOutHour * 60;
 
         /// <summary>The story in the news right now (the strongest still drawing a crowd), and how strongly; null if none.</summary>
         public static (NewspaperArticle article, float buzz) NewsBuzz
