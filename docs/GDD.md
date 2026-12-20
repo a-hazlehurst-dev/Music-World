@@ -299,8 +299,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Simulated over a week: sleeping 11pm-7am never gets grumpy; midnight-8am rarely (8%); 1am-8am every night
     (Neon Row) gets grumpy after about 4 days; 3am-8am after about 2. **[Prototype]**
   - Shown as "Sleepy N" in the top bar (red above 70), a lavender sleepiness bar on the Home screen with a mark
-    at 70, a little grey rain cloud over the hero's head while grumpy, and a notice when it starts. The game
-    starts after a good night's sleep. **[Prototype]**
+    at 70, a little grey rain cloud over the hero's head while grumpy, and a notice when it starts. **[Prototype]**
+  - The game starts with sleepiness at the maximum (100, from a sleep pressure of 70). Staying up risks turning
+    grumpy fast (about 3 in 4 within 4 hours); an 8-hour sleep brings it down to about 67, and it takes a few
+    good nights to get back to the normal ~45 on waking. **[Prototype]**
 - Time never jumps: waiting, resting, eating a hot meal, a lesson, a work shift and sleeping all run the clock
   forward over a moment (about 1.5 seconds per game hour, 1 to 5 seconds), with the clock hands and the timeline
   moving along and a small "Resting… 10:40 am" card with a progress bar. Buttons wait until it's done. **[Prototype]**

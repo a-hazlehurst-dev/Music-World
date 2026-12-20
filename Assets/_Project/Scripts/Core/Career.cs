@@ -321,7 +321,7 @@ namespace MusicWorld.Core
         public const int GrumpyCureSleepMinutes = 60;
 
         /// <summary>0..100: builds while awake, drains while asleep.</summary>
-        public static float SleepPressure = 10f;
+        public static float SleepPressure = 70f;
         public static bool Grumpy;
         /// <summary>Set when the busker has just turned grumpy, so the screen can say so once.</summary>
         public static bool JustGotGrumpy;
@@ -387,8 +387,8 @@ namespace MusicWorld.Core
             SetsPlayed = 0;
             VenueIndex = 0;
             GameClock.Reset();
-            // The game starts at 8:30 on Monday after a good night's sleep.
-            SleepPressure = 10f;
+            // The game starts at 8:30 on Monday with sleepiness maxed out (100): sleep first, or risk turning grumpy.
+            SleepPressure = 70f; // with the morning body clock, that reads 100
             Grumpy = JustGotGrumpy = false;
             BuskerName = "Sam";
             BuskerGender = World.Gender.Male;
