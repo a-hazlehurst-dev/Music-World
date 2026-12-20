@@ -1325,10 +1325,23 @@ namespace MusicWorld.UI
             bool hover = _heroBadge.Contains(Event.current.mousePosition) && !Passing;
             if (hover) Dot(new Rect(feet.x - 34, feet.y - 66, 68, 68), Palette.Coral);                // hover ring: click for profile
             Dot(new Rect(feet.x - 30, feet.y - 62, 60, 60), Palette.Cream);                              // badge
-            Pill(new Rect(feet.x - 12, feet.y - 30, 24, 28), Palette.BuskerShirt);                      // body
-            Dot(new Rect(feet.x + 2, feet.y - 24, 20, 20), Palette.Wood);                                // guitar
-            Dot(new Rect(feet.x - 11, feet.y - 52, 22, 22), Palette.Skin[0]);                             // head
-            Pill(new Rect(feet.x - 12, feet.y - 54, 24, 10), Palette.Hair[0]);                            // hair
+            // The busker with their guitar, from dots and plain rectangles only (a 9-sliced pill gets squashed
+            // at this size: that's what made the hair an orange block).
+            float fx = feet.x, fy = feet.y + 4f;
+            Line(new Rect(fx - 8, fy - 16, 6, 14), Palette.UiText);                // legs
+            Line(new Rect(fx + 2, fy - 16, 6, 14), Palette.UiText);
+            Dot(new Rect(fx - 12, fy - 38, 24, 26), Palette.BuskerShirt);          // body
+            Dot(new Rect(fx - 12, fy - 60, 24, 22), Palette.Hair[0]);              // ginger mop
+            Dot(new Rect(fx - 10, fy - 56, 20, 20), Palette.Skin[0]);              // face
+            Dot(new Rect(fx - 11, fy - 60, 22, 9), Palette.Hair[0]);               // fringe
+            // Guitar across the body: the neck angled up to the left, then the body over the hip.
+            var oldMatrix = GUI.matrix;
+            GUIUtility.RotateAroundPivot(-25f, new Vector2(fx - 1, fy - 29));
+            Line(new Rect(fx - 23, fy - 30.5f, 24, 3), Palette.GuitarNeck);
+            GUI.matrix = oldMatrix;
+            Dot(new Rect(fx - 2, fy - 30, 17, 15), Palette.Guitar);
+            Dot(new Rect(fx + 2, fy - 35, 12, 11), Palette.Guitar);
+            Dot(new Rect(fx + 5, fy - 27, 5, 5), Palette.UiText);                  // sound hole
             if (onTrain)
             {
                 // Riding: a little train carriage under the hero.

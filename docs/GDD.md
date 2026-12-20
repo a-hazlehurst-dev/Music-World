@@ -286,7 +286,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   and can be dragged or scrolled to explore the outskirts: Suburbs, Woods, Old Quarter, University,
   Harbour and Southbank, with ring roads and bridges. These are room for more venues later
   (a venue's MapPosition can be outside 0..1 to sit in the outskirts). **[Prototype]**
-- A little figure of the busker stands above the pin where they are (a venue, the Town Hall or
+- A little figure of the busker (ginger mop, yellow top, dark legs, holding their guitar with the neck angled
+  up, all on a cream badge) stands above the pin where they are (a venue, the Town Hall or
   Home, a house pin on the map). Clicking somewhere else walks the figure across the map first
   (about 1-2 seconds), then the scene or screen opens. **[Prototype]**
 - **Music store** ("Riff Raff Music"): a lavender shopfront pin with a striped, scalloped awning and a music note in the window, on
