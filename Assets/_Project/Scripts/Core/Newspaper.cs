@@ -18,6 +18,18 @@ namespace MusicWorld.Core
         public string Body;
         public string Caption;
         public string Byline;
+        /// <summary>The style and venue the story was about: readers who like that style come out to hear it.</summary>
+        public Genre Genre;
+        public string VenueName;
+
+        /// <summary>How long a story keeps drawing a crowd, in days from the morning it's printed.</summary>
+        public const int BuzzDays = 3;
+        /// <summary>How strongly the story is drawing people today: 1 the morning it's out, fading to 0 over BuzzDays.</summary>
+        public float BuzzOn(int dayIndex)
+        {
+            int age = dayIndex - (Day + 1);
+            return age < 0 || age >= BuzzDays ? 0f : 1f - (float)age / BuzzDays;
+        }
 
         static readonly string[] Weather = { "Bright spells", "Light showers", "Sunny", "Cloudy, mild", "Breezy" };
 
@@ -84,6 +96,8 @@ namespace MusicWorld.Core
             return new NewspaperArticle
             {
                 Day = day,
+                Genre = genre,
+                VenueName = venue,
                 Headline = Pick(headlines.ToArray()),
                 Standfirst = standfirst,
                 Body = body.ToString(),

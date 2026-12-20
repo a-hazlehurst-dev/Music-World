@@ -714,10 +714,27 @@ namespace MusicWorld.Core
                 int groupSize = SpawnGroup();
                 // Busier as the slot goes on, and a little busier each set.
                 float progress = 1f - TimeLeft / SetLength;
-                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / (CurrentVenue.SpawnMultiplier * CurrentVenue.CrowdAt(GameClock.Hour) * (CurrentVenue.IsOpenAt(GameClock.Minutes) ? 1f : ClosedCrowdFactor));
+                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / (CurrentVenue.SpawnMultiplier * CurrentVenue.CrowdAt(GameClock.Hour) * (CurrentVenue.IsOpenAt(GameClock.Minutes) ? 1f : ClosedCrowdFactor) * NewsCrowdFactor(CurrentVenue));
                 // Bigger groups mean a longer gap before the next, so the street doesn't flood.
                 _spawnTimer = interval * Random.Range(0.7f, 1.3f) * (1f + 0.6f * (groupSize - 1));
             }
+        }
+
+        /// <summary>A newspaper story brings out people who like its style: up to this chance a group comes for it
+        /// (the morning the paper's out, fading over the next days), x1.5 at the venue it was about.</summary>
+        public const float NewsFanChanceMax = 0.4f, NewsCrowdBoostMax = 0.3f;
+        public static float NewsFanChance(Venue venue)
+        {
+            var (article, buzz) = Career.NewsBuzz;
+            if (article == null) return 0f;
+            return Mathf.Min(0.6f, NewsFanChanceMax * buzz * (article.VenueName == venue.Name ? 1.5f : 1f));
+        }
+        /// <summary>...and a few more people about (up to +30%, +45% at that venue).</summary>
+        public static float NewsCrowdFactor(Venue venue)
+        {
+            var (article, buzz) = Career.NewsBuzz;
+            if (article == null) return 1f;
+            return 1f + NewsCrowdBoostMax * buzz * (article.VenueName == venue.Name ? 1.5f : 1f);
         }
 
         /// <summary>Chance that each extra group member shares the group's favourite style.</summary>
@@ -740,6 +757,9 @@ namespace MusicWorld.Core
             int set = Career.SetsPlayed;
             float speed = Random.Range(1.3f, 2.3f) * venue.SpeedMultiplier; // the group walks together
             Genre groupGenre = venue.RollPreferredGenre();
+            // In the paper: readers who like the style the story was about come out to hear it
+            // (more so at the venue it was written about).
+            if (Random.value < NewsFanChance(venue)) groupGenre = Career.NewsBuzz.article.Genre;
             var group = new PasserBy.Group();
 
             for (int i = 0; i < size; i++)

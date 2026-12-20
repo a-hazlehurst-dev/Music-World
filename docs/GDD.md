@@ -203,8 +203,13 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     date, a headline and story written from how the set went (venue, style, listeners, tips, new fans,
     a passer-by quote), a black-and-white "photo" of the busker and the reporter's byline. "Put the paper
     down" files it in your clippings. One story a day at most. **[Prototype]**
-  - What the article does for you: a write-up that brings more passers-by or fans, better or
-    worse depending on how the set was going while they watched. **[Later]**
+  - **What the story does**: it brings out readers who like the style it was about (the style you played most
+    that set). From the morning it's printed, for 3 days (full strength, then 2/3, then 1/3), up to 40% of
+    passer-by groups come for that style, and there are up to 30% more people about. At the venue the story was
+    about it's 1.5x as strong (60% of groups, +45% people). The venue screen says "In the paper: your Rock story
+    is drawing Rock fans out" with the numbers, and the in-set hint shows "In the paper: more Rock fans about".
+    Sim: Rock groups at the story's venue went from 21% to 69% the day it was out, 39% two days later, back to
+    normal after three. **[Prototype]**
 - **Police officer on patrol**: rare (1 set in 4, arriving at a random point in the set). A uniformed
   officer (peaked cap with badge, hi-vis stripe) walks the beat slowly along the street in the busker's lane,
   keeps to their lane, then cuts across to the **permit ticket** by the guitar case, leans over to check it

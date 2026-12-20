@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using MusicWorld.Music;
 
 namespace MusicWorld.Core
@@ -305,6 +306,22 @@ namespace MusicWorld.Core
         /// <summary>Stories already read, newest last.</summary>
         public static readonly List<NewspaperArticle> Clippings = new List<NewspaperArticle>();
         public static bool HasNewspaperToRead => PendingArticle != null && PendingArticle.Day < GameClock.DayIndex;
+
+        /// <summary>The story in the news right now (the strongest still drawing a crowd), and how strongly; null if none.</summary>
+        public static (NewspaperArticle article, float buzz) NewsBuzz
+        {
+            get
+            {
+                NewspaperArticle best = null;
+                float most = 0f;
+                foreach (var a in Clippings.Concat(PendingArticle != null ? new[] { PendingArticle } : new NewspaperArticle[0]))
+                {
+                    float b = a.BuzzOn(GameClock.DayIndex);
+                    if (b > most) { most = b; best = a; }
+                }
+                return (best, most);
+            }
+        }
 
         public static void ReadNewspaper()
         {

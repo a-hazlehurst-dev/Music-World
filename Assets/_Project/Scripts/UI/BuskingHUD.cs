@@ -635,7 +635,9 @@ namespace MusicWorld.UI
             string power = Career.Level(UpgradeId.PowerChord, _busker.CurrentGenre) > 0
                 ? "Power Chord: on   ·   "
                 : $"No Power Chord for {_busker.CurrentGenre} yet   ·   ";
-            string hint = power + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   WASD/arrows: walk   ·   Keys 1-4: style   ·   M: music   ·   N: effects";
+            var (story, buzz) = Career.NewsBuzz;
+            string news = story != null ? $"In the paper: more {story.Genre} fans about   ·   " : "";
+            string hint = power + news + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   WASD/arrows: walk   ·   Keys 1-4: style   ·   M: music   ·   N: effects";
             float hw = _small.CalcSize(new GUIContent(hint)).x + 40;
             var hintRect = new Rect((_w - hw) / 2f, _h - 52, hw, 38);
             Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.9f));
@@ -2141,6 +2143,15 @@ namespace MusicWorld.UI
             if (_session.IsEvening)
             {
                 GUI.Label(new Rect(x, y, w, 30), "Evening slot: the lamps are on and the street glows at dusk.", _small);
+                y += 34;
+            }
+            // A story in the paper brings out people who like that style.
+            var (story, buzz) = Career.NewsBuzz;
+            if (story != null)
+            {
+                bool here = story.VenueName == _session.CurrentVenue.Name;
+                GUI.Label(new Rect(x, y, w, 30), $"<b>In the paper:</b> your {story.Genre} story is drawing {story.Genre} fans out" +
+                    (here ? ", especially here where it happened" : "") + $" (about {Mathf.RoundToInt(BuskingSession.NewsFanChance(_session.CurrentVenue) * 100)}% of groups, +{Mathf.RoundToInt((BuskingSession.NewsCrowdFactor(_session.CurrentVenue) - 1f) * 100)}% people).", _small);
                 y += 34;
             }
             y += 6;
