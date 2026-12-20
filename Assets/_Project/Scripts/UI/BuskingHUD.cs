@@ -67,12 +67,28 @@ namespace MusicWorld.UI
             }
             if (!Career.HasNewspaperToRead) _newspaperOpen = false;
 
+            // Clicking the hero on the map opens their profile (checked first, so the pin under them doesn't take it).
+            if (_session.CurrentPhase == BuskingSession.Phase.Map && !_profileOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling &&
+                Event.current.type == EventType.MouseDown && _heroBadge.Contains(Event.current.mousePosition - _mapOrigin))
+            {
+                _profileOpen = true;
+                Event.current.Use();
+            }
+            if (_session.IsPlaying) _profileOpen = false;
+            if (_session.CurrentPhase != BuskingSession.Phase.Map) _heroBadge = Rect.zero;
+
             if (_session.CurrentPhase != BuskingSession.Phase.Map) _choice = null;
             UpdatePassing();
             DrawTopBar();
             if (_optionsOpen)
             {
                 DrawOptions();
+                DrawCornerClock();
+                return;
+            }
+            if (_profileOpen)
+            {
+                DrawProfile();
                 DrawCornerClock();
                 return;
             }
@@ -776,8 +792,10 @@ namespace MusicWorld.UI
             y += 36;
 
             var map = new Rect(x, y, w, panel.yMax - y - 30);
+            _mapOrigin = new Vector2(map.x, map.y); // the hero's badge is in the map group's coordinates
             if (_showCalendar)
             {
+                _heroBadge = Rect.zero;
                 DrawCalendar(map);
                 return;
             }
@@ -1290,6 +1308,9 @@ namespace MusicWorld.UI
             // Feet just above the pin.
             var feet = new Vector2(map.x + at.x * map.width, map.y + at.y * map.height - lift - bob);
             Dot(new Rect(feet.x - 22, feet.y + bob - 6, 44, 12), new Color(0.24f, 0.26f, 0.34f, 0.25f)); // shadow
+            _heroBadge = Travelling ? Rect.zero : new Rect(feet.x - 30, feet.y - 62, 60, 62);
+            bool hover = _heroBadge.Contains(Event.current.mousePosition) && !Passing;
+            if (hover) Dot(new Rect(feet.x - 34, feet.y - 66, 68, 68), Palette.Coral);                // hover ring: click for profile
             Dot(new Rect(feet.x - 30, feet.y - 62, 60, 60), Palette.Cream);                              // badge
             Pill(new Rect(feet.x - 12, feet.y - 30, 24, 28), Palette.BuskerShirt);                      // body
             Dot(new Rect(feet.x + 2, feet.y - 24, 20, 20), Palette.Wood);                                // guitar
@@ -1304,12 +1325,115 @@ namespace MusicWorld.UI
                 Dot(new Rect(feet.x + 18, feet.y + 10, 12, 12), Palette.UiText);
             }
 
+            if (hover)
+            {
+                const string tip = "Click for your profile";
+                float tw = _small.CalcSize(new GUIContent(tip)).x + 24;
+                var tipRect = new Rect(feet.x - tw / 2f, feet.y - 104, tw, 34);
+                Pill(tipRect, Palette.UiText);
+                GUI.Label(tipRect, $"<color=#FFFFFF>{tip}</color>", Centred(_small));
+            }
+
             if (arrived)
             {
                 var arrive = _travelArrive;
                 _travelArrive = null;
                 arrive();
             }
+        }
+
+        Rect _heroBadge;
+        Vector2 _mapOrigin;
+        bool _profileOpen;
+
+        /// <summary>The hero's profile: who they are, how they're doing, and each style's powers.</summary>
+        void DrawProfile()
+        {
+            var panel = Panel(1300, 900);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 28;
+            GUI.Label(new Rect(x, y, w, 56), $"{Career.BuskerName}'s profile", _title);
+            y += 60;
+            string jobs = Career.Jobs.Count == 0 ? "no job" : string.Join(", ", Career.Jobs.Select(id => JobCentre.All[id].Title.ToLowerInvariant()));
+            GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}   ·   street musician ({jobs})   ·   started out playing {Career.StartingGenre}", _small);
+            y += 44;
+
+            // Career numbers.
+            (string value, string label)[] stats =
+            {
+                ($"{Career.Fans}", "fans"),
+                ($"{Career.SetsPlayed}", "sets played"),
+                ($"${Career.Cash}", "cash"),
+                ($"{Career.Clippings.Count}", "news stories"),
+                ($"{Genres.All.Count(Career.Knows)}", "styles known"),
+            };
+            float gap = 12, cw = (w - gap * (stats.Length - 1)) / stats.Length;
+            for (int i = 0; i < stats.Length; i++)
+            {
+                var r = new Rect(x + i * (cw + gap), y, cw, 74);
+                Pill(r, Card);
+                GUI.Label(new Rect(r.x, r.y + 6, r.width, 36), stats[i].value, _statNumber);
+                GUI.Label(new Rect(r.x, r.y + 42, r.width, 26), stats[i].label, _statLabel);
+            }
+            y += 92;
+
+            // Condition, and what it does to the powers right now.
+            GUI.Label(new Rect(x, y, w, 34), "<b>Condition</b>", _text);
+            y += 38;
+            var effects = new List<string>();
+            if (Career.WornOut) effects.Add($"worn out: powers -{Mathf.RoundToInt((1f - Career.WornOutFactor) * 100)}%");
+            if (Career.Energy < Career.TiredThreshold) effects.Add($"tired: strumming -{Mathf.RoundToInt((1f - Career.TiredFactor) * 100)}%");
+            if (Career.Hungry) effects.Add($"hungry: strumming -{Mathf.RoundToInt((1f - Career.HungerFactor) * 100)}%");
+            if (Career.Grumpy) effects.Add($"grumpy: powers -{Mathf.RoundToInt((1f - Career.GrumpyPowerFactor) * 100)}%");
+            GUI.Label(new Rect(x, y, w, 30),
+                $"Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Sleepiness {Career.SleepinessShown}/100   ·   " +
+                (effects.Count == 0 ? "<b>on top form</b>: no penalties" : $"<color=#B03A2E>{string.Join(", ", effects)}</color>"), _small);
+            y += 48;
+
+            // Each style's powers: at best, and right now if different.
+            GUI.Label(new Rect(x, y, w, 34), "<b>Powers by style</b>", _text);
+            GUI.Label(new Rect(x + 300, y + 4, w - 300, 30), $"Range {_busker.range:0.0} for every style   ·   crits hit x{_busker.critMultiplier:0.0} and make fans   ·   walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%", _small);
+            y += 40;
+            string[] heads = { "Style", "Level", "Damage / note", "Notes / sec", "Crit chance", "Upgrades", "Skill points" };
+            float[] cols = { 0f, 0.15f, 0.29f, 0.45f, 0.6f, 0.73f, 0.9f };
+            for (int c = 0; c < heads.Length; c++)
+                GUI.Label(new Rect(x + cols[c] * w, y, w * 0.16f, 28), $"<b>{heads[c]}</b>", _small);
+            y += 32;
+            bool penalised = effects.Count > 0;
+            foreach (var g in Genres.All)
+            {
+                var row = new Rect(x - 12, y, w + 24, 78);
+                Pill(row, Card);
+                Dot(new Rect(row.x + 14, row.y + 18, 18, 18), Genres.ColorOf(g));
+                if (!Career.Knows(g))
+                {
+                    GUI.Label(new Rect(x + 30, y + 12, w * 0.15f, 30), $"<b>{g}</b>", _text);
+                    GUI.Label(new Rect(x + cols[1] * w, y + 14, w * 0.8f, 30), $"Not learned yet: take {g} lessons at home.", _small);
+                    y += row.height + 8;
+                    continue;
+                }
+                var best = _busker.StatsFor(g, false);
+                var now = _busker.StatsFor(g, true);
+                var (have, need) = Career.GenreProgress(g);
+                string Now(string bestText, string nowText) => penalised && nowText != bestText ? $"{bestText}\n<color=#B03A2E>now {nowText}</color>" : bestText;
+                string ups = $"Amp {Career.Level(UpgradeId.Volume, g)}   Strum {Career.Level(UpgradeId.Strumming, g)}\nStage {Career.Level(UpgradeId.StagePresence, g)}   Chord {Career.Level(UpgradeId.PowerChord, g)}";
+                string[] cells =
+                {
+                    $"<b>{g}</b>",
+                    need > 0 ? $"Lv {Career.GenreLevel(g)}  ({have:0}/{need:0} xp)" : $"Lv {Career.GenreLevel(g)}  (max)",
+                    Now($"{best.damage:0.0}", $"{now.damage:0.0}"),
+                    Now($"{1f / best.interval:0.0}", $"{1f / now.interval:0.0}"),
+                    Now($"{best.crit * 100f:0}%", $"{now.crit * 100f:0}%"),
+                    ups,
+                    $"{Career.SkillPoints(g)}",
+                };
+                for (int c = 0; c < cells.Length; c++)
+                    GUI.Label(new Rect(x + cols[c] * w + (c == 0 ? 30 : 0), y + 10, (c == 5 ? 0.17f : 0.15f) * w, row.height - 12), cells[c], c == 0 ? _text : _small);
+                y += row.height + 8;
+            }
+            GUI.Label(new Rect(x, y + 4, w, 30), "Damage per note includes the style's level bonus. A passer-by's favourite style hits harder still. Upgrades are bought at home.", _small);
+
+            if (Button(new Rect(panel.xMax - 44 - 240, panel.yMax - 96, 240, 66), "Close", ButtonTeal, true))
+                _profileOpen = false;
         }
 
         /// <summary>The week ahead: which venues are open when, with today highlighted.</summary>

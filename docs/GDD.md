@@ -279,6 +279,13 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - A little figure of the busker stands above the pin where they are (a venue, the Town Hall or
   Home, a house pin on the map). Clicking somewhere else walks the figure across the map first
   (about 1-2 seconds), then the scene or screen opens. **[Prototype]**
+- **Hero profile**: click the little hero on the town map (a coral ring and "Click for your profile" show on
+  hover) to open their profile page. It shows name, age, job and starting style; fans, sets played, cash, news
+  stories and styles known; condition (energy, food, sleepiness) and any penalties in force (worn out, tired,
+  hungry, grumpy); and a row per style: level and xp, damage per note (including the style's level bonus),
+  notes per second, crit chance, upgrade levels (Amp, Strum, Stage, Chord) and skill points. When a penalty
+  applies, each stat shows its best value and, in red, what it would be "now". Shared stats: range, crit
+  multiplier and the walking penalty. Unlearned styles say where to learn them. **[Prototype]**
 - Going home (the Home pin or the Go home button) opens the **Home screen**: energy bar, Rest 1 hour
   (+35 energy; works even with full energy, to pass the time), Sleep till rested (until energy is full and the
   sleep pressure has drained, up to 8 hours; shows how long and when you'll wake; greyed out when fully rested;

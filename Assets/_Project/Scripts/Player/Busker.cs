@@ -42,6 +42,21 @@ namespace MusicWorld.Player
         public float CritChance => Mathf.Min(0.9f, baseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, CurrentGenre)) * PowerFactor;
         public int PowerChordLevel => Career.Level(UpgradeId.PowerChord, CurrentGenre);
 
+        /// <summary>
+        /// A style's powers for the profile page, standing still: damage per note (with the style's level bonus),
+        /// seconds between notes and crit chance. With condition, tiredness, hunger, grumpiness and playing worn
+        /// out are included (as they would be if a set started now); without, it's the busker at their best.
+        /// </summary>
+        public (float damage, float interval, float crit) StatsFor(Genre genre, bool withCondition)
+        {
+            float power = withCondition ? Career.GrumpyFactor * Career.WornOutFactor : 1f;
+            float condition = withCondition ? Career.ConditionFactor : 1f;
+            float damage = baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, genre)) * Career.GenreDamageMultiplier(genre) * power;
+            float interval = baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, genre)) / condition / power;
+            float crit = Mathf.Min(0.9f, baseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, genre)) * power;
+            return (damage, interval, crit);
+        }
+
         BuskingSession _session;
         SpriteRenderer _rangeRing;
         SpriteRenderer _rangeFill;
