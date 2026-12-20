@@ -240,7 +240,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Single note | Auto-fires at the nearest passer-by in range | **[Prototype]** |
 | Power Chord (area) | Every few seconds, hits everyone in range | **[Prototype, as an upgrade]** |
 | Slow | Mesmerising riff that slows passers-by | **[Later]** |
-| Chain Chord | Every 6 seconds (slower when tired or walking), a big note hits the nearest passer-by for 100% of a note's damage (+20% per level), then jumps to the nearest other passer-by within 3.5 units for 70% of that. "CHAIN CHORD!" and "CHAIN!" pop up | **[Prototype, as an upgrade]** |
+| Chain Chord | Every 6 seconds (slower when tired or walking), a big note hits the nearest passer-by for 100% of a note's damage (+20% per level), then jumps to the nearest other passer-by within 3.5 units for 70% of that. "CHAIN CHORD!" and "CHAIN!" pop up. To make it easy to follow, the chain note is bigger with a glowing halo and leaves a trail of sparks, each chain hit flashes a ring burst, and a jagged arc of light flashes from the first listener to the second as it jumps | **[Prototype, as an upgrade]** |
 | Focused solo | Heavy single-target hit on the toughest passer-by | **[Later]** |
 
 ## Economy and upgrades

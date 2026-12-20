@@ -17,6 +17,8 @@ namespace MusicWorld.Music
         float _wobble;
         float _damageScale = 1f;
         int _jumpsLeft;
+        bool _isChain;
+        float _speckTimer;
 
         /// <summary>How far a chain chord can jump from one listener to the next.</summary>
         public const float ChainReach = 3.5f;
@@ -42,6 +44,7 @@ namespace MusicWorld.Music
             var note = go.AddComponent<NoteProjectile>();
             note._damageScale = damageScale;
             note._jumpsLeft = jumps;
+            note._isChain = size > 1f;
             note._busker = busker;
             note._target = target;
             note._genre = genre;
@@ -55,6 +58,12 @@ namespace MusicWorld.Music
             PlaceholderArt.CreateRounded("Stem", 0.02f, c, go.transform, new Vector3(0.1f, 0.2f, 0f), new Vector2(0.045f, 0.4f), order);
             PlaceholderArt.CreateShape("Flag", PlaceholderArt.Triangle, c, go.transform, new Vector3(0.18f, 0.32f, 0f), new Vector2(0.18f, 0.2f), order)
                 .transform.localRotation = Quaternion.Euler(0f, 0f, 120f);
+            if (note._isChain)
+            {
+                // A glowing halo so the chain note stands out from ordinary notes.
+                PlaceholderArt.CreateShape("Halo", PlaceholderArt.Circle, new Color(c.r, c.g, c.b, 0.35f), go.transform, new Vector3(0.06f, 0.12f, 0f), Vector2.one * 0.62f, order - 1);
+                PlaceholderArt.CreateShape("HaloCore", PlaceholderArt.Circle, new Color(1f, 1f, 1f, 0.5f), go.transform, new Vector3(0.06f, 0.12f, 0f), Vector2.one * 0.34f, order - 1);
+            }
         }
 
         /// <summary>The chain jumps from the listener just hit to the nearest other listener in reach.</summary>
@@ -70,7 +79,9 @@ namespace MusicWorld.Music
                 if (sqr <= bestSqr) { bestSqr = sqr; next = p; }
             }
             if (next == null) return;
-            Fire(_busker, next, _genre, from + new Vector3(0f, 0.6f, 0f), _damageScale * ChainFalloff, 1.4f, _jumpsLeft - 1);
+            Vector3 start = from + new Vector3(0f, 0.6f, 0f);
+            ChainFx.Bolt(start, next.transform.position + new Vector3(0f, 0.6f, 0f), Genres.ColorOf(_genre));
+            Fire(_busker, next, _genre, start, _damageScale * ChainFalloff, 1.4f, _jumpsLeft - 1);
             FloatingText.Popup(from + Vector3.up * 1.4f, "CHAIN!", Genres.ColorOf(_genre), 16);
         }
 
@@ -87,11 +98,21 @@ namespace MusicWorld.Music
             if (to.magnitude <= step + 0.15f)
             {
                 _busker.ResolveHit(_target, _damageScale, _genre);
+                if (_isChain) ChainFx.Burst(_target.transform.position + new Vector3(0f, 0.6f, 0f), Genres.ColorOf(_genre));
                 if (_jumpsLeft > 0) Jump();
                 Destroy(gameObject);
                 return;
             }
             transform.position += to.normalized * step;
+            if (_isChain)
+            {
+                _speckTimer -= Time.deltaTime;
+                if (_speckTimer <= 0f)
+                {
+                    ChainFx.Speck(transform.position + new Vector3(0.06f, 0.12f, 0f), Genres.ColorOf(_genre), 0.3f);
+                    _speckTimer = 0.03f;
+                }
+            }
             _wobble += Time.deltaTime * 12f;
             transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(_wobble) * 15f);
         }
