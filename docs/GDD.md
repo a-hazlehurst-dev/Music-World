@@ -285,7 +285,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   hungry, grumpy); and a row per style: level and xp, damage per note (including the style's level bonus),
   notes per second, crit chance, upgrade levels (Amp, Strum, Stage, Chord) and skill points. When a penalty
   applies, each stat shows its best value and, in red, what it would be "now". Shared stats: range, crit
-  multiplier and the walking penalty. Unlearned styles say where to learn them. **[Prototype]**
+  multiplier and the walking penalty. Unlearned styles say where to learn them. The profile also opens from a
+  "Profile" button on the Home screen, and has an **Inventory** section: 8 empty slots for now
+  ("Nothing yet: items are coming later"). Each style row's cells and coloured dot are centred in the row. **[Prototype]**
+  - Items for the inventory (what they are, how you get them and what they do). **[Later]**
 - Going home (the Home pin or the Go home button) opens the **Home screen**: energy bar, Rest 1 hour
   (+35 energy; works even with full energy, to pass the time), Sleep till rested (until energy is full and the
   sleep pressure has drained, up to 8 hours; shows how long and when you'll wake; greyed out when fully rested;

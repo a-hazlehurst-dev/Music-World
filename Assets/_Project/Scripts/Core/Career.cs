@@ -156,6 +156,10 @@ namespace MusicWorld.Core
         public static int Location = Home;
 
         /// <summary>Permits bought at the Town Hall and not used yet.</summary>
+        /// <summary>The hero's inventory (items come later): names of what they carry, in InventorySlots slots.</summary>
+        public static readonly List<string> Inventory = new List<string>();
+        public const int InventorySlots = 8;
+
         public static readonly List<World.Permit> Permits = new List<World.Permit>();
 
         /// <summary>Enough to buy a first permit.</summary>
@@ -390,6 +394,7 @@ namespace MusicWorld.Core
             Jobs.Clear();
             ShiftWorkedDay.Clear();
             Clippings.Clear();
+            Inventory.Clear();
             Cash = StartingCash;
             Location = Home;
             Energy = MaxEnergy;

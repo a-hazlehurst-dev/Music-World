@@ -1349,9 +1349,11 @@ namespace MusicWorld.UI
         /// <summary>The hero's profile: who they are, how they're doing, and each style's powers.</summary>
         void DrawProfile()
         {
-            var panel = Panel(1300, 900);
+            var panel = Panel(1300, 960);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 28;
             GUI.Label(new Rect(x, y, w, 56), $"{Career.BuskerName}'s profile", _title);
+            if (Button(new Rect(panel.xMax - 44 - 200, y + 2, 200, 52), "Close", ButtonTeal, true))
+                _profileOpen = false;
             y += 60;
             string jobs = Career.Jobs.Count == 0 ? "no job" : string.Join(", ", Career.Jobs.Select(id => JobCentre.All[id].Title.ToLowerInvariant()));
             GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}   ·   street musician ({jobs})   ·   started out playing {Career.StartingGenre}", _small);
@@ -1401,13 +1403,14 @@ namespace MusicWorld.UI
             bool penalised = effects.Count > 0;
             foreach (var g in Genres.All)
             {
-                var row = new Rect(x - 12, y, w + 24, 78);
+                // Every cell (and the style's dot) is centred vertically in its row.
+                var row = new Rect(x - 12, y, w + 24, Career.Knows(g) ? 78 : 52);
                 Pill(row, Card);
-                Dot(new Rect(row.x + 14, row.y + 18, 18, 18), Genres.ColorOf(g));
+                Dot(new Rect(row.x + 14, row.y + row.height / 2f - 9f, 18, 18), Genres.ColorOf(g));
                 if (!Career.Knows(g))
                 {
-                    GUI.Label(new Rect(x + 30, y + 12, w * 0.15f, 30), $"<b>{g}</b>", _text);
-                    GUI.Label(new Rect(x + cols[1] * w, y + 14, w * 0.8f, 30), $"Not learned yet: take {g} lessons at home.", _small);
+                    GUI.Label(new Rect(x + 30, row.y, w * 0.15f, row.height), $"<b>{g}</b>", _text);
+                    GUI.Label(new Rect(x + cols[1] * w, row.y, w * 0.8f, row.height), $"Not learned yet: take {g} lessons at home.", _small);
                     y += row.height + 8;
                     continue;
                 }
@@ -1427,13 +1430,24 @@ namespace MusicWorld.UI
                     $"{Career.SkillPoints(g)}",
                 };
                 for (int c = 0; c < cells.Length; c++)
-                    GUI.Label(new Rect(x + cols[c] * w + (c == 0 ? 30 : 0), y + 10, (c == 5 ? 0.17f : 0.15f) * w, row.height - 12), cells[c], c == 0 ? _text : _small);
+                    GUI.Label(new Rect(x + cols[c] * w + (c == 0 ? 30 : 0), row.y, (c == 5 ? 0.17f : 0.15f) * w, row.height), cells[c], c == 0 ? _text : _small);
                 y += row.height + 8;
             }
             GUI.Label(new Rect(x, y + 4, w, 30), "Damage per note includes the style's level bonus. A passer-by's favourite style hits harder still. Upgrades are bought at home.", _small);
+            y += 46;
 
-            if (Button(new Rect(panel.xMax - 44 - 240, panel.yMax - 96, 240, 66), "Close", ButtonTeal, true))
-                _profileOpen = false;
+            // Inventory: empty slots for now (items come later).
+            GUI.Label(new Rect(x, y, w, 34), $"<b>Inventory</b>", _text);
+            GUI.Label(new Rect(x + 160, y + 2, w - 160, 30), Career.Inventory.Count == 0 ? "Nothing yet: items are coming later." : $"{Career.Inventory.Count}/{Career.InventorySlots} slots used", _small);
+            y += 40;
+            float sg = 10, sw = Mathf.Min(120f, (w - sg * (Career.InventorySlots - 1)) / Career.InventorySlots);
+            for (int i = 0; i < Career.InventorySlots; i++)
+            {
+                var slot = new Rect(x + i * (sw + sg), y, sw, 70);
+                Pill(slot, Card);
+                bool has = i < Career.Inventory.Count;
+                GUI.Label(slot, has ? Career.Inventory[i] : "<color=#5F6472>empty</color>", Centred(_small));
+            }
         }
 
         /// <summary>The week ahead: which venues are open when, with today highlighted.</summary>
@@ -1950,6 +1964,8 @@ namespace MusicWorld.UI
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
 
             GUI.Label(new Rect(x, y, w, 56), "Home", _title);
+            if (Button(new Rect(panel.xMax - 44 - 200, y + 2, 200, 52), "Profile", Palette.Lavender, true))
+                _profileOpen = true;
             y += 62;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   energy {Career.EnergyShown}/{Career.MaxEnergy:0}" +
                 $"   ·   food {Career.FullnessShown}/{Career.MaxFullness:0}" +
