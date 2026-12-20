@@ -43,7 +43,7 @@ namespace MusicWorld.UI
 
         void OnGUI()
         {
-            if (_session == null) return;
+            if (_session == null || Screen.height <= 0) return; // (a zero-height window would give a zero GUI scale)
             EnsureStyles();
 
             _scale = Screen.height / RefHeight;

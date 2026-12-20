@@ -95,7 +95,8 @@ namespace MusicWorld.UI
                 float heartSize = e.Heart ? size.y * 0.6f : 0f;
                 float width = size.x + (e.Heart ? heartSize + 4f * uiScale : 0f);
                 // Pop in: a quick scale-up over the first tenth of a second.
-                float pop = e.IsBubble ? Mathf.Clamp01(e.Age / 0.1f) : 1f;
+                // (Never 0: a zero scale makes GUI.matrix non-invertible, which Unity rejects with an error.)
+                float pop = e.IsBubble ? Mathf.Clamp(e.Age / 0.1f, 0.05f, 1f) : 1f;
                 var rect = new Rect(guiPos.x - width * 0.5f, guiPos.y - size.y, width, size.y);
 
                 var old = GUI.color;
