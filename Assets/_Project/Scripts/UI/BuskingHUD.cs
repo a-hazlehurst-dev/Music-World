@@ -759,7 +759,7 @@ namespace MusicWorld.UI
             Pill(new Rect(testBox.x + 4, testBox.y + 4, testBox.width - 8, testBox.height - 8), testHover ? Color.white : Palette.Cream);
             if (Career.TestMode) Pill(new Rect(testBox.x + 11, testBox.y + 11, testBox.width - 22, testBox.height - 22), Palette.Leaf);
             GUI.Label(new Rect(testBox.xMax + 14, panel.yMax - 100, 270, 36), "<b>Test mode</b>", _text);
-            GUI.Label(new Rect(testBox.xMax + 14, panel.yMax - 66, 270, 30), $"Free shop, more events, +${Career.TestModeCash}", _small);
+            GUI.Label(new Rect(testBox.xMax + 14, panel.yMax - 66, 270, 30), $"All open, all skills, ${Career.TestModeCash}", _small);
             if (GUI.Button(new Rect(testBox.x - 6, testBox.y - 6, 330, 56), GUIContent.none, GUIStyle.none))
                 Career.TestMode = !Career.TestMode;
 
@@ -1388,6 +1388,9 @@ namespace MusicWorld.UI
             return $"<color=#B03A2E><b>Fine ${Career.FinesOwed}</b> due {(left == 0 ? "today" : left == 1 ? "tomorrow" : $"in {left} days")} at the Town Hall.</color>   ·   ";
         }
 
+        /// <summary>"Open till 5pm", or round the clock in test mode.</summary>
+        static string OpenTill(int closeHour) => Career.TestMode ? "Open 24h" : $"Open till {GameClock.FormatHour(closeHour)}";
+
         Rect _heroBadge;
         Vector2 _mapOrigin;
         bool _profileOpen;
@@ -1625,7 +1628,7 @@ namespace MusicWorld.UI
 
             int weekday = GameClock.Weekday;
             string status = canGo
-                ? (Career.Location == Career.AtTownHall ? "Open · you're here" : $"Open till {GameClock.FormatHour(TownHall.Hours[weekday].close)} · {_session.TravelTo(Career.AtTownHall)} min")
+                ? (Career.Location == Career.AtTownHall ? "Open · you're here" : $"{OpenTill(TownHall.Hours[weekday].close)} · {_session.TravelTo(Career.AtTownHall)} min")
                 : TownHall.Hours[weekday].open == TownHall.Hours[weekday].close ? "Closed today" : $"Closed · today {TownHall.HoursText(weekday)}";
             string label = $"<b>{TownHall.Name}</b>\n<size=17>{status}</size>";
             var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
@@ -1658,7 +1661,7 @@ namespace MusicWorld.UI
             int weekday = GameClock.Weekday;
             var (open, close) = JobCentre.Hours[weekday];
             string status = canGo
-                ? (Career.Location == Career.AtJobCentre ? "Open · you're here" : $"Open till {GameClock.FormatHour(close)} · {_session.TravelTo(Career.AtJobCentre)} min")
+                ? (Career.Location == Career.AtJobCentre ? "Open · you're here" : $"{OpenTill(close)} · {_session.TravelTo(Career.AtJobCentre)} min")
                 : open == close ? "Closed today" : $"Closed · today {JobCentre.HoursText(weekday)}";
             string label = $"<b>{JobCentre.Name}</b>\n<size=17>{status}</size>";
             var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
@@ -1704,7 +1707,7 @@ namespace MusicWorld.UI
             int weekday = GameClock.Weekday;
             var (open, close) = MusicStore.Hours[weekday];
             string status = canGo
-                ? (Career.Location == Career.AtMusicStore ? "Open · you're here" : $"Open till {GameClock.FormatHour(close)} · {_session.TravelTo(Career.AtMusicStore)} min")
+                ? (Career.Location == Career.AtMusicStore ? "Open · you're here" : $"{OpenTill(close)} · {_session.TravelTo(Career.AtMusicStore)} min")
                 : open == close ? "Closed today" : $"Closed · today {MusicStore.HoursText(weekday)}";
             string label = $"<b>Music store</b>\n<size=17>{status}</size>";
             var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);

@@ -605,8 +605,8 @@ namespace MusicWorld.Core
         /// <summary>Locks in the style the busker knows at the start.</summary>
         public void ChooseStartingStyle(Genre genre)
         {
-            if (Career.TestMode) Career.Cash += Career.TestModeCash;
             Career.ChooseStartingGenre(genre);
+            if (Career.TestMode) Career.GrantTestModeEverything(); // (after: choosing a style resets the known styles)
             _busker.SetGenre(genre);
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
             CurrentPhase = Phase.Map;

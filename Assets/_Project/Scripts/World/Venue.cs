@@ -115,6 +115,7 @@ namespace MusicWorld.World
         /// <summary>Is it open at this moment (absolute game minutes)?</summary>
         public bool IsOpenAt(int absoluteMinutes)
         {
+            if (MusicWorld.Core.Career.TestMode) return true; // test mode: everywhere is open all the time
             int weekday = (absoluteMinutes / MusicWorld.Core.GameClock.MinutesPerDay) % 7;
             int minute = absoluteMinutes % MusicWorld.Core.GameClock.MinutesPerDay;
             var (open, close) = Hours[weekday];
@@ -124,18 +125,22 @@ namespace MusicWorld.World
             return lastClose > 24 && minute < (lastClose - 24) * 60;
         }
 
-        public bool IsClosedAllDay(int weekday) => Hours[weekday].open == Hours[weekday].close;
+        public bool IsClosedAllDay(int weekday) => !MusicWorld.Core.Career.TestMode && Hours[weekday].open == Hours[weekday].close;
 
         /// <summary>Can a set of the given length start at this weekday and minute of the day?</summary>
         public bool IsOpenFor(int weekday, int startMinuteOfDay, int lengthMinutes)
         {
-            var (open, close) = Hours[weekday];
+            var (open, close) = OpenHours(weekday);
             if (open == close) return false;
             return startMinuteOfDay >= open * 60 && startMinuteOfDay + lengthMinutes <= close * 60;
         }
 
+        /// <summary>Opening hours for a weekday: in test mode, round the clock.</summary>
+        public (int open, int close) OpenHours(int weekday) => MusicWorld.Core.Career.TestMode ? (0, 24) : Hours[weekday];
+
         public string HoursText(int weekday)
         {
+            if (MusicWorld.Core.Career.TestMode) return "Open 24h (test)";
             var (open, close) = Hours[weekday];
             return open == close ? "Closed" : MusicWorld.Core.GameClock.FormatHours(open, close);
         }

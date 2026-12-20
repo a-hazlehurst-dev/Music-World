@@ -209,7 +209,23 @@ namespace MusicWorld.Core
         /// (until one is won over that day), the police patrol more often, and you start with TestModeCash extra.
         /// </summary>
         public static bool TestMode;
-        public const int TestModeCash = 200;
+        /// <summary>Test mode starts you with this much cash.</summary>
+        public const int TestModeCash = 1000;
+
+        /// <summary>Test mode: $1000, every style known at the top level, and every upgrade maxed for every style.</summary>
+        public static void GrantTestModeEverything()
+        {
+            Cash = TestModeCash;
+            foreach (var g in Genres.All)
+            {
+                KnownGenres.Add(g);
+                float xp = 0f;
+                for (int level = 1; level < MaxGenreLevel; level++) xp += XpToNext(level);
+                GenreXp[g] = xp;
+                foreach (var def in UpgradeDef.All)
+                    Levels[(g, def.Id)] = def.MaxLevel;
+            }
+        }
 
         // Fatigue: each gig tires the busker out; resting at home brings the energy back.
         public const float MaxEnergy = 100f;

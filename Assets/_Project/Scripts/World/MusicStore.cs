@@ -19,6 +19,7 @@ namespace MusicWorld.World
 
         public static bool IsOpenAt(int absoluteMinutes)
         {
+            if (Career.TestMode) return true; // test mode: everywhere is open all the time
             int weekday = (absoluteMinutes / GameClock.MinutesPerDay) % 7;
             int minute = absoluteMinutes % GameClock.MinutesPerDay;
             var (open, close) = Hours[weekday];
@@ -27,6 +28,7 @@ namespace MusicWorld.World
 
         public static string HoursText(int weekday)
         {
+            if (Career.TestMode) return "Open 24h (test)";
             var (open, close) = Hours[weekday];
             return open == close ? "Closed" : GameClock.FormatHours(open, close);
         }
