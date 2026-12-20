@@ -27,7 +27,34 @@ namespace MusicWorld.Core
         }
 
         /// <summary>Passers-by spawn just beyond this x and are removed past it.</summary>
-        public const float StreetHalfWidth = 10.5f;
+        /// <summary>The street runs well past the screen (the camera follows the busker): passers-by are
+        /// removed past this x, or once they're well off-screen.</summary>
+        public const float StreetHalfWidth = VenueScene.HalfWidth - 3f;
+
+        /// <summary>Where the camera is looking (x), and half the width it shows, in world units.</summary>
+        public static float CameraX { get; private set; }
+        public static float ViewHalfWidth { get; private set; } = 9.6f;
+        /// <summary>Passers-by walk in from just off-screen (not from the far end of the street), so the
+        /// crowd around the busker is as busy as ever wherever they are.</summary>
+        public static float SpawnX(float direction) =>
+            Mathf.Clamp(CameraX - direction * (ViewHalfWidth + 1.2f), -StreetHalfWidth, StreetHalfWidth);
+        /// <summary>Gone past the end of the street, or well off-screen ahead of where they're walking.</summary>
+        public static bool PastView(float x, float direction) =>
+            x * direction > StreetHalfWidth || (x - CameraX) * direction > ViewHalfWidth + 6f;
+
+        /// <summary>The camera follows the busker along the street, stopping at the ends of the scene.</summary>
+        void LateUpdate()
+        {
+            var cam = Camera.main;
+            if (cam == null || _busker == null) return;
+            ViewHalfWidth = cam.orthographicSize * cam.aspect;
+            float limit = Mathf.Max(0f, VenueScene.HalfWidth - 0.5f - ViewHalfWidth);
+            float target = Mathf.Clamp(_busker.transform.position.x, -limit, limit);
+            var p = cam.transform.position;
+            p.x = Mathf.Lerp(p.x, target, 1f - Mathf.Exp(-4f * Time.deltaTime));
+            cam.transform.position = p;
+            CameraX = p.x;
+        }
         public const float StreetMinY = -0.6f;
         public const float StreetMaxY = 3.4f;
 
@@ -660,7 +687,7 @@ namespace MusicWorld.Core
                 // Bunched up: side by side in two rows, a little apart along the street.
                 float back = (i / 2) * 0.75f + Random.Range(0f, 0.2f);
                 float side = (i % 2 == 0 ? -0.3f : 0.3f) * (size > 1 ? 1f : 0f) + Random.Range(-0.1f, 0.1f);
-                var pos = new Vector3(-dir * (StreetHalfWidth + back), Mathf.Clamp(laneY + side, StreetMinY + 0.2f, StreetMaxY - 0.2f), 0f);
+                var pos = new Vector3(SpawnX(dir) - dir * back, Mathf.Clamp(laneY + side, StreetMinY + 0.2f, StreetMaxY - 0.2f), 0f);
 
                 Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
                 float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set);

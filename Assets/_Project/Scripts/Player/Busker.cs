@@ -29,7 +29,7 @@ namespace MusicWorld.Player
         [Tooltip("While moving, powers are multiplied by this (damage, strumming speed, crit chance, Power Chord).")]
         public float movingPowerFactor = 0.8f;
         /// <summary>How far the busker can wander from their pitch.</summary>
-        public static readonly Rect MoveArea = Rect.MinMaxRect(-8.5f, -3.0f, 8.5f, 2.6f);
+        public static readonly Rect MoveArea = Rect.MinMaxRect(-BuskingSession.StreetHalfWidth + 1f, -3.0f, BuskingSession.StreetHalfWidth - 1f, 2.6f);
 
         /// <summary>True while the busker is walking (and for a moment after), when their powers are a little weaker.</summary>
         public bool IsMoving => _movingFor > 0f;

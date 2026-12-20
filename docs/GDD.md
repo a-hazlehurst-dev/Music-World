@@ -56,10 +56,16 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - The player can click a passer-by to focus attacks on them while they're in range (a coral ring and
   arrow mark them; faded when out of range). Clicking empty ground goes back to automatic targeting. **[Prototype]**
 - The busker can walk slowly about the scene during a set with WASD or the arrow keys (about 1.1 units a second,
-  slower up and down the street), within a box around the pitch; the range ring goes with them. While walking
+  slower up and down the street), along most of the street; the range ring goes with them. While walking
   (and for a moment after) their powers are 20% weaker: damage, strumming speed, crit chance and Power Chord
   charging. The range ring fades and a "Walking: powers -20%" badge shows. Each set starts back at the pitch. **[Prototype]**
   The open guitar case (where the tips land) stays put on the pitch while the busker walks about. **[Prototype]**
+- **Bigger scenes, following camera**: every venue is now 60 units wide (about three screens; it was 28). The
+  props around the pitch (trees, benches, lamps, stalls, pillars...) repeat 21 units to each side, the shop/pub
+  rows and wall posters run the whole length, and ground scatter keeps the same density. The busker can walk
+  most of the street (x within ±26), and the camera follows them smoothly, stopping at the scene's ends.
+  Passers-by now walk in from just off-screen wherever the camera is (not from the far end of the street) and
+  are removed once well off-screen ahead, so the crowd around the busker is as busy as before. **[Prototype]**
 - When the busker walks off, the listening crowd shuffles after them a little: each group keeps its place
   around the busker but never stands further than about 3.6 units across (2 up or down) from them, well
   inside the range, so they stay in earshot. **[Prototype]**

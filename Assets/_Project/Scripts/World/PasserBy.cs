@@ -241,7 +241,7 @@ namespace MusicWorld.World
                         transform.position += new Vector3(_direction * speed * dt, 0f, 0f);
                     }
                     _rig.Walk(speed, dt);
-                    if (transform.position.x * _direction > BuskingSession.StreetHalfWidth)
+                    if (BuskingSession.PastView(transform.position.x, _direction))
                     {
                         _session.OnPassedBy();
                         Destroy(gameObject);
@@ -377,7 +377,7 @@ namespace MusicWorld.World
                         p.x += _direction * leaveSpeed * dt;
                         p.y = Mathf.MoveTowards(p.y, _laneY, leaveSpeed * 0.5f * dt);
                         transform.position = p;
-                        if (p.x * _direction > BuskingSession.StreetHalfWidth) Destroy(gameObject);
+                        if (BuskingSession.PastView(p.x, _direction)) Destroy(gameObject);
                     }
                     break;
                 }
@@ -789,7 +789,7 @@ namespace MusicWorld.World
         public static PasserBy SpawnReporter(Busker busker, BuskingSession session, float direction, float laneY,
             float resistance, Genre preferredGenre)
         {
-            var pos = new Vector3(-direction * (BuskingSession.StreetHalfWidth + 0.3f), laneY, 0f);
+            var pos = new Vector3(BuskingSession.SpawnX(direction), laneY, 0f);
             var group = new Group();
             _spawningReporter = true;
             var p = Spawn(busker, session, pos, direction, resistance, 2.2f, 0, preferredGenre, group);
@@ -907,7 +907,7 @@ namespace MusicWorld.World
 
         public static PasserBy SpawnOfficer(Busker busker, BuskingSession session, float direction, float laneY)
         {
-            var pos = new Vector3(-direction * (BuskingSession.StreetHalfWidth + 0.3f), laneY, 0f);
+            var pos = new Vector3(BuskingSession.SpawnX(direction), laneY, 0f);
             var group = new Group();
             _spawningOfficer = true;
             var p = Spawn(busker, session, pos, direction, 1f, 1f, 0, Genre.Folk, group);

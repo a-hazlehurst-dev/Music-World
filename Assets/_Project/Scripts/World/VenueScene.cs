@@ -15,7 +15,28 @@ namespace MusicWorld.World
     public class VenueScene : MonoBehaviour
     {
         public const float KerbY = 3.5f;
-        const float HalfWidth = 14f;
+        /// <summary>Half the width of the whole scene: much wider than the screen, so the camera follows the busker.</summary>
+        public const float HalfWidth = 30f;
+        /// <summary>The props around the pitch repeat this far to each side.</summary>
+        const float PropRepeat = 21f;
+        float _propOffset;
+
+        /// <summary>A prop position, shifted to the copy being built.</summary>
+        Vector3 At(float x, float y) => new Vector3(x + _propOffset, y, 0f);
+
+        /// <summary>Builds a set of props around the pitch, then again on each side along the wider street.</summary>
+        void Spread(System.Action place)
+        {
+            foreach (float dx in new[] { 0f, -PropRepeat, PropRepeat })
+            {
+                _propOffset = dx;
+                place();
+            }
+            _propOffset = 0f;
+        }
+
+        /// <summary>Scatter counts were tuned for a 28-wide scene: scale them to keep the same density.</summary>
+        static int Scaled(int count) => Mathf.RoundToInt(count * HalfWidth / 14f);
         const float Bottom = -7f;
 
         // Background layers sit far behind anything y-sorted.
@@ -124,14 +145,18 @@ namespace MusicWorld.World
 
             PitchRing(busker, Palette.PitchRing);
             // Trees stand on the near side of the square, well away from the shop windows.
-            BuildTree(new Vector3(-9.4f, -3.9f, 0f), 0.85f);
-            BuildTree(new Vector3(8.6f, -3.9f, 0f), 0.8f);
-            BuildTree(new Vector3(-5.6f, -4.4f, 0f), 0.7f);
-            BuildStall(new Vector3(-7.0f, -2.6f, 0f));
-            BuildBench(new Vector3(6.4f, -1.6f, 0f));
-            BuildLamp(new Vector3(3.9f, -4.1f, 0f));
-            BuildLamp(new Vector3(-3.6f, -3.9f, 0f));
-            BuildLamp(new Vector3(7.8f, 3.2f, 0f));
+            // The props repeat along the wider street (a copy each side of the pitch's set).
+            Spread(() =>
+            {
+                BuildTree(At(-9.4f, -3.9f), 0.85f);
+                BuildTree(At(8.6f, -3.9f), 0.8f);
+                BuildTree(At(-5.6f, -4.4f), 0.7f);
+                BuildStall(At(-7.0f, -2.6f));
+                BuildBench(At(6.4f, -1.6f));
+                BuildLamp(At(3.9f, -4.1f));
+                BuildLamp(At(-3.6f, -3.9f));
+                BuildLamp(At(7.8f, 3.2f));
+            });
         }
 
         void BuildShop(Vector3 basePos, float width, Color color, bool awning)
@@ -168,7 +193,7 @@ namespace MusicWorld.World
 
             Color[] posters = { Palette.Lavender, Palette.Butter, Palette.Coral, Palette.Teal, Palette.Peach };
             int p = 0;
-            for (float x = -12f; x <= 12f; x += 3f, p++)
+            for (float x = -HalfWidth + 3f; x <= HalfWidth - 3f; x += 3f, p++)
             {
                 if (Mathf.Abs(x) < 0.5f)
                 {
@@ -183,7 +208,7 @@ namespace MusicWorld.World
                 PlaceholderArt.CreateRounded("PosterArt", 0.2f, Palette.Cream, wall, new Vector3(x, 1.6f, 0f), new Vector2(0.6f, 0.6f), BackdropOrder + 4);
                 PlaceholderArt.CreateRounded("PosterText", 0.03f, Palette.Ink, wall, new Vector3(x, 1.0f, 0f), new Vector2(0.7f, 0.08f), BackdropOrder + 4);
             }
-            for (float x = -12f; x <= 12f; x += 4f)
+            for (float x = -HalfWidth + 2f; x <= HalfWidth - 2f; x += 4f)
             {
                 var strip = PlaceholderArt.CreateRounded("CeilingLight", 0.06f, Palette.Cream, wall, new Vector3(x, 2.33f, 0f), new Vector2(1.8f, 0.14f), BackdropOrder + 4);
                 PlaceholderArt.MakeUnlit(strip);
@@ -192,11 +217,15 @@ namespace MusicWorld.World
             }
 
             PitchRing(busker, Hex("#B3B9C8"));
-            BuildPillar(new Vector3(-6.8f, -3.6f, 0f));
-            BuildPillar(new Vector3(6.8f, -3.6f, 0f));
-            BuildBin(new Vector3(-8.6f, -1.4f, 0f));
-            BuildBin(new Vector3(4.6f, -3.9f, 0f));
-            BuildVendingMachine(new Vector3(9.0f, -1.6f, 0f));
+            // The props repeat along the wider street (a copy each side of the pitch's set).
+            Spread(() =>
+            {
+                BuildPillar(At(-6.8f, -3.6f));
+                BuildPillar(At(6.8f, -3.6f));
+                BuildBin(At(-8.6f, -1.4f));
+                BuildBin(At(4.6f, -3.9f));
+                BuildVendingMachine(At(9.0f, -1.6f));
+            });
         }
 
         void BuildPillar(Vector3 pos)
@@ -240,7 +269,7 @@ namespace MusicWorld.World
             var grass = Hex("#B5DDA4");
             Shape(transform, PlaceholderArt.Square, grass, new Vector3(0f, (KerbY + 3f + Bottom) / 2f, 0f),
                 new Vector2(HalfWidth * 2f, KerbY + 3f - Bottom), GroundOrder);
-            for (int i = 0; i < 90; i++)
+            for (int i = 0; i < Scaled(90); i++)
             {
                 var pos = new Vector3(Rand(-HalfWidth, HalfWidth), Rand(Bottom, KerbY + 3f), 0f);
                 Shape(transform, PlaceholderArt.HalfCircle, Hex("#A2D28F"), pos, new Vector2(0.35f, 0.35f), GroundOrder + 1);
@@ -277,14 +306,18 @@ namespace MusicWorld.World
                 YSort.Add(post.gameObject, true);
             }
 
-            BuildFlowerBed(new Vector3(-7.2f, -3.1f, 0f));
-            BuildFlowerBed(new Vector3(7.4f, -2.6f, 0f));
-            BuildBench(new Vector3(-4.6f, -4.1f, 0f));
-            BuildBench(new Vector3(5.2f, -4.2f, 0f));
-            BuildTree(new Vector3(-9.6f, -1.6f, 0f), 0.9f);
-            BuildTree(new Vector3(9.8f, -0.9f, 0f), 0.85f);
-            BuildLamp(new Vector3(-3.2f, -1.2f, 0f));
-            BuildLamp(new Vector3(3.2f, -1.2f, 0f));
+            // The props repeat along the wider street (a copy each side of the pitch's set).
+            Spread(() =>
+            {
+                BuildFlowerBed(At(-7.2f, -3.1f));
+                BuildFlowerBed(At(7.4f, -2.6f));
+                BuildBench(At(-4.6f, -4.1f));
+                BuildBench(At(5.2f, -4.2f));
+                BuildTree(At(-9.6f, -1.6f), 0.9f);
+                BuildTree(At(9.8f, -0.9f), 0.85f);
+                BuildLamp(At(-3.2f, -1.2f));
+                BuildLamp(At(3.2f, -1.2f));
+            });
         }
 
         void BuildFlowerBed(Vector3 pos)
@@ -311,7 +344,7 @@ namespace MusicWorld.World
                 new Vector2(HalfWidth * 2f, KerbY - Bottom), GroundOrder);
             for (float y = Bottom; y < KerbY; y += 0.5f)
                 Shape(transform, PlaceholderArt.Square, Hex("#D3B08A"), new Vector3(0f, y, 0f), new Vector2(HalfWidth * 2f, 0.04f), GroundOrder + 1);
-            for (int i = 0; i < 40; i++)
+            for (int i = 0; i < Scaled(40); i++)
             {
                 float y = Mathf.Floor(Rand(Bottom, KerbY) * 2f) / 2f + 0.25f;
                 Shape(transform, PlaceholderArt.Square, Hex("#D3B08A"), new Vector3(Rand(-HalfWidth, HalfWidth), y, 0f), new Vector2(0.04f, 0.5f), GroundOrder + 1);
@@ -326,7 +359,7 @@ namespace MusicWorld.World
             const float riverTop = -4.15f;
             Shape(transform, PlaceholderArt.Square, Hex("#86C9DB"), new Vector3(0f, (riverTop + Bottom) / 2f, 0f),
                 new Vector2(HalfWidth * 2f, riverTop - Bottom), GroundOrder + 3);
-            for (int i = 0; i < 26; i++)
+            for (int i = 0; i < Scaled(26); i++)
             {
                 var p = new Vector3(Rand(-HalfWidth, HalfWidth), Rand(Bottom + 0.3f, riverTop - 0.25f), 0f);
                 PlaceholderArt.CreateRounded("Ripple", 0.03f, Hex("#B4E0EA"), transform, p, new Vector2(Rand(0.5f, 1.2f), 0.06f), GroundOrder + 4);
@@ -341,13 +374,17 @@ namespace MusicWorld.World
                 PlaceholderArt.CreateRounded("Post", 0.03f, Palette.Ink, railing, new Vector3(x, 0.28f, 0f), new Vector2(0.07f, 0.56f), GroundOrder + 6);
 
             PitchRing(busker, Hex("#C9A57D"));
-            BuildPicnicTable(new Vector3(-6.6f, -2.4f, 0f));
-            BuildPicnicTable(new Vector3(6.8f, -2.0f, 0f));
-            BuildBarrel(new Vector3(-9.2f, 2.9f, 0f));
-            BuildBarrel(new Vector3(-8.6f, 2.7f, 0f));
-            BuildLamp(new Vector3(-3.6f, -3.4f, 0f));
-            BuildLamp(new Vector3(3.6f, -3.4f, 0f));
-            BuildLamp(new Vector3(9.6f, -3.4f, 0f));
+            // The props repeat along the wider street (a copy each side of the pitch's set).
+            Spread(() =>
+            {
+                BuildPicnicTable(At(-6.6f, -2.4f));
+                BuildPicnicTable(At(6.8f, -2.0f));
+                BuildBarrel(At(-9.2f, 2.9f));
+                BuildBarrel(At(-8.6f, 2.7f));
+                BuildLamp(At(-3.6f, -3.4f));
+                BuildLamp(At(3.6f, -3.4f));
+                BuildLamp(At(9.6f, -3.4f));
+            });
         }
 
         void BuildPub(Vector3 basePos, float width, Color color, bool sign)
@@ -408,7 +445,7 @@ namespace MusicWorld.World
         {
             // Dark tarmac with a few puddles catching the lights.
             Ground(Hex("#4A4C5C"), Hex("#54566A"), 0.6f);
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < Scaled(8); i++)
             {
                 var p = new Vector3(Rand(-HalfWidth + 1f, HalfWidth - 1f), Rand(Bottom + 0.4f, KerbY - 1.2f), 0f);
                 var puddle = PlaceholderArt.CreateShape("Puddle", PlaceholderArt.Circle, Hex("#6E7397"), transform, p,
@@ -423,13 +460,17 @@ namespace MusicWorld.World
             Row(4.2f, (pos, width, i) => BuildNightSpot(pos, width, fronts[i % fronts.Length], NeonColors[i % NeonColors.Length], i));
 
             PitchRing(busker, Hex("#6B6E82"));
-            BuildRope(new Vector3(-7.4f, 2.3f, 0f));
-            BuildBin(new Vector3(8.8f, 2.6f, 0f));
-            BuildBarrel(new Vector3(-9.6f, 2.8f, 0f));
-            BuildLamp(new Vector3(-3.6f, -3.6f, 0f));
-            BuildLamp(new Vector3(3.6f, -3.6f, 0f));
-            BuildLamp(new Vector3(9.4f, -3.6f, 0f));
-            BuildLamp(new Vector3(-9.4f, -3.6f, 0f));
+            // The props repeat along the wider street (a copy each side of the pitch's set).
+            Spread(() =>
+            {
+                BuildRope(At(-7.4f, 2.3f));
+                BuildBin(At(8.8f, 2.6f));
+                BuildBarrel(At(-9.6f, 2.8f));
+                BuildLamp(At(-3.6f, -3.6f));
+                BuildLamp(At(3.6f, -3.6f));
+                BuildLamp(At(9.4f, -3.6f));
+                BuildLamp(At(-9.4f, -3.6f));
+            });
         }
 
         /// <summary>A bar or club front: dark walls, a glowing doorway and windows, and a neon sign that lights up.</summary>
