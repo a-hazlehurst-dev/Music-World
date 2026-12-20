@@ -1651,15 +1651,28 @@ namespace MusicWorld.UI
             if (hover) _hoverPlace = Career.AtMusicStore;
             float size = hover && canGo ? 80 : 68;
 
-            // A shopfront: lavender with a striped awning and a little guitar in the window.
+            // A shopfront: a striped awning over a window with a big music note in it. Drawn with plain
+            // rectangles and dots (a 9-sliced pill gets distorted at these small sizes).
             var body = new Rect(centre.x - size / 2, centre.y - size / 2, size, size);
             Pill(new Rect(body.x + 3, body.y + 6, size, size), new Color(0.24f, 0.26f, 0.34f, 0.2f));
             Pill(new Rect(body.x - 5, body.y - 5, size + 10, size + 10), Palette.Cream);
             Pill(body, canGo ? Palette.Lavender : Disabled);
+            Color stripe = canGo ? Palette.Coral : Color.Lerp(Disabled, Palette.Ink, 0.25f);
+            Color light = canGo ? Palette.Cream : Color.Lerp(Disabled, Palette.Cream, 0.6f);
+            Color ink = canGo ? Palette.UiText : Color.Lerp(Disabled, Palette.Ink, 0.45f);
+            // Awning: four stripes, with a scalloped edge.
+            float awX = body.x + size * 0.1f, awW = size * 0.8f, awY = body.y + size * 0.12f, awH = size * 0.18f;
             for (int i = 0; i < 4; i++)
-                Pill(new Rect(body.x + i * size / 4f, body.y, size / 4f, size * 0.24f), i % 2 == 0 ? (canGo ? Palette.Coral : Color.Lerp(Disabled, Palette.Ink, 0.15f)) : Palette.Cream);
-            Dot(new Rect(centre.x - size * 0.16f, centre.y + size * 0.02f, size * 0.32f, size * 0.32f), canGo ? Palette.Wood : Color.Lerp(Disabled, Palette.Cream, 0.5f));
-            Pill(new Rect(centre.x - size * 0.03f, centre.y - size * 0.16f, size * 0.06f, size * 0.26f), canGo ? Palette.Wood : Color.Lerp(Disabled, Palette.Cream, 0.5f));
+                Line(new Rect(awX + i * awW / 4f, awY, awW / 4f, awH), i % 2 == 0 ? stripe : light);
+            for (int i = 0; i < 4; i++)
+                Dot(new Rect(awX + i * awW / 4f, awY + awH - awW / 16f, awW / 4f, awW / 8f), i % 2 == 0 ? stripe : light);
+            // Window with a music note.
+            var window = new Rect(body.x + size * 0.18f, body.y + size * 0.44f, size * 0.64f, size * 0.42f);
+            Line(window, light);
+            float nx = window.center.x, ny = window.yMax - window.height * 0.22f;
+            Dot(new Rect(nx - size * 0.13f, ny - size * 0.07f, size * 0.15f, size * 0.12f), ink);    // note head
+            Line(new Rect(nx - size * 0.005f, window.y + window.height * 0.12f, size * 0.04f, ny - window.y - window.height * 0.12f), ink); // stem
+            Line(new Rect(nx + size * 0.03f, window.y + window.height * 0.12f, size * 0.1f, size * 0.04f), ink); // flag
 
             int weekday = GameClock.Weekday;
             var (open, close) = MusicStore.Hours[weekday];

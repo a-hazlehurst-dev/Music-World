@@ -289,7 +289,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - A little figure of the busker stands above the pin where they are (a venue, the Town Hall or
   Home, a house pin on the map). Clicking somewhere else walks the figure across the map first
   (about 1-2 seconds), then the scene or screen opens. **[Prototype]**
-- **Music store** ("Riff Raff Music"): a lavender shopfront pin with a striped awning and a guitar in the window, on
+- **Music store** ("Riff Raff Music"): a lavender shopfront pin with a striped, scalloped awning and a music note in the window, on
   the riverside road south of the Market Square (about 35 minutes' walk from home, 15 from the Town Hall; it
   first sat east of the Town Hall, hidden under the Home pin). Open Mon-Wed 10-6,
   Thu-Fri 10-8, Sat 9-6, Sun 11-4; greyed out when closed, like the other pins. Inside, the shelves show what's
