@@ -760,7 +760,7 @@ namespace MusicWorld.UI
             Pill(new Rect(testBox.x + 4, testBox.y + 4, testBox.width - 8, testBox.height - 8), testHover ? Color.white : Palette.Cream);
             if (Career.TestMode) Pill(new Rect(testBox.x + 11, testBox.y + 11, testBox.width - 22, testBox.height - 22), Palette.Leaf);
             GUI.Label(new Rect(testBox.xMax + 14, panel.yMax - 100, 270, 36), "<b>Test mode</b>", _text);
-            GUI.Label(new Rect(testBox.xMax + 14, panel.yMax - 66, 270, 30), $"All open, all skills, ${Career.TestModeCash}", _small);
+            GUI.Label(new Rect(testBox.xMax + 14, panel.yMax - 66, 270, 30), $"All open, chain chord, ${Career.TestModeCash}", _small);
             if (GUI.Button(new Rect(testBox.x - 6, testBox.y - 6, 330, 56), GUIContent.none, GUIStyle.none))
                 Career.TestMode = !Career.TestMode;
 

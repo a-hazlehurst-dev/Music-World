@@ -222,8 +222,11 @@ namespace MusicWorld.Core
                 float xp = 0f;
                 for (int level = 1; level < MaxGenreLevel; level++) xp += XpToNext(level);
                 GenreXp[g] = xp;
+                // Only Chain Chord comes levelled up, so it can be tried on its own; the other powers start at 0
+                // and can still be unlocked with the style's skill points.
                 foreach (var def in UpgradeDef.All)
-                    Levels[(g, def.Id)] = def.MaxLevel;
+                    Levels[(g, def.Id)] = def.Id == UpgradeId.ChainChord ? def.MaxLevel : 0;
+                PointsSpent[g] = UpgradeDef.For(UpgradeId.ChainChord).MaxLevel;
             }
         }
 

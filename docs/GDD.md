@@ -305,12 +305,13 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     do nothing until you press C again to stand. A "Sitting: range -25%, resting" badge shows, and the hint says
     "C: sit on your chair" when you're next to it. Sim: 10 s sitting took energy 50 to 52.5; 10 s standing 52.5 to 45.
   - The rest of the shelf (strings, picks, capo, sign, amp): "coming soon". **[Later]**
-- **Test mode**: a tick box on the start screen, left of the Start button ("Test mode: all open, all skills,
+- **Test mode**: a tick box on the start screen, left of the Start button ("Test mode: all open, chain chord,
   $1000"). Off by default. When ticked:
   - **Everywhere is open all the time**: every venue, the Town Hall, the Job Centre and the music store (pins and
     hours say "Open 24h"); permits can be bought for any hour, and all-day permits run 24 hours.
   - **$1000** to start with.
-  - **A full skill set**: all four styles known at the top level (10), and every upgrade maxed for every style.
+  - **All styles at the top level**: all four styles known at Lv 10. Only **Chain Chord** comes maxed (Lv 5) for every
+    style, so it can be tested on its own; the other powers start at 0, with 4 skill points left per style to unlock them.
   - The music store is free, a news reporter comes every set (until one is won over that day; normally 1 set in 3),
     and the police patrol 60% of sets (normally 25%). **[Prototype]**
 - **Hero profile**: click the little hero on the town map (a coral ring and "Click for your profile" show on
