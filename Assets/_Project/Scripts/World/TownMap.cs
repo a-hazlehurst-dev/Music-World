@@ -44,6 +44,7 @@ namespace MusicWorld.World
             yield return Career.Home;
             yield return Career.AtTownHall;
             yield return Career.AtJobCentre;
+            yield return Career.AtMusicStore;
             foreach (var job in JobCentre.All) yield return job.Location;
             for (int i = 0; i < Venue.All.Length; i++) yield return i;
         }
@@ -52,6 +53,7 @@ namespace MusicWorld.World
             location == Career.Home ? HomePosition
             : location == Career.AtTownHall ? TownHall.MapPosition
             : location == Career.AtJobCentre ? JobCentre.MapPosition
+            : location == Career.AtMusicStore ? MusicStore.MapPosition
             : Career.IsWorkplace(location) ? JobCentre.All[Career.WorkplaceJob(location)].MapPosition
             : Venue.All[Mathf.Clamp(location, 0, Venue.All.Length - 1)].MapPosition;
 

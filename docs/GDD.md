@@ -287,6 +287,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - A little figure of the busker stands above the pin where they are (a venue, the Town Hall or
   Home, a house pin on the map). Clicking somewhere else walks the figure across the map first
   (about 1-2 seconds), then the scene or screen opens. **[Prototype]**
+- **Music store** ("Riff Raff Music"): a lavender shopfront pin with a striped awning and a guitar in the window, on
+  the block east of the Town Hall (about 25 minutes' walk from home, 20 from the Town Hall). Open Mon-Wed 10-6,
+  Thu-Fri 10-8, Sat 9-6, Sun 11-4; greyed out when closed, like the other pins. Inside, the shelves show what's
+  coming: spare strings $6, guitar picks $2, capo $12, busking sign $15, small amp $90, better guitar $160, each
+  marked "coming soon" (nothing is for sale until items are added). **[Prototype]**
+  - Buying gear into the inventory, and what each item does. **[Later]**
 - **Hero profile**: click the little hero on the town map (a coral ring and "Click for your profile" show on
   hover) to open their profile page. It shows name, age, job and starting style; fans, sets played, cash, news
   stories and styles known; condition (energy, food, sleepiness) and any penalties in force (worn out, tired,

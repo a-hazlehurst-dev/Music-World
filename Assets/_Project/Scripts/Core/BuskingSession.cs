@@ -20,6 +20,7 @@ namespace MusicWorld.Core
             Map,
             TownHall,
             JobCentre,
+            MusicStore,
             Workplace,
             Home,
             Briefing,
@@ -187,6 +188,7 @@ namespace MusicWorld.Core
         public string LocationName => Career.Location == Career.Home ? "Home"
             : Career.Location == Career.AtTownHall ? TownHall.Name
             : Career.Location == Career.AtJobCentre ? JobCentre.Name
+            : Career.Location == Career.AtMusicStore ? World.MusicStore.Name
             : Career.IsWorkplace(Career.Location) ? JobCentre.ByLocation(Career.Location).Workplace
             : CurrentVenue.Name;
         /// <summary>Dusk look from 6pm, following the in-game clock.</summary>
@@ -324,6 +326,20 @@ namespace MusicWorld.Core
             Career.Location = Career.AtJobCentre;
             RefreshTimeOfDay();
             CurrentPhase = Phase.JobCentre;
+        }
+
+        /// <summary>Is the music store open when we'd get there?</summary>
+        public bool CanVisitMusicStore() =>
+            World.MusicStore.IsOpenAt(GameClock.Minutes + TravelTo(Career.AtMusicStore));
+
+        /// <summary>Go to the music store.</summary>
+        public void VisitMusicStore()
+        {
+            if (!CanVisitMusicStore()) return;
+            Walk(Career.AtMusicStore);
+            Career.Location = Career.AtMusicStore;
+            RefreshTimeOfDay();
+            CurrentPhase = Phase.MusicStore;
         }
 
         /// <summary>Why a job on the board can't be taken, or null if it can.</summary>

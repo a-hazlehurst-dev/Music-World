@@ -137,10 +137,11 @@ namespace MusicWorld.Core
         /// <summary>Index into Venue.All of where the next permit is for.</summary>
         public static int VenueIndex;
 
-        /// <summary>Where the busker is: a venue index, or Home / AtTownHall / AtJobCentre.</summary>
+        /// <summary>Where the busker is: a venue index, or Home / AtTownHall / AtJobCentre / AtMusicStore.</summary>
         public const int Home = -2;
         public const int AtTownHall = -1;
         public const int AtJobCentre = -3;
+        public const int AtMusicStore = -4;
 
         /// <summary>Workplaces have location ids from -10 down: job 0 is -10, job 1 is -11, and so on.</summary>
         public const int FirstWorkplace = -10;

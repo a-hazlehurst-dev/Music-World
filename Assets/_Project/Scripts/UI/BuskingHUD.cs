@@ -111,6 +111,9 @@ namespace MusicWorld.UI
                 case BuskingSession.Phase.TownHall:
                     DrawTownHall();
                     break;
+                case BuskingSession.Phase.MusicStore:
+                    DrawMusicStore();
+                    break;
                 case BuskingSession.Phase.JobCentre:
                     DrawJobCentre();
                     break;
@@ -888,6 +891,7 @@ namespace MusicWorld.UI
 
             DrawTownHallPin(town);
             DrawJobCentrePin(town);
+            DrawMusicStorePin(town);
             DrawWorkplacePins(town);
             DrawHomePin(town);
             DrawRoutePreview(town);
@@ -1631,6 +1635,70 @@ namespace MusicWorld.UI
 
             if (canGo && !Travelling && _choice == null && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
                 TravelThen(Career.AtJobCentre, _session.VisitJobCentre);
+        }
+
+        void DrawMusicStorePin(Rect map)
+        {
+            bool canGo = _session.CanVisitMusicStore();
+            var centre = new Vector2(map.x + MusicStore.MapPosition.x * map.width, map.y + MusicStore.MapPosition.y * map.height);
+            var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
+            bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
+            if (hover) _hoverPlace = Career.AtMusicStore;
+            float size = hover && canGo ? 80 : 68;
+
+            // A shopfront: lavender with a striped awning and a little guitar in the window.
+            var body = new Rect(centre.x - size / 2, centre.y - size / 2, size, size);
+            Pill(new Rect(body.x + 3, body.y + 6, size, size), new Color(0.24f, 0.26f, 0.34f, 0.2f));
+            Pill(new Rect(body.x - 5, body.y - 5, size + 10, size + 10), Palette.Cream);
+            Pill(body, canGo ? Palette.Lavender : Disabled);
+            for (int i = 0; i < 4; i++)
+                Pill(new Rect(body.x + i * size / 4f, body.y, size / 4f, size * 0.24f), i % 2 == 0 ? (canGo ? Palette.Coral : Color.Lerp(Disabled, Palette.Ink, 0.15f)) : Palette.Cream);
+            Dot(new Rect(centre.x - size * 0.16f, centre.y + size * 0.02f, size * 0.32f, size * 0.32f), canGo ? Palette.Wood : Color.Lerp(Disabled, Palette.Cream, 0.5f));
+            Pill(new Rect(centre.x - size * 0.03f, centre.y - size * 0.16f, size * 0.06f, size * 0.26f), canGo ? Palette.Wood : Color.Lerp(Disabled, Palette.Cream, 0.5f));
+
+            int weekday = GameClock.Weekday;
+            var (open, close) = MusicStore.Hours[weekday];
+            string status = canGo
+                ? (Career.Location == Career.AtMusicStore ? "Open · you're here" : $"Open till {GameClock.FormatHour(close)} · {_session.TravelTo(Career.AtMusicStore)} min")
+                : open == close ? "Closed today" : $"Closed · today {MusicStore.HoursText(weekday)}";
+            string label = $"<b>Music store</b>\n<size=17>{status}</size>";
+            var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
+            Pill(labelRect, Palette.Cream);
+            GUI.Label(labelRect, label, _textCentre);
+
+            if (canGo && !Travelling && _choice == null && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
+                TravelThen(Career.AtMusicStore, _session.VisitMusicStore);
+        }
+
+        /// <summary>The music store: what's on the shelves (for sale once items are added).</summary>
+        void DrawMusicStore()
+        {
+            var panel = Panel(1100, 820);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
+            GUI.Label(new Rect(x, y, w, 56), $"{MusicStore.Name}: music store", _title);
+            y += 60;
+            var week = new System.Text.StringBuilder();
+            for (int d = 0; d < 7; d++)
+                week.Append(d == 0 ? "" : "   ").Append(GameClock.ShortDayNames[d]).Append(' ').Append(MusicStore.HoursText(d));
+            GUI.Label(new Rect(x, y, w, 30), $"Opening hours: {week}", _small);
+            y += 34;
+            GUI.Label(new Rect(x, y, w, 30), $"Gear for your busking. <b>New stock arriving soon:</b> items aren't in the game yet, so nothing's for sale today.   ·   Cash ${Career.Cash}", _small);
+            y += 48;
+
+            float gap = 14, cw = (w - gap) / 2f, ch = 96;
+            for (int i = 0; i < MusicStore.Shelf.Length; i++)
+            {
+                var (name, price, blurb) = MusicStore.Shelf[i];
+                var card = new Rect(x + (i % 2) * (cw + gap), y + (i / 2) * (ch + gap), cw, ch);
+                Pill(card, Card);
+                GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 200, 36), $"<b>{name}</b>", _text);
+                GUI.Label(new Rect(card.x + 22, card.y + 46, card.width - 200, 40), blurb, _small);
+                Button(new Rect(card.xMax - 170, card.y + (ch - 56) / 2f, 150, 56), $"${price}\n<size=16>coming soon</size>", Disabled, false);
+            }
+            y += Mathf.Ceil(MusicStore.Shelf.Length / 2f) * (ch + gap);
+
+            if (Button(new Rect(panel.x + 44, panel.yMax - 96, 260, 66), "Back to map", Card, true))
+                _session.ShowMap();
         }
 
         /// <summary>A pin for each job you hold: a little workplace building, with when your next shift is.</summary>
