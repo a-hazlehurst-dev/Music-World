@@ -296,6 +296,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Thu-Fri 10-8, Sat 9-6, Sun 11-4; greyed out when closed, like the other pins. Inside, the shelves show what's
   coming: a folding chair $30 (for sale), then spare strings $6, guitar picks $2, capo $12, busking sign $15 and
   small amp $90, marked "coming soon". **[Prototype]**
+  - **For testing, everything for sale is free** (`MusicStore.FreeForTesting`; the button says "Free (testing; $30)").
   - **Folding chair** ($30), the first item for sale: buying it puts it in your **Equipment** (the profile's
     inventory section, renamed). From then on a wooden chair stands at the pitch (behind and left of the busker's
     spot) at every set. Press **C** beside it to sit down: the busker drops onto the seat (legs tucked), the range

@@ -1734,9 +1734,11 @@ namespace MusicWorld.UI
                     Button(buyRect, "Owned", Disabled, false);
                 else
                 {
-                    bool canBuy = Career.Cash >= price && Career.Inventory.Count < Career.InventorySlots;
-                    if (Button(buyRect, canBuy ? $"Buy ${price}" : $"${price}\n<size=16>not enough cash</size>", canBuy ? Palette.Leaf : Disabled, canBuy))
-                        Career.TryBuyItem(name, price);
+                    int cost = MusicStore.PriceNow(price);
+                    bool canBuy = Career.Cash >= cost && Career.Inventory.Count < Career.InventorySlots;
+                    string label = MusicStore.FreeForTesting ? $"Free\n<size=16>(testing; ${price})</size>" : canBuy ? $"Buy ${price}" : $"${price}\n<size=16>not enough cash</size>";
+                    if (Button(buyRect, label, canBuy ? Palette.Leaf : Disabled, canBuy))
+                        Career.TryBuyItem(name, cost);
                 }
             }
             y += Mathf.Ceil(MusicStore.Shelf.Length / 2f) * (ch + gap);

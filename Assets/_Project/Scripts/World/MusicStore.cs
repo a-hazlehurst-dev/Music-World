@@ -31,6 +31,11 @@ namespace MusicWorld.World
             return open == close ? "Closed" : GameClock.FormatHours(open, close);
         }
 
+        /// <summary>TESTING: everything for sale is free. Set to false for the real prices.</summary>
+        public static bool FreeForTesting = true;
+        /// <summary>What an item actually costs right now (0 while testing).</summary>
+        public static int PriceNow(int price) => FreeForTesting ? 0 : price;
+
         /// <summary>What's on the shelves. Only items marked for sale can be bought; the rest are coming later.</summary>
         public static readonly (string name, int price, string blurb, bool forSale)[] Shelf =
         {
