@@ -8,7 +8,8 @@ namespace MusicWorld.World
         MarketSquare,
         StationUnderpass,
         ParkBandstand,
-        Riverside
+        Riverside,
+        NightStrip
     }
 
     /// <summary>
@@ -27,8 +28,8 @@ namespace MusicWorld.World
         public float SpeedMultiplier = 1f;  // how fast people walk past
         public Genre[] FavouredGenres = new Genre[0]; // more of the crowd likes these
 
-        /// <summary>Opening hours for Monday..Sunday as (open, close) hours; close 24 = midnight.
-        /// A day with open == close is closed all day.</summary>
+        /// <summary>Opening hours for Monday..Sunday as (open, close) hours; close 24 = midnight, and past
+        /// 24 runs on into the small hours of the next day (25 = 1am). A day with open == close is closed all day.</summary>
         public (int open, int close)[] Hours;
 
         public static readonly Venue[] All =
@@ -99,6 +100,16 @@ namespace MusicWorld.World
                 SpawnMultiplier = 1.25f, SpeedMultiplier = 1.2f, TipMultiplier = 1.05f,
                 FavouredGenres = new[] { Genre.Blues, Genre.Pop }
             },
+            // The night-time spot: bars and clubs, open every evening until 1am.
+            new Venue
+            {
+                Name = "Neon Row", Theme = VenueTheme.NightStrip, FansNeeded = 20,
+                Blurb = "Bars and clubs, busy late. A rowdy crowd that tips well. Likes Rock and Pop.",
+                MapPosition = new Vector2(0.05f, 0.56f), PermitPrice = 12,
+                Hours = new[] { (18, 25), (18, 25), (18, 25), (18, 25), (18, 25), (18, 25), (18, 25) },
+                SpawnMultiplier = 1.2f, SpeedMultiplier = 0.95f, TipMultiplier = 1.4f,
+                FavouredGenres = new[] { Genre.Rock, Genre.Pop }
+            },
         };
 
         /// <summary>Is it open at this moment (absolute game minutes)?</summary>
@@ -107,7 +118,10 @@ namespace MusicWorld.World
             int weekday = (absoluteMinutes / MusicWorld.Core.GameClock.MinutesPerDay) % 7;
             int minute = absoluteMinutes % MusicWorld.Core.GameClock.MinutesPerDay;
             var (open, close) = Hours[weekday];
-            return open != close && minute >= open * 60 && minute < close * 60;
+            if (open != close && minute >= open * 60 && minute < close * 60) return true;
+            // Still open from last night (hours past midnight)?
+            var (_, lastClose) = Hours[(weekday + 6) % 7];
+            return lastClose > 24 && minute < (lastClose - 24) * 60;
         }
 
         public bool IsClosedAllDay(int weekday) => Hours[weekday].open == Hours[weekday].close;
@@ -139,6 +153,8 @@ namespace MusicWorld.World
                     return hour >= 12 && hour < 17 ? 1.2f : 0.9f;
                 case VenueTheme.Riverside:
                     return hour >= 19 ? 1.3f : 1f;
+                case VenueTheme.NightStrip:
+                    return hour >= 21 || hour < 2 ? 1.5f : 0.8f; // dead early on, packed late
                 default:
                     return 1f;
             }

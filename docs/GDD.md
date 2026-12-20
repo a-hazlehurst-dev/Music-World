@@ -39,7 +39,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   You can see it: below 40 energy the busker hunches (up to 10% shorter, a little wider, leaning over) and
   greys and fades (up to 65% grey, 25% see-through), and their notes shrink (down to 60% size when empty).
   It eases in and out as energy changes. **[Prototype]**
-  On the Home screen, resting for an hour gives back 20; sleeping fills it up.
+  On the Home screen, resting for an hour gives back 20; sleeping lasts until energy is full (20 an hour, so 5 hours from empty).
   Energy shows in the top bar and on the permit screen. **[Prototype]**
 - **Hunger (food):** the busker has 100 food. It drops 4 per in-game hour awake, 6 extra per set,
   and 15 overnight. Below 30 they're hungry and strum more slowly (down to 75% when empty, on top
@@ -89,8 +89,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     price, skill points to spend, and each power's level for that style, the style levels it unlocks
     at, and an Unlock button.
     The in-set hint says whether Power Chord is on for the style being played. **[Prototype]**
-  - There's always a way forward: the map's Go home is always available, and at home Sleep always
-    is. When nothing on the map is usable right now, the map says so and suggests waiting or resting. **[Prototype]**
+  - There's always a way forward: the map's Go home is always available, and at home Sleep is there whenever energy isn't full. When nothing on the map is usable right now, the map says so and suggests waiting or resting. **[Prototype]**
   - Levels show on the genre buttons, on the Home screen (xp progress) and in the last-set summary
     (xp earned per style); a level-up pops up over the busker. **[Prototype]**
   - Styles not yet learned show as locked on the genre buttons.
@@ -248,7 +247,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Home, a house pin on the map). Clicking somewhere else walks the figure across the map first
   (about 1-2 seconds), then the scene or screen opens. **[Prototype]**
 - Going home (the Home pin or the Go home button) opens the **Home screen**: energy bar, Rest 1 hour
-  (+20 energy; works even with full energy, to pass the time), Sleep until 08:00 (full energy, next day), Head out to the map, and the skills shop
+  (+20 energy; works even with full energy, to pass the time), Sleep till full (shows how long and when you'll wake; greyed out
+  when already rested), Head out to the map, and the skills shop
   (lessons and upgrades). The shop is only at home, never on the permit screen before a set. **[Prototype]**
 - Each venue has its own look, crowd and taste in music: **[Prototype]**
 
@@ -263,6 +263,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Southbank Underpass (south, over the river) | 15 fans | late theatre crowds, open till midnight | x1.05 | Blues, Pop |
 | Park Bandstand | 12 fans | quieter, people stroll | x1.2 | Folk, Blues |
 | Riverside | 25 fans | busy-ish, relaxed | x1.5 | Blues, Rock |
+| Neon Row (west of the centre) | 20 fans | night-time bars and clubs: dead early, packed from 9pm; open 6pm-1am every night; $12 an hour | x1.4 | Rock, Pop |
 
 - There are several **station underpasses** around the town (same tunnel look and rush hours, 7-10 and 16-19),
   each with its own crowd, hours and permit price ($6-9). **[Prototype]**
@@ -278,12 +279,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     the next 5 hours split into hours, each marked by a faint vertical line: at 9am it shows 9am, 10am, 11am, 12pm and 1pm. The left edge is now, so
     it only moves when game time moves (during a set, walking, waiting, working or sleeping); midnight shows the
     day's name. Booked time shows as coloured bars, named when there's room: permits in coral (a permit from 10am
-    to 1pm fills that stretch), work shifts in green, bedtime (11pm-8am) in lavender. **[Prototype]**
+    to 1pm fills that stretch) and work shifts in green. **[Prototype]**
   - Times in text use a 12-hour clock: "2:20 pm", and opening hours and permits
     as "9am-5pm" (closing at midnight shows as "midnight"). **[Prototype]**
 - Time only moves between gigs: a set takes 1 hour, going anywhere takes as long as the walk along the roads (see Travel below),
-  the player can wait an hour, and going home to sleep skips to 08:00 (the same day if it's after midnight). After 23:00 the
-  busker has to go home. **[Prototype]**
+  the player can wait an hour, and sleeping lasts until energy is full. There is **no bedtime**: when to sleep is
+  always the player's choice, and nothing is locked late at night (wait, rest, head out, lessons). **[Prototype]**
 - Time never jumps: waiting, resting, eating a hot meal, a lesson, a work shift and sleeping all run the clock
   forward over a moment (about 1.5 seconds per game hour, 1 to 5 seconds), with the clock hands and the timeline
   moving along and a small "Resting… 10:40 am" card with a progress bar. Buttons wait until it's done. **[Prototype]**
@@ -295,6 +296,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Station Underpass | 06-23 | 06-23 | 06-23 | 06-23 | 06-00 | 08-00 | 08-22 |
 | Park Bandstand | closed | 10-20 | 10-20 | 10-20 | 10-20 | 09-21 | 09-21 |
 | Riverside | closed | closed | 16-23 | 16-23 | 16-00 | 12-00 | 12-22 |
+| Neon Row | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 |
+
+- **Neon Row** is the night-time spot: open past midnight, until 1am. Hours past midnight belong to the night
+  before (so Monday's 18-01 runs into early Tuesday). Its permits can run past midnight (e.g. 11pm-1am, or
+  12am-1am bought as part of Monday night), and the street has neon signs, glowing doorways, puddles and a
+  velvet rope outside the club. **[Prototype]**
 
 - Busy times: the Underpass at rush hour (07-10, 16-19), the Market at lunchtime, the Park in the
   afternoon, the Riverside late evening. **[Prototype]**

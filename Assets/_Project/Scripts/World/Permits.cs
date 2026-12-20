@@ -78,7 +78,7 @@ namespace MusicWorld.World
             var hours = new List<int>();
             var venue = Venue.All[venueIndex];
             int weekday = day % 7;
-            for (int h = 0; h < 24; h++)
+            for (int h = 0; h < 30; h++) // past 24 = after midnight, for places open late
             {
                 if (!venue.IsOpenFor(weekday, h * 60, hoursLong * 60)) continue;
                 if (day * GameClock.MinutesPerDay + h * 60 < GameClock.Minutes) continue; // already started

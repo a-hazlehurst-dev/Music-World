@@ -180,6 +180,11 @@ namespace MusicWorld.Core
         public const float GigHunger = 6f;
         /// <summary>Fullness lost overnight.</summary>
         public const float NightHunger = 15f;
+        /// <summary>Energy back per hour asleep (the same as a rest): from empty to full in 5 hours.</summary>
+        public const float SleepEnergyPerHour = NapEnergy;
+        /// <summary>How long a sleep until full energy takes, in minutes (to the next quarter hour).</summary>
+        public static int SleepMinutesToFull =>
+            Energy >= MaxEnergy ? 0 : UnityEngine.Mathf.CeilToInt((MaxEnergy - Energy) / SleepEnergyPerHour * 4f) * 15;
         /// <summary>Below this the busker is hungry and plays more slowly.</summary>
         public const float HungryThreshold = 30f;
         public static float Fullness = MaxFullness;

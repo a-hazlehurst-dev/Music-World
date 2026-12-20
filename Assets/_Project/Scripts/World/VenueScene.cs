@@ -94,6 +94,7 @@ namespace MusicWorld.World
                 case VenueTheme.StationUnderpass: BuildUnderpass(busker); break;
                 case VenueTheme.ParkBandstand: BuildPark(busker); break;
                 case VenueTheme.Riverside: BuildRiverside(busker); break;
+                case VenueTheme.NightStrip: BuildNightStrip(busker); break;
                 default: BuildMarketSquare(busker); break;
             }
             ApplyTimeOfDay(false);
@@ -396,6 +397,86 @@ namespace MusicWorld.World
             PlaceholderArt.CreateRounded("Body", 0.2f, Hex("#A8714B"), t, new Vector3(0f, 0.35f, 0f), new Vector2(0.6f, 0.7f), 1);
             PlaceholderArt.CreateRounded("Hoop", 0.02f, Palette.Ink, t, new Vector3(0f, 0.2f, 0f), new Vector2(0.6f, 0.06f), 2);
             PlaceholderArt.CreateRounded("Hoop", 0.02f, Palette.Ink, t, new Vector3(0f, 0.5f, 0f), new Vector2(0.6f, 0.06f), 2);
+            YSort.Add(t.gameObject, true);
+        }
+
+        // ================= Neon Row (night-time) =================
+
+        static readonly Color[] NeonColors = { Hex("#FF4FA3"), Hex("#4FE3FF"), Hex("#FFE14F"), Hex("#9B6BFF"), Hex("#59FF8C") };
+
+        void BuildNightStrip(Vector3 busker)
+        {
+            // Dark tarmac with a few puddles catching the lights.
+            Ground(Hex("#4A4C5C"), Hex("#54566A"), 0.6f);
+            for (int i = 0; i < 8; i++)
+            {
+                var p = new Vector3(Rand(-HalfWidth + 1f, HalfWidth - 1f), Rand(Bottom + 0.4f, KerbY - 1.2f), 0f);
+                var puddle = PlaceholderArt.CreateShape("Puddle", PlaceholderArt.Circle, Hex("#6E7397"), transform, p,
+                    new Vector2(Rand(0.8f, 1.6f), Rand(0.25f, 0.4f)), GroundOrder + 2);
+                PlaceholderArt.CreateShape("Glint", PlaceholderArt.Circle, NeonColors[i % NeonColors.Length], transform,
+                    p + new Vector3(Rand(-0.2f, 0.2f), 0.02f, 0f), new Vector2(0.3f, 0.06f), GroundOrder + 3);
+            }
+            Strip("Kerb", KerbY - 0.06f, 0.14f, Hex("#6B6E82"), GroundOrder + 2);
+
+            // Bars, a club and a late-night takeaway along the top, each with a neon sign.
+            Color[] fronts = { Hex("#2E2A3F"), Hex("#3B2C3A"), Hex("#25324A"), Hex("#3A2E2A"), Hex("#2E2A3F"), Hex("#25324A"), Hex("#3B2C3A") };
+            Row(4.2f, (pos, width, i) => BuildNightSpot(pos, width, fronts[i % fronts.Length], NeonColors[i % NeonColors.Length], i));
+
+            PitchRing(busker, Hex("#6B6E82"));
+            BuildRope(new Vector3(-7.4f, 2.3f, 0f));
+            BuildBin(new Vector3(8.8f, 2.6f, 0f));
+            BuildBarrel(new Vector3(-9.6f, 2.8f, 0f));
+            BuildLamp(new Vector3(-3.6f, -3.6f, 0f));
+            BuildLamp(new Vector3(3.6f, -3.6f, 0f));
+            BuildLamp(new Vector3(9.4f, -3.6f, 0f));
+            BuildLamp(new Vector3(-9.4f, -3.6f, 0f));
+        }
+
+        /// <summary>A bar or club front: dark walls, a glowing doorway and windows, and a neon sign that lights up.</summary>
+        void BuildNightSpot(Vector3 basePos, float width, Color color, Color neon, int index)
+        {
+            var spot = Group("NightSpot", basePos);
+            const float height = 2.8f;
+            Shape(spot, PlaceholderArt.Square, color, new Vector3(0f, height / 2f, 0f), new Vector2(width, height), BackdropOrder);
+            UpperWindows(spot, width, 2.1f);
+            Window(spot, new Vector3(-width * 0.26f, 0.62f, 0f), new Vector2(width * 0.3f, 0.6f), 0.08f);
+            AddInterest(InterestKind.ShopWindow, new Vector3(basePos.x - width * 0.26f, KerbY - 0.12f, 0f));
+
+            // Doorway glowing in the sign's colour.
+            var door = PlaceholderArt.CreateRounded("Door", 0.07f, Color.Lerp(neon, Palette.Ink, 0.55f), spot,
+                new Vector3(width * 0.14f, 0.55f, 0f), new Vector2(0.6f, 1.1f), BackdropOrder + 2);
+            PlaceholderArt.MakeUnlit(door);
+            Doors.Add(basePos + new Vector3(width * 0.14f, 0f, 0f));
+
+            // The neon sign: a bright outline with a glowing bar of "lettering" inside.
+            var signPos = new Vector3(0f, 1.55f, 0f);
+            float signW = width * 0.62f;
+            var outline = PlaceholderArt.CreateRounded("NeonFrame", 0.12f, neon, spot, signPos, new Vector2(signW, 0.48f), BackdropOrder + 3);
+            PlaceholderArt.MakeUnlit(outline);
+            PlaceholderArt.CreateRounded("NeonBack", 0.09f, Color.Lerp(color, Palette.Ink, 0.4f), spot, signPos, new Vector2(signW - 0.1f, 0.38f), BackdropOrder + 4);
+            // A few glowing "letters" (or a star, a cocktail glass, a note...).
+            int letters = 3 + index % 3;
+            float step = (signW - 0.5f) / letters;
+            for (int l = 0; l < letters; l++)
+            {
+                var letter = PlaceholderArt.CreateRounded("NeonLetter", 0.03f, neon, spot,
+                    signPos + new Vector3(-signW / 2f + 0.25f + step * (l + 0.5f), 0f, 0f), new Vector2(step * 0.6f, 0.2f), BackdropOrder + 5);
+                PlaceholderArt.MakeUnlit(letter);
+            }
+            AddPointLight(spot, signPos + new Vector3(0f, -0.6f, 0f), 2.4f);
+        }
+
+        /// <summary>A velvet rope on brass posts outside the club.</summary>
+        void BuildRope(Vector3 pos)
+        {
+            var t = PropGroup("Rope", pos);
+            Shadow(t, 1.8f);
+            for (int i = -1; i <= 1; i += 2)
+            {
+                PlaceholderArt.CreateRounded("Post", 0.04f, Palette.Coin, t, new Vector3(i * 0.75f, 0.4f, 0f), new Vector2(0.1f, 0.8f), 1);
+                PlaceholderArt.CreateShape("Knob", PlaceholderArt.Circle, Palette.Coin, t, new Vector3(i * 0.75f, 0.82f, 0f), Vector2.one * 0.16f, 2);
+            }
+            PlaceholderArt.CreateShape("Rope", PlaceholderArt.HalfCircle, Hex("#C0304A"), t, new Vector3(0f, 0.74f, 0f), new Vector2(1.5f, -0.3f), 1);
             YSort.Add(t.gameObject, true);
         }
 

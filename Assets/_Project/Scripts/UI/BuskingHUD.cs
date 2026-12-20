@@ -230,7 +230,7 @@ namespace MusicWorld.UI
         /// <summary>
         /// A timeline of the next five hours, split into hours (9am, 10am, 11am...). The left edge is now, so it
         /// only moves when game time moves. Time you've booked shows as coloured bars: permits in coral, work
-        /// shifts in green, and bedtime in lavender.
+        /// shifts in green.
         /// </summary>
         void DrawTimeline(Rect r)
         {
@@ -256,14 +256,11 @@ namespace MusicWorld.UI
 
             GUI.BeginGroup(inner);
 
-            // Booked time: bedtime, work shifts, then permits on top.
+            // Booked time: work shifts, then permits on top.
             float windowEnd = t + TimelineHours * 60f;
             int day = GameClock.DayIndex;
             for (int d = day - 1; d <= day + 1; d++)
             {
-                int bed = d * GameClock.MinutesPerDay + GameClock.BedtimeHour * 60;
-                int wake = (d + 1) * GameClock.MinutesPerDay + GameClock.WakeUpHour * 60;
-                TimelineBar(barRow, X(bed), X(wake), Palette.Lavender, "Sleep");
                 foreach (int id in Career.Jobs)
                 {
                     var job = JobCentre.All[id];
@@ -666,6 +663,7 @@ namespace MusicWorld.UI
                 case VenueTheme.StationUnderpass: return Palette.Teal;
                 case VenueTheme.ParkBandstand: return Palette.Leaf;
                 case VenueTheme.Riverside: return Palette.Lavender;
+                case VenueTheme.NightStrip: return Palette.Heart;
                 default: return Palette.Coral;
             }
         }
@@ -677,17 +675,14 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 56), "Town map", _title);
 
             // Time controls.
-            bool late = GameClock.Hour >= GameClock.BedtimeHour;
             if (Button(new Rect(panel.xMax - 40 - 190, y + 2, 190, 52), _showCalendar ? "Map" : "Calendar", Card, true))
                 _showCalendar = !_showCalendar;
             if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200, y + 2, 200, 52), "Go home", Palette.Lavender, true))
                 TravelThen(Career.Home, _session.GoHome);
-            if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200 - 12 - 180, y + 2, 180, 52), "Wait 1 hour", late ? Disabled : ButtonTeal, !late))
+            if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200 - 12 - 180, y + 2, 180, 52), "Wait 1 hour", ButtonTeal, true))
                 PassTime(60, "Waiting", _session.WaitAnHour);
             y += 64;
-            GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + (late
-                ? "It's late. Time to go home and sleep."
-                : Career.Starving ? "You're starving and can't play. Go home and eat."
+            GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + (Career.Starving ? "You're starving and can't play. Go home and eat."
                 : !Career.CanGig ? $"You're worn out (energy {Career.EnergyShown}). A gig needs {Career.GigEnergyCost:0}: go home to rest or sleep."
                 : !_session.AnythingToDoNow() ? "Nothing's open to you right now (no permit or shift today, Town Hall and Job Centre closed). Wait an hour, or go home to rest or sleep."
                 : $"Buy permits at the Town Hall, then click a venue with a permit for today. A set takes 1 hour; walking takes longer the further you go (along the roads)."), _small);
@@ -1776,20 +1771,20 @@ namespace MusicWorld.UI
             bool fullEnergy = Career.Energy >= Career.MaxEnergy;
             if (Button(new Rect(x, y, bw, 66), fullEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
                 PassTime(_session.TravelTo(Career.Home) + 60, "Resting", _session.RestAtHome);
-            if (Button(new Rect(x + bw + 12, y, bw, 66), $"Sleep until {GameClock.Format(GameClock.WakeUpHour * 60)}", Palette.Lavender, true))
-            {
-                int wake = (GameClock.Hour < GameClock.WakeUpHour ? GameClock.DayIndex : GameClock.DayIndex + 1) * GameClock.MinutesPerDay + GameClock.WakeUpHour * 60;
-                PassTime(wake - GameClock.Minutes, "Sleeping", _session.GoHomeAndSleep);
-            }
-            bool late = GameClock.Hour >= GameClock.BedtimeHour;
-            if (Button(new Rect(x + (bw + 12) * 2, y, bw, 66), "Head out to the map", late ? Disabled : Palette.Coral, !late))
+            // Sleep until full energy: as long as that takes, from whenever you choose to go to bed.
+            int sleepMinutes = Career.SleepMinutesToFull;
+            string sleepLabel = fullEnergy ? "Fully rested"
+                : $"Sleep till full\n<size=16>{(sleepMinutes >= 60 ? $"{sleepMinutes / 60}h{(sleepMinutes % 60 > 0 ? $" {sleepMinutes % 60}m" : "")}" : $"{sleepMinutes}m")}, wake {GameClock.Format((GameClock.MinuteOfDay + sleepMinutes) % GameClock.MinutesPerDay)}</size>";
+            if (Button(new Rect(x + bw + 12, y, bw, 66), sleepLabel, fullEnergy ? Disabled : Palette.Lavender, !fullEnergy))
+                PassTime(sleepMinutes, "Sleeping", _session.SleepUntilRested);
+            // There's no bedtime: sleeping is always the player's choice, and you can head out at any hour.
+            if (Button(new Rect(x + (bw + 12) * 2, y, bw, 66), "Head out to the map", Palette.Coral, true))
             {
                 _homeGenre = null;
                 _session.ShowMap();
             }
             y += 76;
-            GUI.Label(new Rect(x, y, w, 30), late ? "It's late: time for bed."
-                : $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping fills your energy and starts the next day.", _small);
+            GUI.Label(new Rect(x, y, w, 30), $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping lasts until your energy is full.", _small);
             y += 44;
 
             if (_homeGenre.HasValue && Career.Knows(_homeGenre.Value)) DrawGenreDetails(_homeGenre.Value, x, y, w);

@@ -14,8 +14,6 @@ namespace MusicWorld.Core
         public const int SetMinutes = 60;
         public const int TravelMinutes = 30;
         public const int WakeUpHour = 8;
-        /// <summary>After this hour the busker has to go home.</summary>
-        public const int BedtimeHour = 23;
 
         /// <summary>Minutes since midnight at the start of day 1 (a Monday).</summary>
         public static int Minutes { get; private set; }
@@ -35,7 +33,6 @@ namespace MusicWorld.Core
         public static bool IsEvening => IsEveningAt(MinuteOfDay);
         public static bool IsEveningAt(int minuteOfDay) => minuteOfDay >= 18 * 60 || minuteOfDay < 6 * 60;
 
-        public static bool IsBedtime => Hour >= BedtimeHour || Hour < WakeUpHour - 2;
 
         public static void Reset() => Minutes = WakeUpHour * 60 + 30; // Monday 08:30, at home
 
@@ -52,13 +49,12 @@ namespace MusicWorld.Core
             if (absoluteMinutes > Minutes) Advance(absoluteMinutes - Minutes);
         }
 
-        /// <summary>Go home and sleep: the next morning at 08:00.</summary>
-        public static void SleepUntilMorning()
+        /// <summary>Sleep for a while: the clock moves on, and you wake up a bit peckish (less hungry than awake).</summary>
+        public static void Sleep(int minutes)
         {
-            // After midnight, wake up later the same day rather than skipping a whole day.
-            int day = Hour < WakeUpHour ? DayIndex : DayIndex + 1;
-            Minutes = day * MinutesPerDay + WakeUpHour * 60;
-            Career.GetHungry(Career.NightHunger); // wake up peckish
+            if (minutes <= 0) return;
+            Minutes += minutes;
+            Career.GetHungry(Career.NightHunger * minutes / (8f * 60f)); // a full night's sleep: NightHunger
         }
 
         /// <summary>12-hour time, e.g. "2:20 pm" or "12:00 am" for midnight.</summary>

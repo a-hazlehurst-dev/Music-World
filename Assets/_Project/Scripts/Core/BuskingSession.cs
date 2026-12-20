@@ -71,7 +71,7 @@ namespace MusicWorld.Core
         /// Lessons at home: learn a new style, or practise a known one with a teacher.
         /// Either way it costs money and an hour.
         /// </summary>
-        public bool CanTakeLesson => CurrentPhase == Phase.Home && GameClock.Hour < GameClock.BedtimeHour;
+        public bool CanTakeLesson => CurrentPhase == Phase.Home;
 
         public bool TakeLesson(GenreLesson lesson)
         {
@@ -181,7 +181,10 @@ namespace MusicWorld.Core
             Permit best = null;
             foreach (var p in Career.Permits)
             {
-                if (p.VenueIndex != venueIndex || p.Day != arrival / GameClock.MinutesPerDay) continue;
+                // Today's permits (including ones after midnight tonight at late venues), or one running now.
+                bool today = p.StartMinutes / GameClock.MinutesPerDay == arrival / GameClock.MinutesPerDay || p.Day == arrival / GameClock.MinutesPerDay;
+                bool runningNow = arrival >= p.StartMinutes && arrival < p.EndMinutes;
+                if (p.VenueIndex != venueIndex || !(today || runningNow)) continue;
                 if (!p.HasRoomForSetAt(arrival)) continue;
                 if (best == null || p.StartMinutes < best.StartMinutes) best = p;
             }
@@ -340,7 +343,6 @@ namespace MusicWorld.Core
         /// <summary>Kill an hour before the next gig.</summary>
         public void WaitAnHour()
         {
-            if (GameClock.Hour >= GameClock.BedtimeHour) return;
             GameClock.Advance(60);
             RefreshTimeOfDay();
         }
@@ -355,8 +357,8 @@ namespace MusicWorld.Core
             CurrentPhase = Phase.Home;
         }
 
-        /// <summary>Resting passes an hour at home (handy for waiting for things to open), any time before bed.</summary>
-        public bool CanRest => GameClock.Hour < GameClock.BedtimeHour;
+        /// <summary>Resting passes an hour at home (handy for waiting for things to open), at any hour: when to sleep is up to you.</summary>
+        public bool CanRest => true;
 
         /// <summary>Is there anything to go and do on the map right now (a venue to play or the Town Hall)?</summary>
         public bool AnythingToDoNow()
@@ -381,10 +383,11 @@ namespace MusicWorld.Core
             RefreshTimeOfDay();
         }
 
-        /// <summary>Head home, sleep, and start again the next morning, fully rested.</summary>
-        public void GoHomeAndSleep()
+        /// <summary>Sleep at home until energy is full: whenever you like, for as long as that takes.</summary>
+        public void SleepUntilRested()
         {
-            GameClock.SleepUntilMorning();
+            Walk(Career.Home);
+            GameClock.Sleep(Career.SleepMinutesToFull);
             Career.Location = Career.Home;
             Career.Energy = Career.MaxEnergy;
             DropExpiredPermits();
@@ -435,8 +438,8 @@ namespace MusicWorld.Core
             // Any venue can be visited, permit or not; you just can't start a set without one.
             var venue = Venue.All[index];
             Walk(index);
+            Career.Location = index; // (before looking for the permit, so the walk isn't counted twice)
             ActivePermit = UsablePermit(index);
-            Career.Location = index;
             Career.VenueIndex = index;
             ClearStreet();
             _busker.ClearCoins();
