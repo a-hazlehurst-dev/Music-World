@@ -163,7 +163,8 @@ namespace MusicWorld.World
 
             // Clothes and looks are random and say nothing about their taste.
             _rig = CharacterRig.Build(transform, Palette.Pick(Palette.Shirts), Palette.Pick(Palette.Skin),
-                Palette.Pick(Palette.Hair), Random.Range(0.92f, 1.05f), Profile.Gender, Profile.Age, Random.Range(0, int.MaxValue));
+                Palette.Pick(Palette.Hair), Random.Range(0.92f, 1.05f), Profile.Gender, Profile.Age, Random.Range(0, int.MaxValue),
+                allowDress: !_spawningOfficer); // officers wear uniform trousers
 
             // Fans wear a little heart above their head.
             _fanMarker = PlaceholderArt.CreateShape("FanHeart", PlaceholderArt.Heart, Palette.Heart, _rig.Body,
@@ -808,8 +809,7 @@ namespace MusicWorld.World
             _speed = Mathf.Max(_speed, 1.8f);
             gameObject.name = $"Reporter: {Profile.Name}";
             // A trench coat, a hat with a press card in the band, and a notepad.
-            _rig.ShirtColor = TrenchCoat;
-            if (_rig.Shirt != null) _rig.Shirt.color = TrenchCoat;
+            _rig.SetShirtColor(TrenchCoat); // (a dress's hem too)
             PlaceholderArt.CreateRounded("HatBrim", 0.03f, Palette.Ink, _rig.Body, new Vector3(0f, 1.07f, 0f), new Vector2(0.54f, 0.06f), 5);
             PlaceholderArt.CreateRounded("HatCrown", 0.06f, Palette.Ink, _rig.Body, new Vector3(0f, 1.16f, 0f), new Vector2(0.32f, 0.16f), 5);
             PlaceholderArt.CreateRounded("PressCard", 0.01f, Palette.Cream, _rig.Body, new Vector3(0.08f, 1.14f, 0f), new Vector2(0.1f, 0.07f), 6);
@@ -926,8 +926,7 @@ namespace MusicWorld.World
             _alreadyCounted = true; // not part of the crowd tally
             _speed = 0.95f;          // a slow, steady beat
             gameObject.name = $"Police officer: {Profile.Name}";
-            _rig.ShirtColor = Uniform;
-            if (_rig.Shirt != null) _rig.Shirt.color = Uniform;
+            _rig.SetShirtColor(Uniform);
             if (_barRoot != null) _barRoot.gameObject.SetActive(false);
             // A peaked cap with a silver badge, and a hi-vis stripe on the jacket.
             PlaceholderArt.CreateRounded("CapPeak", 0.02f, Palette.Ink, _rig.Body, new Vector3(0.05f, 1.06f, 0f), new Vector2(0.4f, 0.05f), 5);

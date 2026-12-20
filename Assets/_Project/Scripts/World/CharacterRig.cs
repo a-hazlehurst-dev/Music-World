@@ -15,6 +15,8 @@ namespace MusicWorld.World
         public Transform Root;
         public Transform Body;          // everything above the shadow; bobs when walking
         public SpriteRenderer Shirt;
+        /// <summary>The flared hem of a dress (null when not wearing one): it shares the shirt's colour.</summary>
+        public SpriteRenderer Skirt;
         public Transform LegLeft;
         public Transform LegRight;
         public Color ShirtColor;
@@ -26,7 +28,7 @@ namespace MusicWorld.World
         static readonly Color[] GreyHair = { new Color(0.78f, 0.78f, 0.8f), new Color(0.92f, 0.91f, 0.9f), new Color(0.62f, 0.62f, 0.66f) };
 
         public static CharacterRig Build(Transform parent, Color shirt, Color skin, Color hair, float scale,
-            Gender gender, int age, int seed)
+            Gender gender, int age, int seed, bool allowDress = true)
         {
             var rng = new System.Random(seed);
             var rig = new CharacterRig { Root = parent, ShirtColor = shirt };
@@ -38,7 +40,7 @@ namespace MusicWorld.World
                 hair = GreyHair[rng.Next(GreyHair.Length)];
 
             bool female = gender == Gender.Female;
-            bool dress = female && age >= 16 && rng.NextDouble() < 0.4;
+            bool dress = female && age >= 16 && rng.NextDouble() < 0.4 && allowDress; // (the roll happens either way, so looks stay the same)
             bool beard = !female && age >= 25 && rng.NextDouble() < 0.3;
             bool balding = !female && age >= 50 && rng.NextDouble() < 0.45;
             bool walkingStick = age >= 72;
@@ -61,7 +63,7 @@ namespace MusicWorld.World
                 // Longer top that flares out over the legs.
                 rig.Shirt = PlaceholderArt.CreateRounded("Dress", 0.14f, shirt, body,
                     new Vector3(0f, 0.43f, 0f), new Vector2(0.48f, 0.56f), 2);
-                PlaceholderArt.CreateShape("Skirt", PlaceholderArt.HalfCircle, shirt, body,
+                rig.Skirt = PlaceholderArt.CreateShape("Skirt", PlaceholderArt.HalfCircle, shirt, body,
                     new Vector3(0f, 0.36f, 0f), new Vector2(0.62f, -0.36f), 2);
             }
             else
@@ -151,6 +153,18 @@ namespace MusicWorld.World
 
         public void ResetSway() => Body.localRotation = Quaternion.identity;
 
-        public void SetFlash(bool on) => Shirt.color = on ? Color.white : ShirtColor;
+        public void SetFlash(bool on)
+        {
+            Shirt.color = on ? Color.white : ShirtColor;
+            if (Skirt != null) Skirt.color = Shirt.color;
+        }
+
+        /// <summary>Change the top's colour (and a dress's hem with it).</summary>
+        public void SetShirtColor(Color color)
+        {
+            ShirtColor = color;
+            if (Shirt != null) Shirt.color = color;
+            if (Skirt != null) Skirt.color = color;
+        }
     }
 }

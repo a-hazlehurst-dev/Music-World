@@ -213,7 +213,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     Sim: Rock groups at the story's venue went from 21% to 69% the day it was out, 39% two days later, back to
     normal after three. **[Prototype]**
 - **Police officer on patrol**: rare (1 set in 4, arriving at a random point in the set). A uniformed
-  officer (peaked cap with badge, hi-vis stripe) walks the beat slowly along the street in the busker's lane,
+  officer (peaked cap with badge, hi-vis stripe, always in uniform trousers, never a dress) walks the beat slowly along the street in the busker's lane,
   keeps to their lane, then cuts across to the **permit ticket** by the guitar case, leans over to check it
   ("Let's see this permit...", then "All in order. Carry on!"), or, with no ticket there, "Where's your permit?"
   then "No permit? That's a $10 fine."), straightens up and walks on.
