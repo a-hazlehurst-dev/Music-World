@@ -151,8 +151,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     on 1, 2 and 3 (1 accented, with a snare on 2), an open hi-hat on 4, then back to 1. The count pops up by the drummer (4 in
     coral). Each hat waits for the next eighth note of the backing beat, so it's always in time. A new set
     starts the count on 1.
-  - Drum sounds: each Drum Roll hit is a tom or snare wandering round the kit; a crit adds a crash and snare; Drum
-    Roll is a kick, flammed snare and crash, then a tom per hit. **[Prototype]**
+  - Drum sounds: a crit adds a crash and snare; Drum Roll plays one roll per use (see below), with no extra
+    sound per hit. The kit is synthesised in code and kept crisp: the snare is a stick click, a tuned body
+    and short snare-wire noise band-passed around 4.5 kHz (ghost strokes shorter still), and the hats,
+    ride, crash and shaker use band-passed noise too, rather than raw white noise, which sounded like static. **[Prototype]**
   - **Drummers can't walk**: they play from behind their kit at the pitch, so the movement keys do nothing
     (the in-set hint leaves out WASD). They can still sit on the chair (it's within reach of the pitch). **[Prototype]**
   - **Drum powers are area-based** (the guitar's are mostly single-target):
@@ -176,6 +178,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
       on the snare with the ride, ending on a laid-back snare, kick and soft crash. **[Prototype]**
     - **Cymbal Crash** (the Chain Chord slot): every 6 seconds, finds the biggest bunch of people in range
       and blasts everyone within 2.2 units of that spot (0.8 + 0.2 x level of a hit), with a big ring.
+    - **Flam** (drummers only, a third skill; unlocks at style level 3, max level 5): every 5 seconds, a flam
+      at the target (or the nearest person): a small soft grace bomb (35% of a hit) from one stick, then
+      0.06 s later a big accented bomb (1 + 0.25 x level of a hit, less the further it's thrown) from the
+      other, with a "FLAM!" popup. Sound: a grace stroke then the accent 30 ms later, voiced per style (Folk on
+      the rim, Pop with an open hat, Rock with the kick, Blues lighter). Sim: a level-3 flam took 8.1 off
+      someone (a plain beat bomb hit takes about 2.8). Guitarists don't see it in their skill tree. **[Prototype]**
     - Bigger Drums (Louder Amp), Faster Sticks (Faster Strumming) and Stage Presence work the same.
       The skill tree, profile and in-set hint use the drum names.
     - Sim: a beat bomb on someone standing still hit them for 3.4 (was 5.6) and someone 0.7 away for 2.2;
@@ -597,3 +605,4 @@ Out (later): rival buskers, shared fans, fully booked slots, equipment, more ski
 - Should passers-by give hints about their taste (clothing, walk speed, a thought bubble)?
 - Is a fan only made by a critical hit, or also by a run of matching-genre hits?
 - How do rival buskers "steal" a passer-by mid-way: shared resistance bar, or separate ones?
+

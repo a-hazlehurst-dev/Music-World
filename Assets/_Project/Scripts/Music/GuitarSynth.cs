@@ -182,6 +182,8 @@ namespace MusicWorld.Music
         public void PlayDrumCount(int count) => _melodyRequests.Enqueue(10 + Mathf.Clamp(count, 1, 4));
         /// <summary>One hit of a Drum Roll (a tom or snare round the kit).</summary>
         public void PlayRollHit() => _melodyRequests.Enqueue(0);
+        /// <summary>Drums: a flam (a soft grace stroke just before an accented one), voiced for the style.</summary>
+        public void PlayFlam() => _melodyRequests.Enqueue(3);
         /// <summary>Drums: a snare roll lasting this many seconds, building up and ending on an accent with a crash.</summary>
         public void PlayDrumRoll(float seconds) => _melodyRequests.Enqueue(1000 + Mathf.Clamp(Mathf.RoundToInt(seconds * 100f), 10, 400));
 
@@ -571,8 +573,25 @@ namespace MusicWorld.Music
             _rollNextStroke = _sampleClock + (long)gap;
         }
 
+        void PlayFlamSound()
+        {
+            // Grace note, then the accent 30 ms later. Folk flams on the rim, Rock adds the kick, Blues is lighter.
+            var g = (Genre)_activeGenre;
+            var drum = g == Genre.Folk ? Drum.Rim : Drum.Snare;
+            float grace = g == Genre.Blues ? 0.3f : 0.4f, accent = g == Genre.Blues ? 0.8f : 1f;
+            _drums.Play(drum, grace, 0.42f, true);
+            _drums.Play(drum, accent, 0.48f, true, 0.03f);
+            if (g == Genre.Rock) _drums.Play(Drum.Kick, 0.9f, 0.5f, true, 0.03f);
+            if (g == Genre.Pop) _drums.Play(Drum.OpenHat, 0.5f, DrumKit.PanOf(Drum.OpenHat), true, 0.03f);
+        }
+
         void DrumEffect(int kind)
         {
+            if (kind == 3)
+            {
+                PlayFlamSound();
+                return;
+            }
             if (kind >= 1000)
             {
                 StartSnareRoll((kind - 1000) / 100f);

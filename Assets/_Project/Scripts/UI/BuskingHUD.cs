@@ -724,6 +724,7 @@ namespace MusicWorld.UI
                 ? $"{SkillName(UpgradeId.PowerChord)}: on   ·   "
                 : $"No {SkillName(UpgradeId.PowerChord)} for {_busker.CurrentGenre} yet   ·   ";
             if (Career.Level(UpgradeId.ChainChord, _busker.CurrentGenre) > 0) power += $"{SkillName(UpgradeId.ChainChord)}: on   ·   ";
+            if (Career.Instrument == Instrument.Drums && Career.Level(UpgradeId.Flam, _busker.CurrentGenre) > 0) power += $"{SkillName(UpgradeId.Flam)}: on   ·   ";
             var (story, buzz) = Career.NewsBuzz;
             string news = story != null ? $"In the paper: more {story.Genre} fans about   ·   " : "";
             string chairHint = _busker.ChairOut ? (_busker.IsSitting ? "C: stand up   ·   " : _busker.NearChair ? "C: sit on your chair   ·   " : "") : "";
@@ -1720,7 +1721,7 @@ namespace MusicWorld.UI
                 var (have, need) = Career.GenreProgress(g);
                 string Now(string bestText, string nowText) => penalised && nowText != bestText ? $"{bestText}\n<color=#B03A2E>now {nowText}</color>" : bestText;
                 string Up(UpgradeId id) => $"{UpgradeDef.For(id).ShortName} {Career.Level(id, g)}";
-                string ups = $"{Up(UpgradeId.Volume)}  {Up(UpgradeId.Strumming)}  {Up(UpgradeId.StagePresence)}\n{Up(UpgradeId.PowerChord)}  {Up(UpgradeId.ChainChord)}";
+                string ups = $"{Up(UpgradeId.Volume)}  {Up(UpgradeId.Strumming)}  {Up(UpgradeId.StagePresence)}\n{Up(UpgradeId.PowerChord)}  {Up(UpgradeId.ChainChord)}" + (Career.Instrument == Instrument.Drums ? $"  {Up(UpgradeId.Flam)}" : "");
                 string[] cells =
                 {
                     $"<b>{g}</b>",
@@ -2543,15 +2544,16 @@ namespace MusicWorld.UI
             const int columns = 2;
             const float gap = 16f, tileH = 186f;
             float tileW = (w - 24 - gap * (columns - 1)) / columns; // leave room for the scroll bar
-            int rows = Mathf.CeilToInt(UpgradeDef.All.Length / (float)columns);
+            var defs = UpgradeDef.Available;
+            int rows = Mathf.CeilToInt(defs.Length / (float)columns);
             var view = new Rect(x, y, w, Mathf.Max(tileH, bottom - y));
             var content = new Rect(0, 0, w - 24, rows * (tileH + gap) - gap);
             // Clicks only count inside the visible box, not on tiles scrolled out of sight.
             bool mouseInView = view.Contains(Event.current.mousePosition);
             _treeScroll = GUI.BeginScrollView(view, _treeScroll, content, false, false);
-            for (int i = 0; i < UpgradeDef.All.Length; i++)
+            for (int i = 0; i < defs.Length; i++)
             {
-                var def = UpgradeDef.All[i];
+                var def = defs[i];
                 int owned = Career.Level(def.Id, g);
                 bool maxed = owned >= def.MaxLevel;
                 int needLvNext = def.SkillNeededFor(owned);

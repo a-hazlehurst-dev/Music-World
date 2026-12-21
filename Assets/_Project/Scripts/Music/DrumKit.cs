@@ -123,6 +123,7 @@ namespace MusicWorld.Music
             public bool IsEffect;
             public float Phase, Phase2, Phase3;
             public float Lp, PrevNoise;
+            public float SvLow, SvBand; // band-pass filter state (for crisp, tuned noise)
         }
 
         const int MaxHits = 32;
@@ -161,6 +162,7 @@ namespace MusicWorld.Music
             hit.IsEffect = isEffect;
             hit.Phase = hit.Phase2 = hit.Phase3 = 0f;
             hit.Lp = hit.PrevNoise = 0f;
+            hit.SvLow = hit.SvBand = 0f;
         }
 
         /// <summary>Adds one sample of every sounding drum to the music and effects mixes.</summary>
@@ -207,6 +209,20 @@ namespace MusicWorld.Music
             return hp * 0.5f;
         }
 
+        /// <summary>
+        /// Noise through a band-pass filter centred on `freq`: a tuned sizzle (snare wires, hats, cymbals) rather
+        /// than raw white noise, which sounds like static.
+        /// </summary>
+        float BandNoise(Hit h, float freq, float damping)
+        {
+            float f = 2f * Mathf.Sin(3.14159265f * Mathf.Min(freq, _sampleRate * 0.22f) * _dt);
+            float n = Noise();
+            h.SvLow += f * h.SvBand;
+            float high = n - h.SvLow - damping * h.SvBand;
+            h.SvBand += f * high;
+            return h.SvBand;
+        }
+
         float Sine(ref float phase, float freq)
         {
             phase += 6.2831853f * freq * _dt;
@@ -228,23 +244,27 @@ namespace MusicWorld.Music
                 case Drum.Snare:
                 case Drum.GhostSnare:
                 {
-                    // The drum's body (two tones) and the rattle of the snares (bright noise).
-                    float body = (Sine(ref h.Phase, 185f) + 0.5f * Sine(ref h.Phase2, 330f)) * Mathf.Exp(-t / 0.05f) * 0.4f;
-                    float rattle = (HighNoise(h) * 1.3f + Noise() * 0.25f) * Mathf.Exp(-t / 0.11f);
-                    return (body + rattle) * 0.75f;
+                    // A crisp crack: the stick's click, the drum's body (a tone that drops a little in pitch) and
+                    // the snare wires (noise tuned around 4.5 kHz, short, so fast rolls stay clear, not hissy).
+                    bool ghost = h.Drum == Drum.GhostSnare;
+                    float click = Noise() * Mathf.Exp(-t / 0.0012f) * 0.35f;
+                    float body = (Sine(ref h.Phase, 180f * (1f + 0.3f * Mathf.Exp(-t / 0.008f))) + 0.4f * Sine(ref h.Phase2, 335f))
+                                 * Mathf.Exp(-t / (ghost ? 0.035f : 0.06f)) * 0.5f;
+                    float wires = BandNoise(h, 4500f, 0.7f) * 1.5f * Mathf.Exp(-t / (ghost ? 0.035f : 0.075f));
+                    return (click + body + wires) * 0.8f;
                 }
                 case Drum.ClosedHat:
-                    return HighNoise(h) * Mathf.Exp(-t / 0.022f) * 0.55f;
+                    return (BandNoise(h, 9000f, 0.6f) * 1.4f + HighNoise(h) * 0.25f) * Mathf.Exp(-t / 0.02f) * 0.5f;
                 case Drum.OpenHat:
-                    return HighNoise(h) * Mathf.Exp(-t / 0.16f) * 0.45f;
+                    return (BandNoise(h, 8500f, 0.6f) * 1.2f + HighNoise(h) * 0.25f) * Mathf.Exp(-t / 0.15f) * 0.42f;
                 case Drum.Ride:
                 {
                     // A ping (two bell-like partials) over a soft wash.
                     float ping = (Sine(ref h.Phase, 3150f) + 0.6f * Sine(ref h.Phase2, 4720f) + 0.4f * Sine(ref h.Phase3, 6890f)) * Mathf.Exp(-t / 0.35f) * 0.09f;
-                    return ping + HighNoise(h) * Mathf.Exp(-t / 0.4f) * 0.16f;
+                    return ping + BandNoise(h, 8000f, 0.8f) * Mathf.Exp(-t / 0.4f) * 0.14f;
                 }
                 case Drum.Crash:
-                    return (HighNoise(h) * 0.8f + Noise() * 0.12f) * Mathf.Exp(-t / 0.55f) * (1f - Mathf.Exp(-t / 0.003f)) * 0.55f;
+                    return (BandNoise(h, 6500f, 1.1f) * 1.1f + HighNoise(h) * 0.3f) * Mathf.Exp(-t / 0.55f) * (1f - Mathf.Exp(-t / 0.003f)) * 0.5f;
                 case Drum.Rim:
                     return (Sine(ref h.Phase, 1650f) * 0.7f + HighNoise(h) * 0.5f) * Mathf.Exp(-t / 0.009f) * 0.6f;
                 case Drum.Brush:
@@ -258,7 +278,7 @@ namespace MusicWorld.Music
                 case Drum.Shaker:
                 {
                     float env = (1f - Mathf.Exp(-t / 0.01f)) * Mathf.Exp(-t / 0.03f);
-                    return HighNoise(h) * env * 0.5f;
+                    return BandNoise(h, 7000f, 0.7f) * env * 0.6f;
                 }
                 default:
                 {

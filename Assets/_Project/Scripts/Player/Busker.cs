@@ -43,6 +43,12 @@ namespace MusicWorld.Player
         public float CritChance => Mathf.Min(0.9f, baseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, CurrentGenre)) * PowerFactor;
         public int PowerChordLevel => Career.Level(UpgradeId.PowerChord, CurrentGenre);
         public int ChainChordLevel => Career.Level(UpgradeId.ChainChord, CurrentGenre);
+        /// <summary>Drums only: the Flam power's level for the style being played.</summary>
+        public int FlamLevel => Career.Instrument == Instrument.Drums ? Career.Level(UpgradeId.Flam, CurrentGenre) : 0;
+        /// <summary>Seconds between flams, and the accent's share of a hit (plus a bit more per level).</summary>
+        public const float FlamInterval = 5f;
+        public static float FlamAccent(int level) => 1f + 0.25f * level;
+        float _flamTimer = 1.5f;
 
         /// <summary>
         /// A style's powers for the profile page, standing still: damage per note (with the style's level bonus),
@@ -413,6 +419,7 @@ namespace MusicWorld.Player
 
             ReadMovement();
             UpdateDrumRoll();
+            UpdateFlam();
 
             _attackTimer -= Time.deltaTime;
             if (_attackTimer <= 0f)
@@ -460,6 +467,21 @@ namespace MusicWorld.Player
                     }
                 }
             }
+        }
+
+        /// <summary>Flam: a soft grace bomb then a big accented one, at the target (or nearest person).</summary>
+        void UpdateFlam()
+        {
+            if (FlamLevel <= 0) return;
+            _flamTimer -= Time.deltaTime * PowerFactor;
+            if (_flamTimer > 0f) return;
+            var target = FindNearestTarget();
+            if (target == null) return;
+            _flamTimer = FlamInterval;
+            NoteProjectile.FireFlam(this, target, CurrentGenre, FlamAccent(FlamLevel) * DrumDistanceFactor(target.transform.position));
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayFlam();
+            FloatingText.Popup(transform.position + Vector3.up * 0.8f, "FLAM!", Genres.ColorOf(CurrentGenre), 20);
+            _strumBounce = 1.3f;
         }
 
         // ---- Drum skills: area-based ----

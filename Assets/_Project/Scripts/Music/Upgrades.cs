@@ -8,7 +8,8 @@ namespace MusicWorld.Music
         Strumming,
         StagePresence,
         PowerChord,
-        ChainChord
+        ChainChord,
+        Flam
     }
 
     /// <summary>
@@ -63,6 +64,13 @@ namespace MusicWorld.Music
         /// <summary>...and how many more skill levels each further level needs.</summary>
         public float SkillStep = 1f;
 
+        /// <summary>A power only the drummer has (it isn't in the guitarist's skill tree).</summary>
+        public bool DrumsOnly;
+
+        /// <summary>The powers in the busker's skill tree, for their instrument.</summary>
+        public static UpgradeDef[] Available =>
+            System.Array.FindAll(All, d => !d.DrumsOnly || MusicWorld.Core.Career.Instrument == Instrument.Drums);
+
         public static UpgradeDef For(UpgradeId id)
         {
             foreach (var d in All)
@@ -114,6 +122,14 @@ namespace MusicWorld.Music
                 DrumDescription = "Every few seconds, a crash blasts the biggest group in range",
                 Description = "Every few seconds, a big chord hits your target, then jumps to someone nearby", BaseCost = 40, CostGrowth = 2.0f, MaxLevel = 5,
                 UnlockSkill = 4, SkillStep = 1.5f
+            },
+            new UpgradeDef
+            {
+                Id = UpgradeId.Flam, Name = "Flam (skill)", DrumName = "Flam (skill)", GuitarShort = "Flam", DrumShort = "Flam", DrumsOnly = true,
+                Description = "Every few seconds, a soft grace note then a big accented bomb on your target",
+                DrumDescription = "Every few seconds, a soft grace note then a big accented bomb on your target",
+                BaseCost = 40, CostGrowth = 2.0f, MaxLevel = 5,
+                UnlockSkill = 3, SkillStep = 1.5f
             },
         };
     }

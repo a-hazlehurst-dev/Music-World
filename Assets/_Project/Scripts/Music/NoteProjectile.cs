@@ -46,15 +46,27 @@ namespace MusicWorld.Music
             Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), damageScale, 1.7f, jumps);
         }
 
-        static void Fire(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps)
+        /// <summary>Drums: a flam, a small soft grace bomb from one stick and, a moment later, a big accented one from the other.</summary>
+        public static void FireFlam(Busker busker, PasserBy target, Genre genre, float accentScale)
         {
-            var go = new GameObject(jumps > 0 || size > 1f ? "ChainNote" : Career.Instrument == Instrument.Drums ? "BeatBomb" : "Note");
+            var pos = busker.transform.position;
+            Fire(busker, target, genre, pos + new Vector3(-0.15f, 0.8f, 0f), FlamGraceScale, 0.75f, 0);
+            Fire(busker, target, genre, pos + new Vector3(0.25f, 0.7f, 0f), accentScale, 1.35f, 0, FlamAccentDelay);
+        }
+
+        /// <summary>The grace note's share of a hit, and how far behind it the accent leaves (seconds).</summary>
+        public const float FlamGraceScale = 0.35f, FlamAccentDelay = 0.06f;
+
+        static void Fire(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps, float delay = 0f)
+        {
+            var go = new GameObject(jumps > 0 || size > 1.5f ? "ChainNote" : Career.Instrument == Instrument.Drums ? "BeatBomb" : "Note");
             go.transform.position = from;
             go.transform.localScale = Vector3.one * busker.NoteScale * size; // a tired busker's notes come out smaller
             var note = go.AddComponent<NoteProjectile>();
             note._damageScale = damageScale;
             note._jumpsLeft = jumps;
-            note._isChain = size > 1f;
+            note._isChain = jumps > 0 || size > 1.5f; // (a flam's accent is big, but still a bomb)
+            note._wait = delay;
             note._busker = busker;
             note._target = target;
             note._genre = genre;
@@ -156,8 +168,15 @@ namespace MusicWorld.Music
             if (_spark != null) _spark.transform.localScale = Vector3.one * SparkSize * (0.7f + 0.5f * Mathf.Abs(Mathf.Sin(_wobble * 3f)));
         }
 
+        float _wait; // seconds before it leaves the stick (a flam's accent)
+
         void Update()
         {
+            if (_wait > 0f)
+            {
+                _wait -= Time.deltaTime;
+                return;
+            }
             if (_isBomb)
             {
                 UpdateBomb();
