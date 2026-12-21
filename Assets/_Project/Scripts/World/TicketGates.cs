@@ -71,6 +71,28 @@ namespace MusicWorld.World
             }
             gates.PlaceArms();
 
+            // A railing from the front gate along to the end of the station: the only way to the platform
+            // tunnels is through the turnstiles.
+            scene.HasTicketGates = true;
+            var rail = new GameObject("Railing").transform;
+            rail.SetParent(go.transform, false);
+            rail.localPosition = new Vector3(0f, VenueScene.FenceY, 0f);
+            float start = x + CabinetLength / 2f - 0.1f, end = VenueScene.HalfWidth;
+            for (float px = start; px <= end + 0.01f; px += 1.2f)
+            {
+                PlaceholderArt.CreateShape("Shadow", PlaceholderArt.Circle, Palette.Shadow, rail, new Vector3(px, 0f, 0f), new Vector2(0.3f, 0.1f), 0);
+                PlaceholderArt.CreateRounded("RailPost", 0.03f, Hex("#5A607A"), rail, new Vector3(px, 0.42f, 0f), new Vector2(0.09f, 0.84f), 1);
+            }
+            foreach (float h in new[] { 0.8f, 0.45f })
+                PlaceholderArt.CreateShape("Rail", PlaceholderArt.Square, Hex("#8D93A6"), rail, new Vector3((start + end) / 2f, h, 0f), new Vector2(end - start, 0.07f), 2);
+            PlaceholderArt.CreateShape("RailTrim", PlaceholderArt.Square, trim, rail, new Vector3((start + end) / 2f, 0.62f, 0f), new Vector2(end - start, 0.05f), 2);
+            for (float px = start + 3f; px < end - 1f; px += 7f)
+            {
+                PlaceholderArt.CreateRounded("RailSign", 0.04f, Palette.Cream, rail, new Vector3(px, 0.62f, 0f), new Vector2(1.5f, 0.3f), 3);
+                PixelText.Create("RailSignText", "TICKETS ONLY", Palette.Ink, rail, new Vector3(px, 0.62f, 0f), 0.13f, 4);
+            }
+            YSort.Add(rail.gameObject, true);
+
             // Sign at the front end: which way is in and which is out.
             var sign = new GameObject("GateSign").transform;
             sign.SetParent(go.transform, false);

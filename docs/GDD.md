@@ -168,9 +168,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
       strength up close, down to 80% at the very edge of the range (decided when it's thrown, by the distance to the target).
     - **Drum Roll** (the drummer's Power Chord slot): every few seconds, a fast roll of 6 + level hits, 0.11 s
       apart, each on someone random in range (0.3 + 0.1 x level of a hit each), with a small burst on each.
-      It sounds like a real snare roll: double strokes (R R L L) at about 24 a second, each bounce a little
-      softer and slightly uneven like real hands, swelling from quiet to loud over the roll, then finishing on
-      an accented snare with kick and crash. **[Prototype]**
+      Its sound is a real drum roll, with a variant for each style, lasting as long as the hits:
+      Folk: soft brushes swirling on the snare with a shaker, ending on a rim click and low tom (16 strokes/s).
+      Pop: a snare roll in double strokes (R R L L, 24/s), each bounce softer and slightly uneven like real
+      hands, swelling up and ending on snare, kick and crash. Rock: single strokes on the snare, then down the
+      toms (high, mid, low) over the kick, into a big crash (20/s). Blues: a swung, shuffling roll (long-short)
+      on the snare with the ride, ending on a laid-back snare, kick and soft crash. **[Prototype]**
     - **Cymbal Crash** (the Chain Chord slot): every 6 seconds, finds the biggest bunch of people in range
       and blasts everyone within 2.2 units of that spot (0.8 + 0.2 x level of a hit), with a big ring.
     - Bigger Drums (Louder Amp), Faster Sticks (Faster Strumming) and Stage Presence work the same.
@@ -440,6 +443,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   barrier cabinets), with an "ENTRANCE > / < EXIT" sign. People coming and going line up with a lane as they
   reach it, and each person pushing through turns that lane's three-armed turnstile a third of a turn (its
   lights go green while it turns, red when it's still). **[Prototype]**
+- **Railing:** from the front turnstile along to the end of the station, a railing ("TICKETS ONLY" signs)
+  closes off the walkway beyond the gates, so the platform tunnels (all on that side) can only be reached
+  through the turnstiles. Tunnels before the gates are the way out. Passers-by don't plan stops or doors on
+  the far side of the railing from them. **[Prototype]**
 - Favoured styles are twice as likely to be a passer-by's hidden favourite there.
 
 ## Time and the calendar

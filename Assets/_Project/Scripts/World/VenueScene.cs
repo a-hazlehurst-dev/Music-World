@@ -268,9 +268,9 @@ namespace MusicWorld.World
                 }
                 if (System.Array.IndexOf(look.Tunnels, x) >= 0)
                 {
-                    // Alternate: platforms, the way out, the other platforms...
-                    string[] signs = { (x < 0 ? "< " : "") + look.Platforms + (x > 0 ? " >" : ""), look.WayOut + " ^", (x < 0 ? "< " : "") + look.OtherPlatforms + (x > 0 ? " >" : "") };
-                    BuildTunnel(wall, x, signs[tunnel++ % signs.Length], look);
+                    // Beyond the ticket gates (right): the platforms, alternating; before them: the way out.
+                    string sign = x > GateX ? (tunnel++ % 2 == 0 ? look.Platforms : look.OtherPlatforms) + " ^" : look.WayOut + " ^";
+                    BuildTunnel(wall, x, sign, look);
                     continue;
                 }
                 if (Mathf.Abs(x - look.MapX) < 0.5f)
@@ -311,6 +311,16 @@ namespace MusicWorld.World
 
         /// <summary>Where the ticket gates cross the walkway, right of the pitch.</summary>
         public const float GateX = 7.8f;
+        /// <summary>The railing that closes off the walkway beyond the gates (the paid side, up to the platform tunnels).</summary>
+        public const float FenceY = -0.95f;
+        public bool HasTicketGates { get; set; }
+
+        /// <summary>
+        /// At a station, the walkway beyond the ticket gates is railed off from the rest of the floor: true if
+        /// someone walking along laneY can't get to this spot (it's on the other side of the railing).
+        /// </summary>
+        public bool BehindRailing(float laneY, Vector3 spot) =>
+            HasTicketGates && spot.x > GateX + 0.6f && (laneY > FenceY) != (spot.y > FenceY);
 
         /// <summary>The station's name on a dark board with a roundel, in the middle of the wall.</summary>
         void StationNameSign(Transform wall, StationLook look)
@@ -403,11 +413,12 @@ namespace MusicWorld.World
             // The ticket booth is on the far side of the post from the busker (mirrored at some stations).
             float tickets = -look.Mirror;
             string Arrow(string text, float side) => side < 0 ? "< " + text : text + " >";
+            // Platforms are through the ticket gates on the right; the way out is back to the left.
             (string text, Color fill, Color ink, float y, float side)[] fingers =
             {
-                (Arrow(look.Platforms, -tickets), Palette.Butter, Palette.Ink, 2.05f, -tickets),
+                (Arrow(look.Platforms, 1f), Palette.Butter, Palette.Ink, 2.05f, 1f),
                 (Arrow("TICKETS", tickets), look.StripeA, Palette.Cream, 1.6f, tickets),
-                (look.WayOut + " ^", Palette.Cream, Palette.Ink, 1.15f, -tickets),
+                (Arrow(look.WayOut, -1f), Palette.Cream, Palette.Ink, 1.15f, -1f),
             };
             const float letter = 0.15f;
             foreach (var (text, fill, ink, y, side) in fingers)
