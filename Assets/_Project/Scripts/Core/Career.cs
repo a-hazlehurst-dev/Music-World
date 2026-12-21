@@ -58,7 +58,7 @@ namespace MusicWorld.Core
         // Each known style has experience. Playing it earns experience; lessons at home earn more, faster.
 
         static readonly Dictionary<Genre, float> GenreXp = new Dictionary<Genre, float>();
-        public const int MaxGenreLevel = 10;
+        public const int MaxGenreLevel = 20;
         /// <summary>Experience for playing a set right to the end (not when the police stop it).</summary>
         public const float SetCompleteXp = 10f;
         /// <summary>Experience each time a note (or bomb, chain or power) hits a passer-by.</summary>
@@ -67,8 +67,13 @@ namespace MusicWorld.Core
         public const float DefeatXp = 2f;
         /// <summary>Experience when a passer-by you win over becomes a fan (on top of DefeatXp).</summary>
         public const float FanXp = 3f;
-        /// <summary>Experience to go from this level to the next: each level needs 50% more than the last (80, 120, 180, 270...).</summary>
-        public static float XpToNext(int level) => UnityEngine.Mathf.Round(80f * UnityEngine.Mathf.Pow(1.5f, level - 1));
+        /// <summary>Experience to go from this level to the next: every level needs more than the one before
+        /// (80, 130, 200, 290, 400 ... 1250 for Lv 10 to 11 ... 4040 for Lv 19 to 20; about 29,000 in all).</summary>
+        public static float XpToNext(int level)
+        {
+            int k = UnityEngine.Mathf.Max(0, level - 1);
+            return 80f + 40f * k + 10f * k * k;
+        }
 
         /// <summary>Experience from one lesson (an hour at home): more than a set's worth, and it keeps pace with the level.</summary>
         public static float LessonXp(Genre genre) => UnityEngine.Mathf.Max(100f, UnityEngine.Mathf.Round(XpToNext(UnityEngine.Mathf.Max(1, GenreLevel(genre))) * 0.6f));

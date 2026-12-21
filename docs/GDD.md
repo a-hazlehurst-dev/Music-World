@@ -91,12 +91,14 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     hearing each one before choosing.
   - Music lessons teach the other styles: click the style's card in **Skills** at home, then "Learn for $X". Each new style costs more
     than the last: 2nd style $100, 3rd $200 and 3 fans, 4th $350 and 6 fans. Learning takes an hour.
-  - **Style skill levels (Lv 1-10):** each known style has experience. Playing a style earns
+  - **Style skill levels (Lv 1-20):** each known style has experience. Playing a style earns
     xp from what happens, not from time: 1 xp each time a note, bomb or power hits a passer-by, 2 xp
     for winning someone over (the reporter too), 3 more if they become a fan, and 10 xp for playing the
     set right to the end (not if the police stop it). In a test sim a new busker's set earned about 300 xp.
-    Each level needs 50% more xp than the last: 80, 120, 180, 270, 405, 608, 911, 1367, 2050
-    (about 6,000 xp from Lv 1 to Lv 10). Each level above 1 makes that style hit 10% harder.
+    Every level needs more xp than the one before: 80 + 40k + 10k² for level k+1 to k+2, so 80, 130, 200,
+    290, 400, 530, 680, 850, 1040 (about 4,200 xp from Lv 1 to Lv 10), then 1250 for Lv 10 to 11, up to
+    4040 for Lv 19 to 20 (about 29,000 xp from Lv 1 to Lv 20). Each level above 1 makes that style hit
+    10% harder (x2.9 at Lv 20). Powers all unlock by Lv 10; Lv 11-20 add damage and skill points.
     **[Prototype]**
   - **Practice sessions** (they replaced paid lessons in a known style): practise a known style from its
     page (click its card in **Skills**), with the **Practise** button next to Back. Practising is
@@ -109,8 +111,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     power level costs 1 point and needs the style at a certain level. Louder Amp and Faster Strumming unlock at Lv 2 (+1 per
     power level), Stage Presence at Lv 3 (+1 per level), Power Chord at Lv 3 (then 5, 6, 8, 9), Chain Chord at Lv 4 (then 6, 7, 9, 10).
     E.g. Rock Lv 3 (2 points) lets you unlock Power Chord for Rock; it then fires only while playing
-    Rock. Once Pop reaches Lv 3 you can unlock Power Chord for Pop too. With 9 points per style by
-    Lv 10 and 36 power levels in a tree, the player has to choose. Money is kept for other things
+    Rock. Once Pop reaches Lv 3 you can unlock Power Chord for Pop too. With 19 points per style by
+    Lv 20 and 41 power levels in a tree, the player has to choose. Money is kept for other things
     later (equipment). **[Prototype]**
   - **Skills** (home): a grid of four cards, one per style, with no buttons on them. Each card shows the
     style's name, its level (or "Not learned"), any unspent skill points, and an xp bar for how close it is to the
@@ -417,8 +419,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - **Everywhere is open all the time**: every venue, the Town Hall, the Job Centre and the music store (pins and
     hours say "Open 24h"); permits can be bought for any hour, and all-day permits run 24 hours.
   - **$1000** to start with.
-  - **All styles at the top level**: all four styles known at Lv 10. Only **Chain Chord** comes maxed (Lv 5) for every
-    style, so it can be tested on its own; the other powers start at 0, with 4 skill points left per style to unlock them.
+  - **All styles at the top level**: all four styles known at Lv 20. Only **Chain Chord** comes maxed (Lv 5) for every
+    style, so it can be tested on its own; the other powers start at 0, with 14 skill points left per style to unlock them.
   - The music store is free, a news reporter comes every set (until one is won over that day; normally 1 set in 3),
     and the police patrol 60% of sets (normally 25%). **[Prototype]**
 - **Hero profile**: click the little hero on the town map (a coral ring and "Click for your profile" show on
