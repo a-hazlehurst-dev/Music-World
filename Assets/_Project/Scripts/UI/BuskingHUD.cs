@@ -68,6 +68,19 @@ namespace MusicWorld.UI
             }
             if (!Career.HasNewspaperToRead && _newspaperOpen) SetNewspaperOpen(false);
 
+            // The last-set summary sits on top of the map: clicks on it are handled here first, so the venue
+            // pins and the hero underneath (drawn, and so checked, earlier) don't take them.
+            bool summaryUp = _session.CurrentPhase == BuskingSession.Phase.Map && _session.ShowLastSetSummary &&
+                !_profileOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling;
+            if (!summaryUp) _summaryCard = Rect.zero;
+            else if ((Event.current.type == EventType.MouseDown || Event.current.type == EventType.ScrollWheel) &&
+                     _summaryCard.Contains(Event.current.mousePosition))
+            {
+                if (Event.current.type == EventType.MouseDown && SummaryOkRect(_summaryCard).Contains(Event.current.mousePosition))
+                    _session.ShowLastSetSummary = false;
+                Event.current.Use();
+            }
+
             // Clicking the hero on the map opens their profile (checked first, so the pin under them doesn't take it).
             if (_session.CurrentPhase == BuskingSession.Phase.Map && !_profileOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling &&
                 Event.current.type == EventType.MouseDown && _heroBadge.Contains(Event.current.mousePosition - _mapOrigin))
@@ -2220,9 +2233,13 @@ namespace MusicWorld.UI
             if (_session.SetStoppedByPolice)
                 GUI.Label(new Rect(card.x + 22, noteY, card.width - 44, 60),
                     $"<color=#B03A2E><b>The police stopped your set</b></color>: overdue fine, ${Career.FinesOwed} now (+${Career.LateFeePerDay} a day). Pay at the Town Hall.", _small);
-            if (Button(new Rect(card.xMax - 22 - 120, card.y + 8, 120, 40), "OK", ButtonTeal, true))
-                _session.ShowLastSetSummary = false;
+            _summaryCard = card;
+            // (The click itself is handled at the top of OnGUI, before the map pins can take it.)
+            Button(SummaryOkRect(card), "OK", ButtonTeal, true);
         }
+
+        Rect _summaryCard;
+        static Rect SummaryOkRect(Rect card) => new Rect(card.xMax - 22 - 120, card.y + 8, 120, 40);
 
         int _deskVenue;
         int _deskDay; // days from today
