@@ -38,10 +38,12 @@ namespace MusicWorld.Core
         /// <summary>Passers-by walk in from just off-screen (not from the far end of the street), so the
         /// crowd around the busker is as busy as ever wherever they are.</summary>
         public static float SpawnX(float direction) =>
-            Mathf.Clamp(CameraX - direction * (ViewHalfWidth + 1.2f), -StreetHalfWidth, StreetHalfWidth);
+            Mathf.Clamp(CameraX - direction * (ViewHalfWidth + 1.2f), -StreetEdge, StreetEdge);
+        /// <summary>How far along people can walk: the street, or inside the room indoors.</summary>
+        public static float StreetEdge => Mathf.Min(StreetHalfWidth, VenueScene.RoomHalfWidth - 0.6f);
         /// <summary>Gone past the end of the street, or well off-screen ahead of where they're walking.</summary>
         public static bool PastView(float x, float direction) =>
-            x * direction > StreetHalfWidth || (x - CameraX) * direction > ViewHalfWidth + 6f;
+            x * direction > StreetEdge || (x - CameraX) * direction > ViewHalfWidth + 6f;
 
         public static float CameraY { get; private set; } = CameraTopY;
         public static float ViewHalfHeight { get; private set; } = 5.4f;
@@ -56,9 +58,9 @@ namespace MusicWorld.Core
         /// buildings, so zoomed out the camera sits lower).</summary>
         Vector2 ClampCamera(float x, float y)
         {
-            float limit = Mathf.Max(0f, VenueScene.HalfWidth - 0.5f - ViewHalfWidth);
+            float limit = Mathf.Max(0f, VenueScene.RoomHalfWidth - 0.5f - ViewHalfWidth);
             float highest = Mathf.Min(CameraTopY, SceneTopY - ViewHalfHeight);
-            float lowest = Mathf.Min(highest, VenueScene.Bottom + 0.3f + ViewHalfHeight);
+            float lowest = Mathf.Min(highest, VenueScene.RoomBottom + 0.3f + ViewHalfHeight);
             return new Vector2(Mathf.Clamp(x, -limit, limit), Mathf.Clamp(y, lowest, highest));
         }
 
@@ -984,15 +986,17 @@ namespace MusicWorld.Core
             var venue = CurrentVenue;
             foreach (var it in _scene.Interests)
             {
-                if (it.Seats == null || Mathf.Abs(it.Stand.x - _buskerPosition.x) > 17f) continue;
-                if (Mathf.Abs(it.Stand.x) > StreetHalfWidth - 1f) continue;
-                float chance = it.Kind == VenueScene.InterestKind.PubTable ? 0.55f
-                    : it.Kind == VenueScene.InterestKind.Standing ? 0.4f
-                    : it.Kind == VenueScene.InterestKind.Bar ? 0.6f : 0f;
+                if (it.Seats == null || Mathf.Abs(it.Stand.x) > StreetEdge) continue;
+                // Packed: nearly every table and standing spot has people, and the bar's busy.
+                // (Fewer in at quiet times; lunch and dinner, and Saturdays, are packed.)
+                float busy = Mathf.Clamp01(0.2f + 0.4f * venue.CrowdAt(GameClock.Hour));
+                float chance = it.Kind == VenueScene.InterestKind.PubTable ? busy
+                    : it.Kind == VenueScene.InterestKind.Standing ? busy * 0.9f
+                    : it.Kind == VenueScene.InterestKind.Bar ? Mathf.Min(1f, busy + 0.2f) : 0f;
                 if (Random.value >= chance) continue;
                 bool bar = it.Kind == VenueScene.InterestKind.Bar;
-                // At the bar, one or two on their own; elsewhere a group of friends together.
-                int people = bar ? Random.Range(1, 3) : Random.Range(it.Kind == VenueScene.InterestKind.Standing ? 2 : 1, it.Seats.Length + 1);
+                // At the bar, a few on their own; elsewhere a group of friends together (fuller when it's busy).
+                int people = bar ? Random.Range(busy > 0.8f ? 2 : 1, 4) : Random.Range(busy > 0.8f ? 2 : 1, it.Seats.Length + 1);
                 PasserBy.Group group = null;
                 Genre groupGenre = venue.RollPreferredGenre();
                 float stay = Random.Range(10f, 60f);

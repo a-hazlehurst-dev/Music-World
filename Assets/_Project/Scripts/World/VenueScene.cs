@@ -17,6 +17,12 @@ namespace MusicWorld.World
         public const float KerbY = 3.5f;
         /// <summary>Half the width of the whole scene: much wider than the screen, so the camera follows the busker.</summary>
         public const float HalfWidth = 30f;
+        /// <summary>
+        /// The part of the scene you can be in: the whole street outdoors, a smaller room indoors (the pub).
+        /// The camera, the busker and newcomers keep inside it.
+        /// </summary>
+        public static float RoomHalfWidth { get; private set; } = HalfWidth;
+        public static float RoomBottom { get; private set; } = Bottom;
         /// <summary>The props around the pitch repeat this far to each side.</summary>
         const float PropRepeat = 21f;
         float _propOffset, _propDrop;
@@ -149,6 +155,8 @@ namespace MusicWorld.World
             Venue = venue;
             _globalLight = globalLight;
             _rng = new System.Random(7 + (int)venue.Theme);
+            RoomHalfWidth = venue.Indoors ? PubHalfWidth : HalfWidth;
+            RoomBottom = venue.Indoors ? PubBottom : Bottom;
 
             switch (venue.Theme)
             {
@@ -699,49 +707,61 @@ namespace MusicWorld.World
         static readonly Color PubFloor = Hex("#B07A4F"), PubPlank = Hex("#9C6A43"), PubWall = Hex("#7A3B3B"),
             PubPanel = Hex("#5E3A28"), PubPanelLine = Hex("#4A2D1F"), PubWood = Hex("#6B4128"), PubBrass = Hex("#E2B85A");
 
+        /// <summary>The pub is one cosy room: about a screen across and a screen deep.</summary>
+        const float PubHalfWidth = 10.5f, PubBottom = -7.2f;
+
         void BuildPubInterior(Vector3 busker)
         {
+            float w = PubHalfWidth * 2f;
+            // Outside the room: dark.
+            Shape(transform, PlaceholderArt.Square, Hex("#241915"), new Vector3(0f, (KerbY + 4f + Bottom) / 2f, 0f),
+                new Vector2(HalfWidth * 2f, KerbY + 4f - Bottom), GroundOrder - 5);
             // Wooden floorboards.
-            Shape(transform, PlaceholderArt.Square, PubFloor, new Vector3(0f, (KerbY + Bottom) / 2f, 0f),
-                new Vector2(HalfWidth * 2f, KerbY - Bottom), GroundOrder);
-            for (float y = Bottom; y < KerbY; y += 0.45f)
-                Shape(transform, PlaceholderArt.Square, PubPlank, new Vector3(0f, y, 0f), new Vector2(HalfWidth * 2f, 0.04f), GroundOrder + 1);
-            for (int i = 0; i < Scaled(46); i++)
+            Shape(transform, PlaceholderArt.Square, PubFloor, new Vector3(0f, (KerbY + PubBottom) / 2f, 0f),
+                new Vector2(w, KerbY - PubBottom), GroundOrder);
+            for (float y = PubBottom; y < KerbY; y += 0.45f)
+                Shape(transform, PlaceholderArt.Square, PubPlank, new Vector3(0f, y, 0f), new Vector2(w, 0.04f), GroundOrder + 1);
+            for (int i = 0; i < 40; i++)
             {
-                float y = Mathf.Floor(Rand(Bottom, KerbY) / 0.45f) * 0.45f + 0.225f;
-                Shape(transform, PlaceholderArt.Square, PubPlank, new Vector3(Rand(-HalfWidth, HalfWidth), y, 0f), new Vector2(0.04f, 0.45f), GroundOrder + 1);
+                float y = Mathf.Floor(Rand(PubBottom, KerbY) / 0.45f) * 0.45f + 0.225f;
+                Shape(transform, PlaceholderArt.Square, PubPlank, new Vector3(Rand(-PubHalfWidth, PubHalfWidth), y, 0f), new Vector2(0.04f, 0.45f), GroundOrder + 1);
             }
-            Strip("Skirting", KerbY - 0.05f, 0.12f, PubPanelLine, GroundOrder + 2);
+            Shape(transform, PlaceholderArt.Square, PubPanelLine, new Vector3(0f, KerbY - 0.05f, 0f), new Vector2(w, 0.12f), GroundOrder + 2);
+
+            // The side walls and the front (the near edge of the room).
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Shape(transform, PlaceholderArt.Square, PubPanel, new Vector3(side * (PubHalfWidth + 0.2f), (KerbY + 3f + PubBottom) / 2f, 0f),
+                    new Vector2(0.4f, KerbY + 3f - PubBottom + 0.4f), GroundMarkOrder + 6);
+                Shape(transform, PlaceholderArt.Square, PubPanelLine, new Vector3(side * PubHalfWidth, (KerbY + 3f + PubBottom) / 2f, 0f),
+                    new Vector2(0.06f, KerbY + 3f - PubBottom + 0.4f), GroundMarkOrder + 7);
+            }
+            Shape(transform, PlaceholderArt.Square, PubPanel, new Vector3(0f, PubBottom - 0.2f, 0f), new Vector2(w + 0.8f, 0.4f), GroundMarkOrder + 6);
+            Shape(transform, PlaceholderArt.Square, PubPanelLine, new Vector3(0f, PubBottom, 0f), new Vector2(w, 0.06f), GroundMarkOrder + 7);
 
             // The back wall: deep red paper over dark wood panelling, a picture rail, and a beamed ceiling.
             var wall = Group("Wall", new Vector3(0f, KerbY, 0f));
-            Shape(wall, PlaceholderArt.Square, PubWall, new Vector3(0f, 1.5f, 0f), new Vector2(HalfWidth * 2f, 3f), BackdropOrder);
-            Shape(wall, PlaceholderArt.Square, PubPanel, new Vector3(0f, 0.45f, 0f), new Vector2(HalfWidth * 2f, 0.9f), BackdropOrder + 1);
-            for (float x = -HalfWidth; x < HalfWidth; x += 0.8f)
+            Shape(wall, PlaceholderArt.Square, PubWall, new Vector3(0f, 1.5f, 0f), new Vector2(w, 3f), BackdropOrder);
+            Shape(wall, PlaceholderArt.Square, PubPanel, new Vector3(0f, 0.45f, 0f), new Vector2(w, 0.9f), BackdropOrder + 1);
+            for (float x = -PubHalfWidth; x < PubHalfWidth; x += 0.8f)
                 Shape(wall, PlaceholderArt.Square, PubPanelLine, new Vector3(x, 0.45f, 0f), new Vector2(0.04f, 0.9f), BackdropOrder + 1);
-            Shape(wall, PlaceholderArt.Square, PubPanelLine, new Vector3(0f, 0.92f, 0f), new Vector2(HalfWidth * 2f, 0.07f), BackdropOrder + 2);
-            Shape(wall, PlaceholderArt.Square, PubWood, new Vector3(0f, 2.75f, 0f), new Vector2(HalfWidth * 2f, 0.5f), BackdropOrder + 3);
-            for (float x = -HalfWidth + 2f; x < HalfWidth; x += 4f)
+            Shape(wall, PlaceholderArt.Square, PubPanelLine, new Vector3(0f, 0.92f, 0f), new Vector2(w, 0.07f), BackdropOrder + 2);
+            Shape(wall, PlaceholderArt.Square, PubWood, new Vector3(0f, 2.75f, 0f), new Vector2(w, 0.5f), BackdropOrder + 3);
+            for (float x = -PubHalfWidth + 1.5f; x < PubHalfWidth; x += 3.5f)
                 Shape(wall, PlaceholderArt.Square, PubPanelLine, new Vector3(x, 2.75f, 0f), new Vector2(0.3f, 0.5f), BackdropOrder + 4);
 
-            // Along the wall: the front door either side, windows, pictures, a dartboard, the fireplace,
-            // the open mic chalkboard behind the stage and the bar (with its shelves of bottles).
-            foreach (float x in new[] { -15f, 15f }) BuildPubDoor(wall, x);
-            BuildChalkboard(wall, 0f);
-            BuildPubBar(new Vector3(7.6f, KerbY - 0.55f, 0f), 7f, wall);
-            BuildPubBar(new Vector3(-22f, KerbY - 0.55f, 0f), 6f, wall);
-            BuildFireplace(wall, -7.5f);
-            BuildDartboard(wall, 12.2f);
-            BuildDartboard(wall, -27f);
-            BuildFireplace(wall, 22f);
-            foreach (float x in new[] { -18.5f, -11.5f, -4f, 3.6f, 18.5f, 26f })
-                PubWindow(wall, x);
-            Color[] frames = { PubBrass, Palette.Cream, PubBrass };
-            int f = 0;
-            foreach (float x in new[] { -25f, -12.8f, -9.6f, -2.4f, 2.4f, 11f, 20f, 27.6f })
-                BuildPicture(wall, x, frames[f++ % frames.Length]);
+            // Along the wall: the front door, the fireplace, a window, the open mic chalkboard behind the stage,
+            // and the bar (with its shelves of bottles) along the right, with a dartboard at the end.
+            BuildPubDoor(wall, -8.6f);
+            BuildFireplace(wall, -5.4f);
+            PubWindow(wall, -2.8f);
+            BuildChalkboard(wall, 0.3f);
+            BuildPubBar(new Vector3(6.2f, KerbY - 0.55f, 0f), 6.2f, wall);
+            BuildDartboard(wall, 9.8f);
+            BuildPicture(wall, -7.0f, PubBrass);
+            BuildPicture(wall, 2.6f, Palette.Cream);
             // Hanging lamps from the beams, glowing.
-            for (float x = -HalfWidth + 2f; x < HalfWidth; x += 4f)
+            for (float x = -PubHalfWidth + 1.5f; x < PubHalfWidth; x += 3.5f)
             {
                 var lamp = PlaceholderArt.CreateShape("PubLamp", PlaceholderArt.HalfCircle, PubBrass, wall, new Vector3(x, 2.35f, 0f), new Vector2(0.5f, 0.28f), BackdropOrder + 5);
                 PlaceholderArt.MakeUnlit(lamp);
@@ -751,11 +771,11 @@ namespace MusicWorld.World
 
             // The stage: a low wooden platform with a rug, a mic stand and a little amp.
             var stage = Group("Stage", busker + new Vector3(0f, -0.35f, 0f));
-            PlaceholderArt.CreateRounded("Platform", 0.12f, PubWood, stage, Vector3.zero, new Vector2(5f, 3f), GroundMarkOrder);
-            PlaceholderArt.CreateRounded("PlatformTop", 0.1f, Hex("#8A5A38"), stage, new Vector3(0f, 0.08f, 0f), new Vector2(4.8f, 2.8f), GroundMarkOrder + 1);
-            PlaceholderArt.CreateRounded("Rug", 0.2f, Hex("#9E3D3D"), stage, new Vector3(0f, 0.05f, 0f), new Vector2(3.4f, 1.9f), GroundMarkOrder + 2);
-            PlaceholderArt.CreateRounded("RugBorder", 0.18f, Hex("#D9A441"), stage, new Vector3(0f, 0.05f, 0f), new Vector2(3.0f, 1.55f), GroundMarkOrder + 3);
-            PlaceholderArt.CreateRounded("RugMiddle", 0.16f, Hex("#9E3D3D"), stage, new Vector3(0f, 0.05f, 0f), new Vector2(2.8f, 1.35f), GroundMarkOrder + 4);
+            PlaceholderArt.CreateRounded("Platform", 0.12f, PubWood, stage, Vector3.zero, new Vector2(4.4f, 2.7f), GroundMarkOrder);
+            PlaceholderArt.CreateRounded("PlatformTop", 0.1f, Hex("#8A5A38"), stage, new Vector3(0f, 0.08f, 0f), new Vector2(4.2f, 2.5f), GroundMarkOrder + 1);
+            PlaceholderArt.CreateRounded("Rug", 0.2f, Hex("#9E3D3D"), stage, new Vector3(0f, 0.05f, 0f), new Vector2(3.2f, 1.8f), GroundMarkOrder + 2);
+            PlaceholderArt.CreateRounded("RugBorder", 0.18f, Hex("#D9A441"), stage, new Vector3(0f, 0.05f, 0f), new Vector2(2.8f, 1.45f), GroundMarkOrder + 3);
+            PlaceholderArt.CreateRounded("RugMiddle", 0.16f, Hex("#9E3D3D"), stage, new Vector3(0f, 0.05f, 0f), new Vector2(2.6f, 1.25f), GroundMarkOrder + 4);
             var mic = PropGroup("MicStand", busker + new Vector3(-1.1f, 0.15f, 0f));
             PlaceholderArt.CreateRounded("Base", 0.03f, Palette.Ink, mic, new Vector3(0f, 0.03f, 0f), new Vector2(0.4f, 0.06f), 1);
             PlaceholderArt.CreateRounded("Pole", 0.02f, Hex("#9AA0AC"), mic, new Vector3(0f, 0.6f, 0f), new Vector2(0.05f, 1.2f), 1);
@@ -768,19 +788,14 @@ namespace MusicWorld.World
             PlaceholderArt.CreateRounded("Panel", 0.02f, PubBrass, amp, new Vector3(0f, 0.53f, 0f), new Vector2(0.56f, 0.06f), 2);
             YSort.Add(amp.gameObject, true);
 
-            // Tables and groups standing about with drinks, repeated along the room (and a row further down).
-            Spread(() =>
-            {
-                BuildPubTable(At(-5.6f, 0.6f));
-                BuildPubTable(At(5.2f, -0.6f));
-                BuildPubTable(At(-6.4f, -4.4f));
-                BuildPubTable(At(6.6f, -5.0f));
-                BuildPubTable(At(-9.8f, -1.8f));
-                AddStandingGroup(At(-2.8f, 1.6f));
-                AddStandingGroup(At(3.2f, 1.9f));
-                AddStandingGroup(At(9.6f, -2.6f));
-                AddStandingGroup(At(-3.6f, -6.0f));
-            });
+            // Tables packed in around the stage, and spots where friends stand chatting with drinks.
+            foreach (var t in new[] { new Vector2(-7.4f, 0.9f), new Vector2(-3.9f, 1.0f), new Vector2(3.6f, 0.4f), new Vector2(7.6f, -0.9f),
+                                      new Vector2(-7.6f, -2.6f), new Vector2(-4.4f, -5.4f), new Vector2(4.6f, -5.6f), new Vector2(8.0f, -4.4f),
+                                      new Vector2(-8.4f, -6.0f) })
+                BuildPubTable(new Vector3(t.x, t.y, 0f));
+            foreach (var g in new[] { new Vector2(-1.2f, 1.5f), new Vector2(4.6f, -2.4f), new Vector2(-4.6f, -2.0f), new Vector2(0.4f, -5.9f),
+                                      new Vector2(8.6f, 1.4f) })
+                AddStandingGroup(new Vector3(g.x, g.y, 0f));
         }
 
         void BuildPubDoor(Transform wall, float x)

@@ -451,7 +451,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Park Bandstand | 12 fans | quieter, people stroll | x1.2 | Folk, Blues |
 | Riverside | 25 fans | busy-ish, relaxed | x1.5 | Blues, Rock |
 | Neon Row (west of the centre) | 20 fans | night-time bars and clubs: dead early, packed from 9pm; open 6pm-1am every night; $12 an hour | x1.4 | Rock, Pop |
-| The Local (pub, south-west by Home) | 0 fans | indoors: regulars already in, patrons coming and going; open all hours for now; $10 to play, no permit | x1.4 | Folk, Rock |
+| The Local (pub, south-west by Home) | 0 fans | indoors, one small crowded room: packed at lunch (12-2pm) and dinner (5-8pm), even more on Saturdays, quiet otherwise; open all hours for now; $10 to play, no permit | x1.4 | Folk, Rock |
 
 - There are several **station underpasses** around the town (same rush hours, 7-10 and 16-19),
   each with its own crowd, hours and permit price ($6-9). **[Prototype]**
@@ -530,20 +530,26 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     button says "Pay $10 and play"; it's greyed out without the cash). There's no permit and no police
     indoors, so the Town Hall's permit desk doesn't list it. The last-set card notes the fee under tips.
     For now it's open all hours (the idea is an open mic on Thursday evenings).
-  - **The room:** wooden floorboards and a deep red back wall over dark panelling, with a beamed ceiling and
-    hanging lamps. Along the wall are two doors ("WAY IN & OUT"), windows that show the sky outside, pictures,
-    a dartboard and a fireplace with a clock. There's an "OPEN MIC / $10 TO PLAY" chalkboard behind the stage,
-    and a bar with taps, bottles and a mirror behind it, plus a barmaid. The busker plays on a low wooden stage
-    with a rug, mic stand and amp. Round tables with three stools and spots where friends stand chatting
-    repeat along the room. The light is always warm lamplight.
-  - **Patrons:** when the set starts, the regulars are already in: about half the tables have one to three
-    people sat at them, some groups are standing about with drinks, and a few are leaning on the bar. They
-    stay 10-60 s before moving on. Newcomers (groups of 1-3) come in through the door nearest the busker.
-    Each group makes one or two stops, picking somewhere nearby with room for them all: the bar (3-5 s,
-    "Pint, please!", never twice running), a table (15-35 s, sat down) or a standing group (12-28 s). Then
-    they leave by the door. At tables and standing about they hold a pint (or a glass of red) and now and
-    then laugh or say "Cheers!". They can be played to anywhere, and once won over they come to the stage
-    like anyone else. When they've had enough, they leave by the door.
+  - **The room:** one small room, about a screen across (21 units) and a screen deep, with dark outside it.
+    The camera, the busker and anyone coming in stay inside. It has wooden floorboards, side walls, and a deep
+    red back wall over dark panelling under a beamed ceiling with hanging lamps. Along the back wall are the
+    front door ("WAY IN & OUT"), a fireplace with a clock, a window that shows the sky outside, pictures, an
+    "OPEN MIC / $10 TO PLAY" chalkboard behind the stage, and a bar along the right (taps, bottles, a mirror and
+    a barmaid) with a dartboard at its end. The busker plays on a low wooden stage with a rug, mic stand and amp.
+    It's packed in: nine round tables with three stools each and five spots where friends stand chatting. No
+    dogs indoors. The light is always warm lamplight.
+  - **Patrons:** when the set starts, the regulars are already in, and how many depends on the time.
+    - **Busy times:** lunch (12-2pm, crowd x1.8) and dinner (5-8pm, x2.2) are packed, Saturdays x1.4 on top.
+      Then almost every table and standing spot is full (two or three at each) and the bar has two or three
+      people at it. The rest of the time it's quiet (x0.7): about half the places are taken, some by one person.
+    - **Coming and going:** the regulars stay 10-60 s before moving on. Newcomers come in through the door in
+      groups of 1-3, more often at busy times. Each group makes one or two stops, picking somewhere nearby
+      with room for them all: the bar (3-5 s, "Pint, please!", never twice running), a table (15-35 s, sat
+      down) or a standing group (12-28 s). If there's no room anywhere, they turn round and leave. When they're
+      done they leave by the door.
+    - **Having fun:** at tables and standing about they hold a pint (or a glass of red), and now and then they
+      laugh or say "Cheers!". They can be played to anywhere, and once won over they come to the stage like
+      anyone else, then leave by the door.
 - **Neon Row** is the night-time spot: open past midnight, until 1am. Hours past midnight belong to the night
   before (so Monday's 18-01 runs into early Tuesday). Its permits can run past midnight (e.g. 11pm-1am, or
   12am-1am bought as part of Monday night), and the street has neon signs, glowing doorways, puddles and a

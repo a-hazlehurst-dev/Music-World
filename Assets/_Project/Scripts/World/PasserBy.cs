@@ -221,7 +221,9 @@ namespace MusicWorld.World
             YSort.Add(gameObject, false);
 
             // Dog walkers bring their dog, on a lead at their heel.
-            if (Profile.Agenda == Agenda.DogWalk) Dog.Create(transform, Random.Range(0.85f, 1.15f));
+            // (Not indoors: no dogs in the pub.)
+            if (Profile.Agenda == Agenda.DogWalk && !(session != null && session.CurrentVenue != null && session.CurrentVenue.Indoors))
+                Dog.Create(transform, Random.Range(0.85f, 1.15f));
 
             All.Add(this);
         }
@@ -503,7 +505,7 @@ namespace MusicWorld.World
                 if (it.Kind != VenueScene.InterestKind.PubTable && it.Kind != VenueScene.InterestKind.Bar && it.Kind != VenueScene.InterestKind.Standing) continue;
                 if (it.FreeSeats < Mathf.Max(1, size)) continue;
                 float dx = Mathf.Abs(it.Stand.x - transform.position.x);
-                if (dx > 12f || Mathf.Abs(it.Stand.x) > BuskingSession.StreetHalfWidth - 1f) continue;
+                if (dx > 12f || Mathf.Abs(it.Stand.x) > BuskingSession.StreetEdge) continue;
                 float w = it.Kind == VenueScene.InterestKind.Bar ? (MyGroup.LastWasBar ? 0f : 3f)
                     : it.Kind == VenueScene.InterestKind.PubTable ? 2.5f : 2f;
                 w *= 1f / (1f + dx * 0.15f); // nearer is likelier

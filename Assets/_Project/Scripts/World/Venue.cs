@@ -125,7 +125,7 @@ namespace MusicWorld.World
                 MapPosition = new Vector2(0.22f, 1.03f),
                 // Open all hours for now (the plan: open mic on Thursday evenings).
                 Hours = new[] { (0, 24), (0, 24), (0, 24), (0, 24), (0, 24), (0, 24), (0, 24) },
-                SpawnMultiplier = 0.5f, SpeedMultiplier = 0.8f, TipMultiplier = 1.4f,
+                SpawnMultiplier = 0.9f, SpeedMultiplier = 0.8f, TipMultiplier = 1.4f,
                 FavouredGenres = new[] { Genre.Folk, Genre.Rock }
             },
         };
@@ -164,8 +164,10 @@ namespace MusicWorld.World
         }
 
         /// <summary>How busy it is at this hour compared to normal (rush hours, lunchtime, evenings).</summary>
-        public float CrowdAt(int hour)
+        /// <param name="weekday">0 = Monday; -1 for today.</param>
+        public float CrowdAt(int hour, int weekday = -1)
         {
+            if (weekday < 0) weekday = MusicWorld.Core.GameClock.Weekday;
             switch (Theme)
             {
                 case VenueTheme.StationUnderpass:
@@ -179,7 +181,11 @@ namespace MusicWorld.World
                 case VenueTheme.NightStrip:
                     return hour >= 21 || hour < 2 ? 1.5f : 0.8f; // dead early on, packed late
                 case VenueTheme.Pub:
-                    return hour >= 20 && hour < 22 ? 1.2f : 1f; // the busiest part of the night
+                {
+                    // Packed at lunch (12-2pm) and dinner (5-8pm), quiet the rest of the time; Saturdays busier still.
+                    float crowd = hour >= 17 && hour < 20 ? 2.2f : hour >= 12 && hour < 14 ? 1.8f : 0.7f;
+                    return weekday == 5 ? crowd * 1.4f : crowd;
+                }
                 default:
                     return 1f;
             }
