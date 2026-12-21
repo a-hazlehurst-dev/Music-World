@@ -59,10 +59,14 @@ namespace MusicWorld.Core
 
         static readonly Dictionary<Genre, float> GenreXp = new Dictionary<Genre, float>();
         public const int MaxGenreLevel = 10;
-        /// <summary>Experience for each real second spent playing a style in a set (a full set is about 60).</summary>
-        public const float PlayXpPerSecond = 1f;
-        /// <summary>Extra experience when that style wins someone over.</summary>
-        public const float WinXp = 3f;
+        /// <summary>Experience for playing a set right to the end (not when the police stop it).</summary>
+        public const float SetCompleteXp = 10f;
+        /// <summary>Experience each time a note (or bomb, chain or power) hits a passer-by.</summary>
+        public const float HitXp = 1f;
+        /// <summary>Experience for winning a passer-by over (their bar runs out).</summary>
+        public const float DefeatXp = 2f;
+        /// <summary>Experience when a passer-by you win over becomes a fan (on top of DefeatXp).</summary>
+        public const float FanXp = 3f;
         /// <summary>Experience to go from this level to the next: each level needs 50% more than the last (80, 120, 180, 270...).</summary>
         public static float XpToNext(int level) => UnityEngine.Mathf.Round(80f * UnityEngine.Mathf.Pow(1.5f, level - 1));
 

@@ -703,8 +703,16 @@ namespace MusicWorld.Core
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(true);
         }
 
+        /// <summary>A passer-by took a hit from this style: a little experience for it.</summary>
+        public void OnHit(Genre genre) => EarnXp(genre, Career.HitXp);
+
+        /// <summary>The reporter has been won over: worth the same as winning over anyone else.</summary>
+        public void OnReporterWonOver() => EarnXp(_busker.CurrentGenre, Career.DefeatXp);
+
         void EndSet()
         {
+            // Playing a set right through is worth some experience (not when the police cut it short).
+            if (!SetStoppedByPolice) EarnXp(_busker.CurrentGenre, Career.SetCompleteXp);
             Career.SetsPlayed++;
             GameClock.Advance(_setMinutes);
             Career.GetHungry(Career.GigHunger * _setMinutes / GameClock.SetMinutes);
@@ -745,8 +753,6 @@ namespace MusicWorld.Core
                 Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Busker.SittingEnergyPerSet * Time.deltaTime / setDuration);
             else
                 Career.Energy = Mathf.Max(0f, Career.Energy - Career.GigEnergyCost * Time.deltaTime / setDuration);
-            // Practice makes perfect: time spent playing a style builds its skill.
-            EarnXp(_busker.CurrentGenre, Career.PlayXpPerSecond * Time.deltaTime);
             if (TimeLeft <= 0f)
             {
                 TimeLeft = 0f;
@@ -857,9 +863,10 @@ namespace MusicWorld.Core
             Career.Cash += tip;
             SetListeners++;
             if (likedGenre) SetLikedIt++;
-            EarnXp(_busker.CurrentGenre, Career.WinXp);
+            EarnXp(_busker.CurrentGenre, Career.DefeatXp);
             if (becameFan)
             {
+                EarnXp(_busker.CurrentGenre, Career.FanXp);
                 SetNewFans++;
                 Career.Fans++;
             }

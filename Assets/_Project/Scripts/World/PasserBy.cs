@@ -562,6 +562,7 @@ namespace MusicWorld.World
             if (IsReporter && genre != PreferredGenre) damage *= ReporterOffStyleFactor;
             _lastHitTime = Time.time;
             Resistance -= damage;
+            if (_session != null) _session.OnHit(genre);
             _barRoot.gameObject.SetActive(true);
             _flashTimer = 0.08f;
 
@@ -874,6 +875,7 @@ namespace MusicWorld.World
         void WinOverReporter()
         {
             ReporterWon = true;
+            if (_session != null) _session.OnReporterWonOver();
             _barRoot.gameObject.SetActive(false);
             _fanMarker.enabled = true;
             FloatingText.Bubble(transform, Pick(ReporterWonLines), Palette.Heart, 2.4f, 20, true);

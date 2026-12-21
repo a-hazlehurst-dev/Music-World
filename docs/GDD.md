@@ -88,7 +88,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Music lessons teach the other styles: click the style's card in **Skills** at home, then "Learn for $X". Each new style costs more
     than the last: 2nd style $100, 3rd $200 and 3 fans, 4th $350 and 6 fans. Learning takes an hour.
   - **Style skill levels (Lv 1-10):** each known style has experience. Playing a style earns
-    1 xp per second of the set (about 60 a set) plus 3 xp each time it wins someone over.
+    xp from what happens, not from time: 1 xp each time a note, bomb or power hits a passer-by, 2 xp
+    for winning someone over (the reporter too), 3 more if they become a fan, and 10 xp for playing the
+    set right to the end (not if the police stop it). In a test sim a new busker's set earned about 300 xp.
     Each level needs 50% more xp than the last: 80, 120, 180, 270, 405, 608, 911, 1367, 2050
     (about 6,000 xp from Lv 1 to Lv 10). Each level above 1 makes that style hit 10% harder.
     **[Prototype]**
