@@ -403,6 +403,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Instead of a number, each pin has a little picture of the place, drawn from plain shapes: a market stall
   (Market Square), a train head on (all four station underpasses), a bandstand (Park), a sailing boat with
   its sails on the mast (Riverside), a neon cocktail glass (Neon Row) and a pint (The Local).
+  A venue with fans has a cream badge at the bottom right of its pin: a heart and how many fans are from there.
+  The hover card says it too ("3 fans from here", or "no fans here yet"). (Fans made before fans were tied to
+  a venue aren't counted on any pin.)
   A coral "P" ticket means you hold a permit that is running now; a grey ticket means a permit there for later.
   The label shows the permit time (or the venue's hours) and minutes away. **[Prototype]**
 - The town map is bigger than the screen: it opens on the Town Centre (where today's venues are)

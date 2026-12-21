@@ -1239,6 +1239,21 @@ namespace MusicWorld.UI
                 Dot(dot, Palette.Cream);
                 Dot(new Rect(dot.x + 4, dot.y + 4, 16, 16), openNow ? OpenGreen : ClosedRed);
 
+                // Fans from here: a little heart badge with the count, bottom right of the pin.
+                int fansHere = Career.FansAt(i);
+                if (fansHere > 0)
+                {
+                    string n = fansHere.ToString();
+                    float bw = 38 + _small.CalcSize(new GUIContent(n)).x;
+                    var badge = new Rect(centre.x + size / 2 - 26, centre.y + size / 2 - 24, bw, 30);
+                    Pill(badge, Palette.Cream);
+                    var oldC = GUI.color;
+                    GUI.color = Palette.Heart;
+                    GUI.DrawTexture(new Rect(badge.x + 7, badge.y + 6, 20, 18), _heart);
+                    GUI.color = oldC;
+                    GUI.Label(new Rect(badge.x + 30, badge.y, bw - 32, 30), $"<b>{n}</b>", _small);
+                }
+
                 // Permit: a ticket on the top left, in colour if it's running now, greyed out if it's for later.
                 var current = BuskingSession.CurrentPermit(i);
                 var next = current == null ? BuskingSession.NextPermit(i) : null;
@@ -1290,6 +1305,7 @@ namespace MusicWorld.UI
             if (hovered != null)
             {
                 string stats = $"Today {hovered.HoursText(GameClock.Weekday)}   ·   " + (hovered.NeedsPermit ? $"Permit from ${hovered.PermitPrice}/h" : $"${hovered.EntryFee} to play, no permit") + $"   ·   Crowd x{hovered.SpawnMultiplier * hovered.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{hovered.TipMultiplier:0.#}" +
+                               $"   ·   {FansHereText(Career.FansAt(System.Array.IndexOf(Venue.All, hovered)))}" +
                                (hovered.IsOpen(Career.Fans) ? "" : $"   ·   {hovered.FansNeeded - Career.Fans} more fans");
                 // The card grows to fit the blurb and the stats, however long they are.
                 const float infoW = 450f;
@@ -1304,6 +1320,8 @@ namespace MusicWorld.UI
         }
 
         bool _showCalendar;
+
+        static string FansHereText(int n) => n == 0 ? "no fans here yet" : n == 1 ? "1 fan from here" : $"{n} fans from here";
 
         /// <summary>A skill's name for the busker's instrument, without the "(skill)" tag.</summary>
         static string SkillName(UpgradeId id) => UpgradeDef.For(id).DisplayName.Replace(" (skill)", "");
