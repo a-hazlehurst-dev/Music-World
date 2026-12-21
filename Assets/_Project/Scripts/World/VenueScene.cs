@@ -87,8 +87,17 @@ namespace MusicWorld.World
                 return best;
             }
 
+            /// <summary>Ticket booths: who's queuing, front first (one per group, the others wait beside them).</summary>
+            public List<PasserBy> Queue;
+            public const int MaxQueue = 5;
+            public const float QueueSpacing = 0.55f;
+
+            /// <summary>Where the n-th in the queue stands: the front at the window, the rest in a line behind.</summary>
+            public Vector3 QueueSpot(int place) => Stand + new Vector3(0.12f * (place % 2), -place * QueueSpacing, 0f);
+
             public void ReleaseSeat(PasserBy who)
             {
+                if (Queue != null) Queue.Remove(who);
                 if (Seats == null) return;
                 for (int i = 0; i < Seats.Length; i++)
                     if (Seats[i] == who) Seats[i] = null;
@@ -98,7 +107,8 @@ namespace MusicWorld.World
         public readonly List<Interest> Interests = new List<Interest>();
 
         void AddInterest(InterestKind kind, Vector3 stand) =>
-            Interests.Add(new Interest { Kind = kind, Stand = stand, Seats = kind == InterestKind.Bench ? new PasserBy[3] : null });
+            Interests.Add(new Interest { Kind = kind, Stand = stand, Seats = kind == InterestKind.Bench ? new PasserBy[3] : null,
+                Queue = kind == InterestKind.Tickets ? new List<PasserBy>() : null });
 
         /// <summary>Shop and pub doors along the top of the street (world position of the doorstep).</summary>
         public readonly List<Vector3> Doors = new List<Vector3>();
@@ -295,7 +305,12 @@ namespace MusicWorld.World
                 BuildSignpost(At(m * -5.0f, -1.0f), look);
                 if (look.Bench) BuildBench(At(m * 8.2f, -4.7f));
             });
+            // Ticket gates across the walkway to the right: everyone coming and going passes through them.
+            TicketGates.Build(this, GateX, look.StripeA);
         }
+
+        /// <summary>Where the ticket gates cross the walkway, right of the pitch.</summary>
+        public const float GateX = 7.8f;
 
         /// <summary>The station's name on a dark board with a roundel, in the middle of the wall.</summary>
         void StationNameSign(Transform wall, StationLook look)

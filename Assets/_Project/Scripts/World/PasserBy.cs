@@ -113,6 +113,10 @@ namespace MusicWorld.World
         int _seat = -1;          // bench seat taken during a stop
         bool _noSeat;            // bench was full: standing nearby instead
         bool _grumbled;
+        float _queuedFor;        // seconds spent in the ticket queue
+        /// <summary>Longest anyone waits in the ticket queue before giving up.</summary>
+        const float MaxQueueWait = 18f;
+        static readonly string[] QueueGiveUpLines = { "I'll pay on the train", "This queue's not moving", "Forget it" };
         static readonly string[] NoSeatLines = { "No room for me then...", "I'll stand, shall I?", "Budge up!", "Typical. No seats." };
 
         /// <summary>How far before the door (along the street) walkers start turning towards it.</summary>
@@ -193,6 +197,9 @@ namespace MusicWorld.World
 
             All.Add(this);
         }
+
+        /// <summary>Walk along this line from now on (they drift over to it), e.g. to pass through a ticket gate.</summary>
+        public void KeepToLane(float y) => _laneY = y;
 
         void OnDestroy()
         {
@@ -441,6 +448,44 @@ namespace MusicWorld.World
                 spot = visit.Stand + new Vector3((index % 2 == 0 ? -1f : 1f) * ((index + 1) / 2) * 0.38f, index >= 2 ? -0.3f : 0f, 0f);
                 if (MyGroup.Members.Count == 1) spot = visit.Stand;
             }
+            // Ticket booth: the group's first member joins the queue (the others wait beside them); only the
+            // one at the front gets served. A long wait and they give up.
+            bool queue = visit.Queue != null;
+            PasserBy queuer = null;
+            if (queue)
+            {
+                if (MyGroup.VisitDone)
+                {
+                    // Whoever was queuing for the group gave up: walk on with them.
+                    EndVisitProps();
+                    CurrentState = State.Walking;
+                    return;
+                }
+                queuer = MyGroup.Members.Count > 0 && MyGroup.Members[0] != null ? MyGroup.Members[0] : this;
+                if (queuer == this && !visit.Queue.Contains(this))
+                {
+                    if (visit.Queue.Count >= VenueScene.Interest.MaxQueue || _queuedFor > 0f)
+                    {
+                        // Too long a queue: walk on.
+                        MyGroup.VisitDone = true;
+                        CurrentState = State.Walking;
+                        return;
+                    }
+                    visit.Queue.Add(this);
+                }
+                int place = Mathf.Max(0, visit.Queue.IndexOf(queuer));
+                spot = visit.QueueSpot(place);
+                if (queuer != this) spot += new Vector3((index % 2 == 0 ? -1f : 1f) * 0.42f, -0.05f * index, 0f);
+                _queuedFor += dt;
+                if (!MyGroup.VisitStarted && _queuedFor > MaxQueueWait && queuer == this)
+                {
+                    FloatingText.Bubble(transform, Pick(QueueGiveUpLines), new Color(0.6f, 0.38f, 0.3f), 2f, 15, false, 0.2f);
+                    MyGroup.VisitDone = true;
+                    EndVisitProps();
+                    CurrentState = State.Walking;
+                    return;
+                }
+            }
             bool sitting = bench && _seat >= 0;
 
             float speed = _speed * CrowdSlowFactor();
@@ -448,6 +493,13 @@ namespace MusicWorld.World
             {
                 transform.position = Vector3.MoveTowards(transform.position, spot, speed * dt);
                 _rig.Walk(speed, dt);
+                return;
+            }
+
+            // In a queue: wait until the group's queuer is at the front, then they're served.
+            if (queue && !MyGroup.VisitStarted && (queuer != this || visit.Queue.IndexOf(this) != 0))
+            {
+                _rig.StandStill();
                 return;
             }
 
@@ -501,7 +553,7 @@ namespace MusicWorld.World
 
         void EndVisitProps()
         {
-            if (MyGroup != null && MyGroup.Visit != null) MyGroup.Visit.ReleaseSeat(this);
+            if (MyGroup != null && MyGroup.Visit != null) MyGroup.Visit.ReleaseSeat(this); // (and leaves any queue)
             _seat = -1;
             _noSeat = false;
             if (_snack != null)

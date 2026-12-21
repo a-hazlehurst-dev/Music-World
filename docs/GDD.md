@@ -429,6 +429,13 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   signs to the platforms, the tickets and the way out; platform number plates on the pillars; ordinary bins
   and a pair of green and blue **recycling bins**; and a bench at Old Quarter and Southbank. Sign lettering is
   a tiny built-in pixel font drawn in code (no font files). **[Prototype]**
+- **Ticket queue:** people who stop at the ticket booth queue up for it, one behind the other (up to 5);
+  only the person at the front is served (2-3.5 s), and the queue moves up. A group sends one person to
+  queue and the others wait beside them. If the queue is full they walk on, and after 18 s of waiting
+  they give up ("I'll pay on the train"). **[Prototype]**
+- **Ticket gates:** a row of barrier gates across the walkway to the right of the pitch (5 lanes), with an
+  "ENTRANCE > / < EXIT" sign. People coming and going line up with a lane as they reach it, and the
+  paddles fold open for them (lights go green) and close behind (red). **[Prototype]**
 - Favoured styles are twice as likely to be a passer-by's hidden favourite there.
 
 ## Time and the calendar
