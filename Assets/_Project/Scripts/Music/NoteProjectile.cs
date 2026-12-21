@@ -12,6 +12,7 @@ namespace MusicWorld.Music
     {
         const float Speed = 11f;
         const float BombSpeed = 8f;
+        const float SparkSize = 0.09f;
 
         Busker _busker;
         PasserBy _target;
@@ -70,7 +71,7 @@ namespace MusicWorld.Music
                 PlaceholderArt.CreateShape("Shine", PlaceholderArt.Circle, new Color(1f, 1f, 1f, 0.7f), note._art, new Vector3(-0.06f, 0.06f, 0f), Vector2.one * 0.08f, order + 2);
                 PlaceholderArt.CreateRounded("Fuse", 0.01f, Palette.GuitarNeck, note._art, new Vector3(0.05f, 0.18f, 0f), new Vector2(0.03f, 0.1f), order + 1)
                     .transform.localRotation = Quaternion.Euler(0f, 0f, -25f);
-                note._spark = PlaceholderArt.CreateShape("Spark", PlaceholderArt.Circle, Palette.Butter, note._art, new Vector3(0.08f, 0.24f, 0f), Vector2.one * 0.09f, order + 3);
+                note._spark = PlaceholderArt.CreateShape("Spark", PlaceholderArt.Circle, Palette.Butter, note._art, new Vector3(0.08f, 0.24f, 0f), Vector2.one * SparkSize, order + 3);
                 return;
             }
 
@@ -156,7 +157,8 @@ namespace MusicWorld.Music
                 float progress = _startDist > 0.01f ? Mathf.Clamp01(1f - to.magnitude / _startDist) : 1f;
                 _art.localPosition = new Vector3(0f, Mathf.Sin(progress * Mathf.PI) * Mathf.Min(1.4f, 0.25f + _startDist * 0.25f), 0f);
                 _art.localRotation = Quaternion.Euler(0f, 0f, -_wobble * 25f);
-                if (_spark != null) _spark.transform.localScale = Vector3.one * (0.7f + 0.5f * Mathf.Abs(Mathf.Sin(_wobble * 3f)));
+                // (The spark's scale is its size, 0.09: flicker around that, not around 1, or it becomes a big yellow disc.)
+                if (_spark != null) _spark.transform.localScale = Vector3.one * SparkSize * (0.7f + 0.5f * Mathf.Abs(Mathf.Sin(_wobble * 3f)));
                 return;
             }
             transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(_wobble) * 15f);
