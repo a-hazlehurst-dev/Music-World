@@ -23,6 +23,8 @@ namespace MusicWorld.World
         /// </summary>
         public static float RoomHalfWidth { get; private set; } = HalfWidth;
         public static float RoomBottom { get; private set; } = Bottom;
+        /// <summary>Playing indoors (the pub): the music fills the whole room.</summary>
+        public static bool Indoors { get; private set; }
         /// <summary>The props around the pitch repeat this far to each side.</summary>
         const float PropRepeat = 21f;
         float _propOffset, _propDrop;
@@ -157,6 +159,7 @@ namespace MusicWorld.World
             _rng = new System.Random(7 + (int)venue.Theme);
             RoomHalfWidth = venue.Indoors ? PubHalfWidth : HalfWidth;
             RoomBottom = venue.Indoors ? PubBottom : Bottom;
+            Indoors = venue.Indoors;
 
             switch (venue.Theme)
             {

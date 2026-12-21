@@ -24,6 +24,8 @@ namespace MusicWorld.World
         public string Blurb;
         public Vector2 MapPosition;     // 0..1 across the town map, (0,0) top-left
         public float TipMultiplier = 1f;
+        /// <summary>How hard the crowd is to win over (the pub regulars are a tough crowd).</summary>
+        public float ResistanceMultiplier = 1f;
         public int PermitPrice = 5;        // at the Town Hall
         public float SpawnMultiplier = 1f;  // how busy it is
         public float SpeedMultiplier = 1f;  // how fast people walk past
@@ -121,11 +123,13 @@ namespace MusicWorld.World
             new Venue
             {
                 Name = "The Local", Theme = VenueTheme.Pub, FansNeeded = 0, Indoors = true, EntryFee = 10,
-                Blurb = "Your local pub: open mic, any time ($10 to play). The regulars are already in, drinks in hand. Likes Folk and Rock.",
+                Blurb = "Your local pub: open mic, any time ($10 to play). The regulars are already in, drinks in hand: the whole room hears you, but they are a tough crowd. Likes Folk and Rock.",
                 MapPosition = new Vector2(0.22f, 1.03f),
                 // Open all hours for now (the plan: open mic on Thursday evenings).
                 Hours = new[] { (0, 24), (0, 24), (0, 24), (0, 24), (0, 24), (0, 24), (0, 24) },
                 SpawnMultiplier = 0.9f, SpeedMultiplier = 0.8f, TipMultiplier = 1.4f,
+                // The whole room hears you, so the regulars take more winning over.
+                ResistanceMultiplier = 1.8f,
                 FavouredGenres = new[] { Genre.Folk, Genre.Rock }
             },
         };

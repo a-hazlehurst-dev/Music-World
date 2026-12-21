@@ -919,7 +919,7 @@ namespace MusicWorld.Core
                 var pos = new Vector3(SpawnX(dir) - dir * back, Mathf.Clamp(laneY + side, laneMin + 0.2f, laneMax - 0.2f), 0f);
 
                 Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
-                float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set);
+                float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set) * venue.ResistanceMultiplier;
                 // Small change: about $1-2, a little more as word gets around (capped), scaled by the venue.
                 int tip = Mathf.Max(1, Mathf.RoundToInt(Random.Range(1f, 1.45f) * (1f + 0.04f * Mathf.Min(set, 25)) * venue.TipMultiplier));
                 PasserBy.Spawn(_busker, this, pos, dir, resistance, speed * Random.Range(0.97f, 1.03f), tip, genre, group);
@@ -933,7 +933,7 @@ namespace MusicWorld.Core
         (float resistance, int tip) PersonStats(Venue venue)
         {
             int set = Career.SetsPlayed;
-            float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set);
+            float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set) * venue.ResistanceMultiplier;
             int tip = Mathf.Max(1, Mathf.RoundToInt(Random.Range(1f, 1.45f) * (1f + 0.04f * Mathf.Min(set, 25)) * venue.TipMultiplier));
             return (resistance, tip);
         }

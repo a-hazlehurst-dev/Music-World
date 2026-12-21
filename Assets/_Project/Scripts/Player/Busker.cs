@@ -196,7 +196,9 @@ namespace MusicWorld.Player
         public bool ChairOut => _chair != null && _chair.gameObject.activeSelf;
         public bool NearChair => ChairOut && (transform.position - (_chair.position - new Vector3(0f, 0.05f, 0f))).sqrMagnitude <= SitReach * SitReach;
         /// <summary>How far the music reaches right now: less while sitting.</summary>
-        public float Range => range * InstrumentRangeFactor * (IsSitting ? SittingRangeFactor : 1f);
+        public float Range => VenueScene.Indoors ? IndoorRange : range * InstrumentRangeFactor * (IsSitting ? SittingRangeFactor : 1f);
+        /// <summary>Indoors the music fills the room: everyone inside is in range.</summary>
+        public const float IndoorRange = 1000f;
 
         /// <summary>Drums carry further than an acoustic guitar: a bigger range (the drummer can't walk about).</summary>
         public const float DrumRangeFactor = 1.4f;
@@ -739,6 +741,8 @@ namespace MusicWorld.Player
             // The range ring fades a little while moving, to show the powers are weaker.
             Color c = Genres.ColorOf(CurrentGenre);
             _rangeRing.color = new Color(c.r, c.g, c.b, IsMoving ? 0.16f : 0.3f);
+            // Indoors there's no edge to show: the whole room hears you.
+            _rangeRing.enabled = _rangeFill.enabled = !VenueScene.Indoors;
         }
 
         void ReadGenreKeys()
@@ -871,7 +875,7 @@ namespace MusicWorld.Player
                 return;
             }
             _pulse.enabled = true;
-            _pulse.transform.localScale = Vector3.one * Mathf.Lerp(0.5f, range * 2f, t);
+            _pulse.transform.localScale = Vector3.one * Mathf.Lerp(0.5f, (VenueScene.Indoors ? VenueScene.RoomHalfWidth * 2f : range) * 2f, t);
             Color c = Genres.ColorOf(CurrentGenre);
             _pulse.color = new Color(c.r, c.g, c.b, 1f - t);
         }
