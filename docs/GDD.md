@@ -473,7 +473,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     offered to every district: Town Hall 50 min walk vs 31 by train, Music store 60 vs 43, University Library
     70 vs 35. Across all pairs of places, the train is offered for 152 of 306 (was 56). **[Prototype]**
   - The map opens centred on wherever the hero is (Home is now off the town centre's first view). **[Prototype]**
-  - On the map the hero rides a little train carriage along the track. **[Prototype]**
+  - On the map a **train** is animated: while the hero waits on the platform it pulls in along the track and
+    slows to a stop, then an engine (coral, with a windscreen and lamps) and three teal carriages run along the
+    track with the hero riding on top, bending round at the stations. **[Prototype]**
+  - **Travel animation speed:** about a second per 10 minutes walked, with train time shown three times slower
+    so the ride is easy to follow (2-8 seconds a journey; it was 0.8-3). E.g. Home to the Town Hall by train
+    takes about 6 seconds, nearly 4 of them on the train. The clock still moves on with the journey. **[Prototype]**
 - Bikes and bus passes. **[Later]**
 
 ## UI readability

@@ -242,7 +242,7 @@ namespace MusicWorld.UI
 
         /// <summary>Game minutes still to be added to the clock by a walk or time passing that's being shown.</summary>
         float PendingMinutes =>
-            Travelling ? Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration) * _travelMinutes
+            Travelling ? MinuteAtProgress(EaseInOut(Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration)))
             : Passing ? EaseInOut(PassProgress) * _passMinutes
             : 0f;
 
@@ -1153,12 +1153,38 @@ namespace MusicWorld.UI
             }
             _travelMinutes = trip != null ? trip.Minutes : _session.TravelTo(location);
             _travelStart = Time.unscaledTime;
-            _travelDuration = Mathf.Clamp(0.5f + _travelMinutes / 30f, 0.8f, 3f);
+            // Slow enough to follow the route: about a second per 10 minutes walked, and train time counts
+            // three times over so the ride (and the train pulling in) can be seen. 2-8 seconds in all.
+            _travelDuration = Mathf.Clamp(1f + TotalWeight() / 10f, 2f, 8f);
             _travelArrive = () =>
             {
                 _session.PlannedTrain = trip;
                 arrive();
             };
+        }
+
+        /// <summary>How much screen time a stretch of the journey gets: train stretches are shown slower.</summary>
+        float LegWeight(int i) => (_legMinutes[i] - _legMinutes[i - 1]) * (_legTrain[i] ? 3f : 1f);
+
+        float TotalWeight()
+        {
+            float total = 0f;
+            for (int i = 1; i < _legPoints.Count; i++) total += LegWeight(i);
+            return total > 0f ? total : _travelMinutes;
+        }
+
+        /// <summary>The journey minute reached at a share (0..1) of the animation.</summary>
+        float MinuteAtProgress(float progress)
+        {
+            float total = TotalWeight(), target = progress * total, done = 0f;
+            for (int i = 1; i < _legPoints.Count; i++)
+            {
+                float w = LegWeight(i);
+                if (target <= done + w && w > 0f)
+                    return Mathf.Lerp(_legMinutes[i - 1], _legMinutes[i], (target - done) / w);
+                done += w;
+            }
+            return progress * _travelMinutes;
         }
 
         /// <summary>Where the hero is a given number of minutes into the journey, and whether on a train.</summary>
@@ -1175,6 +1201,71 @@ namespace MusicWorld.UI
                 }
             }
             return _legPoints.Count > 0 ? _legPoints[_legPoints.Count - 1] : TownMap.PositionOf(Career.Location);
+        }
+
+        /// <summary>
+        /// The train the hero rides: an engine and carriages strung along the track behind the hero's position
+        /// (each car sits on the track, so the train bends round the corners at stations). While waiting on the
+        /// platform, the train pulls in along the first stretch of track.
+        /// </summary>
+        void DrawTrain(Rect town, float minute)
+        {
+            // The minute the ride starts moving (the end of the wait on the platform).
+            int rideStart = -1;
+            for (int i = 1; i < _legPoints.Count; i++)
+                if (_legTrain[i]) { rideStart = i; break; }
+            if (rideStart < 0) return;
+            float moveFrom = _legMinutes[rideStart];
+            Vector2 ToScreen(Vector2 p) => new Vector2(town.x + p.x * town.width, town.y + p.y * town.height);
+
+            var cars = new List<Vector2>();
+            const float carGap = 46f;
+            if (minute < moveFrom)
+            {
+                // Pulling in: cars come along the track towards the platform, slowing as they arrive.
+                var platform = ToScreen(_legPoints[rideStart]);
+                var ahead = rideStart + 1 < _legPoints.Count && _legTrain[rideStart + 1] ? ToScreen(_legPoints[rideStart + 1]) : platform + new Vector2(1f, 0f);
+                var back = (platform - ahead).normalized;
+                float waitStart = _legMinutes[rideStart - 1];
+                float k = Mathf.Clamp01((minute - waitStart) / Mathf.Max(0.01f, moveFrom - waitStart));
+                float away = (1f - k) * (1f - k) * 320f; // eases in to a stop
+                for (int c = 0; c < 4; c++) cars.Add(platform + back * (away + c * carGap));
+            }
+            else
+            {
+                // Riding: sample back along the journey for each car, one car-length apart on screen.
+                var last = ToScreen(JourneyAt(minute, out _));
+                cars.Add(last);
+                for (float m = minute; m > moveFrom - 0.01f && cars.Count < 4; m -= 0.05f)
+                {
+                    var p = ToScreen(JourneyAt(Mathf.Max(m, moveFrom), out _));
+                    if ((p - last).magnitude >= carGap) { cars.Add(p); last = p; }
+                }
+                // Cars still behind the platform when the ride starts trail straight back along the first stretch.
+                var platform = ToScreen(_legPoints[rideStart]);
+                var first = rideStart + 1 < _legPoints.Count ? ToScreen(_legPoints[rideStart + 1]) : platform + new Vector2(1f, 0f);
+                var back = (platform - first).normalized;
+                while (cars.Count < 4) { last += back * carGap; cars.Add(last); }
+            }
+
+            // Back to front, so the engine is drawn on top.
+            for (int c = cars.Count - 1; c >= 0; c--)
+            {
+                var p = cars[c];
+                bool engine = c == 0;
+                var body = new Rect(p.x - 22, p.y - 15, 44, 30);
+                Pill(new Rect(body.x + 2, body.y + 5, body.width, body.height), new Color(0.24f, 0.26f, 0.34f, 0.22f)); // shadow
+                Pill(body, engine ? Palette.Coral : Palette.Teal);
+                if (engine)
+                {
+                    Pill(new Rect(body.x + 8, body.y + 5, 28, 11), Palette.Cream);           // windscreen
+                    Dot(new Rect(body.x + 6, body.y + 20, 6, 6), Palette.Butter);           // lamps
+                    Dot(new Rect(body.xMax - 12, body.y + 20, 6, 6), Palette.Butter);
+                }
+                else
+                    for (int w = 0; w < 3; w++) Pill(new Rect(body.x + 5 + w * 12.5f, body.y + 6, 9, 10), Palette.Cream);
+                Line(new Rect(body.x + 3, body.yMax - 4, body.width - 6, 3), Palette.UiText);   // underframe
+            }
         }
 
         /// <summary>The walk-or-train card, by the place that was clicked.</summary>
@@ -1322,13 +1413,13 @@ namespace MusicWorld.UI
         void DrawHero(Rect map)
         {
             Vector2 at;
-            float bob = 0f, lift = 46f;
+            float bob = 0f, lift = 46f, minute = 0f;
             bool arrived = false, onTrain = false;
             if (Travelling)
             {
                 float t = Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration);
                 float eased = t * t * (3f - 2f * t);
-                float minute = eased * _travelMinutes;
+                minute = MinuteAtProgress(eased);
                 at = JourneyAt(minute, out onTrain);
                 bob = onTrain ? 0f : Mathf.Abs(Mathf.Sin((Time.unscaledTime - _travelStart) * 16f)) * 6f;
                 arrived = t >= 1f;
@@ -1340,6 +1431,8 @@ namespace MusicWorld.UI
             {
                 at = MapPositionOf(Career.Location);
             }
+
+            if (onTrain) DrawTrain(map, minute);
 
             // Feet just above the pin.
             var feet = new Vector2(map.x + at.x * map.width, map.y + at.y * map.height - lift - bob);
@@ -1376,15 +1469,6 @@ namespace MusicWorld.UI
             }
             Dot(new Rect(fx + 11.5f, fy - 51, 6, 7), Palette.GuitarNeck);         // headstock
             Dot(new Rect(fx - 8.6f, fy - 25.6f, 5.2f, 5.2f), Palette.UiText);      // sound hole
-            if (onTrain)
-            {
-                // Riding: a little train carriage under the hero.
-                Pill(new Rect(feet.x - 40, feet.y - 14, 80, 30), Palette.Teal);
-                for (int w = 0; w < 3; w++) Pill(new Rect(feet.x - 32 + w * 24, feet.y - 8, 16, 12), Palette.Cream);
-                Dot(new Rect(feet.x - 30, feet.y + 10, 12, 12), Palette.UiText);
-                Dot(new Rect(feet.x + 18, feet.y + 10, 12, 12), Palette.UiText);
-            }
-
             if (hover)
             {
                 const string tip = "Click for your profile";
