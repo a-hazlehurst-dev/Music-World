@@ -1001,6 +1001,137 @@ namespace MusicWorld.UI
             }
         }
 
+        // ---- Venue map icons: a little picture of each place, drawn from plain shapes ----
+
+        void Tri(Rect r, Color color, bool up)
+        {
+            var old = GUI.color;
+            GUI.color = color;
+            // The triangle texture points down; flip it for one that points up.
+            GUI.DrawTextureWithTexCoords(r, PlaceholderArt.Triangle.texture, up ? new Rect(0f, 1f, 1f, -1f) : new Rect(0f, 0f, 1f, 1f));
+            GUI.color = old;
+        }
+
+        static readonly Color Beer = new Color(0.91f, 0.64f, 0.23f);
+        static readonly Color Brick = new Color(0.86f, 0.62f, 0.5f);
+
+        /// <summary>The picture on a venue's map pin, inside the coloured circle (r is the square to draw in).</summary>
+        void DrawVenueIcon(Venue v, Rect r)
+        {
+            Rect S(float x, float y, float w, float h) => Sub(r, x, y, w, h);
+            Color ink = Palette.Ink, cream = Palette.Cream;
+            switch (v.Name)
+            {
+                case "Market Square": // a market stall: striped awning, fruit on the counter
+                    for (int k = 0; k < 4; k++) Line(S(0.1f + k * 0.2f, 0.16f, 0.2f, 0.22f), k % 2 == 0 ? Palette.AwningRed : cream);
+                    for (int k = 0; k < 4; k++) Dot(S(0.1f + k * 0.2f, 0.31f, 0.2f, 0.14f), k % 2 == 0 ? Palette.AwningRed : cream);
+                    Line(S(0.14f, 0.42f, 0.05f, 0.34f), ink);
+                    Line(S(0.81f, 0.42f, 0.05f, 0.34f), ink);
+                    Dot(S(0.22f, 0.5f, 0.16f, 0.16f), Palette.Leaf);
+                    Dot(S(0.4f, 0.48f, 0.18f, 0.18f), Palette.Butter);
+                    Dot(S(0.6f, 0.5f, 0.16f, 0.16f), Palette.AwningRed);
+                    Line(S(0.1f, 0.64f, 0.8f, 0.14f), Palette.Wood);
+                    break;
+                case "Central Station Underpass": // a train, head on
+                    Dot(S(0.2f, 0.06f, 0.6f, 0.24f), cream);
+                    Line(S(0.2f, 0.18f, 0.6f, 0.56f), cream);
+                    Line(S(0.28f, 0.22f, 0.44f, 0.22f), Color.Lerp(Palette.Teal, ink, 0.55f));
+                    Line(S(0.2f, 0.62f, 0.6f, 0.06f), Palette.AwningRed);
+                    Dot(S(0.27f, 0.49f, 0.12f, 0.12f), Palette.Butter);
+                    Dot(S(0.61f, 0.49f, 0.12f, 0.12f), Palette.Butter);
+                    Line(S(0.3f, 0.74f, 0.07f, 0.1f), ink);
+                    Line(S(0.63f, 0.74f, 0.07f, 0.1f), ink);
+                    Line(S(0.08f, 0.84f, 0.84f, 0.05f), ink);
+                    break;
+                case "Old Quarter Underpass": // an old brick archway
+                    Line(S(0.1f, 0.16f, 0.8f, 0.7f), Brick);
+                    for (int row = 0; row < 5; row++)
+                        for (int k = 0; k < 4; k++)
+                            Line(S(0.1f + ((k + (row % 2) * 0.5f) % 4) * 0.2f, 0.16f + row * 0.14f, 0.02f, 0.14f), Color.Lerp(Brick, ink, 0.3f));
+                    for (int row = 1; row < 5; row++) Line(S(0.1f, 0.16f + row * 0.14f, 0.8f, 0.02f), Color.Lerp(Brick, ink, 0.3f));
+                    Dot(S(0.28f, 0.36f, 0.44f, 0.4f), ink);
+                    Line(S(0.28f, 0.56f, 0.44f, 0.3f), ink);
+                    Line(S(0.06f, 0.84f, 0.88f, 0.06f), cream);
+                    break;
+                case "University Underpass": // a stack of books under a mortarboard
+                    Line(S(0.14f, 0.68f, 0.72f, 0.14f), Palette.Coral);
+                    Line(S(0.2f, 0.53f, 0.62f, 0.14f), Palette.Butter);
+                    Line(S(0.12f, 0.38f, 0.68f, 0.14f), Palette.Lavender);
+                    Line(S(0.74f, 0.71f, 0.08f, 0.08f), cream);
+                    Line(S(0.76f, 0.56f, 0.04f, 0.08f), cream);
+                    Line(S(0.14f, 0.41f, 0.06f, 0.08f), cream);
+                    Line(S(0.24f, 0.22f, 0.52f, 0.06f), ink);
+                    Line(S(0.36f, 0.27f, 0.28f, 0.1f), ink);
+                    Line(S(0.72f, 0.24f, 0.03f, 0.14f), Palette.Butter);
+                    break;
+                case "Southbank Underpass": // a skateboard, mid-roll
+                    Line(S(0.04f, 0.32f, 0.16f, 0.04f), cream);
+                    Line(S(0.0f, 0.42f, 0.2f, 0.04f), cream);
+                    Line(S(0.04f, 0.52f, 0.16f, 0.04f), cream);
+                    Dot(S(0.18f, 0.4f, 0.16f, 0.16f), Palette.Coral);
+                    Dot(S(0.7f, 0.4f, 0.16f, 0.16f), Palette.Coral);
+                    Line(S(0.26f, 0.44f, 0.52f, 0.12f), Palette.Coral);
+                    Line(S(0.3f, 0.47f, 0.44f, 0.03f), Palette.Butter);
+                    Line(S(0.32f, 0.56f, 0.06f, 0.06f), ink);
+                    Line(S(0.62f, 0.56f, 0.06f, 0.06f), ink);
+                    Dot(S(0.26f, 0.6f, 0.17f, 0.17f), ink);
+                    Dot(S(0.57f, 0.6f, 0.17f, 0.17f), ink);
+                    Dot(S(0.31f, 0.65f, 0.07f, 0.07f), cream);
+                    Dot(S(0.62f, 0.65f, 0.07f, 0.07f), cream);
+                    Line(S(0.1f, 0.8f, 0.8f, 0.05f), cream);
+                    break;
+                case "Park Bandstand": // a bandstand: red roof on white pillars
+                    Line(S(0.49f, 0.02f, 0.03f, 0.12f), ink);
+                    Tri(S(0.52f, 0.02f, 0.12f, 0.08f), Palette.Butter, false);
+                    Tri(S(0.1f, 0.12f, 0.8f, 0.26f), Palette.AwningRed, true);
+                    Line(S(0.12f, 0.36f, 0.76f, 0.07f), cream);
+                    Line(S(0.18f, 0.43f, 0.06f, 0.3f), cream);
+                    Line(S(0.47f, 0.43f, 0.06f, 0.3f), cream);
+                    Line(S(0.76f, 0.43f, 0.06f, 0.3f), cream);
+                    Line(S(0.18f, 0.6f, 0.64f, 0.03f), cream);
+                    Line(S(0.08f, 0.72f, 0.84f, 0.14f), Palette.Wood);
+                    Line(S(0.08f, 0.72f, 0.84f, 0.03f), Color.Lerp(Palette.Wood, cream, 0.4f));
+                    break;
+                case "Riverside": // a little sailing boat on the water
+                    Line(S(0.48f, 0.08f, 0.04f, 0.52f), ink);
+                    Tri(S(0.2f, 0.12f, 0.27f, 0.44f), cream, true);
+                    Tri(S(0.53f, 0.2f, 0.22f, 0.36f), Palette.Butter, true);
+                    Line(S(0.16f, 0.58f, 0.68f, 0.08f), Palette.Wood);
+                    Tri(S(0.16f, 0.66f, 0.68f, 0.1f), Palette.Wood, false);
+                    for (int k = 0; k < 4; k++) Dot(S(0.04f + k * 0.24f, 0.76f, 0.22f, 0.08f), cream);
+                    for (int k = 0; k < 3; k++) Dot(S(0.16f + k * 0.24f, 0.86f, 0.2f, 0.07f), Color.Lerp(Palette.Teal, cream, 0.3f));
+                    break;
+                case "Neon Row": // a neon cocktail glass with sparkles
+                    Tri(S(0.2f, 0.12f, 0.6f, 0.4f), cream, false);
+                    Tri(S(0.28f, 0.17f, 0.44f, 0.26f), Palette.LampGlobe, false);
+                    Line(S(0.2f, 0.12f, 0.6f, 0.04f), cream);
+                    Line(S(0.48f, 0.5f, 0.04f, 0.24f), cream);
+                    Line(S(0.32f, 0.73f, 0.36f, 0.06f), cream);
+                    Line(S(0.61f, 0.02f, 0.02f, 0.2f), ink);
+                    Dot(S(0.56f, 0.15f, 0.11f, 0.11f), Palette.Leaf);
+                    Line(S(0.1f, 0.62f, 0.12f, 0.03f), Palette.Butter);
+                    Line(S(0.145f, 0.575f, 0.03f, 0.12f), Palette.Butter);
+                    Line(S(0.76f, 0.46f, 0.1f, 0.03f), Palette.Butter);
+                    Line(S(0.795f, 0.425f, 0.03f, 0.1f), Palette.Butter);
+                    break;
+                case "The Local": // a pint with a foamy head
+                    Line(S(0.68f, 0.34f, 0.14f, 0.06f), cream);
+                    Line(S(0.76f, 0.34f, 0.06f, 0.32f), cream);
+                    Line(S(0.68f, 0.6f, 0.14f, 0.06f), cream);
+                    Line(S(0.28f, 0.2f, 0.42f, 0.66f), cream);
+                    Line(S(0.32f, 0.34f, 0.34f, 0.48f), Beer);
+                    Line(S(0.36f, 0.4f, 0.04f, 0.34f), Color.Lerp(Beer, cream, 0.45f));
+                    Dot(S(0.24f, 0.12f, 0.22f, 0.2f), cream);
+                    Dot(S(0.4f, 0.08f, 0.22f, 0.22f), cream);
+                    Dot(S(0.54f, 0.12f, 0.2f, 0.18f), cream);
+                    Line(S(0.28f, 0.22f, 0.42f, 0.12f), cream);
+                    break;
+                default:
+                    GUI.Label(r, v.Name.Substring(0, 1), _bigCentre);
+                    break;
+            }
+        }
+
         /// <summary>Label for resting an hour where you are (less energy back away from home).</summary>
         static string RestHereLabel => Career.Energy >= Career.MaxEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.RestEnergyHere:0}";
 
@@ -1088,7 +1219,7 @@ namespace MusicWorld.UI
                 Dot(new Rect(centre.x - size / 2 + 3, centre.y - size / 2 + 6, size, size), new Color(0.24f, 0.26f, 0.34f, 0.2f));
                 Dot(new Rect(centre.x - size / 2 - 5, centre.y - size / 2 - 5, size + 10, size + 10), Palette.Cream);
                 Dot(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), c);
-                GUI.Label(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), (i + 1).ToString(), _bigCentre);
+                DrawVenueIcon(v, new Rect(centre.x - size * 0.36f, centre.y - size * 0.36f, size * 0.72f, size * 0.72f));
 
                 // Open now? A green dot if so, red if closed (top right of the pin).
                 bool openNow = v.IsOpenAt(GameClock.Minutes);

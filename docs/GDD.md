@@ -399,6 +399,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   $10 fine given day 1 was $12 on day 10; the officer stopped the set 18 s in (20 game minutes). A "No permit" badge shows during the set. Outside a venue's opening hours the street is half as busy. Early for a
   permit? Choose "Play now, no permit" or "Wait until X and start". **[Prototype]**
 - Each venue pin is always in its colour, with a dot at the top right: green if the venue is open now, red if closed.
+  Instead of a number, each pin has a little picture of the place, drawn from plain shapes: a market stall
+  (Market Square), a train head on (Central Station), a bandstand (Park), a sailing boat (Riverside), a brick
+  archway (Old Quarter), books under a mortarboard (University), a skateboard (Southbank), a neon cocktail
+  glass (Neon Row) and a pint (The Local).
   A coral "P" ticket means you hold a permit that is running now; a grey ticket means a permit there for later.
   The label shows the permit time (or the venue's hours) and minutes away. **[Prototype]**
 - The town map is bigger than the screen: it opens on the Town Centre (where today's venues are)
