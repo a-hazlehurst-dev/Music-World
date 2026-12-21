@@ -124,7 +124,13 @@ namespace MusicWorld.Music
             public float Phase, Phase2, Phase3;
             public float Lp, PrevNoise;
             public float SvLow, SvBand; // band-pass filter state (for crisp, tuned noise)
+            public readonly float[] Partials = new float[CrashModes.Length]; // phases of a cymbal's ringing modes
         }
+
+        // A cymbal's ringing modes: out-of-tune with each other (no harmonic series), which is what makes metal
+        // sound like metal. Frequency in Hz, then how long each rings (seconds to fall to about a third).
+        static readonly float[] CrashModes = { 1180f, 1735f, 2410f, 3165f, 3890f, 4720f, 5530f, 6610f, 7840f, 9270f };
+        static readonly float[] CrashModeDecay = { 0.9f, 0.75f, 0.7f, 0.6f, 0.55f, 0.5f, 0.42f, 0.36f, 0.3f, 0.25f };
 
         const int MaxHits = 32;
         readonly Hit[] _hits = new Hit[MaxHits];
@@ -264,7 +270,18 @@ namespace MusicWorld.Music
                     return ping + BandNoise(h, 8000f, 0.8f) * Mathf.Exp(-t / 0.4f) * 0.14f;
                 }
                 case Drum.Crash:
-                    return (BandNoise(h, 6500f, 1.1f) * 1.1f + HighNoise(h) * 0.3f) * Mathf.Exp(-t / 0.55f) * (1f - Mathf.Exp(-t / 0.003f)) * 0.5f;
+                {
+                    // Sharp and metallic: the stick's bright tick, a bank of clashing ringing modes, wobbled by a
+                    // ring modulator for shimmer, over a bright sizzle that's loudest right at the hit.
+                    float tick = HighNoise(h) * Mathf.Exp(-t / 0.0015f) * 1.6f;
+                    float ring = 0f;
+                    for (int i = 0; i < CrashModes.Length; i++)
+                        ring += Sine(ref h.Partials[i], CrashModes[i]) * Mathf.Exp(-t / CrashModeDecay[i]);
+                    ring *= 0.6f + 0.4f * Sine(ref h.Phase, 437f); // ring modulation: extra clashing sidebands
+                    float sizzle = BandNoise(h, 7600f, 0.8f) * (Mathf.Exp(-t / 0.05f) * 1.4f + Mathf.Exp(-t / 0.6f) * 0.7f);
+                    float shine = HighNoise(h) * Mathf.Exp(-t / 0.25f) * 0.35f;
+                    return tick * 0.5f + ring * 0.045f + (sizzle + shine) * 0.45f;
+                }
                 case Drum.Rim:
                     return (Sine(ref h.Phase, 1650f) * 0.7f + HighNoise(h) * 0.5f) * Mathf.Exp(-t / 0.009f) * 0.6f;
                 case Drum.Brush:
