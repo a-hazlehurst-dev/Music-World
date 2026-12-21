@@ -271,12 +271,14 @@ namespace MusicWorld.World
 
         SpriteRenderer _glowOuter, _glowInner;
         float _glow; // 0..1, fades in and out
+        /// <summary>Their taste is only shown once the music has hit them (a returning fan's is already known).</summary>
+        bool _tasteRevealed;
 
         /// <summary>Glow in their favourite style's colour while the busker is playing it (fading in and out, gently pulsing).</summary>
         void UpdateGlow(float dt)
         {
             if (_glowOuter == null) return;
-            bool on = !IsOfficer && _busker != null && _session != null && _session.IsPlaying && _busker.CurrentGenre == PreferredGenre
+            bool on = _tasteRevealed && !IsOfficer && _busker != null && _session != null && _session.IsPlaying && _busker.CurrentGenre == PreferredGenre
                       && CurrentState != State.GoingInside;
             _glow = Mathf.MoveTowards(_glow, on ? 1f : 0f, dt * 3f);
             bool show = _glow > 0.001f;
@@ -823,6 +825,7 @@ namespace MusicWorld.World
             // The reporter is a mini boss: hard to impress, and only their favourite style really gets through.
             if (IsReporter && genre != PreferredGenre) damage *= ReporterOffStyleFactor;
             _lastHitTime = Time.time;
+            _tasteRevealed = true; // the hit shows what they like
             Resistance -= damage;
             if (_session != null) _session.OnHit(genre);
             _barRoot.gameObject.SetActive(true);
@@ -941,6 +944,7 @@ namespace MusicWorld.World
         void WelcomeBack(FanRecord fan)
         {
             ReturningFan = fan;
+            _tasteRevealed = true;
             gameObject.name = $"Fan: {Profile.Name}";
             IsFan = true;
             Resistance = 0f;
