@@ -772,6 +772,8 @@ namespace MusicWorld.UI
                 if (clicked) _busker.SetGenre(g);
             }
 
+            DrawPowerCooldowns(_h - 70);
+
             int listening = 0;
             foreach (var p in PasserBy.All)
                 if (p.CurrentState == PasserBy.State.Listening) listening++;
@@ -803,6 +805,41 @@ namespace MusicWorld.UI
                 var movingRect = new Rect((_w - mw) / 2f, y - 64, mw, 38);
                 Pill(movingRect, Palette.ReadableFill(Palette.Peach, Palette.UiText));
                 GUI.Label(movingRect, $"<b>{moving}</b>", Centred(_small));
+            }
+        }
+
+        /// <summary>
+        /// Bottom left, during a set: a card for each power the busker has for this style, with a bar that fills as
+        /// it recharges and the seconds left, turning bright with "READY" when it's about to go off.
+        /// </summary>
+        GUIStyle _smallRight;
+
+        void DrawPowerCooldowns(float bottom)
+        {
+            var powers = new List<UpgradeId> { UpgradeId.PowerChord, UpgradeId.ChainChord };
+            if (Career.Instrument == Instrument.Drums) powers.Add(UpgradeId.Flam);
+            powers.RemoveAll(id => Career.Level(id, _busker.CurrentGenre) <= 0);
+            if (powers.Count == 0) return;
+
+            const float cw = 270, ch = 54, gap = 8, x = 24;
+            Color c = Genres.ColorOf(_busker.CurrentGenre);
+            float y = bottom - powers.Count * ch - (powers.Count - 1) * gap;
+            foreach (var id in powers)
+            {
+                var card = new Rect(x, y, cw, ch);
+                float charge = _busker.PowerCharge(id);
+                bool rolling = id == UpgradeId.PowerChord && _busker.IsRolling;
+                bool ready = charge >= 0.999f && !rolling;
+                Pill(card, ready ? Palette.ReadableFill(c, Palette.UiText) : new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.92f));
+                string state = rolling ? "playing..." : ready ? "READY" : $"{Mathf.CeilToInt(_busker.PowerSecondsLeft(id))}s";
+                GUI.Label(new Rect(card.x + 16, card.y + 4, cw - 32, 26), $"<b>{SkillName(id)}</b>", _small);
+                _smallRight ??= new GUIStyle(_small) { alignment = TextAnchor.UpperRight };
+                _smallRight.fontSize = _small.fontSize;
+                GUI.Label(new Rect(card.x + 16, card.y + 4, cw - 32, 26), ready ? $"<b>{state}</b>" : state, _smallRight);
+                var bar = new Rect(card.x + 16, card.yMax - 18, cw - 32, 10);
+                Pill(bar, ready ? Palette.Cream : new Color(0.82f, 0.8f, 0.76f));
+                if (charge > 0f) Pill(new Rect(bar.x, bar.y, Mathf.Max(bar.height, bar.width * charge), bar.height), Color.Lerp(c, Palette.Ink, 0.35f));
+                y += ch + gap;
             }
         }
 

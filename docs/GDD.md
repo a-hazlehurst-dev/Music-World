@@ -203,6 +203,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     - Sim: a beat bomb on someone standing still hit them for 3.4 (was 5.6) and someone 0.7 away for 2.2;
       when the target walked away it only caught them at the edge (1.5). Cymbal Crash hit both of the close
       pair for 5.6 each. **[Prototype]**
+- **Power cooldowns** (during a set, bottom left): a card for each power the busker has for the current style
+  (Power Chord / Drum Roll, Chain Chord / Cymbal Crash, and Flam for drummers), with a bar that fills as it
+  recharges and the seconds left (allowing for walking, tiredness and so on slowing it). When charged the card
+  lights up in the style's colour and says READY (it goes off at the next chance, i.e. once someone's in range);
+  the Drum Roll's card says "playing..." while the roll is going. **[Prototype]**
 - **Options page** (the Options button, top right, any time): three rows, Sound (master), Music and
   Sound effects, each with an on/off checkbox and a volume slider (0-100%). Settings are remembered
   between sessions. Opening it during a set pauses the set. Keys M and N still toggle music and effects. **[Prototype]**

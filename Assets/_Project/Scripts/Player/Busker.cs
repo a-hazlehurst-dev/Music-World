@@ -47,6 +47,31 @@ namespace MusicWorld.Player
         public int FlamLevel => Career.Instrument == Instrument.Drums ? Career.Level(UpgradeId.Flam, CurrentGenre) : 0;
         /// <summary>Seconds between flams, and the accent's share of a hit (plus a bit more per level).</summary>
         public const float FlamInterval = 5f;
+
+        /// <summary>
+        /// How charged a power is, from 0 (just used) to 1 (ready: it goes off at the next chance).
+        /// Covers the Power Chord / Drum Roll, Chain Chord / Cymbal Crash and Flam slots.
+        /// </summary>
+        public float PowerCharge(UpgradeId power)
+        {
+            switch (power)
+            {
+                case UpgradeId.PowerChord: return _rolling ? 0f : 1f - Mathf.Clamp01(_chordTimer / Mathf.Max(0.01f, powerChordInterval));
+                case UpgradeId.ChainChord: return 1f - Mathf.Clamp01(_chainTimer / Mathf.Max(0.01f, chainChordInterval));
+                case UpgradeId.Flam: return 1f - Mathf.Clamp01(_flamTimer / FlamInterval);
+                default: return 1f;
+            }
+        }
+
+        /// <summary>Seconds until a power is charged (allowing for walking, tiredness and so on slowing it).</summary>
+        public float PowerSecondsLeft(UpgradeId power)
+        {
+            float t = power == UpgradeId.PowerChord ? _chordTimer : power == UpgradeId.ChainChord ? _chainTimer : power == UpgradeId.Flam ? _flamTimer : 0f;
+            return Mathf.Max(0f, t) / Mathf.Max(0.05f, PowerFactor);
+        }
+
+        /// <summary>True while the Drum Roll is playing (before its bombs fly).</summary>
+        public bool IsRolling => _rolling;
         public static float FlamAccent(int level) => 1f + 0.25f * level;
         float _flamTimer = 1.5f;
 
