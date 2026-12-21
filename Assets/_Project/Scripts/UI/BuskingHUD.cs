@@ -190,25 +190,26 @@ namespace MusicWorld.UI
 
             string energy = (Career.Energy < Career.TiredThreshold ? $"<color=#B03A2E>Energy {Career.EnergyShown}</color>" : $"Energy {Career.EnergyShown}") + "   ·   " +
                             (Career.Hungry ? $"<color=#B03A2E>Food {Career.FullnessShown}</color>" : $"Food {Career.FullnessShown}") + "   ·   ";
-            string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   " : $"Cash ${Career.Cash}   ·   {energy}";
-            if (_session.IsPlaying)
+            string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   " : $"Cash ${Career.Cash}   ·   ";
+            // The busker's condition (energy, food, sleepiness, happiness, health) sits in its own pill: under the
+            // left one mid-set, and along the bottom of the screen otherwise (clear of the big panels).
             {
-                // Mid-set the clock takes the middle, so the busker's condition sits under the left pill.
                 float textW = _small.CalcSize(new GUIContent(energy)).x;
                 float condW = textW + SleepySegment(0, 0, 36, _small, false) + 40;
-                Pill(new Rect(InfoLeft, 72, condW, 36), Palette.Cream);
-                GUI.Label(new Rect(InfoLeft + 20, 72, textW + 4, 36), energy, _small);
-                SleepySegment(InfoLeft + 20 + textW, 72, 36, _small, true);
+                float condY = _session.IsPlaying ? 72 : _h - 48;
+                float condX = _session.IsPlaying ? InfoLeft : 16;
+                Pill(new Rect(condX, condY, condW, 36), Palette.Cream);
+                GUI.Label(new Rect(condX + 20, condY, textW + 4, 36), energy, _small);
+                SleepySegment(condX + 20 + textW, condY, 36, _small, true);
             }
             string fans = $"{Career.Fans} fans";
             float moneyW = _text.CalcSize(new GUIContent(money)).x;
-            float sleepyW = _session.IsPlaying ? 0f : SleepySegment(0, 0, 52, _text, false);
+            const float sleepyW = 0f;
             float fansW = _text.CalcSize(new GUIContent(fans)).x;
             float pillW = moneyW + sleepyW + fansW + 34 + 44;
             var pill = new Rect(x - pillW, 14, pillW, 52);
             Pill(pill, Palette.Cream);
             GUI.Label(new Rect(pill.x + 22, pill.y, moneyW + 4, 52), money, _text);
-            if (!_session.IsPlaying) SleepySegment(pill.x + 22 + moneyW, pill.y, 52, _text, true);
             GUI.DrawTexture(new Rect(pill.x + 22 + moneyW + sleepyW, pill.y + 15, 24, 24), _heart);
             GUI.Label(new Rect(pill.x + 22 + moneyW + sleepyW + 30, pill.y, fansW + 10, 52), fans, _text);
 
@@ -239,6 +240,32 @@ namespace MusicWorld.UI
                 if (fill > 0.005f)
                     Pill(new Rect(bar.x, bar.y, Mathf.Max(14f, bar.width * fill), bar.height), Career.Sleepy ? Palette.Coral : Palette.Lavender);
                 Line(new Rect(bar.x + bar.width * Career.GrumpyFrom / 100f, bar.y - 2, 2, bar.height + 4), Palette.UiTextSoft);
+                GUI.Label(new Rect(bar.xMax, y, afterW + 4, height), after, style);
+            }
+            float w = labelW + SleepyBarWidth + afterW;
+            // Then happiness and health, each with a little bar (coral when low).
+            w += MeterSegment(x + w, y, height, style, draw, "Happy", Career.Happiness / Career.MaxHappiness, Career.FeelingLow,
+                Career.InGreatSpirits ? Palette.Heart : Palette.Peach, Career.LowHappiness / 100f);
+            w += MeterSegment(x + w, y, height, style, draw, "Health", Career.Health / Career.MaxHealth, Career.Unwell,
+                Palette.Teal, Career.UnwellHealth / 100f, true);
+            return w;
+        }
+
+        /// <summary>"Label [bar]   ·   " for the top bar; the label and bar go coral when low. Returns its width.</summary>
+        float MeterSegment(float x, float y, float height, GUIStyle style, bool draw, string name, float fill, bool low, Color color, float tick, bool last = false)
+        {
+            string label = name + " ";
+            string after = last ? "" : "   ·   ";
+            float labelW = style.CalcSize(new GUIContent(label)).x;
+            float afterW = style.CalcSize(new GUIContent(after)).x;
+            if (draw)
+            {
+                GUI.Label(new Rect(x, y, labelW + 4, height), low ? $"<color=#B03A2E>{name}</color> " : label, style);
+                var bar = new Rect(x + labelW, y + height / 2f - 7f, SleepyBarWidth, 14f);
+                Pill(bar, Palette.PavingTile);
+                if (fill > 0.005f)
+                    Pill(new Rect(bar.x, bar.y, Mathf.Max(14f, bar.width * Mathf.Clamp01(fill)), bar.height), low ? Palette.Coral : color);
+                Line(new Rect(bar.x + bar.width * tick, bar.y - 2, 2, bar.height + 4), Palette.UiTextSoft);
                 GUI.Label(new Rect(bar.xMax, y, afterW + 4, height), after, style);
             }
             return labelW + SleepyBarWidth + afterW;
@@ -2940,7 +2967,8 @@ namespace MusicWorld.UI
         {
             // A long blurb (The Local's) wraps onto a second line: the panel grows to make room.
             float blurbH = Mathf.Max(30f, _small.CalcHeight(new GUIContent(_session.CurrentVenue.Blurb), 1120 - 88));
-            var panel = Panel(1120, 660 + blurbH - 30f);
+            bool market = _session.CurrentVenue.Theme == VenueTheme.MarketSquare;
+            var panel = Panel(1120, 660 + blurbH - 30f + (market ? 54f : 0f));
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
 
             var permit = _session.ActivePermit;
@@ -2967,14 +2995,32 @@ namespace MusicWorld.UI
                   (Career.Energy < Career.TiredThreshold ? " You're tired, so you'll strum more slowly." : "") +
                   (Career.Hungry ? " You're hungry, which slows you down too." : ""), _small);
             y += 34;
-            // A kiosk by the pitch sells snacks.
+            // A kiosk by the pitch sells snacks; the Market Square has its food stalls instead (cheaper, more choice).
             bool canSnack = Career.CanBuy(Career.Snack);
             GUI.Label(new Rect(x, y, w - 520, 44), $"Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   a set uses about {Career.GigHunger + Career.HungerPerHour:0}", _small);
-            if (Button(new Rect(x + w - 260, y, 260, 44), $"Snack ${Career.Snack.Price}  +{Career.Snack.Fills:0}", canSnack ? Palette.Butter : Disabled, canSnack))
+            if (!market && Button(new Rect(x + w - 260, y, 260, 44), $"Snack ${Career.Snack.Price}  +{Career.Snack.Fills:0}", canSnack ? Palette.Butter : Disabled, canSnack))
                 Career.TryEat(Career.Snack);
-            if (Button(new Rect(x + w - 260 - 12 - 240, y, 240, 44), RestHereLabel, ButtonTeal, true))
+            if (Button(new Rect(x + w - 260 - (market ? 0 : 12 + 240), y, market ? 260 : 240, 44), RestHereLabel, ButtonTeal, true))
                 PassTime(60, "Resting", _session.RestHere);
             y += 54;
+            if (market)
+            {
+                GUI.Label(new Rect(x, y, 170, 44), "<b>Market stalls</b>", _small);
+                var foods = Career.MarketFoods;
+                float fw = (w - 170 - 12 * (foods.Length - 1)) / foods.Length;
+                for (int i = 0; i < foods.Length; i++)
+                {
+                    var food = foods[i];
+                    bool can = Career.CanBuy(food);
+                    string label = $"<size=17>{food.Name} ${food.Price}  +{food.Fills:0}{(food.Minutes > 0 ? $" ({food.Minutes}m)" : "")}</size>";
+                    if (Button(new Rect(x + 170 + i * (fw + 12), y, fw, 44), label, can ? Palette.Butter : Disabled, can))
+                    {
+                        if (food.Minutes > 0) PassTime(food.Minutes, "Eating", () => Career.TryEat(food));
+                        else Career.TryEat(food);
+                    }
+                }
+                y += 54;
+            }
             bool early = permit != null && GameClock.Minutes < permit.StartMinutes;
             bool cantPay = pub && Career.Cash < venueHere.EntryFee;
             bool pubClosed = pub && !venueHere.IsOpenAt(GameClock.Minutes);

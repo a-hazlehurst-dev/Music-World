@@ -379,11 +379,18 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   you got a fine and -10 if the police stopped you. A hot meal gives +6, a sandwich +2. Each hour awake, being
   hungry (-2), grumpy (-3) or very sleepy (-1) wears it down; with none of those it drifts 1 an hour back
   towards 60. Below 30 you're **feeling low** (powers -10%); from 75 you're **in great spirits** (powers +5%).
-  Shown as a bar at home (ticks at 30 and 75), in the profile, and on the last-set card ("Happiness +6 (now 76)").
+  Shown as a bar at home (ticks at 30 and 75), in the profile, on the last-set card ("Happiness +6 (now 76)"),
+  and always on screen in the condition pill (see below).
 - **Health** (the busker's, 0-100, starts full). **[Prototype]** Each hour awake: starving -4, hungry -1, very
   sleepy -1; fed and alert, +0.5. Sleep gives +3 an hour, resting at home +2 (resting elsewhere +1), a hot meal
   +3, and playing a whole set worn out costs 5. Below 50 you're **unwell** (powers -10%); below 20 you're **too
   ill** to play (the briefing and map say so). Shown as a bar at home (ticks at 20 and 50) and in the profile.
+- **Condition pill:** energy, food, and little bars for sleepiness, happiness ("Happy") and health, always on
+  screen: along the bottom left between sets, under the top-left pill during a set. Labels and bars go coral
+  when low. (Moved out of the top row to make room.) **[Prototype]**
+- **Market Square food stalls:** instead of the usual $2 snack kiosk, the Market Square's briefing has a row of
+  stalls, cheaper than anywhere else: fruit $1 (+10), pastry $1 (+15), market roll $2 (+25) and a hot pie $5
+  (+50, 20 minutes; counts as a hot meal for happiness and health). **[Prototype]**
 - **Retiring (game over).** **[Prototype]** If health or happiness drops below 5, the busker retires: once
   nothing is mid-way (a set, walk or time passing), a game-over screen says why ("Worn down and unwell..." or
   "Too miserable to carry on..."), shows days, sets, fans, cash and best style level, and has a "Back to the

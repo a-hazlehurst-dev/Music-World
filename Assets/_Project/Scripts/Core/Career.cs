@@ -336,6 +336,14 @@ namespace MusicWorld.Core
         public static readonly Food Sandwich = new Food { Name = "Sandwich", Price = 3, Fills = 25f, Minutes = 0 };
         public static readonly Food HotMeal = new Food { Name = "Hot meal", Price = 8, Fills = 60f, Minutes = 30 };
         public static readonly Food Snack = new Food { Name = "Snack", Price = 2, Fills = 15f, Minutes = 0 };
+        /// <summary>The Market Square's stalls: cheaper than anywhere else, and more to choose from.</summary>
+        public static readonly Food[] MarketFoods =
+        {
+            new Food { Name = "Fruit", Price = 1, Fills = 10f, Minutes = 0 },
+            new Food { Name = "Pastry", Price = 1, Fills = 15f, Minutes = 0 },
+            new Food { Name = "Market roll", Price = 2, Fills = 25f, Minutes = 0 },
+            new Food { Name = "Hot pie", Price = 5, Fills = 50f, Minutes = 20 },
+        };
 
         public static bool CanBuy(Food food) => Cash >= food.Price && Fullness < MaxFullness;
 
