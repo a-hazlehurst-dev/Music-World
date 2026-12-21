@@ -68,6 +68,20 @@ namespace MusicWorld.UI
             }
             if (!Career.HasNewspaperToRead && _newspaperOpen) SetNewspaperOpen(false);
 
+            // Levelled up with skill points to spend: an icon on the left. Clicking it opens that style's skills
+            // at home (walking home first from the map).
+            Genre? pointsFor = StyleWithPoints();
+            bool levelUpIcon = pointsFor.HasValue && !_optionsOpen && !_newspaperOpen && !_profileOpen &&
+                _session.CurrentPhase != BuskingSession.Phase.ChooseStyle;
+            if (levelUpIcon && !Passing && !Travelling && Event.current.type == EventType.MouseDown && LevelUpIconRect(paperWaiting).Contains(Event.current.mousePosition))
+            {
+                var g = pointsFor.Value;
+                if (_session.CurrentPhase == BuskingSession.Phase.Home) _homeGenre = g;
+                else if (_session.CurrentPhase == BuskingSession.Phase.Map)
+                    TravelThen(Career.Home, () => { _session.GoHome(); _homeGenre = g; });
+                Event.current.Use();
+            }
+
             // The last-set summary sits on top of the map: clicks on it are handled here first, so the venue
             // pins and the hero underneath (drawn, and so checked, earlier) don't take them.
             bool summaryUp = _session.CurrentPhase == BuskingSession.Phase.Map && _session.ShowLastSetSummary &&
@@ -150,6 +164,7 @@ namespace MusicWorld.UI
                     break;
             }
             if (paperWaiting) DrawNewspaperIcon();
+            if (levelUpIcon) DrawLevelUpIcon(paperWaiting, pointsFor.Value);
             DrawGrumpyNotice();
             DrawPassing();
             DrawCornerClock();
@@ -3116,6 +3131,41 @@ namespace MusicWorld.UI
         }
 
         /// <summary>A folded paper with a "NEW" badge, bobbing gently until it's clicked.</summary>
+        /// <summary>The first style (in order) with skill points to spend, or null.</summary>
+        static Genre? StyleWithPoints()
+        {
+            foreach (var g in Genres.All)
+                if (Career.Knows(g) && Career.SkillPoints(g) > 0) return g;
+            return null;
+        }
+
+        /// <summary>Under the newspaper when that's showing too.</summary>
+        Rect LevelUpIconRect(bool belowPaper)
+        {
+            var paper = NewspaperIconRect;
+            return new Rect(8, belowPaper ? paper.yMax + 16 : paper.y, 150, 150);
+        }
+
+        /// <summary>"Level up!": a gold badge with an up arrow and the points to spend, bobbing on the left.</summary>
+        void DrawLevelUpIcon(bool belowPaper, Genre first)
+        {
+            var area = LevelUpIconRect(belowPaper);
+            bool hover = area.Contains(Event.current.mousePosition);
+            float bob = Mathf.Sin(Time.unscaledTime * 3f + 1.3f) * 4f;
+            var badge = new Rect(area.x + 25, area.y + 12 + bob, 100, 100);
+            Dot(new Rect(badge.x + 4, badge.y + 7, badge.width, badge.height), PanelShadow);
+            Dot(badge, hover ? Color.Lerp(Palette.Butter, Color.white, 0.4f) : Palette.Butter);
+            Dot(new Rect(badge.x + 8, badge.y + 8, badge.width - 16, badge.height - 16), Genres.ColorOf(first));
+            Tri(new Rect(badge.x + 24, badge.y + 18, 52, 32), Palette.Cream, true);
+            Line(new Rect(badge.x + 39, badge.y + 49, 22, 32), Palette.Cream);
+            int points = Genres.All.Where(Career.Knows).Sum(Career.SkillPoints);
+            var count = new Rect(badge.xMax - 34, badge.y - 10, 48, 32);
+            Pill(count, Palette.Coral);
+            GUI.Label(count, $"<size=17>+{points}</size>", _buttonText);
+            string where = _session.CurrentPhase == BuskingSession.Phase.Home ? "Spend points" : _session.CurrentPhase == BuskingSession.Phase.Map ? "Go spend them" : "Spend at home";
+            GUI.Label(new Rect(area.x - 10, badge.yMax + 10, area.width + 20, 28), hover ? where : "Level up!", Centred(_small));
+        }
+
         void DrawNewspaperIcon()
         {
             var area = NewspaperIconRect;

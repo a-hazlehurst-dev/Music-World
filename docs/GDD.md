@@ -115,6 +115,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     Rock. Once Pop reaches Lv 3 you can unlock Power Chord for Pop too. With 19 points per style by
     Lv 20 and 41 power levels in a tree, the player has to choose. Money is kept for other things
     later (equipment). **[Prototype]**
+  - **Level-up icon:** while any style has skill points to spend, a gold badge with an up arrow (in the colour
+    of the first style with points) and "+N" (all points to spend) bobs on the left of the screen, under the
+    morning paper if that's showing, labelled "Level up!". Clicking it opens that style's skills at home (from
+    the map it walks you home first; mid-set it just reminds you to spend them at home). **[Prototype]**
   - **Skills** (home): a grid of four cards, one per style, with no buttons on them. Each card shows the
     style's name, its level (or "Not learned"), any unspent skill points, and an xp bar for how close it is to the
     next level. Click a card to open that style's page.
