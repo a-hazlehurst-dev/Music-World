@@ -68,11 +68,11 @@ namespace MusicWorld.Core
         /// <summary>Experience when a passer-by you win over becomes a fan (on top of DefeatXp).</summary>
         public const float FanXp = 3f;
         /// <summary>Experience to go from this level to the next: every level needs more than the one before
-        /// (80, 130, 200, 290, 400 ... 1250 for Lv 10 to 11 ... 4040 for Lv 19 to 20; about 29,000 in all).</summary>
+        /// (160, 260, 400, 580, 800 ... 2500 for Lv 10 to 11 ... 8080 for Lv 19 to 20; about 59,000 in all).</summary>
         public static float XpToNext(int level)
         {
             int k = UnityEngine.Mathf.Max(0, level - 1);
-            return 80f + 40f * k + 10f * k * k;
+            return 2f * (80f + 40f * k + 10f * k * k);
         }
 
         /// <summary>Experience from one lesson (an hour at home): more than a set's worth, and it keeps pace with the level.</summary>

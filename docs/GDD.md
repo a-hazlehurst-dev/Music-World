@@ -95,9 +95,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     xp from what happens, not from time: 1 xp each time a note, bomb or power hits a passer-by, 2 xp
     for winning someone over (the reporter too), 3 more if they become a fan, and 10 xp for playing the
     set right to the end (not if the police stop it). In a test sim a new busker's set earned about 300 xp.
-    Every level needs more xp than the one before: 80 + 40k + 10k² for level k+1 to k+2, so 80, 130, 200,
-    290, 400, 530, 680, 850, 1040 (about 4,200 xp from Lv 1 to Lv 10), then 1250 for Lv 10 to 11, up to
-    4040 for Lv 19 to 20 (about 29,000 xp from Lv 1 to Lv 20). Each level above 1 makes that style hit
+    Every level needs more xp than the one before: 2 x (80 + 40k + 10k²) for level k+1 to k+2, so 160, 260,
+    400, 580, 800, 1060, 1360, 1700, 2080 (about 8,400 xp from Lv 1 to Lv 10), then 2500 for Lv 10 to 11, up
+    to 8080 for Lv 19 to 20 (about 59,000 xp from Lv 1 to Lv 20). (Doubled from 80 + 40k + 10k², which
+    levelled too fast.) Lessons and practice scale with the requirement, so they double too. Each level above 1 makes that style hit
     10% harder (x2.9 at Lv 20). Powers all unlock by Lv 10; Lv 11-20 add damage and skill points.
     **[Prototype]**
   - **Practice sessions** (they replaced paid lessons in a known style): practise a known style from its
