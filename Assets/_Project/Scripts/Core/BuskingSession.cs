@@ -151,9 +151,12 @@ namespace MusicWorld.Core
         public int OnOfficerCheck()
         {
             SetOfficerChecked = true;
-            if (!PlayingWithoutPermit || CurrentPhase != Phase.Playing) return 0;
+            if (CurrentPhase != Phase.Playing) return 0;
+            // An overdue fine on file: the officer stops the set (see StopSetByPolice).
+            if (Career.HasOverdueFine) SetStoppedByPolice = true;
+            if (!PlayingWithoutPermit) return 0;
             SetFine = NoPermitFine;
-            Career.Fines.Add(new Career.Fine { Amount = NoPermitFine, Day = GameClock.DayIndex, Venue = CurrentVenue.Name });
+            Career.Fines.Add(new Career.Fine { Base = NoPermitFine, Day = GameClock.DayIndex, Venue = CurrentVenue.Name });
             return NoPermitFine;
         } // seconds left on the set when the reporter arrives; below 0 = none this set
         /// <summary>Experience earned per style this set.</summary>
@@ -618,6 +621,18 @@ namespace MusicWorld.Core
         public const int NoPermitFine = 10;
         /// <summary>Fined by the police this set (the amount actually paid).</summary>
         public int SetFine { get; private set; }
+        /// <summary>The police found an overdue fine and ended this set early.</summary>
+        public bool SetStoppedByPolice { get; private set; }
+
+        /// <summary>The officer ends the set: the clock only moves on by the time actually played.</summary>
+        public void StopSetByPolice()
+        {
+            if (!IsPlaying) return;
+            float played = SetLength > 0f ? 1f - TimeLeft / SetLength : 1f;
+            _setMinutes = Mathf.Max(5, Mathf.RoundToInt(played * _setMinutes / 5f) * 5);
+            TimeLeft = 0f;
+            EndSet();
+        }
 
         /// <summary>
         /// Start a set. With a permit (usePermit and one held here), arriving early waits for its start and the
@@ -649,6 +664,7 @@ namespace MusicWorld.Core
             SetReporterVisited = SetReporterWon = false;
             _setMinutes = permit != null ? permit.SetMinutesAt(GameClock.Minutes) : GameClock.SetMinutes;
             SetFine = 0;
+            SetStoppedByPolice = false;
             TimeLeft = SetLength;
             // Now and then the local paper sends someone along to listen.
             bool reporterDone = Career.ReporterWonDay == GameClock.DayIndex; // one story a day

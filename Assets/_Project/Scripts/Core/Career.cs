@@ -175,14 +175,19 @@ namespace MusicWorld.Core
         /// <summary>A fine ticket from the police: pay it at the Town Hall within FineDays.</summary>
         public sealed class Fine
         {
-            public int Amount;
+            public int Base;         // the fine as given
             public int Day;          // the day it was given
+            /// <summary>What's owed now: the fine plus $1 for every day it's gone unpaid past the deadline.</summary>
+            public int Amount => Base + LateFee;
+            public int LateFee => Overdue ? (GameClock.DayIndex - DueDay) * LateFeePerDay : 0;
             public string Venue;
             public int DueDay => Day + FineDays; // pay by the end of this day
             public bool Overdue => GameClock.DayIndex > DueDay;
             public int DaysLeft => DueDay - GameClock.DayIndex;
         }
         public const int FineDays = 7;
+        /// <summary>An overdue fine goes up by this much each day.</summary>
+        public const int LateFeePerDay = 1;
         /// <summary>Unpaid fines, oldest first.</summary>
         public static readonly List<Fine> Fines = new List<Fine>();
         public static int FinesOwed => Fines.Sum(f => f.Amount);

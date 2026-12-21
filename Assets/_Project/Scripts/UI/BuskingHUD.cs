@@ -1490,7 +1490,7 @@ namespace MusicWorld.UI
         static string FinesNote()
         {
             if (Career.Fines.Count == 0) return "";
-            if (Career.HasOverdueFine) return $"<color=#B03A2E><b>Fine overdue: ${Career.FinesOwed}.</b> Pay at the Town Hall (no permits until you do).</color>   ·   ";
+            if (Career.HasOverdueFine) return $"<color=#B03A2E><b>Fine overdue: ${Career.FinesOwed}</b> (+${Career.LateFeePerDay} a day). Pay at the Town Hall: no permits, and the police will stop your sets.</color>   ·   ";
             int left = Career.Fines.Min(f => f.DaysLeft);
             return $"<color=#B03A2E><b>Fine ${Career.FinesOwed}</b> due {(left == 0 ? "today" : left == 1 ? "tomorrow" : $"in {left} days")} at the Town Hall.</color>   ·   ";
         }
@@ -2057,7 +2057,7 @@ namespace MusicWorld.UI
         void DrawSetSummary(Rect map)
         {
             bool fined = _session.SetFine > 0 || (_session.SetOfficerChecked && _session.PlayingWithoutPermit);
-            var card = new Rect(map.x + 16, map.y + 16, 500, 272 + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0));
+            var card = new Rect(map.x + 16, map.y + 16, 500, 272 + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
@@ -2088,9 +2088,16 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(card.x + 22, card.y + 262, card.width - 44, 34), _session.SetReporterWon
                     ? "<b>A news reporter</b> loved your set! Look out for tomorrow's paper."
                     : "<b>A news reporter</b> wasn't won over and left disappointed.", _small);
+            float noteY = card.y + 262 + (_session.SetReporterVisited ? 34 : 0);
             if (fined)
-                GUI.Label(new Rect(card.x + 22, card.y + 262 + (_session.SetReporterVisited ? 34 : 0), card.width - 44, 34),
+            {
+                GUI.Label(new Rect(card.x + 22, noteY, card.width - 44, 34),
                     $"<color=#B03A2E><b>${_session.SetFine} fine ticket</b></color> for busking without a permit: pay at the Town Hall within {Career.FineDays} days.", _small);
+                noteY += 34;
+            }
+            if (_session.SetStoppedByPolice)
+                GUI.Label(new Rect(card.x + 22, noteY, card.width - 44, 60),
+                    $"<color=#B03A2E><b>The police stopped your set</b></color>: overdue fine, ${Career.FinesOwed} now (+${Career.LateFeePerDay} a day). Pay at the Town Hall.", _small);
             if (Button(new Rect(card.xMax - 22 - 120, card.y + 8, 120, 40), "OK", ButtonTeal, true))
                 _session.ShowLastSetSummary = false;
         }

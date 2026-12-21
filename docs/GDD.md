@@ -288,7 +288,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   pavement) showing the amount and the day to pay by ("$10 fine, by Tue, day 8"), or OVERDUE in red. Tickets
   don't use up item slots, and they disappear once paid. At the
   Town Hall a "Pay fines" button beside Back to map pays them, oldest first, as far as your cash goes. If a fine
-  goes **overdue**, the Town Hall won't sell you permits until it's paid. A "No permit" badge shows during the set. Outside a venue's opening hours the street is half as busy. Early for a
+  goes **overdue**, the Town Hall won't sell you permits until it's paid, it goes up by **$1 a day** for every day
+  past the deadline (a $10 fine is $12 two days late), and if a police officer checks on you while you have an
+  overdue ticket, they **end your set** ("You've an overdue fine. Pack it up!"): the set stops when they finish
+  checking, the clock only moves on by the time played, and the Last set card says the police stopped it. Sim: a
+  $10 fine given day 1 was $12 on day 10; the officer stopped the set 18 s in (20 game minutes). A "No permit" badge shows during the set. Outside a venue's opening hours the street is half as busy. Early for a
   permit? Choose "Play now, no permit" or "Wait until X and start". **[Prototype]**
 - Each venue pin is always in its colour, with a dot at the top right: green if the venue is open now, red if closed.
   A coral "P" ticket means you hold a permit that is running now; a grey ticket means a permit there for later.
