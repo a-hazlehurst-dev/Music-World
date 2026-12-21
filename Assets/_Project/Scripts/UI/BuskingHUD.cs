@@ -1074,6 +1074,8 @@ namespace MusicWorld.UI
         static readonly Color MapGrass = new Color(0.82f, 0.91f, 0.76f);
         static readonly Color MapRoad = new Color(0.98f, 0.96f, 0.91f);
         static readonly Color MapRiver = new Color(0.62f, 0.83f, 0.89f);
+        static readonly Color MapBridge = new Color(0.86f, 0.8f, 0.71f);     // stone deck
+        static readonly Color MapBridgeRail = new Color(0.6f, 0.5f, 0.42f);  // its parapets
         static readonly Color MapPark = new Color(0.66f, 0.85f, 0.6f);
 
         static Color VenueColor(VenueTheme theme)
@@ -1283,10 +1285,11 @@ namespace MusicWorld.UI
             for (int i = 0; i < 7; i++)
                 Dot(Sub(town, 0.06f + (i % 4) * 0.065f, 0.58f + (i / 4) * 0.12f, 0.05f, 0.08f), Palette.Leaf);
             Pill(Sub(town, -MapMarginX, 0.4f, 1f + 2f * MapMarginX, 0.05f), MapRoad);
-            Pill(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.9f + MapMarginY), MapRoad);
-            Pill(Sub(town, 0.76f, -MapMarginY, 0.04f, 0.9f + MapMarginY), MapRoad);
+            Pill(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.88f + MapMarginY), MapRoad);  // ends at the riverbank
+            Pill(Sub(town, 0.76f, -MapMarginY, 0.04f, 0.88f + MapMarginY), MapRoad); // ends at the riverbank
             Pill(Sub(town, 0.4f, 0.74f, 0.6f, 0.04f), MapRoad);
-            Pill(Sub(town, 0.55f, 0.74f, 0.05f, 0.26f), MapRoad); // bridge
+            Pill(Sub(town, 0.55f, 0.74f, 0.05f, 0.26f), MapRoad); // the road down to the old bridge
+            DrawBridges(town);
             Color[] blocks = { Palette.Coral, Palette.Butter, Palette.Teal, Palette.Lavender, Palette.Peach };
             Rect[] blockRects =
             {
@@ -1472,6 +1475,29 @@ namespace MusicWorld.UI
             GUI.Label(r, $"<b>{text}</b>", Centred(_mapLabel));
         }
 
+        /// <summary>
+        /// Bridges wherever a road meets water: a stone deck a little wider than the road, with parapets
+        /// down both sides. Drawn over the river (and the harbour) so the roads run on across.
+        /// </summary>
+        void DrawBridges(Rect town)
+        {
+            // (x, road width, top, length), in town fractions: the river runs 0.88-0.98 down, the harbour 0.5-0.98.
+            (float x, float w, float top, float len)[] spans =
+            {
+                (-0.26f, 0.04f, 0.865f, 0.13f), // west ring road
+                (-0.1f, 0.05f, 0.865f, 0.13f),  // the west bridge
+                (0.55f, 0.05f, 0.865f, 0.13f),  // the old bridge, to Southbank
+                (1.22f, 0.04f, 0.485f, 0.51f),  // the harbour bridge (east ring road)
+            };
+            const float edge = 0.008f, rail = 0.006f;
+            foreach (var b in spans)
+            {
+                Pill(Sub(town, b.x - edge, b.top, b.w + 2f * edge, b.len), MapBridge);
+                Pill(Sub(town, b.x - edge, b.top, rail, b.len), MapBridgeRail);
+                Pill(Sub(town, b.x + b.w + edge - rail, b.top, rail, b.len), MapBridgeRail);
+            }
+        }
+
         /// <summary>The rest of the town around the centre: room for more venues later.</summary>
         void DrawOutskirts(Rect town)
         {
@@ -1515,15 +1541,20 @@ namespace MusicWorld.UI
             Pill(Sub(town, 1.02f, 0.5f, 0.38f, 0.48f), MapRiver);
             for (int i = 0; i < 3; i++)
             {
-                Pill(Sub(town, 1.08f + i * 0.09f, 0.6f + (i % 2) * 0.12f, 0.05f, 0.03f), Palette.Coral);
-                Pill(Sub(town, 1.09f + i * 0.09f, 0.585f + (i % 2) * 0.12f, 0.025f, 0.02f), Palette.Cream);
+                float bx = i < 2 ? 1.06f + i * 0.08f : 1.3f; // moored clear of the harbour bridge
+                Pill(Sub(town, bx, 0.6f + (i % 2) * 0.12f, 0.05f, 0.03f), Palette.Coral);
+                Pill(Sub(town, bx + 0.01f, 0.585f + (i % 2) * 0.12f, 0.025f, 0.02f), Palette.Cream);
             }
             Pill(Sub(town, 1.0f, 0.46f, 0.02f, 0.4f), Palette.Wood); // quay
             MapLabel(town, new Vector2(1.2f, 0.46f), "Harbour");
 
             // Southbank across the river.
             for (int i = 0; i < 9; i++)
-                Pill(Sub(town, -0.36f + i * 0.15f, 1.02f, 0.11f, 0.1f), Color.Lerp(roofs[(i + 2) % roofs.Length], Palette.Cream, 0.4f));
+            {
+                if (i == 6) continue; // the road off the old bridge runs here
+                float hw = i == 0 ? 0.09f : 0.11f; // leave the ring road clear
+                Pill(Sub(town, -0.36f + i * 0.15f, 1.02f, hw, 0.1f), Color.Lerp(roofs[(i + 2) % roofs.Length], Palette.Cream, 0.4f));
+            }
             for (int i = 0; i < 9; i++)
                 Pill(Sub(town, -0.36f + i * 0.15f, 1.23f, 0.11f, 0.09f), Color.Lerp(roofs[(i + 4) % roofs.Length], Palette.Cream, 0.45f));
             MapLabel(town, new Vector2(1.1f, 1.07f), "Southbank");

@@ -461,6 +461,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   A venue with fans has a cream badge at the bottom right of its pin: a heart and how many fans are from there.
   The hover card says it too ("3 fans from here", or "no fans here yet"). (Fans made before fans were tied to
   a venue aren't counted on any pin.)
+  Wherever a road meets water there's a bridge: a stone deck with parapets on the ring roads and the west
+  bridge, the old bridge to Southbank, and a long harbour bridge on the east ring road. The two centre roads
+  that used to run into the river now end at the bank. **[Prototype]**
   On a venue's briefing, a **Fans here (N)** button lists that venue's fans: name, age, favourite style and
   when they tend to come by (around the hour they became a fan, from an hour before to two after), sorted by
   time. Anyone due about now (and not made today) is marked "Likely now". **[Prototype]**
@@ -639,7 +642,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   12am-1am bought as part of Monday night), and the street has neon signs, glowing doorways, puddles and a
   velvet rope outside the club. **[Prototype]**
 
-- Busy times: the Underpass at rush hour (07-10, 16-18), the Market at lunchtime, the Park in the
+- Busy times: the Underpass at rush hour (07-10, 16-18), the Market from 11am to 3pm (x1.8, x0.85 otherwise), the Park in the
   afternoon, the Riverside late evening. **[Prototype]**
 - From 18:00 venues switch to the dusk look. **[Prototype]** (This replaces alternating midday/evening permits.)
 - The town map has a Calendar view showing the week ahead's opening hours, starting from today,

@@ -179,7 +179,7 @@ namespace MusicWorld.World
                     // Commuters: rush hour 7-10am and 4-6pm, much busier than the rest of the day.
                     return (hour >= 7 && hour < 10) || (hour >= 16 && hour < 18) ? 2.2f : 0.7f;
                 case VenueTheme.MarketSquare:
-                    return hour >= 11 && hour < 14 ? 1.3f : 1f;
+                    return hour >= 11 && hour < 15 ? 1.8f : 0.85f; // busy 11am-3pm (lunch and shopping)
                 case VenueTheme.ParkBandstand:
                     return hour >= 12 && hour < 17 ? 1.2f : 0.9f;
                 case VenueTheme.Riverside:
