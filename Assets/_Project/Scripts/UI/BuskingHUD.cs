@@ -1317,8 +1317,9 @@ namespace MusicWorld.UI
                 var centre = new Vector2(town.x + v.MapPosition.x * town.width, town.y + v.MapPosition.y * town.height);
                 bool hover = _mouseInMap && new Rect(centre.x - 90, centre.y - 50, 180, 120).Contains(Event.current.mousePosition);
                 if (hover) { hovered = v; _hoverPlace = i; }
-                float size = hover ? 80 : 68;
-                Color c = VenueColor(v.Theme);
+                bool locked = !v.IsOpen(Career.Fans);
+                float size = hover && !locked ? 80 : 68;
+                Color c = locked ? Disabled : VenueColor(v.Theme);
 
                 Dot(new Rect(centre.x - size / 2 + 3, centre.y - size / 2 + 6, size, size), new Color(0.24f, 0.26f, 0.34f, 0.2f));
                 Dot(new Rect(centre.x - size / 2 - 5, centre.y - size / 2 - 5, size + 10, size + 10), Palette.Cream);
@@ -1353,7 +1354,8 @@ namespace MusicWorld.UI
                     DrawPermitTicket(new Rect(centre.x - size / 2 - 14, centre.y - size / 2 - 10, 38, 28), current != null);
 
                 string away = i == Career.Location ? "here" : $"{_session.TravelTo(i)} min";
-                string status = !v.NeedsPermit ? (openNow ? $"Open mic · ${v.EntryFee} to play · {away}" : $"Closed · {v.HoursText(GameClock.Weekday)} · {away}")
+                string status = locked ? $"Locked · needs {v.FansNeeded} fans ({v.FansNeeded - Career.Fans} more)"
+                    : !v.NeedsPermit ? (openNow ? $"Open mic · ${v.EntryFee} to play · {away}" : $"Closed · {v.HoursText(GameClock.Weekday)} · {away}")
                     : current != null ? $"Permit now, till {GameClock.FormatHour(current.StartHour + current.Hours)} · {away}"
                     : next != null ? $"Permit {next.DayText} {next.SlotText} · {away}"
                     : v.IsClosedAllDay(GameClock.Weekday) ? $"Closed today · {away}"
@@ -1364,7 +1366,7 @@ namespace MusicWorld.UI
                 Pill(labelRect, Palette.Cream);
                 GUI.Label(labelRect, label, _textCentre);
 
-                if (!Travelling && _choice == null && GUI.Button(new Rect(centre.x - 90, centre.y - 50, 180, 130), GUIContent.none, GUIStyle.none) && MapClickOk)
+                if (!locked && !Travelling && _choice == null && GUI.Button(new Rect(centre.x - 90, centre.y - 50, 180, 130), GUIContent.none, GUIStyle.none) && MapClickOk)
                 {
                     int venueIndex = i;
                     TravelThen(venueIndex, () => _session.SelectVenue(venueIndex));

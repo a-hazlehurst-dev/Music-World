@@ -536,7 +536,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Park Bandstand | 12 fans | quieter, people stroll slowly (walk speed x0.5, the slowest in town: good for drums, as slow people are easier to hit with bombs) | x1.2 | Folk, Blues |
 | Riverside | 25 fans | busy-ish, relaxed | x1.5 | Blues, Rock |
 | Neon Row (west of the centre) | 20 fans | night-time bars and clubs: dead early, packed from 9pm; open 6pm-1am every night; $12 an hour | x1.4 | Rock, Pop |
-| The Local (pub, south-west by Home) | 0 fans | indoors, one small crowded room: packed at lunch (12-2pm) and dinner (5-8pm), even more on Saturdays, quiet otherwise; open 11am-11pm (Saturday till 1am); $10 to play, no permit; unlimited range, x1.8 resistance | x1.4 | Folk, Rock |
+| The Local (pub, south-west by Home) | 25 fans (locked until then, even while other venues are unlocked for testing) | indoors, one small crowded room: packed at lunch (12-2pm) and dinner (5-8pm), even more on Saturdays, quiet otherwise; open 11am-11pm (Saturday till 1am); $10 to play, no permit; unlimited range, x1.8 resistance | x1.4 | Folk, Rock |
 
 - There are several **station underpasses** around the town (same rush hours, 7-10am and 4-6pm, x2.2 people vs x0.7 the rest of the day),
   each with its own crowd, hours and permit price ($6-9). **[Prototype]**

@@ -23,6 +23,8 @@ namespace MusicWorld.World
         public int FansNeeded;
         /// <summary>The toughest people here (their level, 1-20): the Market Square is the easy starting spot.</summary>
         public int MaxPersonLevel = 20;
+        /// <summary>Stays locked until you have FansNeeded fans, even while UnlockAll is on (the pub).</summary>
+        public bool AlwaysNeedsFans;
         public string Blurb;
         public Vector2 MapPosition;     // 0..1 across the town map, (0,0) top-left
         public float TipMultiplier = 1f;
@@ -126,7 +128,7 @@ namespace MusicWorld.World
             // The local pub: indoors. Pay at the bar to play; no permit needed, and no police.
             new Venue
             {
-                Name = "The Local", Theme = VenueTheme.Pub, FansNeeded = 0, Indoors = true, EntryFee = 10,
+                Name = "The Local", Theme = VenueTheme.Pub, FansNeeded = 25, AlwaysNeedsFans = true, Indoors = true, EntryFee = 10,
                 Blurb = "Your local pub: open mic, 11am-11pm (till 1am on Saturdays), $10 to play. The regulars are already in, drinks in hand: the whole room hears you, but they are a tough crowd. Likes Folk and Rock.",
                 MapPosition = new Vector2(0.22f, 1.03f),
                 // 11am-11pm, and till 1am on Saturday night. Closed means locked: you can't play.
@@ -204,7 +206,7 @@ namespace MusicWorld.World
         /// Set to false to bring the fan requirements back.</summary>
         public static bool UnlockAll = true;
 
-        public bool IsOpen(int fans) => UnlockAll || fans >= FansNeeded;
+        public bool IsOpen(int fans) => (UnlockAll && !AlwaysNeedsFans) || fans >= FansNeeded;
 
         /// <summary>Pick a passer-by's hidden favourite: favoured styles are twice as likely.</summary>
         public Genre RollPreferredGenre()

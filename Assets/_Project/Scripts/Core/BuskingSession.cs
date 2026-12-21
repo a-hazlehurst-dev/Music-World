@@ -751,6 +751,7 @@ namespace MusicWorld.Core
             if (Career.Starving || Career.TooIll || energyAtStart < Career.MinGigEnergy) return;
             var venue = CurrentVenue;
             // Indoors (the pub): pay at the bar to play. No permit needed, and no police.
+            if (!venue.IsOpen(Career.Fans)) return; // not unlocked yet
             if (venue.Indoors)
             {
                 if (Career.Cash < venue.EntryFee || !venue.IsOpenAt(GameClock.Minutes)) return; // (closed: the door's locked)
