@@ -893,7 +893,8 @@ namespace MusicWorld.World
         static FanRecord _spawningFan;
         /// <summary>A fan from an earlier set who came back to see the busker (null for anyone else).</summary>
         public FanRecord ReturningFan { get; private set; }
-        static readonly string[] WelcomeBackLines = { "You're back!", "My favourite busker!", "Hoped you'd be here!", "Hello again!", "Play my song!", "Wouldn't miss it!" };
+        /// <summary>A returning fan's hello, by the busker's name ({0}).</summary>
+        static readonly string[] WelcomeBackLines = { "{0}! You're back!", "It's {0}!", "Hoped you'd be here, {0}!", "Hello again, {0}!", "Play my song, {0}!", "Wouldn't miss {0}!" };
 
         /// <summary>A fan who belongs to this venue turns up again: same person, same look, and they come straight
         /// over, happy to see you, to tip and listen for the rest of the set.</summary>
@@ -918,7 +919,7 @@ namespace MusicWorld.World
             _fanMarker.enabled = true;
             CurrentState = State.Listening;
             _barRoot.gameObject.SetActive(false);
-            FloatingText.Bubble(transform, $"{Profile.Name}: {Pick(WelcomeBackLines)}", Palette.Heart, 2.6f, 20, true);
+            FloatingText.Bubble(transform, string.Format(Pick(WelcomeBackLines), Career.BuskerName), Palette.Heart, 2.6f, 20, true);
             // Always a tip, and a generous one.
             _tipToDrop = Mathf.Max(1, Mathf.RoundToInt(_tipBase * 1.5f));
             _caseSide = transform.position.x < _busker.CasePosition.x ? -1f : 1f;
