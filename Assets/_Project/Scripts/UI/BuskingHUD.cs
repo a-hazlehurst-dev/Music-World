@@ -2200,8 +2200,8 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 30), sleepNote != "" ? sleepNote : $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping lasts until your energy is full.", _small);
             y += 44;
 
-            if (_homeGenre.HasValue && Career.Knows(_homeGenre.Value)) DrawGenreDetails(_homeGenre.Value, x, y, w, panel.yMax - 28);
-            else DrawShop(x, y, w);
+            if (_homeGenre.HasValue) DrawGenreDetails(_homeGenre.Value, x, y, w, panel.yMax - 28);
+            else DrawSkills(x, y, w);
         }
 
         Genre? _homeGenre;
@@ -2213,14 +2213,42 @@ namespace MusicWorld.UI
             var (have, need) = Career.GenreProgress(g);
             var head = new Rect(x, y, w, 120);
             Pill(head, Color.Lerp(Genres.ColorOf(g), Palette.Cream, 0.45f));
-            GUI.Label(new Rect(head.x + 24, head.y + 10, w - 300, 44), $"<size=30><b>{g}</b></size>   Lv {level}/{Career.MaxGenreLevel}", _text);
+            bool known = Career.Knows(g);
+            GUI.Label(new Rect(head.x + 24, head.y + 10, w - 560, 44), known ? $"<size=30><b>{g}</b></size>   Lv {level}/{Career.MaxGenreLevel}" : $"<size=30><b>{g}</b></size>   not learned", _text);
             if (Button(new Rect(head.xMax - 24 - 160, head.y + 12, 160, 44), "Back", Card, true))
                 _homeGenre = null;
-            string sub = level >= Career.MaxGenreLevel ? "Mastered" : $"{have:0}/{need:0} xp to Lv {level + 1}";
-            GUI.Label(new Rect(head.x + 24, head.y + 56, w - 48, 26), $"{sub}   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}% with {g}   ·   practice: +{Career.PracticeXp(g):0} xp an hour", _small);
+
+            // The style's action: practise it if known, or take the lesson that teaches it.
+            var act = new Rect(head.xMax - 24 - 160 - 12 - 300, head.y + 12, 300, 44);
+            bool atHome = _session.CanTakeLesson;
+            var lesson = GenreLesson.For(g);
+            if (known)
+            {
+                bool maxed = level >= Career.MaxGenreLevel;
+                bool rested = Career.Energy >= Career.PracticeEnergy;
+                bool ok = atHome && !maxed && rested;
+                string label = maxed ? "Mastered" : rested ? $"Practise  +{Career.PracticeXp(g):0} xp" : "Too tired to practise";
+                if (Button(act, label, ok ? Genres.ColorOf(g) : Disabled, ok))
+                    PassTime(60, "Practising", () => _session.TakeLesson(lesson));
+            }
+            else
+            {
+                var price = Career.NextLessonPrice();
+                int cost = price?.cost ?? 0, fans = price?.fans ?? 0;
+                bool enoughFans = Career.Fans >= fans;
+                bool ok = atHome && price != null && enoughFans && Career.Cash >= cost;
+                string label = price == null ? "Can't learn" : !enoughFans ? $"Need {fans} fans" : $"Learn for ${cost}";
+                if (Button(act, label, ok ? ButtonTeal : Disabled, ok))
+                    PassTime(60, "In a lesson", () => _session.TakeLesson(lesson));
+            }
+
+            string sub = !known ? $"{(lesson != null ? lesson.Description : "")}   ·   a lesson teaches it in an hour   ·   cash ${Career.Cash}"
+                : (level >= Career.MaxGenreLevel ? "Mastered" : $"{have:0}/{need:0} xp to Lv {level + 1}") +
+                  $"   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}% with {g}   ·   practice: 1 hour, -{Career.PracticeEnergy:0} energy";
+            GUI.Label(new Rect(head.x + 24, head.y + 56, w - 48, 26), sub, _small);
             var bar = new Rect(head.x + 24, head.y + 90, w - 48, 14);
             Pill(bar, Palette.Cream);
-            if (need > 0) Pill(new Rect(bar.x, bar.y, bar.width * have / need, bar.height), Genres.ColorOf(g));
+            if (known && need > 0) Pill(new Rect(bar.x, bar.y, bar.width * have / need, bar.height), Genres.ColorOf(g));
             y += 136;
 
             int points = Career.SkillPoints(g);
@@ -2392,70 +2420,55 @@ namespace MusicWorld.UI
                 _session.StartSet(permit != null);
         }
 
-        float DrawShop(float x, float y, float w)
+        /// <summary>
+        /// Home's Skills section: a card per style with its level and an xp bar. Click a card to open that style's
+        /// page (practise or learn it there, and its skill tree).
+        /// </summary>
+        float DrawSkills(float x, float y, float w)
         {
-            GUI.Label(new Rect(x, y, w, 40), $"Practice session   ·   cash ${Career.Cash}", _statNumberLeft);
-            y += 44;
+            GUI.Label(new Rect(x, y, w, 40), "Skills", _statNumberLeft);
+            y += 46;
 
-            // One row per style: practise a known one for experience (free, an hour, a little energy),
-            // or learn a new one (money and an hour).
-            var price = Career.NextLessonPrice();
-            bool canLesson = _session.CanTakeLesson;
-            foreach (var lesson in GenreLesson.All)
+            const int columns = 4;
+            const float gap = 14f, cardH = 124f;
+            float cardW = (w - gap * (columns - 1)) / columns;
+            bool canClick = _session.CurrentPhase == BuskingSession.Phase.Home && !Travelling && !Passing;
+            for (int i = 0; i < GenreLesson.All.Length; i++)
             {
-                var g = lesson.Genre;
+                var g = GenreLesson.All[i].Genre;
                 bool known = Career.Knows(g);
                 int level = Career.GenreLevel(g);
-                string title, desc, label;
-                bool enabled;
-                if (known)
-                {
-                    var (have, need) = Career.GenreProgress(g);
-                    bool maxed = level >= Career.MaxGenreLevel;
-                    int pts = Career.SkillPoints(g);
-                    title = $"<b>{g}</b>   <size=17>Lv {level}/{Career.MaxGenreLevel}{(pts > 0 ? $"  ·  {pts} skill point{(pts == 1 ? "" : "s")}!" : "")}</size>";
-                    desc = maxed ? "Mastered" : $"{have:0}/{need:0} xp   ·   practice: +{Career.PracticeXp(g):0} xp, 1 hour, -{Career.PracticeEnergy:0} energy   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}%";
-                    bool rested = Career.Energy >= Career.PracticeEnergy;
-                    enabled = canLesson && !maxed && rested;
-                    label = maxed ? "Mastered" : rested ? "Practise" : "Too tired";
-                }
-                else
-                {
-                    int cost = price?.cost ?? 0, fans = price?.fans ?? 0;
-                    bool enoughFans = Career.Fans >= fans;
-                    title = $"<b>{g}</b>   <size=17>not learned</size>";
-                    desc = $"{lesson.Description}   ·   a lesson teaches it, 1 hour" + (fans > 0 ? $"   ·   needs {fans} fans" : "");
-                    enabled = canLesson && price != null && enoughFans && Career.Cash >= cost;
-                    label = !enoughFans ? $"Need {fans} fans" : $"Learn ${cost}";
-                }
-                if (known) title += "   <size=16>(click for details)</size>";
-                if (ShopRow(x, y, w, title, desc, label, enabled ? (known ? Genres.ColorOf(g) : ButtonTeal) : Disabled, enabled))
-                {
-                    var taking = lesson;
-                    PassTime(60, Career.Knows(taking.Genre) ? "Practising" : "In a lesson", () => _session.TakeLesson(taking));
-                }
-                // Click a learned style to see its level and which powers work with it.
-                if (known && _session.CurrentPhase == BuskingSession.Phase.Home && !Travelling &&
-                    GUI.Button(new Rect(x, y, w - 240, RowHeight), GUIContent.none, GUIStyle.none))
+                var (have, need) = Career.GenreProgress(g);
+                int pts = known ? Career.SkillPoints(g) : 0;
+                var card = new Rect(x + (i % columns) * (cardW + gap), y + (i / columns) * (cardH + gap), cardW, cardH);
+                bool hover = canClick && card.Contains(Event.current.mousePosition);
+                Color fill = known ? Color.Lerp(Genres.ColorOf(g), Palette.Cream, 0.62f) : Card;
+                if (hover) fill = Color.Lerp(fill, Color.white, 0.25f);
+                Pill(new Rect(card.x, card.y + 4, card.width, card.height), new Color(0.24f, 0.26f, 0.34f, 0.18f));
+                Pill(card, fill);
+
+                float cx = card.x + 18, cw = card.width - 36;
+                GUI.Label(new Rect(cx, card.y + 10, cw, 34), $"<size=26><b>{g}</b></size>", _text);
+                string status = !known ? "Not learned" : level >= Career.MaxGenreLevel ? $"Lv {level}  ·  mastered" : $"Lv {level}/{Career.MaxGenreLevel}";
+                GUI.Label(new Rect(cx, card.y + 44, cw, 26), status, _small);
+                if (pts > 0)
+                    GUI.Label(new Rect(cx, card.y + 44, cw, 26), $"<b>{pts} pt{(pts == 1 ? "" : "s")}!</b>", new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
+
+                // Experience towards the next level.
+                var bar = new Rect(cx, card.y + 78, cw, 14);
+                Pill(bar, Palette.Cream);
+                float frac = !known ? 0f : need > 0 ? Mathf.Clamp01(have / need) : 1f;
+                if (frac > 0f) Pill(new Rect(bar.x, bar.y, Mathf.Max(bar.height, bar.width * frac), bar.height), Genres.ColorOf(g));
+                GUI.Label(new Rect(cx, card.y + 94, cw, 24), !known ? "Click to learn" : need > 0 ? $"{have:0}/{need:0} xp" : "Max level", _small);
+
+                if (canClick && GUI.Button(card, GUIContent.none, GUIStyle.none))
                     _homeGenre = g;
-                y += RowStep;
             }
-            y += 6;
-            GUI.Label(new Rect(x, y, w, 30), "Powers are unlocked per style with skill points (one per level): click a learned style to open its skill tree.", _small);
+            int rows = Mathf.CeilToInt(GenreLesson.All.Length / (float)columns);
+            y += rows * (cardH + gap) + 2;
+            GUI.Label(new Rect(x, y, w, 30), "Click a style to practise it, learn it, or spend its skill points on powers.", _small);
             y += 34;
             return y;
-        }
-
-        const float RowHeight = 60f;
-        const float RowStep = 66f;
-
-        bool ShopRow(float x, float y, float w, string title, string description, string buttonLabel, Color buttonColor, bool enabled)
-        {
-            var row = new Rect(x, y, w, RowHeight);
-            Pill(row, Card);
-            GUI.Label(new Rect(row.x + 22, row.y + 3, w - 300, 30), title, _text);
-            GUI.Label(new Rect(row.x + 22, row.y + 31, w - 300, 26), description, _small);
-            return Button(new Rect(row.xMax - 220, row.y + 8, 200, 44), buttonLabel, buttonColor, enabled);
         }
 
         // ---------- Newspaper ----------

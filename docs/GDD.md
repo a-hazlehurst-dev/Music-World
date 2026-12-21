@@ -85,15 +85,15 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - The busker starts out knowing only one style and learns others over time. **[Prototype]**
   - At the start of the game the player picks the style the busker knows (Folk, Pop, Rock or Blues),
     hearing each one before choosing.
-  - Music lessons in the **Practice session** section at home teach the other styles. Each new style costs more
+  - Music lessons teach the other styles: click the style's card in **Skills** at home, then "Learn for $X". Each new style costs more
     than the last: 2nd style $100, 3rd $200 and 3 fans, 4th $350 and 6 fans. Learning takes an hour.
   - **Style skill levels (Lv 1-10):** each known style has experience. Playing a style earns
     1 xp per second of the set (about 60 a set) plus 3 xp each time it wins someone over.
     Each level needs 50% more xp than the last: 80, 120, 180, 270, 405, 608, 911, 1367, 2050
     (about 6,000 xp from Lv 1 to Lv 10). Each level above 1 makes that style hit 10% harder.
     **[Prototype]**
-  - **Practice sessions** (they replaced paid lessons in a known style): the home screen's "Shop" is now
-    "Practice session", and each known style has a **Practise** button instead of "Lesson $X". Practising is
+  - **Practice sessions** (they replaced paid lessons in a known style): practise a known style from its
+    page (click its card in **Skills**), with the **Practise** button next to Back. Practising is
     free, takes an hour at home and uses 10 energy, and gives half what a lesson gave: 30% of the current
     level's requirement (at least 50 xp). "Too tired" shows below 10 energy. Paid lessons are only for
     learning a new style. **[Prototype]**
@@ -106,7 +106,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     Rock. Once Pop reaches Lv 3 you can unlock Power Chord for Pop too. With 9 points per style by
     Lv 10 and 36 power levels in a tree, the player has to choose. Money is kept for other things
     later (equipment). **[Prototype]**
-  - At home, clicking a learned style opens its skill tree page: level, xp bar, damage bonus, practice
+  - **Skills** (home): a grid of four cards, one per style, with no buttons on them. Each card shows the
+    style's name, its level (or "Not learned"), any unspent skill points, and an xp bar for how close it is to the
+    next level. Click a card to open that style's page.
+  - At home, clicking a style's card opens its page (Practise or Learn button next to Back) with its skill tree: level, xp bar, damage bonus, practice
     xp, skill points to spend, and the powers as a **grid of tiles** (two across) in a box that scrolls up and
     down (mouse wheel or scroll bar) so nothing runs off screen. Each tile shows the power's name, a pip per level
     (filled once owned), what it does, the style levels each level needs, and an Unlock button. Tiles of powers
