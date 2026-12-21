@@ -214,7 +214,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
       the nearest person): **two bombs**, one from each stick 0.06 s apart, landing just either side of them.
       Each is a normal beat bomb's size and does a normal bomb's damage (less the further it's thrown), plus or
       minus up to 1 point. They have a **shimmering silver outline** (pulsing brighter, with a white glint
-      running round it). Every 5 s at level 1, half a second faster each level (3 s at level 5). A "FLAM!"
+      running round it). Every 5 s at level 1, half a second faster each level (3 s at level 5), and each bomb
+      hits 10% harder a level (+40% at level 5). A "FLAM!"
       popup and a two-stroke flam sound, voiced per style. Guitarists don't see it in their skill tree.
       (Replaced a soft grace bomb plus a big accent of 1 + 0.25 x level.) **[Prototype]**
     - Bigger Drums (Louder Amp), Faster Sticks (Faster Strumming) and Stage Presence work the same.
@@ -274,6 +275,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   random; a returning fan keeps theirs). Hits in it do x0.35 (other styles x0.7, their favourite x1.5), and they
   moan about it ("Ugh, not this...", "Turn it off!", at most every 4 s). Once they've been hit, they glow
   red while it's playing (like the taste glow below). **[Prototype]**
+- **Bombs grow with power:** a drummer's bombs are drawn bigger the harder they hit: (1 + 0.25 x Bigger Drums
+  level) x the style-level bonus x the power's own scale, to the power 0.4, kept between x0.75 and x1.9.
+  **[Prototype]**
 - **Taste glow:** once someone has been hit (the hit reveals their taste; a returning fan's is already known),
   while the busker plays their favourite style they glow softly in that style's colour
   (two translucent ovals behind them, gently pulsing, fading in and out as the style changes). Officers don't

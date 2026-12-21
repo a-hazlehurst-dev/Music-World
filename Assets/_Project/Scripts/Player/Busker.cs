@@ -48,6 +48,8 @@ namespace MusicWorld.Player
         public int FlamLevel => Career.Instrument == Instrument.Drums ? Career.Level(UpgradeId.Flam, CurrentGenre) : 0;
         /// <summary>Seconds between flams, and the accent's share of a hit (plus a bit more per level).</summary>
         /// <summary>Seconds between flams: 5 at level 1, half a second less each level (3 at level 5).</summary>
+        /// <summary>Each flam bomb: a normal bomb's damage at level 1, +10% a level (+40% at level 5).</summary>
+        public static float FlamPower(int level) => 1f + 0.1f * Mathf.Max(0, level - 1);
         public static float FlamIntervalFor(int level) => 5f - 0.5f * Mathf.Max(0, level - 1);
         float FlamInterval => FlamIntervalFor(FlamLevel);
 
@@ -572,7 +574,7 @@ namespace MusicWorld.Player
             if (target == null) return;
             _flamTimer = FlamInterval;
             // Two silver-edged bombs, one from each stick a moment apart, each hitting like a normal beat bomb (+/- 1).
-            NoteProjectile.FireFlam(this, target, CurrentGenre, DrumDistanceFactor(target.transform.position));
+            NoteProjectile.FireFlam(this, target, CurrentGenre, FlamPower(FlamLevel) * DrumDistanceFactor(target.transform.position));
             Strike(true, false, 26f);   // the first stick
             _flamAccentStick = FlamAccentDelay; // then the other
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayFlam();

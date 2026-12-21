@@ -114,6 +114,12 @@ namespace MusicWorld.Music
             note._art = new GameObject("Art").transform;
             note._art.SetParent(go.transform, false);
             note._isBomb = !note._isChain && Career.Instrument == Instrument.Drums;
+            if (note._isBomb)
+            {
+                // Stronger bombs look bigger: Bigger Drums, the style's level and the power's own scale all show.
+                float power = (1f + 0.25f * Career.Level(UpgradeId.Volume, genre)) * Career.GenreDamageMultiplier(genre) * damageScale;
+                go.transform.localScale *= Mathf.Clamp(Mathf.Pow(power, 0.4f), 0.75f, 1.9f);
+            }
             note._landAt = target.transform.position + new Vector3(0f, 0.6f, 0f);
             note._startDist = (note._landAt - from).magnitude;
             if (note._isBomb)
