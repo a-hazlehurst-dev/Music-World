@@ -54,6 +54,12 @@ namespace MusicWorld.Music
             Fire(busker, target, genre, pos + new Vector3(0.25f, 0.7f, 0f), accentScale, 1.35f, 0, FlamAccentDelay);
         }
 
+        /// <summary>Drums: one of the Drum Roll's small bombs (launched one after another with a delay).</summary>
+        public static void FireSmallBomb(Busker busker, PasserBy target, Genre genre, float damageScale, float delay)
+        {
+            Fire(busker, target, genre, busker.transform.position + new Vector3(Random.Range(-0.25f, 0.25f), 0.75f, 0f), damageScale, 0.65f, 0, delay);
+        }
+
         /// <summary>The grace note's share of a hit, and how far behind it the accent leaves (seconds).</summary>
         public const float FlamGraceScale = 0.35f, FlamAccentDelay = 0.06f;
 

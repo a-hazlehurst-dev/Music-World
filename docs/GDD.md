@@ -171,8 +171,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     - **Bigger range:** drums carry further than a guitar, so the drummer's range is 40% larger (7.3 instead
       of 5.2; the range ring grows to match). In return, a beat bomb lands softer the further it's thrown: full
       strength up close, down to 80% at the very edge of the range (decided when it's thrown, by the distance to the target).
-    - **Drum Roll** (the drummer's Power Chord slot): every few seconds, a fast roll of 6 + level hits, 0.11 s
-      apart, each on someone random in range (0.3 + 0.1 x level of a hit each), with a small burst on each.
+    - **Drum Roll** (the drummer's Power Chord slot): every few seconds, the roll plays first ((6 + level) x 0.11 s,
+      so about a second, longer at higher levels) with no hits during it; when it finishes, on its closing
+      crash, **four small, low-power bombs** fly out one after another (0.07 s apart) at four different people in
+      range (doubling up if fewer are around). Each is a beat bomb worth 0.5 + 0.1 x level of a hit (less the
+      further it's thrown), with the usual small blast.
       Its sound is a real drum roll, with a variant for each style, lasting as long as the hits:
       Folk: soft brushes swirling on the snare with a shaker, ending on a rim click and low tom (16 strokes/s).
       Pop: a snare roll in double strokes (R R L L, 24/s), each bounce softer and slightly uneven like real

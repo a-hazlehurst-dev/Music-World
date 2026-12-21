@@ -486,20 +486,22 @@ namespace MusicWorld.Player
 
         // ---- Drum skills: area-based ----
 
-        int _rollHitsLeft;
+        bool _rolling;
         int _beatCount; // 1-4: where the drummer's last hit fell in the bar
         float _rollTimer;
         const float RollGap = 0.11f;
+        /// <summary>Drum Roll: how many small bombs fly out when the roll finishes, and each one's share of a hit.</summary>
+        public const int RollBombs = 4;
+        public static float RollBombScale(int level) => 0.5f + 0.1f * level;
         /// <summary>Cymbal Crash hits everyone this close to the spot it lands on.</summary>
         public const float CrashRadius = 2.2f;
 
-        /// <summary>Drum Roll: a burst of quick hits, each on someone random in range (the same person can be hit again).</summary>
+        /// <summary>Drum Roll: the roll plays first (longer at higher levels), then four small bombs fly out.</summary>
         void StartDrumRoll()
         {
-            _rollHitsLeft = 6 + PowerChordLevel;
-            _rollTimer = 0f;
-            // The sound: one snare roll lasting as long as the hits, ending on a crash.
-            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayDrumRoll(_rollHitsLeft * RollGap);
+            _rolling = true;
+            _rollTimer = (6 + PowerChordLevel) * RollGap;
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayDrumRoll(_rollTimer);
             _strumBounce = 1.5f;
             _pulseTime = 0f;
             FloatingText.Popup(transform.position + Vector3.up * 0.8f, "DRUM ROLL!", Genres.ColorOf(CurrentGenre), 20);
@@ -507,19 +509,28 @@ namespace MusicWorld.Player
 
         void UpdateDrumRoll()
         {
-            if (_rollHitsLeft <= 0) return;
+            if (!_rolling) return;
+            _strumBounce = Mathf.Max(_strumBounce, 0.6f); // the sticks keep going through the roll
             _rollTimer -= Time.deltaTime;
             if (_rollTimer > 0f) return;
-            _rollTimer = RollGap;
-            _rollHitsLeft--;
+            _rolling = false;
+            // The roll's crash: four small, low-power bombs at different people in range (doubling up if few).
             var inRange = new List<PasserBy>();
             foreach (var p in PasserBy.All)
                 if (p != null && p.CanBeHit && (p.transform.position - transform.position).sqrMagnitude <= Range * Range) inRange.Add(p);
-            if (inRange.Count == 0) { _rollHitsLeft = 0; return; }
-            var hit = inRange[Random.Range(0, inRange.Count)];
-            ResolveHit(hit, 0.3f + 0.1f * PowerChordLevel, CurrentGenre);
-            ChainFx.Burst(hit.transform.position + new Vector3(0f, 0.6f, 0f), Genres.ColorOf(CurrentGenre), 0.9f);
-            _strumBounce = 1f; // (the roll's sound is already playing: no separate hit sound)
+            if (inRange.Count == 0) return;
+            for (int i = inRange.Count - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                (inRange[i], inRange[j]) = (inRange[j], inRange[i]);
+            }
+            float scale = RollBombScale(PowerChordLevel);
+            for (int i = 0; i < RollBombs; i++)
+            {
+                var target = inRange[i % inRange.Count];
+                NoteProjectile.FireSmallBomb(this, target, CurrentGenre, scale * DrumDistanceFactor(target.transform.position), i * 0.07f);
+            }
+            _strumBounce = 1.5f;
         }
 
         /// <summary>Cymbal Crash: lands on the biggest bunch of people in range and hits everyone around that spot.</summary>
@@ -561,7 +572,7 @@ namespace MusicWorld.Player
         public void ReturnToPitch()
         {
             StandUp();
-            _beatCount = 0; // each set's count starts again on 1
+            _beatCount = 0; _rolling = false; // each set's count starts again on 1
             transform.position = _pitch;
             if (_ground != null) { _ground.position = _pitch; _ground.localScale = Vector3.one * InstrumentRangeFactor; }
             _movingFor = 0f;
