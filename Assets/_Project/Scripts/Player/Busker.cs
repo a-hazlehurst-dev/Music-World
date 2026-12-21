@@ -493,6 +493,11 @@ namespace MusicWorld.Player
         /// <summary>Drum Roll: how many small bombs fly out when the roll finishes, and each one's share of a hit.</summary>
         public const int RollBombs = 4;
         public static float RollBombScale(int level) => 0.5f + 0.1f * level;
+        /// <summary>Where each of the Drum Roll's bombs lands, around the target (left, right, behind, in front).</summary>
+        static readonly Vector3[] RollBombSpread =
+        {
+            new Vector3(-0.45f, 0.05f, 0f), new Vector3(0.45f, -0.05f, 0f), new Vector3(-0.1f, 0.3f, 0f), new Vector3(0.1f, -0.3f, 0f)
+        };
         /// <summary>Cymbal Crash hits everyone this close to the spot it lands on.</summary>
         public const float CrashRadius = 2.2f;
         /// <summary>Cymbal Crash: people walking this close to it (or in the busker's range) stop and look for this long.</summary>
@@ -516,22 +521,13 @@ namespace MusicWorld.Player
             _rollTimer -= Time.deltaTime;
             if (_rollTimer > 0f) return;
             _rolling = false;
-            // The roll's crash: four small, low-power bombs at different people in range (doubling up if few).
-            var inRange = new List<PasserBy>();
-            foreach (var p in PasserBy.All)
-                if (p != null && p.CanBeHit && (p.transform.position - transform.position).sqrMagnitude <= Range * Range) inRange.Add(p);
-            if (inRange.Count == 0) return;
-            for (int i = inRange.Count - 1; i > 0; i--)
-            {
-                int j = Random.Range(0, i + 1);
-                (inRange[i], inRange[j]) = (inRange[j], inRange[i]);
-            }
-            float scale = RollBombScale(PowerChordLevel);
+            // The roll's crash: four small, low-power bombs all thrown at one target (the focus, or whoever's
+            // nearest), each landing a little apart around them.
+            var target = FindNearestTarget();
+            if (target == null) return;
+            float scale = RollBombScale(PowerChordLevel) * DrumDistanceFactor(target.transform.position);
             for (int i = 0; i < RollBombs; i++)
-            {
-                var target = inRange[i % inRange.Count];
-                NoteProjectile.FireSmallBomb(this, target, CurrentGenre, scale * DrumDistanceFactor(target.transform.position), i * 0.07f);
-            }
+                NoteProjectile.FireSmallBomb(this, target, CurrentGenre, scale, i * 0.07f, RollBombSpread[i % RollBombSpread.Length]);
             _strumBounce = 1.5f;
         }
 

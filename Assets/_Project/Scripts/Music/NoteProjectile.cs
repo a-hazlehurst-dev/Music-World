@@ -55,15 +55,21 @@ namespace MusicWorld.Music
         }
 
         /// <summary>Drums: one of the Drum Roll's small bombs (launched one after another with a delay).</summary>
-        public static void FireSmallBomb(Busker busker, PasserBy target, Genre genre, float damageScale, float delay)
+        /// <param name="landOffset">Where it lands relative to the target, so a volley spreads out around them.</param>
+        public static void FireSmallBomb(Busker busker, PasserBy target, Genre genre, float damageScale, float delay, Vector3 landOffset = default)
         {
-            Fire(busker, target, genre, busker.transform.position + new Vector3(Random.Range(-0.25f, 0.25f), 0.75f, 0f), damageScale, 0.65f, 0, delay);
+            var note = Fire(busker, target, genre, busker.transform.position + new Vector3(Random.Range(-0.25f, 0.25f), 0.75f, 0f), damageScale, 0.65f, 0, delay);
+            note._landOffset = landOffset;
+            note._landAt += landOffset;
+            note._startDist = (note._landAt - note.transform.position).magnitude;
         }
+
+        Vector3 _landOffset; // a bomb's landing spot relative to its target
 
         /// <summary>The grace note's share of a hit, and how far behind it the accent leaves (seconds).</summary>
         public const float FlamGraceScale = 0.35f, FlamAccentDelay = 0.06f;
 
-        static void Fire(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps, float delay = 0f)
+        static NoteProjectile Fire(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps, float delay = 0f)
         {
             var go = new GameObject(jumps > 0 || size > 1.5f ? "ChainNote" : Career.Instrument == Instrument.Drums ? "BeatBomb" : "Note");
             go.transform.position = from;
@@ -94,7 +100,7 @@ namespace MusicWorld.Music
                 PlaceholderArt.CreateRounded("Fuse", 0.01f, Palette.GuitarNeck, note._art, new Vector3(0.05f, 0.18f, 0f), new Vector2(0.03f, 0.1f), order + 1)
                     .transform.localRotation = Quaternion.Euler(0f, 0f, -25f);
                 note._spark = PlaceholderArt.CreateShape("Spark", PlaceholderArt.Circle, Palette.Butter, note._art, new Vector3(0.08f, 0.24f, 0f), Vector2.one * SparkSize, order + 3);
-                return;
+                return note;
             }
 
             // A quaver: tilted oval head, stem and flag, drawn above everything else.
@@ -110,6 +116,7 @@ namespace MusicWorld.Music
                 PlaceholderArt.CreateShape("Halo", PlaceholderArt.Circle, new Color(c.r, c.g, c.b, 0.35f), go.transform, new Vector3(0.06f, 0.12f, 0f), Vector2.one * 0.62f, order - 1);
                 PlaceholderArt.CreateShape("HaloCore", PlaceholderArt.Circle, new Color(1f, 1f, 1f, 0.5f), go.transform, new Vector3(0.06f, 0.12f, 0f), Vector2.one * 0.34f, order - 1);
             }
+            return note;
         }
 
         /// <summary>The chain jumps from the listener just hit to the nearest other listener in reach.</summary>
@@ -155,7 +162,7 @@ namespace MusicWorld.Music
         void UpdateBomb()
         {
             if (_target != null && _target.CanBeHit)
-                _landAt = Vector3.MoveTowards(_landAt, _target.transform.position + new Vector3(0f, 0.6f, 0f), BombTracking * Time.deltaTime);
+                _landAt = Vector3.MoveTowards(_landAt, _target.transform.position + new Vector3(0f, 0.6f, 0f) + _landOffset, BombTracking * Time.deltaTime);
             Vector3 to = _landAt - transform.position;
             float step = BombSpeed * Time.deltaTime;
             if (to.magnitude <= step + 0.05f)
