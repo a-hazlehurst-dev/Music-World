@@ -437,24 +437,39 @@ namespace MusicWorld.Music
             }
         }
 
-        /// <summary>Plays one eighth-note step of a style's beat.</summary>
-        public void PlayStep(DrumBeat beat, int step, int bar, System.Func<Drum, bool> isOn = null)
+        /// <summary>Which hand plays a drum: 1 the left (snare side), 2 the right (hi-hat and cymbals), 0 a foot.</summary>
+        public static int HandOf(Drum d)
+        {
+            switch (d)
+            {
+                case Drum.Kick: return 0;
+                case Drum.ClosedHat: case Drum.OpenHat: case Drum.Ride: case Drum.Crash: case Drum.Shaker: return 2;
+                default: return 1;
+            }
+        }
+
+        /// <summary>Plays one eighth-note step of a style's beat. Returns which hands played (bit 1 left, bit 2 right).</summary>
+        public int PlayStep(DrumBeat beat, int step, int bar, System.Func<Drum, bool> isOn = null)
         {
             bool On(Drum d) => isOn == null || isOn(d);
+            int hands = 0;
             foreach (var (drum, hits) in beat.Lanes)
             {
                 char c = hits[step % hits.Length];
                 if (c == '.' || !On(drum)) continue;
                 float amp = c == 'X' ? 1f : c == 'x' ? 0.75f : 0.4f;
                 Play(drum, amp, PanOf(drum), false);
+                hands |= HandOf(drum);
             }
-            if (beat.CrashEvery > 0 && step == 0 && bar % beat.CrashEvery == 0 && On(Drum.Crash)) Play(Drum.Crash, 0.8f, 0.7f, false);
+            if (beat.CrashEvery > 0 && step == 0 && bar % beat.CrashEvery == 0 && On(Drum.Crash)) { Play(Drum.Crash, 0.8f, 0.7f, false); hands |= 2; }
             // A tom fill rolling down the kit over the last half of the bar.
             if (beat.FillEvery > 0 && bar % beat.FillEvery == beat.FillEvery - 1 && step >= 4 && On(Drum.TomHigh))
             {
                 Drum[] fill = { Drum.TomHigh, Drum.TomMid, Drum.TomLow, Drum.TomLow };
                 Play(fill[step - 4], 0.8f, PanOf(fill[step - 4]), false);
+                hands |= step % 2 == 0 ? 1 : 2; // fills go hand to hand
             }
+            return hands;
         }
 
         public static float PanOf(Drum d)

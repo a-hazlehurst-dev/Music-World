@@ -261,11 +261,64 @@ namespace MusicWorld.Player
             PlaceholderArt.CreateRounded("HatStand", 0.01f, chrome, _guitar, new Vector3(0.38f, 0.02f, 0f), new Vector2(0.03f, 0.56f), 9);
             PlaceholderArt.CreateShape("HatLow", PlaceholderArt.Circle, brass, _guitar, new Vector3(0.38f, 0.28f, 0f), new Vector2(0.32f, 0.06f), 10);
             PlaceholderArt.CreateShape("HatTop", PlaceholderArt.Circle, brass, _guitar, new Vector3(0.38f, 0.32f, 0f), new Vector2(0.32f, 0.06f), 11);
-            // Sticks in both hands, angled down towards the snare and hi-hat.
-            PlaceholderArt.CreateRounded("StickL", 0.015f, Palette.GuitarNeck, rig.Body, new Vector3(-0.2f, 0.5f, 0f), new Vector2(0.04f, 0.34f), 12)
-                .transform.localRotation = Quaternion.Euler(0f, 0f, 55f);
-            PlaceholderArt.CreateRounded("StickR", 0.015f, Palette.GuitarNeck, rig.Body, new Vector3(0.22f, 0.52f, 0f), new Vector2(0.04f, 0.34f), 12)
-                .transform.localRotation = Quaternion.Euler(0f, 0f, -55f);
+            // Sticks in both hands, angled up and out over the snare (left) and hi-hat (right). Each turns about
+            // its grip, so it can lift and strike.
+            _stickL = MakeStick("StickL", rig.Body, new Vector3(-0.061f, 0.4f, 0f));
+            _stickR = MakeStick("StickR", rig.Body, new Vector3(0.081f, 0.42f, 0f));
+            _stickTimeL = _stickTimeR = 10f;
+            PoseSticks();
+        }
+
+        Transform MakeStick(string name, Transform body, Vector3 grip)
+        {
+            var pivot = new GameObject(name).transform;
+            pivot.SetParent(body, false);
+            pivot.localPosition = grip;
+            PlaceholderArt.CreateRounded("Stick", 0.015f, Palette.GuitarNeck, pivot, new Vector3(0f, 0.17f, 0f), new Vector2(0.04f, 0.34f), 12);
+            return pivot;
+        }
+
+        // ---- Drumsticks ----
+        Transform _stickL, _stickR;
+        float _stickTimeL, _stickTimeR; // seconds since each stick last struck
+        float _stickLiftL = StickRestLift, _stickLiftR = StickRestLift; // how high each comes back up after a stroke
+        int _lastBeatStrokes;
+
+        /// <summary>Angle (degrees) each stick lies at when it's on the drum, and how far it lifts between strokes.</summary>
+        const float StickStrikeAngle = 55f, StickRestLift = 22f;
+
+        /// <summary>A stick comes down on its drum (left: snare, right: hi-hat or cymbal). Bigger lifts back higher.</summary>
+        void Strike(bool left, bool right, float lift = StickRestLift)
+        {
+            if (left) { _stickTimeL = 0f; _stickLiftL = lift; }
+            if (right) { _stickTimeR = 0f; _stickLiftR = lift; }
+        }
+
+        /// <summary>Sticks follow the backing beat and every hit: they snap down on the stroke, then lift again.</summary>
+        void UpdateSticks()
+        {
+            if (_stickL == null) return;
+            if (GuitarSynth.Instance != null && _session != null && _session.IsPlaying)
+            {
+                int strokes = GuitarSynth.Instance.BeatStrokes;
+                if (strokes != _lastBeatStrokes)
+                {
+                    _lastBeatStrokes = strokes;
+                    Strike((strokes & 1) != 0, (strokes & 2) != 0);
+                }
+            }
+            _stickTimeL += Time.deltaTime;
+            _stickTimeR += Time.deltaTime;
+            PoseSticks();
+        }
+
+        void PoseSticks()
+        {
+            // Down at once on the stroke, then a quick bounce back up to the resting lift.
+            float liftL = _stickLiftL * (1f - Mathf.Exp(-_stickTimeL / 0.06f));
+            float liftR = _stickLiftR * (1f - Mathf.Exp(-_stickTimeR / 0.06f));
+            _stickL.localRotation = Quaternion.Euler(0f, 0f, StickStrikeAngle - liftL);
+            _stickR.localRotation = Quaternion.Euler(0f, 0f, -StickStrikeAngle + liftR);
         }
 
         /// <summary>Rebuilds the busker's body and instrument, e.g. after the player picks a gender or instrument.</summary>
@@ -411,6 +464,7 @@ namespace MusicWorld.Player
             if (_session != null && _session.IsPlaying) ReadMouseFocus();
             UpdateFocusMarker();
 
+            UpdateSticks();
             _strumBounce = Mathf.MoveTowards(_strumBounce, 0f, Time.deltaTime * 4f);
             _guitar.localScale = Vector3.one * (1f + _strumBounce * 0.15f);
             UpdatePulse();
@@ -432,6 +486,7 @@ namespace MusicWorld.Player
                     {
                         // Drummers count each hit as part of a four-beat bar: hat, hat, hat, open hat.
                         _beatCount = _beatCount % 4 + 1;
+                        Strike(_beatCount == 4, true, _beatCount == 4 ? 32f : 26f); // hat; the open hat on 4 gets both
                         if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayDrumCount(_beatCount);
                         FloatingText.Popup(transform.position + new Vector3(0.45f, 1.55f, 0f), _beatCount.ToString(),
                             _beatCount == 4 ? Palette.Coral : Palette.Ink, _beatCount == 4 ? 22 : 17);
@@ -472,6 +527,11 @@ namespace MusicWorld.Player
         /// <summary>Flam: a soft grace bomb then a big accented one, at the target (or nearest person).</summary>
         void UpdateFlam()
         {
+            if (_flamAccentStick >= 0f)
+            {
+                _flamAccentStick -= Time.deltaTime;
+                if (_flamAccentStick < 0f) Strike(false, true, 34f);
+            }
             if (FlamLevel <= 0) return;
             _flamTimer -= Time.deltaTime * PowerFactor;
             if (_flamTimer > 0f) return;
@@ -479,6 +539,8 @@ namespace MusicWorld.Player
             if (target == null) return;
             _flamTimer = FlamInterval;
             NoteProjectile.FireFlam(this, target, CurrentGenre, FlamAccent(FlamLevel) * DrumDistanceFactor(target.transform.position));
+            Strike(true, false, 14f);   // the soft grace note
+            _flamAccentStick = FlamAccentDelay; // then the accent from the other stick
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayFlam();
             FloatingText.Popup(transform.position + Vector3.up * 0.8f, "FLAM!", Genres.ColorOf(CurrentGenre), 20);
             _strumBounce = 1.3f;
@@ -514,13 +576,28 @@ namespace MusicWorld.Player
             FloatingText.Popup(transform.position + Vector3.up * 0.8f, "DRUM ROLL!", Genres.ColorOf(CurrentGenre), 20);
         }
 
+        float _rollStrokeTimer;
+        bool _rollLeftHand;
+        const float RollStrokeGap = 0.05f; // how often the sticks alternate on screen during a roll
+        float _flamAccentStick = -1f;      // seconds until the flam's accent stick comes down
+        const float FlamAccentDelay = 0.06f;
+
         void UpdateDrumRoll()
         {
             if (!_rolling) return;
             _strumBounce = Mathf.Max(_strumBounce, 0.6f); // the sticks keep going through the roll
+            // Hand to hand, low and fast.
+            _rollStrokeTimer -= Time.deltaTime;
+            if (_rollStrokeTimer <= 0f)
+            {
+                _rollStrokeTimer = RollStrokeGap;
+                _rollLeftHand = !_rollLeftHand;
+                Strike(_rollLeftHand, !_rollLeftHand, 12f);
+            }
             _rollTimer -= Time.deltaTime;
             if (_rollTimer > 0f) return;
             _rolling = false;
+            Strike(true, true, 34f); // the closing accent
             // The roll's crash: four small, low-power bombs all thrown at one target (the focus, or whoever's
             // nearest), each landing a little apart around them.
             var target = FindNearestTarget();
@@ -557,6 +634,7 @@ namespace MusicWorld.Player
                     q.Startle(CrashStartleTime);
             ChainFx.Burst(at + new Vector3(0f, 0.5f, 0f), Genres.ColorOf(CurrentGenre), CrashRadius * 2f);
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayCymbalCrash();
+            Strike(false, true, 45f); // a big swing at the cymbal
             _strumBounce = 1.5f;
             FloatingText.Popup(at + Vector3.up * 1.6f, "CYMBAL CRASH!", Genres.ColorOf(CurrentGenre), 20);
         }

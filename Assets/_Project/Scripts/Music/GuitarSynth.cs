@@ -179,6 +179,13 @@ namespace MusicWorld.Music
         long _sampleClock;
         long _nextStepTime;
         int _step;
+        volatile int _beatStrokes;
+
+        /// <summary>
+        /// Drums: the backing beat's latest stroke, for the busker's sticks to follow. The top bits count strokes
+        /// (so a change means a new one); bit 1 is the left hand, bit 2 the right.
+        /// </summary>
+        public int BeatStrokes => _beatStrokes;
         int _bar;
         int _activeGenre = -1;
         GenreStyle _style;
@@ -479,7 +486,8 @@ namespace MusicWorld.Music
             {
                 if (Drums)
                 {
-                    _drums.PlayStep(DrumBeat.For((Genre)_activeGenre), _step, _bar, _beatDrumOn ??= BeatDrumOn);
+                    int hands = _drums.PlayStep(DrumBeat.For((Genre)_activeGenre), _step, _bar, _beatDrumOn ??= BeatDrumOn);
+                    if (hands != 0) _beatStrokes = (((_beatStrokes >> 2) + 1) << 2) | hands;
                     if (_pendingHatCount > 0)
                     {
                         bool open = _pendingHatCount == 4;

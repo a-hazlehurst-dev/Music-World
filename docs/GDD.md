@@ -141,7 +141,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   the right). It changes the busker's look (a small street kit in front of them: red bass drum, snare, brass
   hi-hat, sticks in hand; on the map a drum at the waist with two sticks), the backing music, the attack sounds
   and the style cards' blurbs. The profile says which they play. **[Prototype]**
-  - **Drums are synthesised in code too** (no samples): kick (a sine dropping in pitch), snare (two tones plus
+  - **The drummer plays with their sticks:** each stick turns about its grip, snapping down onto its drum (left:
+    snare, right: hi-hat) on a stroke and bouncing back up. They follow the backing beat stroke by stroke (snare,
+    toms and fills on the left; hats, ride, shaker and crashes on the right), strike the hat on every counted hit
+    (both sticks on the open hat on 4), alternate hand to hand, low and fast, through a Drum Roll and finish it with
+    both, play a Flam as a soft left grace then a big right accent, and take a big swing at a Cymbal Crash.
+  - **Drums are synthesised in code too** (apart from the crash, which uses a CC0 recording): kick (a sine dropping in pitch), snare (two tones plus
     bright noise), closed and open hi-hat, ride, crash, rim click, brush swish, shaker and three toms.
   - **Four original beats**, one bar of eighth notes each, at the style's tempo and swing:
     - Folk (96 bpm): soft brushes on every eighth with a shaker, gentle kick on 1 and 3, rim click on 2 and 4.
