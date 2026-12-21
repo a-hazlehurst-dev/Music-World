@@ -163,6 +163,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
       or strolling at 0.8/s took a full-centre 2.2, at 1.5/s 1.6 (edge of the blast), at 2.5/s it got clear. It bursts with a ring of light, hitting **everyone within 1.1 units**: 35% of a hit in the middle,
       fading to 13% at the edge (nerfed three times: 100% on the target plus 50% nearby, then 60%/25%, 40%/15%). Bombs fly
       at 5 units a second (notes fly at 11), so they're easy to watch.
+    - **Bigger range:** drums carry further than a guitar, so the drummer's range is 40% larger (7.3 instead
+      of 5.2; the range ring grows to match). In return, a beat bomb lands softer the further it's thrown: full
+      strength up close, down to 80% at the very edge of the range (decided when it's thrown, by the distance to the target).
     - **Drum Roll** (the drummer's Power Chord slot): every few seconds, a fast roll of 6 + level hits, 0.11 s
       apart, each on someone random in range (0.3 + 0.1 x level of a hit each), with a small burst on each.
     - **Cymbal Crash** (the Chain Chord slot): every 6 seconds, finds the biggest bunch of people in range

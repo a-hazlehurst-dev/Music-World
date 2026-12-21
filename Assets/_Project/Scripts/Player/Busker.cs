@@ -164,7 +164,21 @@ namespace MusicWorld.Player
         public bool ChairOut => _chair != null && _chair.gameObject.activeSelf;
         public bool NearChair => ChairOut && (transform.position - (_chair.position - new Vector3(0f, 0.05f, 0f))).sqrMagnitude <= SitReach * SitReach;
         /// <summary>How far the music reaches right now: less while sitting.</summary>
-        public float Range => range * (IsSitting ? SittingRangeFactor : 1f);
+        public float Range => range * InstrumentRangeFactor * (IsSitting ? SittingRangeFactor : 1f);
+
+        /// <summary>Drums carry further than an acoustic guitar: a bigger range (the drummer can't walk about).</summary>
+        public const float DrumRangeFactor = 1.4f;
+        /// <summary>A beat bomb thrown to the very edge of the range hits this hard (full strength up close).</summary>
+        public const float DrumFarDamage = 0.8f;
+        public static float InstrumentRangeFactor => Career.Instrument == Instrument.Drums ? DrumRangeFactor : 1f;
+
+        /// <summary>Drums: the further the bomb is thrown, the softer it lands (1 up close, DrumFarDamage at the edge).</summary>
+        public float DrumDistanceFactor(Vector3 at)
+        {
+            var d = at - transform.position;
+            d.z = 0f;
+            return Mathf.Lerp(1f, DrumFarDamage, Mathf.Clamp01(d.magnitude / Mathf.Max(0.01f, Range)));
+        }
 
         void BuildChair()
         {
@@ -527,7 +541,7 @@ namespace MusicWorld.Player
             StandUp();
             _beatCount = 0; // each set's count starts again on 1
             transform.position = _pitch;
-            if (_ground != null) { _ground.position = _pitch; _ground.localScale = Vector3.one; }
+            if (_ground != null) { _ground.position = _pitch; _ground.localScale = Vector3.one * InstrumentRangeFactor; }
             _movingFor = 0f;
             if (_look != null) _look.localPosition = Vector3.zero;
         }
@@ -558,11 +572,11 @@ namespace MusicWorld.Player
                 _movingFor = 0f;
                 if (_look != null) _look.localPosition = new Vector3(0f, -SitDrop, 0f);
                 if (_ground != null)
-                    _ground.localScale = Vector3.one * Mathf.MoveTowards(_ground.localScale.x, SittingRangeFactor, Time.deltaTime * 2f);
+                    _ground.localScale = Vector3.one * Mathf.MoveTowards(_ground.localScale.x, InstrumentRangeFactor * SittingRangeFactor, Time.deltaTime * 2f);
                 return;
             }
-            if (_ground != null && _ground.localScale.x < 1f)
-                _ground.localScale = Vector3.one * Mathf.MoveTowards(_ground.localScale.x, 1f, Time.deltaTime * 2f);
+            if (_ground != null && _ground.localScale.x != InstrumentRangeFactor)
+                _ground.localScale = Vector3.one * Mathf.MoveTowards(_ground.localScale.x, InstrumentRangeFactor, Time.deltaTime * 2f);
             if (dir != Vector2.zero)
             {
                 dir = dir.normalized;

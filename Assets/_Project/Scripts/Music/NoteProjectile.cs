@@ -35,7 +35,9 @@ namespace MusicWorld.Music
 
         public static void Fire(Busker busker, PasserBy target, Genre genre)
         {
-            Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), 1f, 1f, 0);
+            // Drums: a beat bomb thrown further lands a little softer.
+            float scale = Career.Instrument == Instrument.Drums ? busker.DrumDistanceFactor(target.transform.position) : 1f;
+            Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), scale, 1f, 0);
         }
 
         /// <summary>A chain chord note: bigger, hits harder, and jumps on to someone nearby after it lands.</summary>

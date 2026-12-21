@@ -1667,7 +1667,7 @@ namespace MusicWorld.UI
 
             // Each style's powers: at best, and right now if different.
             GUI.Label(new Rect(x, y, w, 34), "<b>Powers by style</b>", _text);
-            GUI.Label(new Rect(x + 300, y + 4, w - 300, 30), $"Range {_busker.range:0.0} for every style   ·   crits hit x{_busker.critMultiplier:0.0} and make fans   ·   walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%", _small);
+            GUI.Label(new Rect(x + 300, y + 4, w - 300, 30), $"Range {_busker.range * Busker.InstrumentRangeFactor:0.0} for every style" + (Career.Instrument == Instrument.Drums ? $" (bombs -{Mathf.RoundToInt((1f - Busker.DrumFarDamage) * 100)}% at the edge)" : "") + $"   ·   crits hit x{_busker.critMultiplier:0.0} and make fans   ·   walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%", _small);
             y += 40;
             string[] heads = { "Style", "Level", "Damage / note", "Notes / sec", "Crit chance", "Upgrades", "Skill points" };
             float[] cols = { 0f, 0.15f, 0.28f, 0.43f, 0.57f, 0.70f, 0.92f };
