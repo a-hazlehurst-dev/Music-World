@@ -124,13 +124,12 @@ namespace MusicWorld.Music
             public float Phase, Phase2, Phase3;
             public float Lp, PrevNoise;
             public float SvLow, SvBand; // band-pass filter state (for crisp, tuned noise)
-            public readonly float[] Partials = new float[CrashModes.Length]; // phases of a cymbal's ringing modes
+            public float SvLow2, SvBand2; // a second band-pass (the cymbal's metal)
+            public readonly float[] Partials = new float[CymbalOsc.Length]; // a cymbal's oscillator phases (0-1)
         }
 
-        // A cymbal's ringing modes: out-of-tune with each other (no harmonic series), which is what makes metal
-        // sound like metal. Frequency in Hz, then how long each rings (seconds to fall to about a third).
-        static readonly float[] CrashModes = { 1180f, 1735f, 2410f, 3165f, 3890f, 4720f, 5530f, 6610f, 7840f, 9270f };
-        static readonly float[] CrashModeDecay = { 0.9f, 0.75f, 0.7f, 0.6f, 0.55f, 0.5f, 0.42f, 0.36f, 0.3f, 0.25f };
+        // A cymbal's metal: six square waves at clashing, unrelated pitches (Hz), like classic drum machines.
+        static readonly float[] CymbalOsc = { 205.3f, 304.4f, 369.6f, 522.7f, 540f, 800f };
 
         const int MaxHits = 32;
         readonly Hit[] _hits = new Hit[MaxHits];
@@ -170,7 +169,8 @@ namespace MusicWorld.Music
             hit.IsEffect = isEffect;
             hit.Phase = hit.Phase2 = hit.Phase3 = 0f;
             hit.Lp = hit.PrevNoise = 0f;
-            hit.SvLow = hit.SvBand = 0f;
+            hit.SvLow = hit.SvBand = hit.SvLow2 = hit.SvBand2 = 0f;
+            for (int i = 0; i < hit.Partials.Length; i++) hit.Partials[i] = (i * 0.37f) % 1f;
         }
 
         /// <summary>Adds one sample of every sounding drum to the music and effects mixes.</summary>
@@ -288,14 +288,21 @@ namespace MusicWorld.Music
         /// Noise through a band-pass filter centred on `freq`: a tuned sizzle (snare wires, hats, cymbals) rather
         /// than raw white noise, which sounds like static.
         /// </summary>
-        float BandNoise(Hit h, float freq, float damping)
+        float BandNoise(Hit h, float freq, float damping) => Svf(ref h.SvLow, ref h.SvBand, Noise(), freq, damping);
+
+        /// <summary>A band-pass filter step on any signal (state passed in).</summary>
+        float Svf(ref float low, ref float band, float input, float freq, float damping)
         {
-            float f = 2f * Mathf.Sin(3.14159265f * Mathf.Min(freq, _sampleRate * 0.22f) * _dt);
-            float n = Noise();
-            h.SvLow += f * h.SvBand;
-            float high = n - h.SvLow - damping * h.SvBand;
-            h.SvBand += f * high;
-            return h.SvBand;
+            // Run twice per sample (2x oversampled): a single pass goes unstable for high, wide bands and
+            // turns into a whistle at the top of the range instead of the tuned sizzle we want.
+            float f = 2f * Mathf.Sin(3.14159265f * Mathf.Min(freq, _sampleRate * 0.4f) * _dt * 0.5f);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                low += f * band;
+                float high = input - low - damping * band;
+                band += f * high;
+            }
+            return band;
         }
 
         float Sine(ref float phase, float freq)
@@ -340,13 +347,26 @@ namespace MusicWorld.Music
                 }
                 case Drum.Crash:
                 {
-                    // Just the metal: a bank of clashing ringing modes, wobbled by a ring modulator for shimmer.
-                    // Mix sends it through a reverb as well, so it rings out into the space.
-                    float ring = 0f;
-                    for (int i = 0; i < CrashModes.Length; i++)
-                        ring += Sine(ref h.Partials[i], CrashModes[i]) * Mathf.Exp(-t / CrashModeDecay[i]);
-                    ring *= 0.6f + 0.4f * Sine(ref h.Phase, 437f); // ring modulation: extra clashing sidebands
-                    return ring * 0.12f * (1f - Mathf.Exp(-t / 0.0008f));
+                    // A real cymbal is a dense clash of hundreds of out-of-tune overtones, so dense it's almost
+                    // noise. Six square waves at clashing pitches (their harmonics pile up into that metallic
+                    // hash), band-passed high, over a bright noise wash; a sharp splash at the hit, then a long
+                    // shimmering decay that Mix also sends through a reverb.
+                    float metal = 0f;
+                    for (int i = 0; i < CymbalOsc.Length; i++)
+                    {
+                        h.Partials[i] += CymbalOsc[i] * _dt;
+                        if (h.Partials[i] >= 1f) h.Partials[i] -= 1f;
+                        metal += h.Partials[i] < 0.5f ? 1f : -1f;
+                    }
+                    metal = Svf(ref h.SvLow2, ref h.SvBand2, metal, 7200f, 0.9f);
+                    float wash = BandNoise(h, 9500f, 1.0f);
+                    float env = Mathf.Exp(-t / 0.07f) * 0.55f + Mathf.Exp(-t / 0.85f) * 0.45f;
+                    float attack = 1f - Mathf.Exp(-t / 0.0005f);
+                    // Two gentle low-pass poles take the harsh fizz off the very top (above about 12 kHz).
+                    float x = metal * 0.16f + wash * 0.9f;
+                    h.Lp += (x - h.Lp) * 0.75f;
+                    h.PrevNoise += (h.Lp - h.PrevNoise) * 0.75f;
+                    return h.PrevNoise * env * attack * 1.5f;
                 }
                 case Drum.Rim:
                     return (Sine(ref h.Phase, 1650f) * 0.7f + HighNoise(h) * 0.5f) * Mathf.Exp(-t / 0.009f) * 0.6f;
