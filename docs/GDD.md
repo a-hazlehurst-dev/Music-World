@@ -34,10 +34,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Every busker starts at 18. **[Prototype]**
 - Static: stands on a pitch and cannot move. **[Prototype]**
 - **Energy (fatigue):** the busker has 100 energy. It goes up and down quickly (the slow, sleep-driven
-  tiredness is **sleepiness**, below). A set uses 45, drained over the set. You can still start a set with less
-  (anything from 5 up): you're **worn out** while below 45, and your powers (damage, strum speed, crits, Power
+  tiredness is **sleepiness**, below). A set uses 20 (it was 45; halved-plus so energy doesn't drop so quickly), drained over the set. You can still start a set with less
+  (anything from 5 up): you're **worn out** while below 20 (less than a set's worth), and your powers (damage, strum speed, crits, Power
   Chord charge) drop by up to 40% at 0 energy, getting weaker as the set drains you. A "Worn out: powers -N%"
-  badge shows during the set, and the permit screen warns before you start. A fresh busker manages two full-power gigs.
+  badge shows during the set, and the permit screen warns before you start. A fresh busker manages four full-power gigs.
   Below 40 energy they're tired and strum more slowly (down to 70% speed when empty).
   You can see it: below 40 energy the busker hunches (up to 10% shorter, a little wider, leaning over) and
   greys and fades (up to 65% grey, 25% see-through), and their notes shrink (down to 60% size when empty).
@@ -301,9 +301,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     inventory section, renamed). From then on a wooden chair stands at the pitch (behind and left of the busker's
     spot) at every set. Press **C** beside it to sit down: the busker drops onto the seat (legs tucked), the range
     ring shrinks, and while sitting the music's range is **25% smaller** (5.2 to 3.9) and, instead of the set's
-    usual drain of 45 energy, they get back **15 energy per set**. You can't walk while sitting: the movement keys
+    usual drain of 20 energy, they get back **15 energy per set**. You can't walk while sitting: the movement keys
     do nothing until you press C again to stand. A "Sitting: range -25%, resting" badge shows, and the hint says
-    "C: sit on your chair" when you're next to it. Sim: 10 s sitting took energy 50 to 52.5; 10 s standing 52.5 to 45.
+    "C: sit on your chair" when you're next to it. Sim: 10 s sitting took energy 50 to 52.5; 10 s standing 52.5 to 49.2 (with the 20-a-set drain).
   - The rest of the shelf (strings, picks, capo, sign, amp): "coming soon". **[Later]**
 - **Test mode**: a tick box on the start screen, left of the Start button ("Test mode: all open, chain chord,
   $1000"). Off by default. When ticked:

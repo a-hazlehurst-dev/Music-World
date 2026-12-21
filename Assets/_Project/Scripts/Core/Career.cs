@@ -233,7 +233,7 @@ namespace MusicWorld.Core
         // Fatigue: each gig tires the busker out; resting at home brings the energy back.
         public const float MaxEnergy = 100f;
         /// <summary>Energy a full set uses up. You need this much to start one.</summary>
-        public const float GigEnergyCost = 45f;
+        public const float GigEnergyCost = 20f;
         /// <summary>Energy back from an hour's rest at home. A night's sleep fills it up.</summary>
         public const float NapEnergy = 35f;
         /// <summary>Resting for an hour anywhere but home (a bench, a doorway) gets back less energy than at home.</summary>
