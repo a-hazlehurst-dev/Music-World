@@ -252,6 +252,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 ## Passers-by
 
 - Walk along the street past the busker. Each has a resistance bar (their "defence") that only shows above their head once your music first hits them. **[Prototype]**
+- Each has a level, 1-20, shown above their head ("LV 3", hidden once they're won over; police and returning fans have none). **[Prototype]**
+  - Level = 1 + half the sets you've played + 1 per 5 fans the venue needed to open, give or take 1, rounded and capped at 20.
+  - Their resistance ("hit points") = 18-30 x (1 + 0.45 per level above 1) x the venue's resistance multiplier (the reporter's x their toughness on top).
+    This replaces the old +35% per set played, so the crowd stops getting tougher at level 20.
 - Walk by in groups of 1 to 4 (mostly singles and pairs). A group walks together and usually shares a
   taste: each member has a 75% chance of the group's favourite style. They walk at the pace of the
   slowest member (so a commuter waits for their grandad). **[Prototype]**

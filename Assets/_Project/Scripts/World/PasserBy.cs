@@ -140,6 +140,33 @@ namespace MusicWorld.World
         public Group MyGroup { get; private set; }
 
         const float BarWidth = 0.8f;
+
+        /// <summary>How hard they are to win over (1-20): sets their hit points. See BuskingSession.RollLevel.</summary>
+        public int Level { get; private set; }
+        Transform _levelTag;
+
+        /// <summary>Gives them a level and shows it above their head ("LV 3"); hidden once they're won over.</summary>
+        public PasserBy SetLevel(int level)
+        {
+            Level = level;
+            if (_levelTag != null) Destroy(_levelTag.gameObject);
+            if (IsOfficer || IsFan) return this;
+            _levelTag = new GameObject("LevelTag").transform;
+            _levelTag.SetParent(transform, false);
+            _levelTag.localPosition = new Vector3(0f, 1.5f, 0f);
+            string text = "LV " + level;
+            const float h = 0.11f;
+            float w = PixelText.Width(text, h);
+            PlaceholderArt.CreateRounded("Back", 0.05f, new Color(Palette.Ink.r, Palette.Ink.g, Palette.Ink.b, 0.6f), _levelTag,
+                Vector3.zero, new Vector2(w + 0.12f, h + 0.08f), 22);
+            PixelText.Create("Level", text, Palette.Cream, _levelTag, Vector3.zero, h, 23);
+            return this;
+        }
+
+        void HideLevel()
+        {
+            if (_levelTag != null) _levelTag.gameObject.SetActive(false);
+        }
         const float CrowdSlowRadius = 1.8f;
 
         public static PasserBy Spawn(Busker busker, BuskingSession session, Vector3 position, float direction,
@@ -886,6 +913,7 @@ namespace MusicWorld.World
             if (IsFan)
             {
                 _fanMarker.enabled = true;
+                HideLevel();
                 FloatingText.Bubble(transform, Pick(FanLines), Palette.Heart, 2.6f, 22, true);
                 // They belong to this venue now, and may come back (around this time of day).
                 Career.AddFan(new FanRecord
@@ -1223,6 +1251,7 @@ namespace MusicWorld.World
             if (_session != null) _session.OnReporterWonOver();
             _barRoot.gameObject.SetActive(false);
             _fanMarker.enabled = true;
+            HideLevel();
             FloatingText.Bubble(transform, Pick(ReporterWonLines), Palette.Heart, 2.4f, 20, true);
             _noteTimer = 2.6f;
             // Stay a little longer to get it all down.
@@ -1384,6 +1413,7 @@ namespace MusicWorld.World
             _boredom = 0f;
             _rig.ResetSway();
             if (_barRoot != null) _barRoot.gameObject.SetActive(!_wonOver && Resistance < _maxResistance);
+            if (_wonOver) HideLevel();
             CurrentState = State.Walking;
             if (_wonOver)
             {

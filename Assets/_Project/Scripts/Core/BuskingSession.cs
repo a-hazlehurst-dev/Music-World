@@ -862,9 +862,10 @@ namespace MusicWorld.Core
             {
                 _reporterAt = -1f;
                 // A tough crowd: a much bigger bar than an ordinary passer-by, with a taste of their own.
-                float resistance = Random.Range(18f, 30f) * (1f + 0.35f * Career.SetsPlayed) * PasserBy.ReporterToughness;
+                int level = RollLevel(CurrentVenue);
+                float resistance = HitPointsFor(level) * PasserBy.ReporterToughness;
                 PasserBy.SpawnReporter(_busker, this, Random.value < 0.5f ? 1f : -1f, PickLane().lane,
-                    resistance, CurrentVenue.RollPreferredGenre());
+                    resistance, CurrentVenue.RollPreferredGenre()).SetLevel(level);
             }
 
             // Now and then a police officer walks the beat past the pitch.
@@ -939,23 +940,40 @@ namespace MusicWorld.Core
                 var pos = new Vector3(SpawnX(dir) - dir * back, Mathf.Clamp(laneY + side, laneMin + 0.2f, laneMax - 0.2f), 0f);
 
                 Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
-                float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set) * venue.ResistanceMultiplier;
+                int level = RollLevel(venue);
+                float resistance = HitPointsFor(level) * venue.ResistanceMultiplier;
                 // Small change: about $1-2, a little more as word gets around (capped), scaled by the venue.
                 int tip = Mathf.Max(1, Mathf.RoundToInt(Random.Range(1f, 1.45f) * (1f + 0.04f * Mathf.Min(set, 25)) * venue.TipMultiplier));
-                PasserBy.Spawn(_busker, this, pos, dir, resistance, speed * Random.Range(0.97f, 1.03f), tip, genre, group);
+                PasserBy.Spawn(_busker, this, pos, dir, resistance, speed * Random.Range(0.97f, 1.03f), tip, genre, group).SetLevel(level);
             }
             return size;
         }
 
         // ---- The pub: patrons come and go by the door; some are already in when you start ----
 
-        /// <summary>A newcomer's toughness and tip, as for anyone passing by.</summary>
-        (float resistance, int tip) PersonStats(Venue venue)
+        public const int MaxPersonLevel = 20;
+
+        /// <summary>
+        /// How hard a newcomer is to win over, 1-20: they get tougher as your career goes on (about one level every
+        /// two sets) and at the bigger venues (a level for every 5 fans the venue needed to open), give or take one.
+        /// </summary>
+        public static int RollLevel(Venue venue)
+        {
+            float level = 1f + Career.SetsPlayed * 0.5f + (venue != null ? venue.FansNeeded / 5f : 0f) + Random.Range(-1f, 1f);
+            return System.Math.Max(1, System.Math.Min(MaxPersonLevel, (int)System.Math.Round(level)));
+        }
+
+        /// <summary>A person's "hit points" (resistance) at a level, before the venue's multiplier: +45% a level.</summary>
+        public static float HitPointsFor(int level) => Random.Range(18f, 30f) * (1f + 0.45f * (level - 1));
+
+        /// <summary>A newcomer's level, toughness and tip, as for anyone passing by.</summary>
+        (float resistance, int tip, int level) PersonStats(Venue venue)
         {
             int set = Career.SetsPlayed;
-            float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set) * venue.ResistanceMultiplier;
+            int level = RollLevel(venue);
+            float resistance = HitPointsFor(level) * venue.ResistanceMultiplier;
             int tip = Mathf.Max(1, Mathf.RoundToInt(Random.Range(1f, 1.45f) * (1f + 0.04f * Mathf.Min(set, 25)) * venue.TipMultiplier));
-            return (resistance, tip);
+            return (resistance, tip, level);
         }
 
         /// <summary>The way out nearest a spot (the pub's doors).</summary>
@@ -1035,8 +1053,8 @@ namespace MusicWorld.Core
             {
                 var pos = door + new Vector3((i - (size - 1) / 2f) * 0.45f, -0.2f - 0.15f * (i % 2), 0f);
                 Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
-                var (resistance, tip) = PersonStats(venue);
-                PasserBy.Spawn(_busker, this, pos, pos.x < CameraX ? 1f : -1f, resistance, speed * Random.Range(0.97f, 1.03f), tip, genre, group);
+                var (resistance, tip, level) = PersonStats(venue);
+                PasserBy.Spawn(_busker, this, pos, pos.x < CameraX ? 1f : -1f, resistance, speed * Random.Range(0.97f, 1.03f), tip, genre, group).SetLevel(level);
             }
             return size;
         }
@@ -1079,8 +1097,8 @@ namespace MusicWorld.Core
                         if (bar) { group.LastWasBar = true; stay = Random.Range(3f, 12f); groupGenre = venue.RollPreferredGenre(); }
                     }
                     Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
-                    var (resistance, tip) = PersonStats(venue);
-                    PasserBy.SpawnRegular(_busker, this, it, seat, stay, resistance, Random.Range(1.1f, 1.6f) * venue.SpeedMultiplier, tip, genre, group);
+                    var (resistance, tip, level) = PersonStats(venue);
+                    PasserBy.SpawnRegular(_busker, this, it, seat, stay, resistance, Random.Range(1.1f, 1.6f) * venue.SpeedMultiplier, tip, genre, group).SetLevel(level);
                 }
             }
         }
