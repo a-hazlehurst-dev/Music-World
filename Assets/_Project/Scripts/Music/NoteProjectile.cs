@@ -33,10 +33,10 @@ namespace MusicWorld.Music
         /// <summary>Each jump hits for this share of the hit before it.</summary>
         public const float ChainFalloff = 0.7f;
 
-        public static void Fire(Busker busker, PasserBy target, Genre genre)
+        public static void Fire(Busker busker, PasserBy target, Genre genre, float extraScale = 1f)
         {
-            // Drums: a beat bomb thrown further lands a little softer.
-            float scale = Career.Instrument == Instrument.Drums ? busker.DrumDistanceFactor(target.transform.position) : 1f;
+            // Drums: a beat bomb thrown further lands a little softer (and one off the beat is weaker: extraScale).
+            float scale = (Career.Instrument == Instrument.Drums ? busker.DrumDistanceFactor(target.transform.position) : 1f) * extraScale;
             Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), scale, 1f, 0);
         }
 

@@ -585,6 +585,13 @@ namespace MusicWorld.Player
         bool _rolling;
         int _beatCount; // 1-4: where the drummer's last hit fell in the bar
         int _seenDrumHits, _seenSteps;
+        bool _slipDecided;
+        float _slipSeconds;
+
+        /// <summary>Chance a drummer's hit slips behind the beat: 40% at style level 1, 4% less each level, never from level 11.</summary>
+        public static float BeatMissChance(int level) => Mathf.Max(0f, 0.4f - 0.04f * (Mathf.Max(1, level) - 1));
+        /// <summary>A bomb from a hit that missed the beat does this share of the damage.</summary>
+        public const float MissedBeatDamage = 0.6f;
         float _stepsStalledFor;
 
         /// <summary>Is the backing beat ticking (so hits can land on it)? If the audio isn't running, the drummer
@@ -610,7 +617,16 @@ namespace MusicWorld.Player
             var synth = GuitarSynth.Instance;
             float beatSeconds = 60f / GenreStyle.For(CurrentGenre).Bpm;
             if (_attackTimer < -AttackInterval) _attackTimer = -AttackInterval; // don't bank more than one hit
-            if (_attackTimer <= 0f && FindNearestTarget() != null) synth.ArmDrumHit(AttackInterval < beatSeconds * 0.75f);
+            if (_attackTimer <= 0f && FindNearestTarget() != null)
+            {
+                // Low-level drummers sometimes slip behind the beat: decided once per hit.
+                if (!_slipDecided)
+                {
+                    _slipDecided = true;
+                    _slipSeconds = Random.value < BeatMissChance(Career.GenreLevel(CurrentGenre)) ? Random.Range(0.05f, 0.11f) : 0f;
+                }
+                synth.ArmDrumHit(AttackInterval < beatSeconds * 0.75f, _slipSeconds);
+            }
             else synth.DisarmDrumHit();
 
             int hits = synth.DrumHits;
@@ -618,12 +634,16 @@ namespace MusicWorld.Player
             _seenDrumHits = hits;
             var target = FindNearestTarget();
             if (target == null) return; // they went: no bomb, and the hit is still to come
-            NoteProjectile.Fire(this, target, CurrentGenre);
+            _slipDecided = false;
+            bool missed = synth.LastDrumHitMissed;
+            // A hit that missed the beat throws a weaker bomb.
+            NoteProjectile.Fire(this, target, CurrentGenre, missed ? MissedBeatDamage : 1f);
             int beat = synth.LastDrumHitBeat;
             _beatCount = beat == 0 ? _beatCount : beat;
             Strike(beat == 4, true, beat == 4 ? 32f : beat == 0 ? 18f : 26f);
-            FloatingText.Popup(transform.position + new Vector3(0.45f, 1.55f, 0f), beat == 0 ? "&" : beat.ToString(),
-                beat == 4 ? Palette.Coral : Palette.Ink, beat == 4 ? 22 : beat == 0 ? 14 : 17);
+            string count = beat == 0 ? "&" : beat.ToString();
+            FloatingText.Popup(transform.position + new Vector3(0.45f, 1.55f, 0f), missed ? count + " late" : count,
+                missed ? new Color(0.55f, 0.56f, 0.6f) : beat == 4 ? Palette.Coral : Palette.Ink, missed ? 15 : beat == 4 ? 22 : beat == 0 ? 14 : 17);
             _attackTimer += AttackInterval;
             _strumBounce = 1f;
         }

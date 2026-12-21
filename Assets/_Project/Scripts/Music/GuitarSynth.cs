@@ -194,7 +194,18 @@ namespace MusicWorld.Music
         volatile int _drumHits;     // counted hits played so far
         volatile int _lastHitBeat;  // where the last one fell: 1-4, or 0 for an "and" (off-beat eighth)
         volatile int _steps;        // sequencer steps so far (to tell whether the beat is running)
-        public void ArmDrumHit(bool eighthsToo) => _armedHit = eighthsToo ? 2 : 1;
+        volatile int _armedLateSamples;  // a low-level drummer's slip: the armed hit lands this late
+        volatile int _lastHitLate;       // 1 if the last counted hit missed the beat
+        long _lateHitAt = -1;            // when a late hit sounds (audio thread)
+        int _lateHitBeat;
+        /// <param name="lateSeconds">0 for a hit right on the beat; more and it drags behind it (a miss).</param>
+        public void ArmDrumHit(bool eighthsToo, float lateSeconds = 0f)
+        {
+            _armedLateSamples = Mathf.Max(0, Mathf.RoundToInt(lateSeconds * _sampleRate));
+            _armedHit = eighthsToo ? 2 : 1;
+        }
+        /// <summary>True if the last counted hit missed the beat (it came in late).</summary>
+        public bool LastDrumHitMissed => _lastHitLate == 1;
         public void DisarmDrumHit() => _armedHit = 0;
         public int DrumHits => _drumHits;
         public int LastDrumHitBeat => _lastHitBeat;
@@ -407,6 +418,7 @@ namespace MusicWorld.Music
             for (int f = 0; f < frames; f++)
             {
                 if (_sampleClock >= _nextStepTime) SequencerStep(playing);
+                if (_lateHitAt >= 0 && _sampleClock >= _lateHitAt) LateDrumHit();
                 ProcessMelodyRequests(playing);
                 if (_pendingCount > 0) FirePendingNotes();
                 if (_rollStrokesLeft > 0 && _sampleClock >= _rollNextStroke) RollStroke();
@@ -507,18 +519,21 @@ namespace MusicWorld.Music
                     if (armed == 2 || (armed == 1 && onBeat))
                     {
                         int beat = onBeat ? (_step / 2) % 4 + 1 : 0;
-                        if (IsOn(SoundPart.AttackNotes))
-                        {
-                            if (beat == 0) _drums.Play(Drum.ClosedHat, 0.6f, 0.3f, true);
-                            else
-                            {
-                                _drums.Play(beat == 4 ? Drum.OpenHat : Drum.ClosedHat, beat == 1 ? 1f : 0.8f, 0.3f, true);
-                                if (beat == 2) _drums.Play(Drum.Snare, 0.85f, 0.45f, true); // the backbeat on 2
-                            }
-                        }
                         _armedHit = 0;
-                        _lastHitBeat = beat;
-                        _drumHits++;
+                        int late = _armedLateSamples;
+                        if (late > 0)
+                        {
+                            // Missed the beat: it comes in a little late (see LateDrumHit).
+                            _lateHitAt = _sampleClock + late;
+                            _lateHitBeat = beat;
+                        }
+                        else
+                        {
+                            PlayCountedHit(beat, 1f);
+                            _lastHitBeat = beat;
+                            _lastHitLate = 0;
+                            _drumHits++;
+                        }
                     }
                     if (_pendingHatCount > 0)
                     {
@@ -542,6 +557,28 @@ namespace MusicWorld.Music
                 _step = 0;
                 _bar++;
             }
+        }
+
+        /// <summary>A counted hit's sound: closed hat (1 accented, a snare on 2), open hat on 4, soft hat on an "and".</summary>
+        void PlayCountedHit(int beat, float gain)
+        {
+            if (!IsOn(SoundPart.AttackNotes)) return;
+            if (beat == 0) _drums.Play(Drum.ClosedHat, 0.6f * gain, 0.3f, true);
+            else
+            {
+                _drums.Play(beat == 4 ? Drum.OpenHat : Drum.ClosedHat, (beat == 1 ? 1f : 0.8f) * gain, 0.3f, true);
+                if (beat == 2) _drums.Play(Drum.Snare, 0.85f * gain, 0.45f, true); // the backbeat on 2
+            }
+        }
+
+        /// <summary>A hit that missed the beat sounds now, late and a little softer.</summary>
+        void LateDrumHit()
+        {
+            _lateHitAt = -1;
+            PlayCountedHit(_lateHitBeat, 0.8f);
+            _lastHitBeat = _lateHitBeat;
+            _lastHitLate = 1;
+            _drumHits++;
         }
 
         void PlayStep(GenreStyle style, int[] chord, StepAction action, int step)
