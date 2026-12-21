@@ -651,7 +651,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   afternoon, the Riverside late evening. **[Prototype]**
 - From 18:00 venues switch to the dusk look. **[Prototype]** (This replaces alternating midday/evening permits.)
 - The town map has a Calendar view showing the week ahead's opening hours, starting from today,
-  with your permits marked in coral and a row for the Town Hall's hours. **[Prototype]**
+  with your permits marked in coral, a row for the Town Hall's hours and a row for your work shifts. An "Only permits and jobs" button
+  filters it down to just the venues you hold a permit for this week and your shifts ("Show everything" switches back). **[Prototype]**
 - Rival buskers' bookings, fully booked slots. **[Later]**
 - More venues, venue reputation, and venue-specific events. **[Later]**
 - Equipment: better guitars, amps, a mic, a hat for tips. **[Later]**

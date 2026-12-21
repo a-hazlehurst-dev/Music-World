@@ -1412,6 +1412,8 @@ namespace MusicWorld.UI
         }
 
         bool _showCalendar;
+        /// <summary>Calendar filter: only venues you hold permits for, and your shifts.</summary>
+        bool _calendarMineOnly;
 
         static string FansHereText(int n) => n == 0 ? "no fans here yet" : n == 1 ? "1 fan from here" : $"{n} fans from here";
 
@@ -2164,9 +2166,20 @@ namespace MusicWorld.UI
             float labelW = 260f;
             float colW = (area.width - labelW - 40f) / 7f;
             float top = area.y + 24f;
+            int today = GameClock.Weekday;
+            // Which venues get a row: all of them, or (filtered) only those you hold a permit for this week.
+            var venueRows = new List<int>();
+            for (int i = 0; i < Venue.All.Length; i++)
+            {
+                bool mine = false;
+                foreach (var p in Career.Permits)
+                    if (p.VenueIndex == i && p.Day >= GameClock.DayIndex && p.Day < GameClock.DayIndex + 7) mine = true;
+                if (!_calendarMineOnly || mine) venueRows.Add(i);
+            }
+            bool townHallRow = !_calendarMineOnly;
+            int rowCount = venueRows.Count + (townHallRow ? 1 : 0) + 1;
             // Venues plus the Town Hall and shifts rows, squeezed to fit as more venues are added.
             float rowH = Mathf.Min(84f, (area.height - 76f - 24f - 70f) / (Venue.All.Length + 2));
-            int today = GameClock.Weekday;
 
             // Days across the top, starting from today.
             for (int d = 0; d < 7; d++)
@@ -2179,10 +2192,11 @@ namespace MusicWorld.UI
                 GUI.Label(col, label, _textCentre);
             }
 
-            for (int i = 0; i < Venue.All.Length; i++)
+            for (int r = 0; r < venueRows.Count; r++)
             {
+                int i = venueRows[r];
                 var v = Venue.All[i];
-                float y = top + 76 + i * rowH;
+                float y = top + 76 + r * rowH;
                 var name = new Rect(area.x + 20, y, labelW - 12, rowH - 12);
                 Pill(name, Color.Lerp(VenueColor(v.Theme), Palette.Cream, 0.3f));
                 GUI.Label(new Rect(name.x + 18, name.y, name.width - 24, name.height), $"<b>{v.Name}</b>", _text);
@@ -2212,8 +2226,9 @@ namespace MusicWorld.UI
             }
 
             // The Town Hall's own hours.
+            if (townHallRow)
             {
-                float y = top + 76 + Venue.All.Length * rowH;
+                float y = top + 76 + venueRows.Count * rowH;
                 var name = new Rect(area.x + 20, y, labelW - 12, rowH - 12);
                 Pill(name, Color.Lerp(Palette.Butter, Palette.Cream, 0.3f));
                 GUI.Label(new Rect(name.x + 18, name.y, name.width - 24, name.height), $"<b>{TownHall.Name}</b>\n<size=16>permits</size>", _text);
@@ -2229,7 +2244,7 @@ namespace MusicWorld.UI
 
             // Your work shifts, from the jobs you hold.
             {
-                float y = top + 76 + (Venue.All.Length + 1) * rowH;
+                float y = top + 76 + (rowCount - 1) * rowH;
                 var name = new Rect(area.x + 20, y, labelW - 12, rowH - 12);
                 Pill(name, Color.Lerp(Palette.Leaf, Palette.Cream, 0.45f));
                 GUI.Label(new Rect(name.x + 18, name.y, name.width - 24, name.height),
@@ -2250,9 +2265,16 @@ namespace MusicWorld.UI
                 }
             }
 
-            GUI.Label(new Rect(area.x + 24, top + 76 + (Venue.All.Length + 2) * rowH + 4, area.width - 48, 60),
-                "Opening hours for the week ahead, with your permits in coral and work shifts in green. Busy times: the underpasses at rush hour (7-10, 16-19), " +
-                "the Market at lunchtime, the Park in the afternoon and the Riverside late in the evening.", _small);
+            if (_calendarMineOnly && venueRows.Count == 0)
+                GUI.Label(new Rect(area.x + 20, top + 76 + rowH * 0.5f, area.width - 40, 34), "No permits this week.", Centred(_small));
+
+            float footY = top + 76 + (Venue.All.Length + 2) * rowH + 4;
+            GUI.Label(new Rect(area.x + 24, footY, area.width - 48 - 330, 60),
+                "Opening hours for the week ahead, with your permits in coral and work shifts in green. Busy times: the underpasses at rush hour (7-10, 4-6pm), " +
+                "the Market 11am-3pm, the Park in the afternoon and the Riverside late in the evening.", _small);
+            if (Button(new Rect(area.xMax - 24 - 310, footY + 4, 310, 50), _calendarMineOnly ? "Show everything" : "Only permits and jobs",
+                    _calendarMineOnly ? Palette.Coral : Palette.Butter, true))
+                _calendarMineOnly = !_calendarMineOnly;
         }
 
         static Rect Sub(Rect r, float x, float y, float w, float h) =>
