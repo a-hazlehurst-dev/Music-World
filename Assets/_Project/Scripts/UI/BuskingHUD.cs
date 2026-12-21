@@ -1341,7 +1341,7 @@ namespace MusicWorld.UI
                     Pill(badge, Palette.Cream);
                     var oldC = GUI.color;
                     GUI.color = Palette.Heart;
-                    GUI.DrawTexture(new Rect(badge.x + 7, badge.y + 6, 20, 18), _heart);
+                    GUI.DrawTexture(new Rect(badge.x + 7, badge.y + 5, 20, 20), _heart);
                     GUI.color = oldC;
                     GUI.Label(new Rect(badge.x + 30, badge.y, bw - 32, 30), $"<b>{n}</b>", _small);
                 }

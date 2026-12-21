@@ -156,11 +156,27 @@ namespace MusicWorld.Core
 
         static float HeartShape(float x, float y)
         {
-            // Classic implicit heart curve, flipped so the point is at the bottom.
-            float hx = x * 1.25f, hy = y * 1.25f + 0.1f;
-            float a = hx * hx + hy * hy - 1f;
-            float f = a * a * a - hx * hx * hy * hy * hy;
-            return Mathf.Clamp01(-f * 40f);
+            // A proper heart (two round lobes and a straight-sided point at the bottom), from its signed distance,
+            // with a one-pixel soft edge so it's crisp at any size.
+            const float scale = 0.64f;
+            float d = HeartDistance(x * scale, y * scale + 0.55f);
+            float pixel = scale * 2f / Res;
+            return Mathf.Clamp01(0.5f - d / pixel);
+        }
+
+        /// <summary>Signed distance to a heart about 1.1 tall, point at (0, 0), lobes at the top (negative inside).</summary>
+        static float HeartDistance(float px, float py)
+        {
+            px = Mathf.Abs(px);
+            if (py + px > 1f)
+            {
+                float dx = px - 0.25f, dy = py - 0.75f;
+                return Mathf.Sqrt(dx * dx + dy * dy) - 0.35355339f;
+            }
+            float t = 0.5f * Mathf.Max(px + py, 0f);
+            float a = px * px + (py - 1f) * (py - 1f);
+            float b = (px - t) * (px - t) + (py - t) * (py - t);
+            return Mathf.Sqrt(Mathf.Min(a, b)) * (px - py > 0f ? 1f : -1f);
         }
 
         /// <summary>Stops Unity unloading a generated texture or sprite while the caches here still use it.</summary>
