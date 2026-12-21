@@ -1012,6 +1012,16 @@ namespace MusicWorld.UI
             GUI.color = old;
         }
 
+        /// <summary>A right-angled sail: half of an upward triangle, its upright edge on the mast (at x mast; the sail
+        /// spreads to the left or right of it, `width` wide).</summary>
+        void Sail(float mast, float top, float width, float height, Color color, bool left)
+        {
+            var clip = left ? new Rect(mast - width, top, width, height) : new Rect(mast, top, width, height);
+            GUI.BeginGroup(clip);
+            Tri(new Rect(left ? 0f : -width, 0f, width * 2f, height), color, true);
+            GUI.EndGroup();
+        }
+
         static readonly Color Beer = new Color(0.91f, 0.64f, 0.23f);
         static readonly Color Brick = new Color(0.86f, 0.62f, 0.5f);
 
@@ -1020,7 +1030,9 @@ namespace MusicWorld.UI
         {
             Rect S(float x, float y, float w, float h) => Sub(r, x, y, w, h);
             Color ink = Palette.Ink, cream = Palette.Cream;
-            switch (v.Name)
+            // Every station underpass shares the train.
+            string kind = v.Theme == VenueTheme.StationUnderpass ? "Central Station Underpass" : v.Name;
+            switch (kind)
             {
                 case "Market Square": // a market stall: striped awning, fruit on the counter
                     for (int k = 0; k < 4; k++) Line(S(0.1f + k * 0.2f, 0.16f, 0.2f, 0.22f), k % 2 == 0 ? Palette.AwningRed : cream);
@@ -1093,9 +1105,9 @@ namespace MusicWorld.UI
                     Line(S(0.08f, 0.72f, 0.84f, 0.03f), Color.Lerp(Palette.Wood, cream, 0.4f));
                     break;
                 case "Riverside": // a little sailing boat on the water
+                    Sail(r.x + r.width * 0.48f, r.y + r.height * 0.12f, r.width * 0.3f, r.height * 0.44f, cream, true);
+                    Sail(r.x + r.width * 0.52f, r.y + r.height * 0.2f, r.width * 0.24f, r.height * 0.36f, Palette.Butter, false);
                     Line(S(0.48f, 0.08f, 0.04f, 0.52f), ink);
-                    Tri(S(0.2f, 0.12f, 0.27f, 0.44f), cream, true);
-                    Tri(S(0.53f, 0.2f, 0.22f, 0.36f), Palette.Butter, true);
                     Line(S(0.16f, 0.58f, 0.68f, 0.08f), Palette.Wood);
                     Tri(S(0.16f, 0.66f, 0.68f, 0.1f), Palette.Wood, false);
                     for (int k = 0; k < 4; k++) Dot(S(0.04f + k * 0.24f, 0.76f, 0.22f, 0.08f), cream);
