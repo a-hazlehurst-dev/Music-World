@@ -196,6 +196,14 @@ namespace MusicWorld.Music
 
         readonly Reverb _musicVerb, _fxVerb;
 
+        float[] _crashSample;
+
+        /// <summary>
+        /// Use a recorded crash cymbal (mono, already at the kit's sample rate) for every crash,
+        /// in place of the synthesised one. Null goes back to the synthesised crash.
+        /// </summary>
+        public void SetCrashSample(float[] samples) => _crashSample = samples;
+
         /// <summary>
         /// A small room reverb (four damped feedback delays into two all-pass diffusers, per side), used on the crash.
         /// </summary>
@@ -257,11 +265,11 @@ namespace MusicWorld.Music
             }
         }
 
-        static float Length(Drum d)
+        float Length(Drum d)
         {
             switch (d)
             {
-                case Drum.Crash: return 2f;
+                case Drum.Crash: return _crashSample != null ? _crashSample.Length * _dt : 2f;
                 case Drum.Ride: return 1.0f;
                 case Drum.OpenHat: return 0.45f;
                 case Drum.Kick: case Drum.TomHigh: case Drum.TomMid: case Drum.TomLow: return 0.5f;
@@ -347,6 +355,12 @@ namespace MusicWorld.Music
                 }
                 case Drum.Crash:
                 {
+                    if (_crashSample != null)
+                    {
+                        // A recorded crash cymbal (see Audio/SFX/Resources/CREDITS.md).
+                        int i = (int)(t * _sampleRate + 0.5f);
+                        return i < _crashSample.Length ? _crashSample[i] * 0.8f : 0f;
+                    }
                     // A real cymbal is a dense clash of hundreds of out-of-tune overtones, so dense it's almost
                     // noise. Six square waves at clashing pitches (their harmonics pile up into that metallic
                     // hash), band-passed high, over a bright noise wash; a sharp splash at the hit, then a long

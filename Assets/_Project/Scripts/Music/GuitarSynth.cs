@@ -199,12 +199,81 @@ namespace MusicWorld.Music
             _sampleRate = AudioSettings.outputSampleRate;
             for (int i = 0; i < MaxVoices; i++) _voices[i] = new Voice();
             _drums = new DrumKit(_sampleRate);
+            _drums.SetCrashSample(LoadMono(CrashSamplePath, _sampleRate));
 
             var source = GetComponent<AudioSource>();
             source.playOnAwake = false;
             source.loop = true;
             source.spatialBlend = 0f;
             source.Play(); // no clip: OnAudioFilterRead supplies the sound
+        }
+
+        /// <summary>The recorded crash cymbal, in a Resources folder (CC0, see CREDITS.md beside it).</summary>
+        const string CrashSamplePath = "crash-cymbal";
+
+        /// <summary>
+        /// Loads a 16-bit PCM WAV stored in Resources as a .bytes file (so Unity keeps the raw data) and returns it
+        /// as mono samples at the given rate, or null if it's missing or not a WAV we can read.
+        /// </summary>
+        static float[] LoadMono(string path, int sampleRate)
+        {
+            var asset = Resources.Load<TextAsset>(path);
+            int rate = 0;
+            var mono = asset != null ? ReadWav(asset.bytes, out rate) : null;
+            if (mono == null)
+            {
+                Debug.LogWarning($"Sound '{path}' not found or unreadable in Resources: using the synthesised one.");
+                return null;
+            }
+            if (rate == sampleRate) return mono;
+            // Resample (linear) to the output rate.
+            float step = (float)rate / sampleRate;
+            var output = new float[Mathf.Max(1, (int)(mono.Length / step))];
+            for (int i = 0; i < output.Length; i++)
+            {
+                float pos = i * step;
+                int a = Mathf.Min((int)pos, mono.Length - 1);
+                int b = Mathf.Min(a + 1, mono.Length - 1);
+                output[i] = Mathf.Lerp(mono[a], mono[b], pos - a);
+            }
+            return output;
+        }
+
+        /// <summary>Reads a 16-bit PCM WAV file into mono samples (channels averaged).</summary>
+        static float[] ReadWav(byte[] data, out int rate)
+        {
+            rate = 0;
+            if (data == null || data.Length < 12 || data[0] != 'R' || data[1] != 'I' || data[2] != 'F' || data[3] != 'F') return null;
+            int channels = 0, bits = 0;
+            int pos = 12;
+            while (pos + 8 <= data.Length)
+            {
+                string id = System.Text.Encoding.ASCII.GetString(data, pos, 4);
+                int size = System.BitConverter.ToInt32(data, pos + 4);
+                int body = pos + 8;
+                if (id == "fmt " && size >= 16)
+                {
+                    channels = System.BitConverter.ToInt16(data, body + 2);
+                    rate = System.BitConverter.ToInt32(data, body + 4);
+                    bits = System.BitConverter.ToInt16(data, body + 14);
+                }
+                else if (id == "data")
+                {
+                    if (channels < 1 || bits != 16 || rate <= 0) return null;
+                    int frames = Mathf.Min(size, data.Length - body) / (2 * channels);
+                    var mono = new float[frames];
+                    for (int i = 0; i < frames; i++)
+                    {
+                        float sum = 0f;
+                        for (int c = 0; c < channels; c++)
+                            sum += System.BitConverter.ToInt16(data, body + (i * channels + c) * 2) / 32768f;
+                        mono[i] = sum / channels;
+                    }
+                    return mono;
+                }
+                pos = body + size + (size & 1);
+            }
+            return null;
         }
 
         void OnDestroy()
