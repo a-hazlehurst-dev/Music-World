@@ -500,7 +500,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Old Quarter Underpass (west, outskirts) | 3 fans | steady local commuters; closed Sundays | x1.0 | Folk, Blues |
 | University Underpass (east, outskirts) | 8 fans | students: very busy, skint | x0.75 | Pop, Rock |
 | Southbank Underpass (south, over the river) | 15 fans | late theatre crowds, open till midnight | x1.05 | Blues, Pop |
-| Park Bandstand | 12 fans | quieter, people stroll | x1.2 | Folk, Blues |
+| Park Bandstand | 12 fans | quieter, people stroll slowly (walk speed x0.5, the slowest in town: good for drums, as slow people are easier to hit with bombs) | x1.2 | Folk, Blues |
 | Riverside | 25 fans | busy-ish, relaxed | x1.5 | Blues, Rock |
 | Neon Row (west of the centre) | 20 fans | night-time bars and clubs: dead early, packed from 9pm; open 6pm-1am every night; $12 an hour | x1.4 | Rock, Pop |
 | The Local (pub, south-west by Home) | 0 fans | indoors, one small crowded room: packed at lunch (12-2pm) and dinner (5-8pm), even more on Saturdays, quiet otherwise; open 11am-11pm (Saturday till 1am); $10 to play, no permit; unlimited range, x1.8 resistance | x1.4 | Folk, Rock |

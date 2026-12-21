@@ -64,11 +64,12 @@ namespace MusicWorld.World
             new Venue
             {
                 Name = "Park Bandstand", Theme = VenueTheme.ParkBandstand, FansNeeded = 12,
-                Blurb = "Relaxed strollers who take their time. Likes Folk and Blues.",
+                Blurb = "Relaxed strollers who take their time: slow walkers, easy targets for a drummer's bombs. Likes Folk and Blues.",
                 MapPosition = new Vector2(0.18f, 0.7f), PermitPrice = 10,
                 // Closed Mondays for upkeep; open until dusk.
                 Hours = new[] { (0, 0), (10, 20), (10, 20), (10, 20), (10, 20), (9, 21), (9, 21) },
-                SpawnMultiplier = 0.85f, SpeedMultiplier = 0.75f, TipMultiplier = 1.2f,
+                // The slowest walkers in town (was 0.75): a good spot for drums, as slow people are easier to hit.
+                SpawnMultiplier = 0.85f, SpeedMultiplier = 0.5f, TipMultiplier = 1.2f,
                 FavouredGenres = new[] { Genre.Folk, Genre.Blues }
             },
             new Venue
