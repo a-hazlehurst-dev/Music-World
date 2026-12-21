@@ -112,7 +112,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - At home, clicking a style's card opens its page (Practise or Learn button next to Back) with its skill tree: level, xp bar, damage bonus, practice
     xp, skill points to spend, and the powers as a **grid of tiles** (two across) in a box that scrolls up and
     down (mouse wheel or scroll bar) so nothing runs off screen. Each tile shows the power's name, a pip per level
-    (filled once owned), what it does, the style levels each level needs, and an Unlock button. Tiles of powers
+    (filled once owned), what it does, and an Unlock button (which says "Needs Lv N" until the style is high enough). The full list of
+    unlock levels isn't shown, to keep the tiles simple. Tiles of powers
     you own are tinted in the style's colour.
     The in-set hint says whether Power Chord (and Chain Chord) is on for the style being played. **[Prototype]**
   - There's always a way forward: the map's Go home is always available, and at home Sleep is there whenever the hero isn't fully rested. When nothing on the map is usable right now, the map says so and suggests waiting or resting. **[Prototype]**

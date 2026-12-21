@@ -2262,13 +2262,13 @@ namespace MusicWorld.UI
             y += 136;
 
             int points = Career.SkillPoints(g);
-            GUI.Label(new Rect(x, y, w, 36), $"<b>{g} skill tree</b>   ·   <b>{points}</b> skill point{(points == 1 ? "" : "s")} to spend   <size=17>(1 per level gained; each power level also needs {g} at the level shown)</size>", _text);
+            GUI.Label(new Rect(x, y, w, 36), $"<b>{g} skill tree</b>   ·   <b>{points}</b> skill point{(points == 1 ? "" : "s")} to spend", _text);
             y += 42;
 
             // The powers as a grid of tiles, two across, in a box that scrolls up and down (mouse wheel or the bar)
             // when there are more than fit.
             const int columns = 2;
-            const float gap = 16f, tileH = 214f;
+            const float gap = 16f, tileH = 186f;
             float tileW = (w - 24 - gap * (columns - 1)) / columns; // leave room for the scroll bar
             int rows = Mathf.CeilToInt(UpgradeDef.All.Length / (float)columns);
             var view = new Rect(x, y, w, Mathf.Max(tileH, bottom - y));
@@ -2303,17 +2303,8 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(tx, ty, tw, 48), def.Description, _small);
                 ty += 50;
 
-                // The tree: the style level each power level needs, in bold once reached.
-                var ladder = new System.Text.StringBuilder($"Needs {g} Lv ");
-                for (int k = 0; k < def.MaxLevel; k++)
-                {
-                    int needLv = def.SkillNeededFor(k);
-                    if (k > 0) ladder.Append(", ");
-                    ladder.Append(needLv <= level ? $"<b>{needLv}</b>" : needLv.ToString());
-                }
                 string label = maxed ? "Maxed" : !unlocked ? $"Needs Lv {needLvNext}" : points < 1 ? "No points" : "Unlock (1 pt)";
-                var btn = new Rect(tile.xMax - 20 - 200, tile.yMax - 60, 200, 46);
-                GUI.Label(new Rect(tx, tile.yMax - 62, tw - 210, 52), ladder.ToString(), _small);
+                var btn = new Rect(tile.xMax - 20 - 200, tile.yMax - 58, 200, 46);
                 bool canClick = affordable && mouseInView;
                 if (Button(btn, label, affordable ? Genres.ColorOf(g) : Disabled, canClick))
                     Career.TryUnlock(def, g);
