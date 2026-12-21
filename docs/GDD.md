@@ -130,6 +130,22 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Rock palm-muted power chords, Blues twelve-bar shuffle. **[Prototype]**
 - Every note attack plays a melody note from the genre's scale; crits add a bright double-stop and
   Power Chord plays a big strum. **[Prototype]**
+- **Instrument: Guitar or Drums**, picked on the start screen ("What do you play?" has Guitar / Drums buttons on
+  the right). It changes the busker's look (a small street kit in front of them: red bass drum, snare, brass
+  hi-hat, sticks in hand; on the map a drum at the waist with two sticks), the backing music, the attack sounds
+  and the style cards' blurbs. The profile says which they play. **[Prototype]**
+  - **Drums are synthesised in code too** (no samples): kick (a sine dropping in pitch), snare (two tones plus
+    bright noise), closed and open hi-hat, ride, crash, rim click, brush swish, shaker and three toms.
+  - **Four original beats**, one bar of eighth notes each, at the style's tempo and swing:
+    - Folk (96 bpm): soft brushes on every eighth with a shaker, gentle kick on 1 and 3, rim click on 2 and 4.
+    - Pop (116 bpm): bouncy kick (1, the "and" of 2, 3), snare on 2 and 4, closed hats with an open hat into
+      the next bar, a crash every 4 bars.
+    - Rock (132 bpm): driving kick (1, 3 and the "and" of 3), big snare on 2 and 4, eighth-note hats, a crash
+      every 4 bars and a tom fill rolling down the kit every 8th bar.
+    - Blues (88 bpm, shuffle): ride cymbal shuffle, feathered kick on every beat, snare on 2 and 4 with ghost
+      notes, hi-hat foot on 2 and 4.
+  - Drum attacks: each note is a tom or snare hit wandering round the kit; a crit adds a crash and snare; Power
+    Chord (and Chain Chord) is a kick, flammed snare and crash together. **[Prototype]**
 - **Options page** (the Options button, top right, any time): three rows, Sound (master), Music and
   Sound effects, each with an on/off checkbox and a volume slider (0-100%). Settings are remembered
   between sessions. Opening it during a set pauses the set. Keys M and N still toggle music and effects. **[Prototype]**

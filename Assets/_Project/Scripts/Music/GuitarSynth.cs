@@ -84,6 +84,7 @@ namespace MusicWorld.Music
 
         // ---- Shared with the audio thread ----
         volatile int _requestedGenre;
+        volatile int _instrument; // Instrument: guitar or drums
         volatile bool _playing;
         readonly ConcurrentQueue<int> _melodyRequests = new ConcurrentQueue<int>(); // 0 note, 1 crit, 2 power chord
 
@@ -127,6 +128,8 @@ namespace MusicWorld.Music
         int _pendingCount;
 
         int _sampleRate = 48000;
+        DrumKit _drums;
+        bool Drums => _instrument == (int)Instrument.Drums;
         long _sampleClock;
         long _nextStepTime;
         int _step;
@@ -148,6 +151,7 @@ namespace MusicWorld.Music
             _effectsVolume = PlayerPrefs.GetFloat(EffectsVolumeKey, 0.8f);
             _sampleRate = AudioSettings.outputSampleRate;
             for (int i = 0; i < MaxVoices; i++) _voices[i] = new Voice();
+            _drums = new DrumKit(_sampleRate);
 
             var source = GetComponent<AudioSource>();
             source.playOnAwake = false;
@@ -161,9 +165,14 @@ namespace MusicWorld.Music
             if (Instance == this) Instance = null;
         }
 
+        // Follow the busker's instrument (picked at the start of the game).
+        void Update() => _instrument = (int)MusicWorld.Core.Career.Instrument;
+
         // ---- Main-thread API ----
 
         public void SetGenre(Genre genre) => _requestedGenre = (int)genre;
+        /// <summary>Guitar or drums: the backing beat and the attack sounds follow it.</summary>
+        public void SetInstrument(Instrument instrument) => _instrument = (int)instrument;
         public void SetPlaying(bool playing) => _playing = playing;
         public void PlayAttackNote() => _melodyRequests.Enqueue(0);
         public void PlayCritAccent() => _melodyRequests.Enqueue(1);
@@ -255,6 +264,7 @@ namespace MusicWorld.Music
                 _master = Mathf.MoveTowards(_master, playing ? 1f : 0f, stepFade);
 
                 float musicL = 0f, musicR = 0f, fxL = 0f, fxR = 0f;
+                _drums.Mix(ref musicL, ref musicR, ref fxL, ref fxR);
                 for (int v = 0; v < MaxVoices; v++)
                 {
                     var voice = _voices[v];
@@ -337,8 +347,12 @@ namespace MusicWorld.Music
 
             if (playing)
             {
-                var chord = style.Chords[_bar % style.Chords.Length];
-                PlayStep(style, chord, style.Pattern[_step % style.Pattern.Length], _step);
+                if (Drums) _drums.PlayStep(DrumBeat.For((Genre)_activeGenre), _step, _bar);
+                else
+                {
+                    var chord = style.Chords[_bar % style.Chords.Length];
+                    PlayStep(style, chord, style.Pattern[_step % style.Pattern.Length], _step);
+                }
             }
 
             _step++;
@@ -415,6 +429,11 @@ namespace MusicWorld.Music
             while (_melodyRequests.TryDequeue(out int kind))
             {
                 if (!playing || _style == null) continue;
+                if (Drums)
+                {
+                    DrumEffect(kind);
+                    continue;
+                }
                 var scale = _style.MelodyScale;
                 switch (kind)
                 {
@@ -434,6 +453,33 @@ namespace MusicWorld.Music
                         Strum(chord, true, 0.8f, 0.9992f, 0.75f, 0.006f, 6, true);
                         break;
                 }
+            }
+        }
+
+        /// <summary>Drummer's attacks: tom and snare hits that wander round the kit, a crash for a crit,
+        /// and a big kick, snare and crash together for the power move.</summary>
+        void DrumEffect(int kind)
+        {
+            switch (kind)
+            {
+                case 0:
+                    Drum[] kit = { Drum.TomHigh, Drum.Snare, Drum.TomMid, Drum.TomLow };
+                    int move = (int)(NextRandom() * 3f) - 1;
+                    _melodyPos = Mathf.Clamp(_melodyPos + (move == 0 ? 1 : move), 0, kit.Length - 1);
+                    if (_melodyPos == kit.Length - 1 && move > 0) _melodyPos = 0;
+                    var d = kit[_melodyPos];
+                    _drums.Play(d, 0.7f, DrumKit.PanOf(d), true);
+                    break;
+                case 1:
+                    _drums.Play(Drum.Crash, 0.8f, 0.68f, true);
+                    _drums.Play(Drum.Snare, 0.8f, 0.45f, true);
+                    break;
+                case 2:
+                    _drums.Play(Drum.Kick, 1f, 0.5f, true);
+                    _drums.Play(Drum.Snare, 0.6f, 0.45f, true);
+                    _drums.Play(Drum.Snare, 0.95f, 0.45f, true, 0.025f); // a flam
+                    _drums.Play(Drum.Crash, 0.9f, 0.68f, true);
+                    break;
             }
         }
 

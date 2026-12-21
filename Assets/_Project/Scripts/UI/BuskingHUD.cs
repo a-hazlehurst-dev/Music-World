@@ -721,10 +721,24 @@ namespace MusicWorld.UI
                 }
             }
             y += 62;
-            GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}: just starting out, with a second-hand acoustic guitar.", _small);
+            GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}: just starting out, with " + (Career.Instrument == Instrument.Drums ? "a second-hand street drum kit." : "a second-hand acoustic guitar."), _small);
             y += 50;
 
             GUI.Label(new Rect(x, y, w, 56), "What do you play?", _title);
+            // Instrument: guitar or drums (changes the busker's look, the music and the attack sounds).
+            var instruments = new[] { (Instrument.Guitar, "Guitar"), (Instrument.Drums, "Drums") };
+            for (int i = 0; i < instruments.Length; i++)
+            {
+                var (inst, label) = instruments[i];
+                bool on = Career.Instrument == inst;
+                var r = new Rect(x + w - (instruments.Length - i) * 172, y + 2, 160, 52);
+                if (on) Pill(new Rect(r.x - 5, r.y - 5, r.width + 10, r.height + 10), Palette.Ink);
+                if (Button(r, label, on ? Palette.Butter : Card, true) && !on)
+                {
+                    Career.Instrument = inst;
+                    _busker.RebuildLook();
+                }
+            }
             y += 62;
             GUI.Label(new Rect(x, y, w, 60),
                 "Pick the style your busker knows at the start. You can learn the others later with lessons. " +
@@ -744,7 +758,8 @@ namespace MusicWorld.UI
                 Pill(card, selected ? c : Color.Lerp(c, Palette.Cream, 0.55f));
                 GUI.Label(new Rect(card.x, card.y + 26, card.width, 50), g.ToString(), _bigCentre);
                 var lesson = GenreLesson.For(g);
-                GUI.Label(new Rect(card.x + 18, card.y + 96, card.width - 36, 80), lesson != null ? lesson.Description : "", _textCentre);
+                string blurb = Career.Instrument == Instrument.Drums ? DrumBeat.For(g).Description : lesson != null ? lesson.Description : "";
+                GUI.Label(new Rect(card.x + 18, card.y + 96, card.width - 36, 80), blurb, _textCentre);
                 GUI.Label(new Rect(card.x + 18, card.y + 190, card.width - 36, 40), $"{Mathf.RoundToInt(style.Bpm)} bpm", Centred(_small));
                 if (selected)
                     GUI.Label(new Rect(card.x, card.y + ch - 64, card.width, 40), "Playing...", Centred(_small));
@@ -766,7 +781,7 @@ namespace MusicWorld.UI
 
             bool named = !string.IsNullOrWhiteSpace(Career.BuskerName);
             if (Button(new Rect(panel.x + 44 + 340, panel.yMax - 100, panel.width - 88 - 340, 66),
-                    named ? $"Start busking with {_session.PreviewGenre}" : "Give your busker a name", named ? Palette.Coral : Disabled, named))
+                    named ? $"Start busking: {_session.PreviewGenre} {(Career.Instrument == Instrument.Drums ? "drums" : "guitar")}" : "Give your busker a name", named ? Palette.Coral : Disabled, named))
             {
                 Career.BuskerName = Career.BuskerName.Trim();
                 _session.ChooseStartingStyle(_session.PreviewGenre);
@@ -1450,25 +1465,42 @@ namespace MusicWorld.UI
             Dot(new Rect(fx - 12, fy - 60, 24, 22), Palette.Hair[0]);              // ginger mop
             Dot(new Rect(fx - 10, fy - 56, 20, 20), Palette.Skin[0]);              // face
             Dot(new Rect(fx - 11, fy - 60, 22, 9), Palette.Hair[0]);               // fringe
-            // Guitar held the way a right-handed player holds it, seen from the front: the body on their right
-            // hip (our left), the neck pointing up past their left shoulder. The body has a dark rim so it
-            // stands out against any shirt, and the neck runs over it into the sound hole so the two join.
-            // (The neck is a chain of small dots, not a rotated bar: rotating inside the scaled, scrolled map
-            // group put the bar in the wrong place.)
-            // Two round bouts laid along the neck's line (so the body lines up with the neck without rotating).
-            var lowerBout = new Vector3(fx - 8.2f, fy - 20.3f, 9f);
-            var upperBout = new Vector3(fx - 2.5f, fy - 27.2f, 6.5f);
-            foreach (var bout in new[] { lowerBout, upperBout })                   // rim
-                Dot(new Rect(bout.x - bout.z - 1.6f, bout.y - bout.z - 1.6f, 2 * (bout.z + 1.6f), 2 * (bout.z + 1.6f)), Palette.GuitarNeck);
-            foreach (var bout in new[] { lowerBout, upperBout })
-                Dot(new Rect(bout.x - bout.z, bout.y - bout.z, 2 * bout.z, 2 * bout.z), Palette.Guitar);
-            for (int i = 0; i <= 14; i++)
+            if (Career.Instrument == Instrument.Drums)
             {
-                float t = i / 14f;
-                Dot(new Rect(fx - 6 + 20 * t - 2, fy - 23 - 24 * t - 2, 4, 4), Palette.GuitarNeck);
+                // A drum held at the waist (seen from the front): red shell, cream head, with a stick in each hand.
+                Dot(new Rect(fx - 15, fy - 30, 30, 20), new Color(0.6f, 0.17f, 0.15f));   // rim/shadow
+                Line(new Rect(fx - 14, fy - 24, 28, 10), new Color(0.78f, 0.24f, 0.22f)); // shell
+                Dot(new Rect(fx - 14, fy - 19, 28, 10), new Color(0.78f, 0.24f, 0.22f));  // shell bottom
+                Dot(new Rect(fx - 14, fy - 31, 28, 12), Palette.Cream);                  // head
+                for (int i = 0; i <= 6; i++)
+                {
+                    float t = i / 6f;
+                    Dot(new Rect(fx - 16 + 9 * t - 1.5f, fy - 38 + 10 * t - 1.5f, 3, 3), Palette.GuitarNeck); // left stick
+                    Dot(new Rect(fx + 16 - 9 * t - 1.5f, fy - 38 + 10 * t - 1.5f, 3, 3), Palette.GuitarNeck); // right stick
+                }
             }
-            Dot(new Rect(fx + 11.5f, fy - 51, 6, 7), Palette.GuitarNeck);         // headstock
-            Dot(new Rect(fx - 8.6f, fy - 25.6f, 5.2f, 5.2f), Palette.UiText);      // sound hole
+            else
+            {
+                // Guitar held the way a right-handed player holds it, seen from the front: the body on their right
+                // hip (our left), the neck pointing up past their left shoulder. The body has a dark rim so it
+                // stands out against any shirt, and the neck runs over it into the sound hole so the two join.
+                // (The neck is a chain of small dots, not a rotated bar: rotating inside the scaled, scrolled map
+                // group put the bar in the wrong place.)
+                // Two round bouts laid along the neck's line (so the body lines up with the neck without rotating).
+                var lowerBout = new Vector3(fx - 8.2f, fy - 20.3f, 9f);
+                var upperBout = new Vector3(fx - 2.5f, fy - 27.2f, 6.5f);
+                foreach (var bout in new[] { lowerBout, upperBout })                   // rim
+                    Dot(new Rect(bout.x - bout.z - 1.6f, bout.y - bout.z - 1.6f, 2 * (bout.z + 1.6f), 2 * (bout.z + 1.6f)), Palette.GuitarNeck);
+                foreach (var bout in new[] { lowerBout, upperBout })
+                    Dot(new Rect(bout.x - bout.z, bout.y - bout.z, 2 * bout.z, 2 * bout.z), Palette.Guitar);
+                for (int i = 0; i <= 14; i++)
+                {
+                    float t = i / 14f;
+                    Dot(new Rect(fx - 6 + 20 * t - 2, fy - 23 - 24 * t - 2, 4, 4), Palette.GuitarNeck);
+                }
+                Dot(new Rect(fx + 11.5f, fy - 51, 6, 7), Palette.GuitarNeck);         // headstock
+                Dot(new Rect(fx - 8.6f, fy - 25.6f, 5.2f, 5.2f), Palette.UiText);      // sound hole
+            }
             if (hover)
             {
                 const string tip = "Click for your profile";
@@ -1512,7 +1544,7 @@ namespace MusicWorld.UI
                 _profileOpen = false;
             y += 60;
             string jobs = Career.Jobs.Count == 0 ? "no job" : string.Join(", ", Career.Jobs.Select(id => JobCentre.All[id].Title.ToLowerInvariant()));
-            GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}   ·   street musician ({jobs})   ·   started out playing {Career.StartingGenre}", _small);
+            GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}   ·   street musician ({jobs})   ·   plays {(Career.Instrument == Instrument.Drums ? "drums" : "guitar")}   ·   started out playing {Career.StartingGenre}", _small);
             y += 44;
 
             // Career numbers.

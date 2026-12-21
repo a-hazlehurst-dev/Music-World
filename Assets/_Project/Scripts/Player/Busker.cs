@@ -216,7 +216,38 @@ namespace MusicWorld.Player
             if (_look != null) _look.localPosition = Vector3.zero;
         }
 
-        /// <summary>Rebuilds the busker's body and guitar, e.g. after the player picks a gender.</summary>
+        /// <summary>
+        /// A small street drum kit in front of the busker: bass drum, snare and hi-hat, with sticks in hand.
+        /// It goes in the "guitar" slot, so it bounces on each hit like the guitar does on a strum.
+        /// </summary>
+        void BuildDrumKit(CharacterRig rig)
+        {
+            _guitar = new GameObject("Drums").transform;
+            _guitar.SetParent(_look, false);
+            _guitar.localPosition = new Vector3(0.02f, 0.3f, 0f);
+            var shell = new Color(0.78f, 0.24f, 0.22f);
+            var chrome = new Color(0.78f, 0.8f, 0.84f);
+            var brass = new Color(0.93f, 0.76f, 0.3f);
+            // Bass drum: red shell, cream head facing us, with a little logo ring.
+            PlaceholderArt.CreateShape("BassShell", PlaceholderArt.Circle, shell, _guitar, Vector3.zero, Vector2.one * 0.56f, 9);
+            PlaceholderArt.CreateShape("BassHead", PlaceholderArt.Circle, Palette.Cream, _guitar, Vector3.zero, Vector2.one * 0.46f, 10);
+            PlaceholderArt.CreateShape("Logo", PlaceholderArt.ThickRing, shell, _guitar, Vector3.zero, Vector2.one * 0.2f, 11);
+            // Snare on the left: a short shell with a pale top.
+            PlaceholderArt.CreateRounded("SnareStand", 0.01f, chrome, _guitar, new Vector3(-0.36f, -0.08f, 0f), new Vector2(0.03f, 0.3f), 9);
+            PlaceholderArt.CreateRounded("SnareShell", 0.03f, chrome, _guitar, new Vector3(-0.36f, 0.1f, 0f), new Vector2(0.3f, 0.12f), 10);
+            PlaceholderArt.CreateShape("SnareTop", PlaceholderArt.Circle, Palette.Cream, _guitar, new Vector3(-0.36f, 0.16f, 0f), new Vector2(0.3f, 0.08f), 11);
+            // Hi-hat on the right: a stand and two brass cymbals.
+            PlaceholderArt.CreateRounded("HatStand", 0.01f, chrome, _guitar, new Vector3(0.38f, 0.02f, 0f), new Vector2(0.03f, 0.56f), 9);
+            PlaceholderArt.CreateShape("HatLow", PlaceholderArt.Circle, brass, _guitar, new Vector3(0.38f, 0.28f, 0f), new Vector2(0.32f, 0.06f), 10);
+            PlaceholderArt.CreateShape("HatTop", PlaceholderArt.Circle, brass, _guitar, new Vector3(0.38f, 0.32f, 0f), new Vector2(0.32f, 0.06f), 11);
+            // Sticks in both hands, angled down towards the snare and hi-hat.
+            PlaceholderArt.CreateRounded("StickL", 0.015f, Palette.GuitarNeck, rig.Body, new Vector3(-0.2f, 0.5f, 0f), new Vector2(0.04f, 0.34f), 12)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, 55f);
+            PlaceholderArt.CreateRounded("StickR", 0.015f, Palette.GuitarNeck, rig.Body, new Vector3(0.22f, 0.52f, 0f), new Vector2(0.04f, 0.34f), 12)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, -55f);
+        }
+
+        /// <summary>Rebuilds the busker's body and instrument, e.g. after the player picks a gender or instrument.</summary>
         public void RebuildLook()
         {
             // The busker: same style as everyone else, in a bright yellow top with a ginger mop.
@@ -228,18 +259,22 @@ namespace MusicWorld.Player
                 Career.BuskerGender, Career.BuskerAge, 1234);
             _rig = rig;
 
-            // Acoustic guitar held across the body.
-            PlaceholderArt.CreateRounded("Neck", 0.03f, Palette.GuitarNeck, rig.Body,
-                new Vector3(-0.2f, 0.62f, 0f), new Vector2(0.62f, 0.07f), 7).transform.localRotation = Quaternion.Euler(0f, 0f, -28f);
-            _guitar = new GameObject("Guitar").transform;
-            _guitar.SetParent(rig.Body, false);
-            _guitar.localPosition = new Vector3(0.13f, 0.45f, 0f);
-            PlaceholderArt.CreateShape("Lower", PlaceholderArt.Circle, Palette.Guitar, _guitar,
-                Vector3.zero, Vector2.one * 0.34f, 8);
-            PlaceholderArt.CreateShape("Upper", PlaceholderArt.Circle, Palette.Guitar, _guitar,
-                new Vector3(-0.1f, 0.1f, 0f), Vector2.one * 0.26f, 8);
-            PlaceholderArt.CreateShape("SoundHole", PlaceholderArt.Circle, Palette.Ink, _guitar,
-                new Vector3(-0.04f, 0.04f, 0f), Vector2.one * 0.08f, 9);
+            if (Career.Instrument == Instrument.Drums) BuildDrumKit(rig);
+            else
+            {
+                // Acoustic guitar held across the body.
+                PlaceholderArt.CreateRounded("Neck", 0.03f, Palette.GuitarNeck, rig.Body,
+                    new Vector3(-0.2f, 0.62f, 0f), new Vector2(0.62f, 0.07f), 7).transform.localRotation = Quaternion.Euler(0f, 0f, -28f);
+                _guitar = new GameObject("Guitar").transform;
+                _guitar.SetParent(rig.Body, false);
+                _guitar.localPosition = new Vector3(0.13f, 0.45f, 0f);
+                PlaceholderArt.CreateShape("Lower", PlaceholderArt.Circle, Palette.Guitar, _guitar,
+                    Vector3.zero, Vector2.one * 0.34f, 8);
+                PlaceholderArt.CreateShape("Upper", PlaceholderArt.Circle, Palette.Guitar, _guitar,
+                    new Vector3(-0.1f, 0.1f, 0f), Vector2.one * 0.26f, 8);
+                PlaceholderArt.CreateShape("SoundHole", PlaceholderArt.Circle, Palette.Ink, _guitar,
+                    new Vector3(-0.04f, 0.04f, 0f), Vector2.one * 0.08f, 9);
+            }
 
             // A little grey storm cloud over their head while they're grumpy (from too little sleep).
             _grumpyCloud = new GameObject("GrumpyCloud").transform;

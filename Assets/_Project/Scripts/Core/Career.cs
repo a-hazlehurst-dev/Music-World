@@ -490,6 +490,9 @@ namespace MusicWorld.Core
 
         public static float GrumpyFactor => Grumpy ? GrumpyPowerFactor : 1f;
 
+        /// <summary>Guitar or drums, picked at the start.</summary>
+        public static Instrument Instrument = Instrument.Guitar;
+
         public static void Reset()
         {
             PendingArticle = null;
@@ -519,6 +522,7 @@ namespace MusicWorld.Core
             KnownGenres.Add(Genre.Folk);
             StartingGenre = Genre.Folk;
             HasChosenStartingGenre = false;
+            Instrument = Instrument.Guitar;
         }
     }
 }
