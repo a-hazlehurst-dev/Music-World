@@ -119,7 +119,7 @@ namespace MusicWorld.Music
             new UpgradeDef
             {
                 Id = UpgradeId.ChainChord, Name = "Chain Chord (skill)", DrumName = "Cymbal Crash (skill)", GuitarShort = "Chain", DrumShort = "Crash",
-                DrumDescription = "Every few seconds, a crash blasts the biggest group in range",
+                DrumDescription = "Every 6 seconds, a crash lands on the biggest crowd in range and hits everyone near it (1 + 0.2 per level of a hit); people walking nearby stop and look for 2 seconds",
                 Description = "Every few seconds, a big chord hits your target, then jumps to someone nearby", BaseCost = 40, CostGrowth = 2.0f, MaxLevel = 5,
                 UnlockSkill = 4, SkillStep = 1.5f
             },
