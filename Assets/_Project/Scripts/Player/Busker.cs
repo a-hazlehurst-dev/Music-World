@@ -651,14 +651,16 @@ namespace MusicWorld.Player
         }
         float _rollTimer;
         const float RollGap = 0.11f;
-        /// <summary>Drum Roll: how many small bombs fly out when the roll finishes, and each one's share of a hit.</summary>
-        public const int RollBombs = 4;
+        /// <summary>Drum Roll: how many small bombs fly out when the roll finishes (4 at level 1, one more each level),
+        /// and each one's share of a hit.</summary>
+        public static int RollBombsFor(int level) => 3 + Mathf.Max(1, level);
         public static float RollBombScale(int level) => 0.5f + 0.1f * level;
-        /// <summary>Where each of the Drum Roll's bombs lands, around the target (left, right, behind, in front).</summary>
-        static readonly Vector3[] RollBombSpread =
+        /// <summary>Where the Drum Roll's bomb i of n lands, around the target: spread round a small oval.</summary>
+        static Vector3 RollBombSpread(int i, int n)
         {
-            new Vector3(-0.45f, 0.05f, 0f), new Vector3(0.45f, -0.05f, 0f), new Vector3(-0.1f, 0.3f, 0f), new Vector3(0.1f, -0.3f, 0f)
-        };
+            float a = (i / (float)n) * Mathf.PI * 2f + 0.4f;
+            return new Vector3(Mathf.Cos(a) * 0.45f, Mathf.Sin(a) * 0.3f, 0f);
+        }
         /// <summary>Cymbal Crash hits everyone this close to the spot it lands on.</summary>
         public const float CrashRadius = 2.2f;
         /// <summary>Cymbal Crash: people walking this close to it (or in the busker's range) stop and look for this long.</summary>
@@ -668,7 +670,7 @@ namespace MusicWorld.Player
         /// <summary>Cymbal Crash's damage to everyone near it: minor (a third of a hit), the same at every level.</summary>
         public const float CrashDamage = 0.35f;
 
-        /// <summary>Drum Roll: the roll plays first (longer at higher levels), then four small bombs fly out.</summary>
+        /// <summary>Drum Roll: the roll plays first (longer at higher levels), then small bombs fly out (one more each level).</summary>
         void StartDrumRoll()
         {
             _rolling = true;
@@ -700,13 +702,14 @@ namespace MusicWorld.Player
             if (_rollTimer > 0f) return;
             _rolling = false;
             Strike(true, true, 22f); // both sticks lift as the bombs fly
-            // The roll's crash: four small, low-power bombs all thrown at one target (the focus, or whoever's
+            // The roll's crash: small, low-power bombs all thrown at one target (the focus, or whoever's
             // nearest), each landing a little apart around them.
             var target = FindNearestTarget();
             if (target == null) return;
             float scale = RollBombScale(PowerChordLevel) * DrumDistanceFactor(target.transform.position);
-            for (int i = 0; i < RollBombs; i++)
-                NoteProjectile.FireSmallBomb(this, target, CurrentGenre, scale, i * 0.07f, RollBombSpread[i % RollBombSpread.Length]);
+            int bombs = RollBombsFor(PowerChordLevel);
+            for (int i = 0; i < bombs; i++)
+                NoteProjectile.FireSmallBomb(this, target, CurrentGenre, scale, i * 0.07f, RollBombSpread(i, bombs));
             _strumBounce = 1.5f;
         }
 

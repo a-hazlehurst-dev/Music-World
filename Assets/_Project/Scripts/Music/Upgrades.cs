@@ -112,7 +112,7 @@ namespace MusicWorld.Music
             new UpgradeDef
             {
                 Id = UpgradeId.PowerChord, Name = "Power Chord (skill)", DrumName = "Drum Roll (skill)", GuitarShort = "Chord", DrumShort = "Roll",
-                DrumDescription = "Every few seconds, a fast roll of hits spread across everyone in range",
+                DrumDescription = "Every few seconds, a drum roll ends in a burst of small bombs at one target: 4 bombs, plus one more each level",
                 Description = "Every few seconds, hit everyone in range at once", BaseCost = 40, CostGrowth = 2.0f, MaxLevel = 5,
                 UnlockSkill = 3, SkillStep = 1.5f
             },
