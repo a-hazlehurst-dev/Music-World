@@ -2135,6 +2135,12 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 56), "Home", _title);
             if (Button(new Rect(panel.xMax - 44 - 200, y + 2, 200, 52), "Profile", Palette.Lavender, true))
                 _profileOpen = true;
+            // There's no bedtime: sleeping is always the player's choice, and you can head out at any hour.
+            if (Button(new Rect(panel.xMax - 44 - 200 - 12 - 200, y + 2, 200, 52), "Map", Palette.Coral, true))
+            {
+                _homeGenre = null;
+                _session.ShowMap();
+            }
             y += 62;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>" +
                 (Career.Starving ? "   ·   starving: eat before you play" : !Career.CanGig ? "   ·   too tired to play" : Career.WornOut ? $"   ·   worn out: you'll play weaker (a set uses {Career.GigEnergyCost:0})" : ""), _text);
@@ -2186,7 +2192,7 @@ namespace MusicWorld.UI
             y += 64;
 
             bool canRest = _session.CanRest;
-            float bw = (w - 24) / 3;
+            float bw = (w - 12) / 2;
             bool fullEnergy = Career.Energy >= Career.MaxEnergy;
             if (Button(new Rect(x, y, bw, 66), fullEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
                 PassTime(_session.TravelTo(Career.Home) + 60, "Resting", _session.RestAtHome);
@@ -2197,12 +2203,6 @@ namespace MusicWorld.UI
                 : $"Sleep till rested\n<size=16>{(sleepMinutes >= 60 ? $"{sleepMinutes / 60}h{(sleepMinutes % 60 > 0 ? $" {sleepMinutes % 60}m" : "")}" : $"{sleepMinutes}m")}, wake {GameClock.Format((GameClock.MinuteOfDay + sleepMinutes) % GameClock.MinutesPerDay)}</size>";
             if (Button(new Rect(x + bw + 12, y, bw, 66), sleepLabel, rested ? Disabled : Palette.Lavender, !rested))
                 PassTime(sleepMinutes, "Sleeping", _session.SleepUntilRested, "Wake up", _session.SleepFor);
-            // There's no bedtime: sleeping is always the player's choice, and you can head out at any hour.
-            if (Button(new Rect(x + (bw + 12) * 2, y, bw, 66), "Head out to the map", Palette.Coral, true))
-            {
-                _homeGenre = null;
-                _session.ShowMap();
-            }
             y += 76;
             string sleepNote = Career.Grumpy ? "<color=#B03A2E><b>Grumpy</b> from lack of sleep: powers down until you sleep an hour or more.</color>"
                 : Career.Sleepy ? "<color=#B03A2E>Very sleepy: you may turn grumpy. Sleepiness builds while you're awake and peaks at night.</color>"

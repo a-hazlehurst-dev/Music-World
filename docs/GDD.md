@@ -334,8 +334,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Going home (the Home pin or the Go home button) opens the **Home screen**: three labelled bars (Energy, Food, Sleepiness, each with its name on the left and value on the right), Rest 1 hour
   (+35 energy; works even with full energy, to pass the time), Sleep till rested (until energy is full and the
   sleep pressure has drained, up to 8 hours; shows how long and when you'll wake; greyed out when fully rested;
-  while sleeping, a "Wake up" button stops early and you keep what the time slept gave you), Head out to the
-  map, and the skills shop
+  while sleeping, a "Wake up" button stops early and you keep what the time slept gave you), a **Map** button
+  (top right, next to Profile) to head out, and the skills shop
   (practice, learning new styles, and upgrades). The practice section is only at home, never on the permit screen before a set. **[Prototype]**
 - Each venue has its own look, crowd and taste in music: **[Prototype]**
 
