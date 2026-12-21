@@ -241,8 +241,7 @@ namespace MusicWorld.UI
                 var bar = new Rect(x + labelW, y + height / 2f - 7f, SleepyBarWidth, 14f);
                 Pill(bar, Palette.PavingTile);
                 float fill = Career.Sleepiness / 100f;
-                if (fill > 0.005f)
-                    Pill(new Rect(bar.x, bar.y, Mathf.Max(14f, bar.width * fill), bar.height), Career.Sleepy ? Palette.Coral : Palette.Lavender);
+                FillBar(bar, fill, Career.Sleepy ? Palette.Coral : Palette.Lavender);
                 Line(new Rect(bar.x + bar.width * Career.GrumpyFrom / 100f, bar.y - 2, 2, bar.height + 4), Palette.UiTextSoft);
                 GUI.Label(new Rect(bar.xMax, y, afterW + 4, height), after, style);
             }
@@ -267,8 +266,7 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(x, y, labelW + 4, height), low ? $"<color=#B03A2E>{name}</color> " : label, style);
                 var bar = new Rect(x + labelW, y + height / 2f - 7f, SleepyBarWidth, 14f);
                 Pill(bar, Palette.PavingTile);
-                if (fill > 0.005f)
-                    Pill(new Rect(bar.x, bar.y, Mathf.Max(14f, bar.width * Mathf.Clamp01(fill)), bar.height), low ? Palette.Coral : color);
+                FillBar(bar, fill, low ? Palette.Coral : color);
                 Line(new Rect(bar.x + bar.width * tick, bar.y - 2, 2, bar.height + 4), Palette.UiTextSoft);
                 GUI.Label(new Rect(bar.xMax, y, afterW + 4, height), after, style);
             }
@@ -2791,30 +2789,28 @@ namespace MusicWorld.UI
             var bar = new Rect(barX, y, barW, 18);
             BarLabels(y, "Energy", $"{Career.EnergyShown}/{Career.MaxEnergy:0}");
             Pill(bar, Card);
-            Pill(new Rect(bar.x, bar.y, bar.width * Career.Energy / Career.MaxEnergy, bar.height),
-                Career.Energy < Career.TiredThreshold ? Palette.Coral : Palette.Leaf);
+            FillBar(bar, Career.Energy / Career.MaxEnergy, Career.Energy < Career.TiredThreshold ? Palette.Coral : Palette.Leaf);
+            Line(new Rect(bar.x + bar.width * Career.TiredThreshold / Career.MaxEnergy, bar.y - 3, 2, bar.height + 6), Palette.UiTextSoft);
             y += 28;
             // Food bar.
             var foodBar = new Rect(barX, y, barW, 18);
             BarLabels(y, "Food", $"{Career.FullnessShown}/{Career.MaxFullness:0}");
             Pill(foodBar, Card);
-            Pill(new Rect(foodBar.x, foodBar.y, foodBar.width * Career.Fullness / Career.MaxFullness, foodBar.height),
-                Career.Hungry ? Palette.Coral : Palette.Butter);
+            FillBar(foodBar, Career.Fullness / Career.MaxFullness, Career.Hungry ? Palette.Coral : Palette.Butter);
+            Line(new Rect(foodBar.x + foodBar.width * Career.HungryThreshold / Career.MaxFullness, foodBar.y - 3, 2, foodBar.height + 6), Palette.UiTextSoft);
             y += 28;
             // Sleepiness bar: the body clock. A faint line across it marks where grumpiness starts to be a risk.
             var sleepBar = new Rect(barX, y, barW, 18);
             BarLabels(y, "Sleepiness", $"{Career.SleepinessShown}/100");
             Pill(sleepBar, Card);
-            Pill(new Rect(sleepBar.x, sleepBar.y, Mathf.Max(18f, sleepBar.width * Career.Sleepiness / 100f), sleepBar.height),
-                Career.Sleepy ? Palette.Coral : Palette.Lavender);
+            FillBar(sleepBar, Career.Sleepiness / 100f, Career.Sleepy ? Palette.Coral : Palette.Lavender);
             Line(new Rect(sleepBar.x + sleepBar.width * Career.GrumpyFrom / 100f, sleepBar.y - 3, 2, sleepBar.height + 6), Palette.UiTextSoft);
             y += 28;
             // Happiness bar: low (coral) below 30, great spirits (pink) from 75; ticks mark both.
             var happyBar = new Rect(barX, y, barW, 18);
             BarLabels(y, "Happiness", $"{Career.HappinessShown}/100");
             Pill(happyBar, Card);
-            Pill(new Rect(happyBar.x, happyBar.y, Mathf.Max(18f, happyBar.width * Career.Happiness / Career.MaxHappiness), happyBar.height),
-                Career.FeelingLow ? Palette.Coral : Career.InGreatSpirits ? Palette.Heart : Palette.Peach);
+            FillBar(happyBar, Career.Happiness / Career.MaxHappiness, Career.FeelingLow ? Palette.Coral : Career.InGreatSpirits ? Palette.Heart : Palette.Peach);
             Line(new Rect(happyBar.x + happyBar.width * Career.LowHappiness / 100f, happyBar.y - 3, 2, happyBar.height + 6), Palette.UiTextSoft);
             Line(new Rect(happyBar.x + happyBar.width * Career.HighHappiness / 100f, happyBar.y - 3, 2, happyBar.height + 6), Palette.UiTextSoft);
             y += 28;
@@ -2822,8 +2818,7 @@ namespace MusicWorld.UI
             var healthBar = new Rect(barX, y, barW, 18);
             BarLabels(y, "Health", $"{Career.HealthShown}/100");
             Pill(healthBar, Card);
-            Pill(new Rect(healthBar.x, healthBar.y, Mathf.Max(18f, healthBar.width * Career.Health / Career.MaxHealth), healthBar.height),
-                Career.Unwell ? Palette.Coral : Palette.Teal);
+            FillBar(healthBar, Career.Health / Career.MaxHealth, Career.Unwell ? Palette.Coral : Palette.Teal);
             Line(new Rect(healthBar.x + healthBar.width * Career.UnwellHealth / 100f, healthBar.y - 3, 2, healthBar.height + 6), Palette.UiTextSoft);
             Line(new Rect(healthBar.x + healthBar.width * Career.TooIllHealth / 100f, healthBar.y - 3, 2, healthBar.height + 6), Palette.UiTextSoft);
             y += 30;
@@ -2867,6 +2862,19 @@ namespace MusicWorld.UI
         }
 
         Genre? _homeGenre;
+
+        /// <summary>
+        /// A bar's fill, from its left end. Nothing at 0. A rounded pill can't be drawn narrower than it is tall
+        /// (it spills out to the left), so a small fill is a plain strip inside the track instead.
+        /// </summary>
+        void FillBar(Rect track, float fill, Color color)
+        {
+            fill = Mathf.Clamp01(fill);
+            if (fill <= 0.001f) return;
+            float w = track.width * fill;
+            if (w >= track.height) Pill(new Rect(track.x, track.y, w, track.height), color);
+            else Line(new Rect(track.x + 2, track.y + 3, Mathf.Max(3f, w - 2), track.height - 6), color);
+        }
 
         /// <summary>A learned style's page at home: level, experience and which powers work with it.</summary>
         void DrawGenreDetails(Genre g, float x, float y, float w, float bottom)
