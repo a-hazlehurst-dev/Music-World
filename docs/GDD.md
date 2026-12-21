@@ -379,6 +379,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   sleepy -1; fed and alert, +0.5. Sleep gives +3 an hour, resting at home +2 (resting elsewhere +1), a hot meal
   +3, and playing a whole set worn out costs 5. Below 50 you're **unwell** (powers -10%); below 20 you're **too
   ill** to play (the briefing and map say so). Shown as a bar at home (ticks at 20 and 50) and in the profile.
+- **Retiring (game over).** **[Prototype]** If health or happiness drops below 5, the busker retires: once
+  nothing is mid-way (a set, walk or time passing), a game-over screen says why ("Worn down and unwell..." or
+  "Too miserable to carry on..."), shows days, sets, fans, cash and best style level, and has a "Back to the
+  start" button. Below 15 on either bar, the home screen warns you.
 - **Fans** unlock better venues **[Prototype]** and better equipment **[Later]**.
 - **Fans belong to a venue and come back.** **[Prototype]** Each new fan is remembered (name, look, favourite
   style, tip) as a fan of the venue where they were won over, along with the hour it happened (up to 40 per

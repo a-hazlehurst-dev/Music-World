@@ -93,6 +93,12 @@ namespace MusicWorld.UI
 
             if (_session.CurrentPhase != BuskingSession.Phase.Map) _choice = null;
             UpdatePassing();
+            // Health or happiness ran out: the busker retires. Game over (once nothing is mid-way).
+            if (Career.Retired && !_session.IsPlaying && !Passing && !Travelling && _session.CurrentPhase != BuskingSession.Phase.ChooseStyle)
+            {
+                DrawRetired();
+                return;
+            }
             DrawTopBar();
             if (_optionsOpen)
             {
@@ -517,6 +523,43 @@ namespace MusicWorld.UI
             _passDone = null;
             _saveSummaryFrame = -1000;
             _session.QuitToMenu();
+        }
+
+        /// <summary>Game over: the busker has retired, worn down by ill health or too unhappy to carry on.</summary>
+        void DrawRetired()
+        {
+            var panel = Panel(1000, 620);
+            float x = panel.x + 50, w = panel.width - 100, y = panel.y + 40;
+            GUI.Label(new Rect(x, y, w, 60), $"{Career.BuskerName} has retired", Centred(_title));
+            y += 72;
+            string kit = Career.Instrument == Instrument.Drums ? "drumsticks" : "guitar";
+            string why = Career.RetiredFromIllHealth
+                ? $"Worn down and unwell (health {Career.HealthShown}), {Career.BuskerName} hangs up the {kit} for good."
+                : $"Too miserable to carry on (happiness {Career.HappinessShown}), {Career.BuskerName} puts the {kit} away for good.";
+            float wh = _text.CalcHeight(new GUIContent(why), w);
+            GUI.Label(new Rect(x, y, w, wh), why, Centred(_text));
+            y += wh + 10;
+            GUI.Label(new Rect(x, y, w, 30), "<b>Game over.</b> Keep an eye on the health and happiness bars at home next time.", Centred(_small));
+            y += 50;
+            int best = Genres.All.Select(Career.GenreLevel).Max();
+            (string value, string label)[] stats =
+            {
+                ($"{GameClock.DayNumber}", "days"),
+                ($"{Career.SetsPlayed}", "sets played"),
+                ($"{Career.Fans}", "fans"),
+                ($"${Career.Cash}", "cash"),
+                ($"Lv {best}", "best style"),
+            };
+            float gap = 12, cw = (w - gap * (stats.Length - 1)) / stats.Length;
+            for (int i = 0; i < stats.Length; i++)
+            {
+                var r = new Rect(x + i * (cw + gap), y, cw, 74);
+                Pill(r, Card);
+                GUI.Label(new Rect(r.x, r.y + 6, r.width, 36), stats[i].value, _statNumber);
+                GUI.Label(new Rect(r.x, r.y + 42, r.width, 26), stats[i].label, _statLabel);
+            }
+            if (Button(new Rect(panel.center.x - 180, panel.yMax - 110, 360, 70), "Back to the start", Palette.Coral, true))
+                QuitToMenu();
         }
 
         static void QuitGame()
@@ -2688,7 +2731,7 @@ namespace MusicWorld.UI
             }
             y += 62;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>" +
-                (Career.Starving ? "   ·   starving: eat before you play" : Career.TooIll ? "   ·   too ill to play: eat, rest and sleep" : !Career.CanGig ? "   ·   too tired to play" : Career.WornOut ? $"   ·   worn out: you'll play weaker (a set uses {Career.GigEnergyCost:0})" : ""), _text);
+                (Career.NearRetiring ? $"   ·   <color=#B03A2E>careful: below {Career.RetireBelow:0} health or happiness and you'll retire</color>" : Career.Starving ? "   ·   starving: eat before you play" : Career.TooIll ? "   ·   too ill to play: eat, rest and sleep" : !Career.CanGig ? "   ·   too tired to play" : Career.WornOut ? $"   ·   worn out: you'll play weaker (a set uses {Career.GigEnergyCost:0})" : ""), _text);
             y += 38;
             // Three labelled bars: name on the left, value on the right.
             const float labelW = 130f, valueW = 90f;

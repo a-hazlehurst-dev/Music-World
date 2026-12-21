@@ -18,6 +18,14 @@ namespace MusicWorld.Core
         public static bool TooIll => Health < TooIllHealth;
         public static float HealthFactor => Unwell ? UnwellPowerFactor : 1f;
 
+        /// <summary>Health or happiness below this and the busker retires: game over.</summary>
+        public const float RetireBelow = 5f;
+        public static bool RetiredFromIllHealth => Health < RetireBelow;
+        public static bool RetiredUnhappy => Happiness < RetireBelow;
+        public static bool Retired => RetiredFromIllHealth || RetiredUnhappy;
+        /// <summary>Close to retiring (under 15 on either bar): worth a warning.</summary>
+        public static bool NearRetiring => !Retired && (Health < 15f || Happiness < 15f);
+
         public static void ChangeHealth(float delta) => Health = UnityEngine.Mathf.Clamp(Health + delta, 0f, MaxHealth);
 
         /// <summary>An hour awake: starving (-4), hungry (-1) and very sleepy (-1) hurt; fed and alert, you mend (+0.5).</summary>
