@@ -73,9 +73,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   zone (2.2 units each side, 1.3 up and down) lets them walk about without the camera moving; step out of it and
   the camera follows smoothly to keep them just inside, stopping at the scene's edges (it never goes above the
   old view, so walking up to the street shows the buildings). **Zoom**: at a venue (in a set or the briefing),
-  the mouse wheel zooms in (up) and out (down), 12% a notch, eased, between half-heights of 3.2 and 7.5 units
+  the mouse wheel zooms in (up) and out (down), 12% a notch, eased, between half-heights of 3.2 and 9.5 units
   (5.4 is the normal view); the zoom is kept between sets, and zoomed out the camera sits lower so it never
-  shows past the top of the buildings. **[Prototype]** Another staggered row of props sits below the lower path, and people only stop at
+  shows past the top of the buildings. **Look around**: hold the right mouse button and drag to move the view
+  (it stays within the scene); let go and it eases back to the busker. **[Prototype]** Another staggered row of props sits below the lower path, and people only stop at
   scenery or go through doors near their own walkway. At the Riverside the river moved down to the bottom edge. **[Prototype]**
 - When the busker walks off, the listening crowd shuffles after them a little: each group keeps its place
   around the busker but never stands further than about 3.6 units across (2 up or down) from them, well

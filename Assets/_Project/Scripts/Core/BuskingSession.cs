@@ -65,7 +65,7 @@ namespace MusicWorld.Core
         // ---- Zoom (mouse wheel, at a venue) ----
         /// <summary>The highest the view may show (just above the buildings), and the zoom range (half the view's height).</summary>
         const float SceneTopY = CameraTopY + DefaultZoom;
-        public const float DefaultZoom = 5.4f, MinZoom = 3.2f, MaxZoom = 7.5f;
+        public const float DefaultZoom = 5.4f, MinZoom = 3.2f, MaxZoom = 9.5f;
         /// <summary>How far the view is zoomed (kept between sets and venues).</summary>
         static float _zoom = DefaultZoom;
 
@@ -81,7 +81,22 @@ namespace MusicWorld.Core
                 else if (wheel < -0.01f) _zoom = Mathf.Min(MaxZoom, _zoom / 0.88f);
             }
             cam.orthographicSize = Mathf.Lerp(cam.orthographicSize, _zoom, 1f - Mathf.Exp(-10f * Time.deltaTime));
+
+            // Hold the right mouse button and drag to look around; let go and the view eases back to the busker.
+            _looking = atVenue && Time.timeScale > 0f && mouse != null && mouse.rightButton.isPressed;
+            if (_looking)
+            {
+                var d = mouse.delta.ReadValue();
+                float unitsPerPixel = 2f * cam.orthographicSize / Mathf.Max(1, Screen.height);
+                _lookOffset -= new Vector2(d.x, d.y) * unitsPerPixel; // the scene follows the mouse, like dragging it
+            }
+            else
+                _lookOffset = Vector2.Lerp(_lookOffset, Vector2.zero, 1f - Mathf.Exp(-5f * Time.deltaTime));
         }
+
+        /// <summary>How far the view has been dragged away from the busker (right mouse button).</summary>
+        Vector2 _lookOffset;
+        bool _looking;
 
         /// <summary>Put the camera straight onto the busker, centred (start of a set, new venue).</summary>
         public void SnapCamera()
@@ -113,8 +128,12 @@ namespace MusicWorld.Core
             var target = ClampCamera(_camTargetX, _camTargetY);
             _camTargetX = target.x;
             _camTargetY = target.y;
+            // Looking around: the offset is kept within the scene (so letting go starts back from what's on screen).
+            var looked = ClampCamera(target.x + _lookOffset.x, target.y + _lookOffset.y);
+            _lookOffset = looked - target;
+            target = looked;
             var p = cam.transform.position;
-            float k = 1f - Mathf.Exp(-6f * Time.deltaTime);
+            float k = _looking ? 1f - Mathf.Exp(-25f * Time.deltaTime) : 1f - Mathf.Exp(-6f * Time.deltaTime); // dragging: keep up with the mouse
             p.x = Mathf.Lerp(p.x, target.x, k);
             p.y = Mathf.Lerp(p.y, target.y, k);
             cam.transform.position = p;
