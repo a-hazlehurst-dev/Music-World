@@ -849,7 +849,8 @@ namespace MusicWorld.Player
         {
             // Copy the list: hits can change it.
             var targets = PasserBy.All.ToArray();
-            float scale = 0.4f + 0.2f * PowerChordLevel;
+            // Nerfed (was 0.4 + 0.2 a level): about 30% softer, since it hits everyone in range (the whole pub indoors).
+            float scale = 0.3f + 0.14f * PowerChordLevel;
             foreach (var p in targets)
             {
                 if (p == null || !p.CanBeHit) continue;
