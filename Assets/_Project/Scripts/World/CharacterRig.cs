@@ -62,10 +62,10 @@ namespace MusicWorld.World
             {
                 // Longer top that flares out over the legs.
                 rig.Shirt = PlaceholderArt.CreateRounded("Dress", 0.14f, shirt, body,
-                    new Vector3(0f, 0.43f, 0f), new Vector2(0.48f, 0.56f), 2);
+                    new Vector3(0f, 0.48f, 0f), new Vector2(0.48f, 0.48f), 2);
                 // An A-line hem: a triangle flipped point-up, narrow under the dress and widest at the bottom.
                 rig.Skirt = PlaceholderArt.CreateShape("Skirt", PlaceholderArt.Triangle, shirt, body,
-                    new Vector3(0f, 0.26f, 0f), new Vector2(0.62f, -0.36f), 2);
+                    new Vector3(0f, 0.36f, 0f), new Vector2(0.62f, -0.32f), 2);
             }
             else
             {
