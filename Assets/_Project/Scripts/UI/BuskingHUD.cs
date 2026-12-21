@@ -438,6 +438,11 @@ namespace MusicWorld.UI
             if (_optionsOpen || _newspaperOpen) Time.timeScale = 1f;
         }
 
+        string _saveMessage;
+        float _saveMessageAt;
+        string _saveSummary;
+        int _saveSummaryFrame = -1000;
+
         void DrawOptions()
         {
             var panel = Panel(960, 600);
@@ -462,6 +467,17 @@ namespace MusicWorld.UI
                 VolumeRow(ref y, x, w, 2, "Sound effects", "Notes, crits, Power Chord  ·  key N", synth.EffectsOn, synth.EffectsVolume, soundOn,
                     on => synth.EffectsOn = on, v => synth.EffectsVolume = v);
             }
+
+            // Save game: one slot, loaded from the start screen. Not mid-set, and not before the game has started.
+            bool canSave = !_session.IsPlaying && _session.CurrentPhase != BuskingSession.Phase.ChooseStyle;
+            if (Button(new Rect(x, panel.yMax - 100, 240, 66), "Save game", canSave ? Palette.Butter : Disabled, canSave))
+            {
+                _saveMessage = Career.Save(_busker.CurrentGenre) ? "Game saved." : "Couldn't save the game.";
+                _saveMessageAt = Time.unscaledTime;
+            }
+            string saveNote = _saveMessage != null && Time.unscaledTime - _saveMessageAt < 4f ? _saveMessage
+                : _session.IsPlaying ? "Finish the set to save." : !canSave ? "Start a game to save it." : "Replaces any earlier save.";
+            GUI.Label(new Rect(x + 256, panel.yMax - 84, 360, 36), saveNote, _small);
 
             if (Button(new Rect(panel.xMax - 44 - 240, panel.yMax - 100, 240, 66), _session.IsPlaying ? "Back to the set" : "Done", ButtonTeal, true))
                 SetOptionsOpen(false);
@@ -767,6 +783,22 @@ namespace MusicWorld.UI
                     _session.PreviewStyle(g);
             }
             y += ch + 40;
+
+            // Load the saved game, if there is one (the summary is re-read now and then, not every frame).
+            if (Time.frameCount - _saveSummaryFrame > 120)
+            {
+                _saveSummary = Career.HasSave ? Career.SaveSummary() : null;
+                _saveSummaryFrame = Time.frameCount;
+            }
+            if (_saveSummary != null)
+            {
+                if (Button(new Rect(x, y, 300, 60), "Load saved game", ButtonTeal, true))
+                {
+                    _saveSummaryFrame = -1000;
+                    _session.LoadGame();
+                }
+                GUI.Label(new Rect(x + 320, y + 14, w - 320, 36), _saveSummary, _small);
+            }
 
             // Test mode tick box, left of the start button.
             var testBox = new Rect(panel.x + 44, panel.yMax - 89, 44, 44);

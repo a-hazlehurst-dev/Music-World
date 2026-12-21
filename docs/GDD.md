@@ -172,6 +172,13 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - **Options page** (the Options button, top right, any time): three rows, Sound (master), Music and
   Sound effects, each with an on/off checkbox and a volume slider (0-100%). Settings are remembered
   between sessions. Opening it during a set pauses the set. Keys M and N still toggle music and effects. **[Prototype]**
+- **Save and load** (one save slot): the Options page has a **Save game** button (not during a set, and not
+  before the game has started), which writes everything about the game to `musicworld-save.json` in the
+  player's data folder, replacing any earlier save: name, gender, instrument, day and time, cash, fans,
+  energy/food/sleepiness, known styles, xp and powers, jobs and shifts, fines, inventory, permits and
+  newspaper clippings. The start screen shows **Load saved game** with a one-line summary (name, day and
+  time, cash, fans, when it was saved). Loading puts you at home if you saved there, otherwise on the map,
+  playing the style you had selected. **[Prototype]**
 - Vocals, more instruments, recorded songs, sound effects. **[Later]**
 
 ## Passers-by

@@ -35,6 +35,8 @@ namespace MusicWorld.Core
 
 
         public static void Reset() => Minutes = WakeUpHour * 60 + 30; // Monday 08:30, at home
+        /// <summary>Sets the clock straight from a saved game.</summary>
+        public static void LoadMinutes(int minutes) => Minutes = minutes;
 
         /// <summary>Time passes: the busker gets hungrier as it does.</summary>
         public static void Advance(int minutes)

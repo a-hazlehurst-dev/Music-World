@@ -615,6 +615,26 @@ namespace MusicWorld.Core
             CurrentPhase = Phase.Map;
         }
 
+        /// <summary>From the start screen: replace this game with the saved one. Home if you saved at home, else the map.</summary>
+        public bool LoadGame()
+        {
+            var genre = Career.Load();
+            if (genre == null) return false;
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
+            _busker.RebuildLook();
+            _busker.SetGenre(genre.Value);
+            PreviewGenre = genre.Value;
+            if (Career.Location >= 0 && Career.Location < Venue.All.Length)
+            {
+                ActivePermit = UsablePermit(Career.Location);
+                LoadVenue(Venue.All[Career.Location]);
+            }
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+            CurrentPhase = Career.Location == Career.Home ? Phase.Home : Phase.Map;
+            return true;
+        }
+
         /// <summary>Playing this set without a valid permit (allowed, but a police officer will fine you).</summary>
         public bool PlayingWithoutPermit { get; private set; }
         /// <summary>The fine for being caught busking without a permit.</summary>

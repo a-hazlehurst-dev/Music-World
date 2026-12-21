@@ -8,7 +8,7 @@ namespace MusicWorld.Core
     /// Everything that carries over between sets: cash, fans and upgrades.
     /// Lives in memory only for the prototype (resets when Play mode stops).
     /// </summary>
-    public static class Career
+    public static partial class Career
     {
         public static int Cash = StartingCash;
         public static int Fans;
