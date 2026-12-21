@@ -271,7 +271,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Listeners who don't like the current style get bored and walk away ("Not my thing..."). **[Prototype]**
 - **Least favourite style:** everyone also has a style they like least (any other than their favourite, at
   random; a returning fan keeps theirs). Hits in it do x0.35 (other styles x0.7, their favourite x1.5), and they
-  moan about it ("Ugh, not this...", "Turn it off!", at most every 4 s). **[Prototype]**
+  moan about it ("Ugh, not this...", "Turn it off!", at most every 4 s). Once they've been hit, they glow
+  red while it's playing (like the taste glow below). **[Prototype]**
 - **Taste glow:** once someone has been hit (the hit reveals their taste; a returning fan's is already known),
   while the busker plays their favourite style they glow softly in that style's colour
   (two translucent ovals behind them, gently pulsing, fading in and out as the style changes). Officers don't

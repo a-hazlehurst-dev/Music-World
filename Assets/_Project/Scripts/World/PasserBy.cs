@@ -284,6 +284,8 @@ namespace MusicWorld.World
 
         SpriteRenderer _glowOuter, _glowInner;
         float _glow; // 0..1, fades in and out
+        Color _glowColor;
+        static readonly Color HateRed = new Color(0.9f, 0.16f, 0.16f);
         /// <summary>Their taste is only shown once the music has hit them (a returning fan's is already known).</summary>
         bool _tasteRevealed;
 
@@ -291,14 +293,16 @@ namespace MusicWorld.World
         void UpdateGlow(float dt)
         {
             if (_glowOuter == null) return;
-            bool on = _tasteRevealed && !IsOfficer && _busker != null && _session != null && _session.IsPlaying && _busker.CurrentGenre == PreferredGenre
-                      && CurrentState != State.GoingInside;
-            _glow = Mathf.MoveTowards(_glow, on ? 1f : 0f, dt * 3f);
+            bool active = _tasteRevealed && !IsOfficer && _busker != null && _session != null && _session.IsPlaying && CurrentState != State.GoingInside;
+            bool loves = active && _busker.CurrentGenre == PreferredGenre;
+            bool hates = active && _busker.CurrentGenre == LeastFavouriteGenre; // their least favourite: a red glow
+            if (loves || hates) _glowColor = hates ? HateRed : Genres.ColorOf(PreferredGenre);
+            _glow = Mathf.MoveTowards(_glow, loves || hates ? 1f : 0f, dt * 3f);
             bool show = _glow > 0.001f;
             _glowOuter.enabled = _glowInner.enabled = show;
             if (!show) return;
             float pulse = 0.85f + 0.15f * Mathf.Sin(Time.time * 4f + _patience * 7f);
-            Color c = Genres.ColorOf(PreferredGenre);
+            Color c = _glowColor;
             _glowOuter.color = new Color(c.r, c.g, c.b, 0.18f * _glow * pulse);
             _glowInner.color = new Color(c.r, c.g, c.b, 0.28f * _glow * pulse);
         }
