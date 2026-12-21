@@ -975,7 +975,8 @@ namespace MusicWorld.Core
             var options = new System.Collections.Generic.List<(FanRecord fan, float w)>();
             foreach (var f in Career.FanBook)
             {
-                if (f.Venue != Career.VenueIndex || _fansSeenThisSet.Contains(f)) continue;
+                // Each fan at most once a set, and someone won over today doesn't come back until another day.
+                if (f.Venue != Career.VenueIndex || _fansSeenThisSet.Contains(f) || f.Day >= GameClock.DayIndex) continue;
                 float w = Career.FanHourWeight(f, hour);
                 options.Add((f, w));
                 total += w;

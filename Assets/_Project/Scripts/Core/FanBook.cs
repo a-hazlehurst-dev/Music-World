@@ -13,6 +13,7 @@ namespace MusicWorld.Core
     {
         public int Venue;          // where they became a fan
         public int Hour;           // the hour of day they became a fan: they tend to come by around then
+        public int Day = -1;       // the day they became a fan (they don't come back until another day)
         public string Name;
         public int Age, Gender, Agenda, Genre, Seed, Tip;
         public float Scale;

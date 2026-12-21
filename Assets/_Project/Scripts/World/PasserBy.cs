@@ -836,7 +836,7 @@ namespace MusicWorld.World
                 // They belong to this venue now, and may come back (around this time of day).
                 Career.AddFan(new FanRecord
                 {
-                    Venue = Career.VenueIndex, Hour = GameClock.Hour, Name = Profile.Name, Age = Profile.Age,
+                    Venue = Career.VenueIndex, Hour = GameClock.Hour, Day = GameClock.DayIndex, Name = Profile.Name, Age = Profile.Age,
                     Gender = (int)Profile.Gender, Agenda = (int)Profile.Agenda, Genre = (int)PreferredGenre, Seed = _lookSeed,
                     Tip = _tipBase, Scale = _scale, Shirt = _shirt, Skin = _skin, Hair = _hair,
                 });
