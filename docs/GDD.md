@@ -527,7 +527,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 | Venue | Opens at | Crowd | Tips | Favoured styles |
 |---|---|---|---|---|
-| Market Square | 0 fans | normal | x1 | none, every taste |
+| Market Square | 0 fans | normal crowd, slow walkers (x0.65 speed), people level 1-3 | x1 | none, every taste |
 | Central Station Underpass | 5 fans | very busy, people hurry | x0.9 | Pop, Rock |
 | Old Quarter Underpass (west, outskirts) | 3 fans | steady local commuters; closed Sundays | x1.0 | Folk, Blues |
 | University Underpass (east, outskirts) | 8 fans | students: very busy, skint | x0.75 | Pop, Rock |
