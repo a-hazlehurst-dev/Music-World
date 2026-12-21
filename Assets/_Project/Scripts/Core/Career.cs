@@ -509,6 +509,7 @@ namespace MusicWorld.Core
             Jobs.Clear();
             ShiftWorkedDay.Clear();
             Clippings.Clear();
+            FanBook.Clear();
             Inventory.Clear();
             Fines.Clear();
             Cash = StartingCash;

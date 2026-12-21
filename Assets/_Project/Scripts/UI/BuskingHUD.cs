@@ -2307,7 +2307,7 @@ namespace MusicWorld.UI
             {
                 ($"${_session.SetTips}", _session.SetEntryFee > 0 ? $"tips (paid ${_session.SetEntryFee} to play)" : "tips"),
                 ($"{_session.SetListeners}", "listened"),
-                ($"{_session.SetNewFans}", "new fans"),
+                ($"{_session.SetNewFans}", _session.SetReturningFans > 0 ? $"new fans, {_session.SetReturningFans} back" : "new fans"),
                 ($"{_session.SetLikedIt}", "loved style"),
                 ($"{_session.SetWalkedAway}", "wandered off"),
                 ($"{_session.SetPassedBy}", "walked past"),

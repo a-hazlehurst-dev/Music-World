@@ -170,6 +170,12 @@ namespace MusicWorld.Core
         // This set's tally.
         public int SetTips { get; private set; }
         public int SetNewFans { get; private set; }
+        /// <summary>Fans from earlier sets who came back to this venue this set.</summary>
+        public int SetReturningFans { get; private set; }
+        readonly System.Collections.Generic.HashSet<FanRecord> _fansSeenThisSet = new System.Collections.Generic.HashSet<FanRecord>();
+        /// <summary>For each fan of this venue around at their usual hour, the chance per arrival that it's them
+        /// (far less at other times). The total is capped.</summary>
+        public const float FanReturnChance = 0.05f, MaxFanReturnChance = 0.35f;
         public int SetListeners { get; private set; }
         public int SetLikedIt { get; private set; }
         public int SetWalkedAway { get; private set; }
@@ -757,7 +763,8 @@ namespace MusicWorld.Core
             }
             RefreshTimeOfDay();
             ClearStreet();
-            SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = 0;
+            SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = SetReturningFans = 0;
+            _fansSeenThisSet.Clear();
             SetXp.Clear();
             SetReporterVisited = SetReporterWon = false;
             _setMinutes = permit != null ? permit.SetMinutesAt(GameClock.Minutes) : GameClock.SetMinutes;
@@ -896,6 +903,7 @@ namespace MusicWorld.Core
         int SpawnGroup()
         {
             var venue = CurrentVenue;
+            if (TrySpawnReturningFan(venue)) return 1;
             if (venue.Indoors) return SpawnPatrons();
             // Mostly singles and pairs, sometimes threes and fours.
             float r = Random.value;
@@ -956,6 +964,49 @@ namespace MusicWorld.Core
 
         /// <summary>A group of 1-3 comes in through the door nearest the busker and heads for the bar, a table or
         /// friends standing about. Returns the group size.</summary>
+        /// <summary>
+        /// Sometimes the next arrival is a fan from an earlier set: someone who belongs to this venue, likeliest
+        /// around the hour they became a fan. Each fan comes at most once a set.
+        /// </summary>
+        bool TrySpawnReturningFan(Venue venue)
+        {
+            int hour = GameClock.Hour;
+            float total = 0f;
+            var options = new System.Collections.Generic.List<(FanRecord fan, float w)>();
+            foreach (var f in Career.FanBook)
+            {
+                if (f.Venue != Career.VenueIndex || _fansSeenThisSet.Contains(f)) continue;
+                float w = Career.FanHourWeight(f, hour);
+                options.Add((f, w));
+                total += w;
+            }
+            if (options.Count == 0 || Random.value >= Mathf.Min(MaxFanReturnChance, total * FanReturnChance)) return false;
+            float roll = Random.value * total;
+            FanRecord fan = options[options.Count - 1].fan;
+            foreach (var (f, w) in options) { roll -= w; if (roll <= 0f) { fan = f; break; } }
+            _fansSeenThisSet.Add(fan);
+
+            Vector3 pos;
+            float dir;
+            var group = new PasserBy.Group();
+            float speed = Random.Range(1.4f, 2.1f) * venue.SpeedMultiplier;
+            if (venue.Indoors && _scene != null && _scene.Entrances.Count > 0)
+            {
+                pos = NearestEntrance(new Vector3(CameraX + Random.Range(-6f, 6f), 0f, 0f)) + new Vector3(0f, -0.2f, 0f);
+                dir = pos.x < CameraX ? 1f : -1f;
+                group.Patrons = true;
+            }
+            else
+            {
+                dir = Random.value < 0.5f ? 1f : -1f;
+                pos = new Vector3(SpawnX(dir), PickLane().lane, 0f);
+            }
+            int set = Career.SetsPlayed;
+            int tip = Mathf.Max(fan.Tip, Mathf.RoundToInt(Random.Range(1f, 1.45f) * (1f + 0.04f * Mathf.Min(set, 25)) * venue.TipMultiplier));
+            PasserBy.SpawnReturningFan(_busker, this, pos, dir, fan, speed, tip, group);
+            return true;
+        }
+
         int SpawnPatrons()
         {
             var venue = CurrentVenue;
@@ -1047,6 +1098,13 @@ namespace MusicWorld.Core
         }
 
         public void OnWalkedAway() => SetWalkedAway++;
+
+        /// <summary>A fan who came back counts as a listener (their tip counts once it's in the case).</summary>
+        public void OnFanReturned()
+        {
+            SetListeners++;
+            SetReturningFans++;
+        }
 
         /// <summary>Extra tip from a listener who enjoyed their favourite style.</summary>
         /// <summary>A listener has dropped a tip in the guitar case.</summary>

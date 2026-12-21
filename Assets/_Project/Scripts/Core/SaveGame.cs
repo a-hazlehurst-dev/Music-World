@@ -39,6 +39,7 @@ namespace MusicWorld.Core
         public bool HasPendingArticle;
         public Article PendingArticle;
         public List<Article> Clippings = new List<Article>();
+        public List<FanRecord> FanBook = new List<FanRecord>();
     }
 
     /// <summary>One save slot on disk: write the game from the options, load it from the start screen.</summary>
@@ -97,6 +98,7 @@ namespace MusicWorld.Core
             d.Inventory.AddRange(Inventory);
             foreach (var p in Permits)
                 d.Permits.Add(new SaveData.PermitData { VenueIndex = p.VenueIndex, Day = p.Day, StartHour = p.StartHour, Hours = p.Hours, AllDay = p.AllDay });
+            d.FanBook.AddRange(FanBook);
             d.HasPendingArticle = PendingArticle != null;
             if (PendingArticle != null) d.PendingArticle = ToData(PendingArticle);
             foreach (var a in Clippings) d.Clippings.Add(ToData(a));
@@ -144,6 +146,7 @@ namespace MusicWorld.Core
                 Permits.Add(new Permit { VenueIndex = p.VenueIndex, Day = p.Day, StartHour = p.StartHour, Hours = p.Hours, AllDay = p.AllDay });
             PendingArticle = d.HasPendingArticle ? FromData(d.PendingArticle) : null;
             foreach (var a in d.Clippings) Clippings.Add(FromData(a));
+            if (d.FanBook != null) FanBook.AddRange(d.FanBook);
             return (Genre)d.CurrentGenre;
         }
     }

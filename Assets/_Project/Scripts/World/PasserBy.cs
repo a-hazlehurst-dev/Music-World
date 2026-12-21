@@ -187,6 +187,17 @@ namespace MusicWorld.World
             _maxResistance = resistance;
             Resistance = resistance;
             Profile = PersonProfile.Random();
+            var fan = _spawningFan;
+            if (fan != null)
+            {
+                Profile.Name = fan.Name; Profile.Age = fan.Age; Profile.Gender = (Gender)fan.Gender; Profile.Agenda = (Agenda)fan.Agenda;
+                _shirt = fan.Shirt; _skin = fan.Skin; _hair = fan.Hair; _scale = fan.Scale; _lookSeed = fan.Seed;
+            }
+            else
+            {
+                _shirt = Palette.Pick(Palette.Shirts); _skin = Palette.Pick(Palette.Skin); _hair = Palette.Pick(Palette.Hair);
+                _scale = Random.Range(0.92f, 1.05f); _lookSeed = Random.Range(0, int.MaxValue);
+            }
             // Reporters are working adults, men or women.
             if (_spawningReporter || _spawningOfficer) { Profile.Age = Random.Range(24, 60); Profile.Agenda = Agenda.Errands; } // on the job, no dog
             gameObject.name = $"PasserBy: {Profile}";
@@ -196,8 +207,7 @@ namespace MusicWorld.World
             _patience = Random.Range(1.5f, 3f) * Profile.PatienceFactor;
 
             // Clothes and looks are random and say nothing about their taste.
-            _rig = CharacterRig.Build(transform, Palette.Pick(Palette.Shirts), Palette.Pick(Palette.Skin),
-                Palette.Pick(Palette.Hair), Random.Range(0.92f, 1.05f), Profile.Gender, Profile.Age, Random.Range(0, int.MaxValue),
+            _rig = CharacterRig.Build(transform, _shirt, _skin, _hair, _scale, Profile.Gender, Profile.Age, _lookSeed,
                 allowDress: !_spawningOfficer); // officers wear uniform trousers
 
             // Fans wear a little heart above their head.
@@ -823,6 +833,13 @@ namespace MusicWorld.World
             {
                 _fanMarker.enabled = true;
                 FloatingText.Bubble(transform, Pick(FanLines), Palette.Heart, 2.6f, 22, true);
+                // They belong to this venue now, and may come back (around this time of day).
+                Career.AddFan(new FanRecord
+                {
+                    Venue = Career.VenueIndex, Hour = GameClock.Hour, Name = Profile.Name, Age = Profile.Age,
+                    Gender = (int)Profile.Gender, Agenda = (int)Profile.Agenda, Genre = (int)PreferredGenre, Seed = _lookSeed,
+                    Tip = _tipBase, Scale = _scale, Shirt = _shirt, Skin = _skin, Hair = _hair,
+                });
             }
             else
             {
@@ -832,10 +849,19 @@ namespace MusicWorld.World
             _tipToDrop = tipAmount;
             _caseSide = transform.position.x < _busker.CasePosition.x ? -1f : 1f;
 
-            // Gather around the busker's pitch: mostly behind (towards the street, where the crowd
-            // slows walkers down), some at the front sides. The front centre stays clear so the
-            // busker can be seen.
-            // A group gathers together in one spot.
+            JoinCrowd();
+            _listenTimeLeft = Random.Range(6f, 10f) * (IsFan ? 1.5f : 1f) * (liked ? 1.5f : 1f);
+
+            _session.OnDefeated(0, IsFan, liked); // the tip counts once it's in the case
+        }
+
+        /// <summary>
+        /// Gather around the busker's pitch: mostly behind (towards the street, where the crowd slows walkers
+        /// down), some at the front sides. The front centre stays clear so the busker can be seen. A group gathers
+        /// together in one spot, and the rest of the group follows them over, still to be won over one by one.
+        /// </summary>
+        void JoinCrowd()
+        {
             var group = MyGroup;
             if (!group.HasSpot)
             {
@@ -857,9 +883,48 @@ namespace MusicWorld.World
                 friend.CurrentState = State.Following;
                 friend._listenSpot = friend.SpotInGroup();
             }
-            _listenTimeLeft = Random.Range(6f, 10f) * (IsFan ? 1.5f : 1f) * (liked ? 1.5f : 1f);
+        }
 
-            _session.OnDefeated(0, IsFan, liked); // the tip counts once it's in the case
+        // ---- Fans coming back ----
+
+        Color _shirt, _skin, _hair;
+        float _scale;
+        int _lookSeed;
+        static FanRecord _spawningFan;
+        /// <summary>A fan from an earlier set who came back to see the busker (null for anyone else).</summary>
+        public FanRecord ReturningFan { get; private set; }
+        static readonly string[] WelcomeBackLines = { "You're back!", "My favourite busker!", "Hoped you'd be here!", "Hello again!", "Play my song!", "Wouldn't miss it!" };
+
+        /// <summary>A fan who belongs to this venue turns up again: same person, same look, and they come straight
+        /// over, happy to see you, to tip and listen for the rest of the set.</summary>
+        public static PasserBy SpawnReturningFan(Busker busker, BuskingSession session, Vector3 position, float direction,
+            FanRecord fan, float speed, int tip, Group group)
+        {
+            _spawningFan = fan;
+            var p = Spawn(busker, session, position, direction, 1f, speed, tip, (Genre)fan.Genre, group);
+            _spawningFan = null;
+            group.HasDoor = false;
+            group.HasVisit = false;
+            p.WelcomeBack(fan);
+            return p;
+        }
+
+        void WelcomeBack(FanRecord fan)
+        {
+            ReturningFan = fan;
+            gameObject.name = $"Fan: {Profile.Name}";
+            IsFan = true;
+            Resistance = 0f;
+            _fanMarker.enabled = true;
+            CurrentState = State.Listening;
+            _barRoot.gameObject.SetActive(false);
+            FloatingText.Bubble(transform, $"{Profile.Name}: {Pick(WelcomeBackLines)}", Palette.Heart, 2.6f, 20, true);
+            // Always a tip, and a generous one.
+            _tipToDrop = Mathf.Max(1, Mathf.RoundToInt(_tipBase * 1.5f));
+            _caseSide = transform.position.x < _busker.CasePosition.x ? -1f : 1f;
+            JoinCrowd();
+            _listenTimeLeft = 999f; // fans stay to the end of the set
+            _session.OnFanReturned();
         }
 
         // ---- Tipping at the guitar case, and keeping near the busker ----

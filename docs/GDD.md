@@ -369,6 +369,15 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Prototype upgrades: Louder Amp (power), Faster Strumming (attack speed), Stage Presence
     (critical chance, so more fans), Power Chord (area skill), Chain Chord (hits one, then jumps to a second).
 - **Fans** unlock better venues **[Prototype]** and better equipment **[Later]**.
+- **Fans belong to a venue and come back.** **[Prototype]** Each new fan is remembered (name, look, favourite
+  style, tip) as a fan of the venue where they were won over, along with the hour it happened (up to 40 per
+  venue, oldest forgotten first; saved with the game). In later sets there, each arrival may instead be one of
+  those fans: 5% per fan around at their usual hour (the same hour 1, an hour either side 0.5, any other time
+  0.08), capped at 35% per arrival, and each fan at most once a set. A returning fan looks just the same, shows
+  the heart, says hello by name ("Ruby: You're back!"), comes straight over, always tips (1.5x their usual), and
+  stays to the end of the set. In the pub they come in by the door. They count as listeners, and the last-set
+  card shows "new fans, N back". In a test with 4 fans at that hour and 4 at other times, 3 came back in a
+  minute's play, all from the right hour.
 
 ## Venues and the town map
 
