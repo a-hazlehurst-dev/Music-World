@@ -123,10 +123,10 @@ namespace MusicWorld.World
             new Venue
             {
                 Name = "The Local", Theme = VenueTheme.Pub, FansNeeded = 0, Indoors = true, EntryFee = 10,
-                Blurb = "Your local pub: open mic, any time ($10 to play). The regulars are already in, drinks in hand: the whole room hears you, but they are a tough crowd. Likes Folk and Rock.",
+                Blurb = "Your local pub: open mic, 11am-11pm (till 1am on Saturdays), $10 to play. The regulars are already in, drinks in hand: the whole room hears you, but they are a tough crowd. Likes Folk and Rock.",
                 MapPosition = new Vector2(0.22f, 1.03f),
-                // Open all hours for now (the plan: open mic on Thursday evenings).
-                Hours = new[] { (0, 24), (0, 24), (0, 24), (0, 24), (0, 24), (0, 24), (0, 24) },
+                // 11am-11pm, and till 1am on Saturday night. Closed means locked: you can't play.
+                Hours = new[] { (11, 23), (11, 23), (11, 23), (11, 23), (11, 23), (11, 25), (11, 23) },
                 SpawnMultiplier = 0.9f, SpeedMultiplier = 0.8f, TipMultiplier = 1.4f,
                 // The whole room hears you, so the regulars take more winning over.
                 ResistanceMultiplier = 1.8f,

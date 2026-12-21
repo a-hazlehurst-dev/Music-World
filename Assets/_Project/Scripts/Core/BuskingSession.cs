@@ -747,7 +747,7 @@ namespace MusicWorld.Core
             // Indoors (the pub): pay at the bar to play. No permit needed, and no police.
             if (venue.Indoors)
             {
-                if (Career.Cash < venue.EntryFee) return;
+                if (Career.Cash < venue.EntryFee || !venue.IsOpenAt(GameClock.Minutes)) return; // (closed: the door's locked)
                 Career.Cash -= venue.EntryFee;
                 usePermit = false;
             }

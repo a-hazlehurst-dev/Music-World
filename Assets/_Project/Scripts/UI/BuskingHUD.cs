@@ -1246,7 +1246,7 @@ namespace MusicWorld.UI
                     DrawPermitTicket(new Rect(centre.x - size / 2 - 14, centre.y - size / 2 - 10, 38, 28), current != null);
 
                 string away = i == Career.Location ? "here" : $"{_session.TravelTo(i)} min";
-                string status = !v.NeedsPermit ? $"Open mic · ${v.EntryFee} to play · {away}"
+                string status = !v.NeedsPermit ? (openNow ? $"Open mic · ${v.EntryFee} to play · {away}" : $"Closed · {v.HoursText(GameClock.Weekday)} · {away}")
                     : current != null ? $"Permit now, till {GameClock.FormatHour(current.StartHour + current.Hours)} · {away}"
                     : next != null ? $"Permit {next.DayText} {next.SlotText} · {away}"
                     : v.IsClosedAllDay(GameClock.Weekday) ? $"Closed today · {away}"
@@ -2876,9 +2876,12 @@ namespace MusicWorld.UI
             y += 54;
             bool early = permit != null && GameClock.Minutes < permit.StartMinutes;
             bool cantPay = pub && Career.Cash < venueHere.EntryFee;
+            bool pubClosed = pub && !venueHere.IsOpenAt(GameClock.Minutes);
             if (pub)
             {
-                GUI.Label(new Rect(x, y, w, 30), cantPay
+                GUI.Label(new Rect(x, y, w, 30), pubClosed
+                    ? $"<color=#B03A2E><b>{venueHere.Name} is closed.</b></color> Today it's open {venueHere.HoursText(GameClock.Weekday)}: come back then."
+                    : cantPay
                     ? $"<color=#B03A2E><b>It's ${venueHere.EntryFee} to play</b></color> and you have ${Career.Cash}. Earn some busking outside first."
                     : $"Pay <b>${venueHere.EntryFee}</b> at the bar to play a set. No permit needed indoors, and no police. The regulars are in already.", _small);
                 y += 34;
@@ -2935,8 +2938,8 @@ namespace MusicWorld.UI
                 _session.ShowMap();
             // With a permit running: start. Without one: busk anyway (risking a fine). Early for a permit: either.
             float sx = panel.x + 44 + 280, sw = panel.width - 88 - 280;
-            bool blocked = tooTired || cantPay; // (too tired also covers starving)
-            string blockedLabel = Career.Starving ? "Too hungry" : tooTired ? "Too tired" : $"Need ${venueHere.EntryFee}";
+            bool blocked = tooTired || cantPay || pubClosed; // (too tired also covers starving)
+            string blockedLabel = pubClosed ? "Closed" : Career.Starving ? "Too hungry" : tooTired ? "Too tired" : $"Need ${venueHere.EntryFee}";
             if (early)
             {
                 float half = (sw - 12) / 2;

@@ -466,7 +466,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Park Bandstand | 12 fans | quieter, people stroll | x1.2 | Folk, Blues |
 | Riverside | 25 fans | busy-ish, relaxed | x1.5 | Blues, Rock |
 | Neon Row (west of the centre) | 20 fans | night-time bars and clubs: dead early, packed from 9pm; open 6pm-1am every night; $12 an hour | x1.4 | Rock, Pop |
-| The Local (pub, south-west by Home) | 0 fans | indoors, one small crowded room: packed at lunch (12-2pm) and dinner (5-8pm), even more on Saturdays, quiet otherwise; open all hours for now; $10 to play, no permit; unlimited range, x1.8 resistance | x1.4 | Folk, Rock |
+| The Local (pub, south-west by Home) | 0 fans | indoors, one small crowded room: packed at lunch (12-2pm) and dinner (5-8pm), even more on Saturdays, quiet otherwise; open 11am-11pm (Saturday till 1am); $10 to play, no permit; unlimited range, x1.8 resistance | x1.4 | Folk, Rock |
 
 - There are several **station underpasses** around the town (same rush hours, 7-10 and 16-19),
   each with its own crowd, hours and permit price ($6-9). **[Prototype]**
@@ -538,13 +538,15 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Park Bandstand | closed | 10-20 | 10-20 | 10-20 | 10-20 | 09-21 | 09-21 |
 | Riverside | closed | closed | 16-23 | 16-23 | 16-00 | 12-00 | 12-22 |
 | Neon Row | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 |
-| The Local | 24h | 24h | 24h | 24h | 24h | 24h | 24h |
+| The Local | 11-23 | 11-23 | 11-23 | 11-23 | 11-23 | 11-01 | 11-23 |
 
 - **The Local** is the town's pub, and the first **indoor** venue. **[Prototype]**
   - **Paying to play:** an open mic, $10 to play a set, paid at the bar when the set starts (the briefing's
     button says "Pay $10 and play"; it's greyed out without the cash). There's no permit and no police
     indoors, so the Town Hall's permit desk doesn't list it. The last-set card notes the fee under tips.
-    For now it's open all hours (the idea is an open mic on Thursday evenings).
+    Open 11am-11pm every day, and till 1am on Saturday night. Unlike the street venues, closed means
+    locked: outside those hours you can't play (the briefing says "closed" with today's hours, and the
+    button reads "Closed"), and the map pin shows "Closed" with the hours.
   - **The whole room hears you:** indoors the range is unlimited, so every patron in the room can be hit and
     the range ring is hidden. To balance it, the regulars are a tough crowd: x1.8 resistance.
   - **The room:** one small room, about a screen across (21 units) and a screen deep, with dark outside it.
