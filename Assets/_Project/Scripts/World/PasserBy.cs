@@ -464,6 +464,19 @@ namespace MusicWorld.World
                 if (m != null && (m.CurrentState == State.Walking || m.CurrentState == State.Visiting)) { leader = m; break; }
             if (leader == this && !g.PubLeaving)
             {
+                if (_wonOver)
+                {
+                    // Won over: they stay for the music, going between the bar and the tables (no room? wait a moment).
+                    _repickTimer -= dt;
+                    if (_repickTimer <= 0f && PickPubVisit())
+                    {
+                        CurrentState = State.Visiting;
+                        return;
+                    }
+                    if (_repickTimer <= 0f) _repickTimer = 0.5f;
+                    _rig.StandStill();
+                    return;
+                }
                 if (g.PubStops > 0 && PickPubVisit())
                 {
                     g.PubStops--;
@@ -491,7 +504,7 @@ namespace MusicWorld.World
         }
 
         /// <summary>The next stop in the pub, with room for the whole group: somewhere nearby, not the bar twice running.</summary>
-        bool PickPubVisit()
+        bool PickPubVisit(bool toTheBar = false)
         {
             var scene = _session != null ? _session.Scene : null;
             if (scene == null) return false;
@@ -506,7 +519,7 @@ namespace MusicWorld.World
                 if (it.FreeSeats < Mathf.Max(1, size)) continue;
                 float dx = Mathf.Abs(it.Stand.x - transform.position.x);
                 if (dx > 12f || Mathf.Abs(it.Stand.x) > BuskingSession.StreetEdge) continue;
-                float w = it.Kind == VenueScene.InterestKind.Bar ? (MyGroup.LastWasBar ? 0f : 3f)
+                float w = it.Kind == VenueScene.InterestKind.Bar ? (MyGroup.LastWasBar ? 0f : toTheBar ? 1000f : 3f)
                     : it.Kind == VenueScene.InterestKind.PubTable ? 2.5f : 2f;
                 w *= 1f / (1f + dx * 0.15f); // nearer is likelier
                 if (w <= 0f) continue;
@@ -763,7 +776,7 @@ namespace MusicWorld.World
             return Mathf.Max(0.35f, 1f / (1f + 0.2f * nearby));
         }
 
-        public bool CanBeHit => IsReporter ? CurrentState == State.Reporting && !ReporterWon : CurrentState == State.Walking || CurrentState == State.Following || CurrentState == State.Visiting;
+        public bool CanBeHit => IsReporter ? CurrentState == State.Reporting && !ReporterWon : !_wonOver && (CurrentState == State.Walking || CurrentState == State.Following || CurrentState == State.Visiting);
 
         public void TakeHit(float damage, bool critical, Genre genre)
         {
@@ -1212,10 +1225,50 @@ namespace MusicWorld.World
 
         void Leave()
         {
+            // In the pub, nobody leaves because of the busker: they go back to their evening instead.
+            if (MyGroup != null && MyGroup.Patrons) { BackToThePub(); return; }
             CurrentState = State.Leaving;
             _alreadyCounted = true; // as a listener, someone who wandered off, or a friend tagging along
             _direction = _destinationDirection;
             if (_barRoot != null) _barRoot.gameObject.SetActive(false);
+        }
+
+        static readonly string[] WonBarLines = { "Round on me!", "That deserves a pint", "Drinks all round!", "Same again, love!", "One for the band too!" };
+        /// <summary>A patron the busker won over: they stay in the pub and are spending at the bar, never leave.</summary>
+        bool _wonOver;
+        float _repickTimer;
+
+        /// <summary>
+        /// Done listening (or their friends are): back to the pub on their own. Someone the busker won over heads
+        /// straight to the bar to spend some money and then stays for the rest of the set; anyone else carries on
+        /// their night as before.
+        /// </summary>
+        void BackToThePub()
+        {
+            var old = MyGroup;
+            EndVisitProps();
+            old.Members.Remove(this);
+            _wonOver |= Resistance <= 0f;
+            var g = new Group
+            {
+                Patrons = true,
+                PubStops = Random.Range(1, 3),
+                HasDoor = old.HasDoor,
+                Door = old.Door,
+            };
+            g.Members.Add(this);
+            MyGroup = g;
+            _alreadyCounted = true;
+            _leaveAfterTip = false;
+            _boredom = 0f;
+            _rig.ResetSway();
+            if (_barRoot != null) _barRoot.gameObject.SetActive(!_wonOver && Resistance < _maxResistance);
+            CurrentState = State.Walking;
+            if (_wonOver)
+            {
+                if (PickPubVisit(true)) CurrentState = State.Visiting;
+                FloatingText.Bubble(transform, Pick(WonBarLines), new Color(0.55f, 0.35f, 0.15f), 1.8f, 15);
+            }
         }
 
         void UpdateBar()

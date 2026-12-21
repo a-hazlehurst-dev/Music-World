@@ -551,7 +551,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
       done they leave by the door.
     - **Having fun:** at tables and standing about they hold a pint (or a glass of red), and now and then they
       laugh or say "Cheers!". They can be played to anywhere, and once won over they come to the stage like
-      anyone else, then leave by the door.
+      anyone else (tip and listen).
+    - **Nobody walks out on you:** when a won-over patron is done listening (or gets bored), they don't leave.
+      They go straight to the bar to spend some money ("Round on me!"), then stay for the rest of the set,
+      going between the bar, tables and standing groups, and can't be hit again. Friends who were tagging
+      along go back to their evening as normal patrons (still to be won over).
 - **Neon Row** is the night-time spot: open past midnight, until 1am. Hours past midnight belong to the night
   before (so Monday's 18-01 runs into early Tuesday). Its permits can run past midnight (e.g. 11pm-1am, or
   12am-1am bought as part of Monday night), and the street has neon signs, glowing doorways, puddles and a
