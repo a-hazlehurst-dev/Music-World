@@ -145,7 +145,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     - Blues (88 bpm, shuffle): ride cymbal shuffle, feathered kick on every beat, snare on 2 and 4 with ghost
       notes, hi-hat foot on 2 and 4.
   - **Counting the bar:** each of the drummer's attacks is counted 1, 2, 3, 4 as a four-beat bar: closed hi-hat
-    on 1, 2 and 3 (1 accented), an open hi-hat on 4, then back to 1. The count pops up by the drummer (4 in
+    on 1, 2 and 3 (1 accented, with a snare on 2), an open hi-hat on 4, then back to 1. The count pops up by the drummer (4 in
     coral). Each hat waits for the next eighth note of the backing beat, so it's always in time. A new set
     starts the count on 1.
   - Drum sounds: each Drum Roll hit is a tom or snare wandering round the kit; a crit adds a crash and snare; Drum
@@ -154,8 +154,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     - **Beat bombs** (the basic attack): instead of a flying note, the drummer lobs a little bomb in the
       style's colour (dark band, shine, a fuse with a fizzing spark) up and over in an arc. It doesn't follow
       anyone: it lands **where its target was when it was thrown**, so people walking past may get out of the
-      way. It bursts with a ring of light, hitting **everyone within 1.1 units**: 60% of a hit in the middle,
-      fading to 25% at the edge (nerfed from 100% on the target plus 50% to anyone within 1.3).
+      way. It bursts with a ring of light, hitting **everyone within 1.1 units**: 40% of a hit in the middle,
+      fading to 15% at the edge (nerfed twice: first 100% on the target plus 50% nearby, then 60%/25%). Bombs fly
+      at 5 units a second (notes fly at 11), so they're easy to watch.
     - **Drum Roll** (the drummer's Power Chord slot): every few seconds, a fast roll of 6 + level hits, 0.11 s
       apart, each on someone random in range (0.3 + 0.1 x level of a hit each), with a small burst on each.
     - **Cymbal Crash** (the Chain Chord slot): every 6 seconds, finds the biggest bunch of people in range

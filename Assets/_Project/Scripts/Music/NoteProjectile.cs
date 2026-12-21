@@ -11,7 +11,7 @@ namespace MusicWorld.Music
     public class NoteProjectile : MonoBehaviour
     {
         const float Speed = 11f;
-        const float BombSpeed = 8f;
+        const float BombSpeed = 5f;
         const float SparkSize = 0.09f;
 
         Busker _busker;
@@ -113,7 +113,7 @@ namespace MusicWorld.Music
 
         /// <summary>A beat bomb bursts where it lands, hitting everyone close by: hardest in the middle,
         /// fading out to the edge. Whoever it was thrown at may have walked out of it by then.</summary>
-        public const float ExplosionRadius = 1.1f, ExplosionCentre = 0.6f, ExplosionEdge = 0.25f;
+        public const float ExplosionRadius = 1.1f, ExplosionCentre = 0.4f, ExplosionEdge = 0.15f;
 
         void Explode()
         {

@@ -359,6 +359,7 @@ namespace MusicWorld.Music
                     {
                         bool open = _pendingHatCount == 4;
                         _drums.Play(open ? Drum.OpenHat : Drum.ClosedHat, _pendingHatCount == 1 ? 1f : 0.8f, 0.3f, true);
+                        if (_pendingHatCount == 2) _drums.Play(Drum.Snare, 0.85f, 0.45f, true); // the backbeat on 2
                         _pendingHatCount = -1;
                     }
                 }
