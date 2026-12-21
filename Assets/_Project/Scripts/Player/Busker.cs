@@ -47,7 +47,9 @@ namespace MusicWorld.Player
         /// <summary>Drums only: the Flam power's level for the style being played.</summary>
         public int FlamLevel => Career.Instrument == Instrument.Drums ? Career.Level(UpgradeId.Flam, CurrentGenre) : 0;
         /// <summary>Seconds between flams, and the accent's share of a hit (plus a bit more per level).</summary>
-        public const float FlamInterval = 5f;
+        /// <summary>Seconds between flams: 5 at level 1, half a second less each level (3 at level 5).</summary>
+        public static float FlamIntervalFor(int level) => 5f - 0.5f * Mathf.Max(0, level - 1);
+        float FlamInterval => FlamIntervalFor(FlamLevel);
 
         /// <summary>
         /// How charged a power is, from 0 (just used) to 1 (ready: it goes off at the next chance).
@@ -73,7 +75,6 @@ namespace MusicWorld.Player
 
         /// <summary>True while the Drum Roll is playing (before its bombs fly).</summary>
         public bool IsRolling => _rolling;
-        public static float FlamAccent(int level) => 1f + 0.25f * level;
         float _flamTimer = 1.5f;
 
         /// <summary>
@@ -552,7 +553,7 @@ namespace MusicWorld.Player
             }
         }
 
-        /// <summary>Flam: a soft grace bomb then a big accented one, at the target (or nearest person).</summary>
+        /// <summary>Flam: two silver-edged bombs, one from each stick a moment apart, at the target (or nearest person).</summary>
         void UpdateFlam()
         {
             if (_flamAccentStick >= 0f)
@@ -566,9 +567,10 @@ namespace MusicWorld.Player
             var target = FindNearestTarget();
             if (target == null) return;
             _flamTimer = FlamInterval;
-            NoteProjectile.FireFlam(this, target, CurrentGenre, FlamAccent(FlamLevel) * DrumDistanceFactor(target.transform.position));
-            Strike(true, false, 14f);   // the soft grace note
-            _flamAccentStick = FlamAccentDelay; // then the accent from the other stick
+            // Two silver-edged bombs, one from each stick a moment apart, each hitting like a normal beat bomb (+/- 1).
+            NoteProjectile.FireFlam(this, target, CurrentGenre, DrumDistanceFactor(target.transform.position));
+            Strike(true, false, 26f);   // the first stick
+            _flamAccentStick = FlamAccentDelay; // then the other
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayFlam();
             FloatingText.Popup(transform.position + Vector3.up * 0.8f, "FLAM!", Genres.ColorOf(CurrentGenre), 20);
             _strumBounce = 1.3f;
@@ -835,12 +837,14 @@ namespace MusicWorld.Player
         }
 
         /// <summary>Works out crit and genre bonus, then damages the target.</summary>
-        public void ResolveHit(PasserBy target, float damageScale, Genre genre)
+        /// <param name="extra">Flat damage added (or taken off) after everything else, e.g. a flam bomb's +/- 1.</param>
+        public void ResolveHit(PasserBy target, float damageScale, Genre genre, float extra = 0f)
         {
             if (target == null || !target.CanBeHit) return;
             bool crit = Random.value < CritChance;
             float genreMult = genre == target.PreferredGenre ? Genres.MatchMultiplier : Genres.MismatchMultiplier;
             float dmg = Damage * damageScale * genreMult * Career.GenreDamageMultiplier(genre) * (crit ? critMultiplier : 1f);
+            if (extra != 0f) dmg = Mathf.Max(0.5f, dmg + extra);
             target.TakeHit(dmg, crit, genre);
             if (crit && GuitarSynth.Instance != null) GuitarSynth.Instance.PlayCritAccent();
         }

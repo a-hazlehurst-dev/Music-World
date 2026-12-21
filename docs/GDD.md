@@ -198,12 +198,13 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
       on the snare with the ride. Each roll just stops at its last stroke: no closing snare, kick or crash. **[Prototype]**
     - **Cymbal Crash** (the Chain Chord slot): every 6 seconds, finds the biggest bunch of people in range
       and blasts everyone within 2.2 units of that spot (0.8 + 0.2 x level of a hit), with a big ring. The crash also stops people walking by (within 4 units of it, or anywhere in the busker's range): a white "!" pops up and they stand and look for 2 seconds before walking on.
-    - **Flam** (drummers only, a third skill; unlocks at style level 3, max level 5): every 5 seconds, a flam
-      at the target (or the nearest person): a small soft grace bomb (35% of a hit) from one stick, then
-      0.06 s later a big accented bomb (1 + 0.25 x level of a hit, less the further it's thrown) from the
-      other, with a "FLAM!" popup. Sound: a grace stroke then the accent 30 ms later, voiced per style (Folk on
-      the rim, Pop with an open hat, Rock with the kick, Blues lighter). Sim: a level-3 flam took 8.1 off
-      someone (a plain beat bomb hit takes about 2.8). Guitarists don't see it in their skill tree. **[Prototype]**
+    - **Flam** (drummers only, a third skill; unlocks at style level 3, max level 5): a flam at the target (or
+      the nearest person): **two bombs**, one from each stick 0.06 s apart, landing just either side of them.
+      Each is a normal beat bomb's size and does a normal bomb's damage (less the further it's thrown), plus or
+      minus up to 1 point. They have a **shimmering silver outline** (pulsing brighter, with a white glint
+      running round it). Every 5 s at level 1, half a second faster each level (3 s at level 5). A "FLAM!"
+      popup and a two-stroke flam sound, voiced per style. Guitarists don't see it in their skill tree.
+      (Replaced a soft grace bomb plus a big accent of 1 + 0.25 x level.) **[Prototype]**
     - Bigger Drums (Louder Amp), Faster Sticks (Faster Strumming) and Stage Presence work the same.
       The skill tree, profile and in-set hint use the drum names.
     - Sim: a beat bomb on someone standing still hit them for 3.4 (was 5.6) and someone 0.7 away for 2.2;

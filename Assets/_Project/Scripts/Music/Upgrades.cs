@@ -126,8 +126,8 @@ namespace MusicWorld.Music
             new UpgradeDef
             {
                 Id = UpgradeId.Flam, Name = "Flam (skill)", DrumName = "Flam (skill)", GuitarShort = "Flam", DrumShort = "Flam", DrumsOnly = true,
-                Description = "Every few seconds, a soft grace note then a big accented bomb on your target",
-                DrumDescription = "Every few seconds, a soft grace note then a big accented bomb on your target",
+                Description = "Every few seconds, two shimmering silver bombs at your target, one from each stick (faster each level)",
+                DrumDescription = "Every few seconds, two shimmering silver bombs at your target, one from each stick (faster each level)",
                 BaseCost = 40, CostGrowth = 2.0f, MaxLevel = 5,
                 UnlockSkill = 3, SkillStep = 1.5f
             },

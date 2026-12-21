@@ -46,13 +46,33 @@ namespace MusicWorld.Music
             Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), damageScale, 1.7f, jumps);
         }
 
-        /// <summary>Drums: a flam, a small soft grace bomb from one stick and, a moment later, a big accented one from the other.</summary>
-        public static void FireFlam(Busker busker, PasserBy target, Genre genre, float accentScale)
+        /// <summary>Drums: a flam, two silver-edged bombs, one from each stick a moment apart.</summary>
+        public static void FireFlam(Busker busker, PasserBy target, Genre genre, float damageScale)
         {
             var pos = busker.transform.position;
-            Fire(busker, target, genre, pos + new Vector3(-0.15f, 0.8f, 0f), FlamGraceScale, 0.75f, 0);
-            Fire(busker, target, genre, pos + new Vector3(0.25f, 0.7f, 0f), accentScale, 1.35f, 0, FlamAccentDelay);
+            FlamBomb(busker, target, genre, pos + new Vector3(-0.15f, 0.8f, 0f), damageScale, 0f, new Vector3(-0.22f, 0.05f, 0f));
+            FlamBomb(busker, target, genre, pos + new Vector3(0.25f, 0.7f, 0f), damageScale, FlamAccentDelay, new Vector3(0.22f, -0.05f, 0f));
         }
+
+        /// <summary>One flam bomb: the size of a normal beat bomb, landing just beside the other, its hit a normal
+        /// bomb's give or take up to 1 point, with a shimmering silver outline.</summary>
+        static void FlamBomb(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float delay, Vector3 landOffset)
+        {
+            var note = Fire(busker, target, genre, from, damageScale, 1f, 0, delay);
+            note._landOffset = landOffset;
+            note._landAt += landOffset;
+            note._startDist = (note._landAt - note.transform.position).magnitude;
+            note._extraDamage = Random.Range(-1f, 1f);
+            if (note._isBomb)
+            {
+                note._silver = PlaceholderArt.CreateShape("SilverOutline", PlaceholderArt.ThickRing, FlamSilver, note._art, Vector3.zero, Vector2.one * 0.4f, 30000 - 1);
+                note._glint = PlaceholderArt.CreateShape("SilverGlint", PlaceholderArt.Circle, Color.white, note._art, new Vector3(-0.13f, 0.13f, 0f), Vector2.one * 0.07f, 30000 + 4);
+            }
+        }
+
+        static readonly Color FlamSilver = new Color(0.86f, 0.89f, 0.94f);
+        float _extraDamage;          // a flam bomb's +/- 1
+        SpriteRenderer _silver, _glint; // a flam bomb's shimmering outline and the glint running round it
 
         /// <summary>Drums: one of the Drum Roll's small bombs (launched one after another with a delay).</summary>
         /// <param name="landOffset">Where it lands relative to the target, so a volley spreads out around them.</param>
@@ -66,8 +86,8 @@ namespace MusicWorld.Music
 
         Vector3 _landOffset; // a bomb's landing spot relative to its target
 
-        /// <summary>The grace note's share of a hit, and how far behind it the accent leaves (seconds).</summary>
-        public const float FlamGraceScale = 0.35f, FlamAccentDelay = 0.06f;
+        /// <summary>How far behind the first flam bomb the second leaves (seconds).</summary>
+        public const float FlamAccentDelay = 0.06f;
 
         static NoteProjectile Fire(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps, float delay = 0f)
         {
@@ -150,7 +170,7 @@ namespace MusicWorld.Music
                 if (p == null || !p.CanBeHit) continue;
                 float d = (p.transform.position - ground).magnitude;
                 if (d <= ExplosionRadius)
-                    _busker.ResolveHit(p, _damageScale * Mathf.Lerp(ExplosionCentre, ExplosionEdge, d / ExplosionRadius), _genre);
+                    _busker.ResolveHit(p, _damageScale * Mathf.Lerp(ExplosionCentre, ExplosionEdge, d / ExplosionRadius), _genre, _extraDamage);
             }
             ChainFx.Burst(_landAt, Genres.ColorOf(_genre), ExplosionRadius * 2f);
         }
@@ -179,6 +199,17 @@ namespace MusicWorld.Music
             _art.localRotation = Quaternion.Euler(0f, 0f, -_wobble * 25f);
             // (The spark's scale is its size: flicker around that, not around 1, or it becomes a big yellow disc.)
             if (_spark != null) _spark.transform.localScale = Vector3.one * SparkSize * (0.7f + 0.5f * Mathf.Abs(Mathf.Sin(_wobble * 3f)));
+            // A flam bomb's silver outline shimmers (brightening and pulsing) with a glint running round it.
+            if (_silver != null)
+            {
+                float shimmer = 0.5f + 0.5f * Mathf.Sin(Time.time * 18f + _wobble);
+                var sc = Color.Lerp(FlamSilver, Color.white, shimmer);
+                _silver.color = new Color(sc.r, sc.g, sc.b, 0.75f + 0.25f * shimmer);
+                _silver.transform.localScale = Vector3.one * 0.4f * (1f + 0.08f * shimmer);
+                float a = Time.time * 9f;
+                _glint.transform.localPosition = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * 0.19f;
+                _glint.color = new Color(1f, 1f, 1f, 0.6f + 0.4f * shimmer);
+            }
         }
 
         float _wait; // seconds before it leaves the stick (a flam's accent)
