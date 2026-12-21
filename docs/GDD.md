@@ -273,7 +273,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Matching genre: music hits harder (x1.5). Other genres: weaker (x0.7). **[Prototype]**
   - Feedback: damage numbers are gold for a critical hit, green when they like the style (and bigger), red when it's their least favourite, and grey for an ordinary hit. **[Prototype]**
 - Resistance reaches zero, so they're "defeated":
-  - They stop and join the crowd to listen. Only some tip: 20% normally, 40% if it's their favourite style, and always if they become a fan. **[Prototype]**
+  - They stop and join the crowd to listen. Most give a small tip: 70% normally, 90% if it's their favourite style, and always if they become a fan. **[Prototype]**
   - They say something in a speech bubble, like "That's interesting". **[Prototype]**
 - Defeated by a critical hit: they become a fan and say "I LOVE THIS!". **[Prototype, with a heart marker]**
 - Fans stay until the end of the set, never get bored, and stay even if their group wanders off. **[Prototype]**

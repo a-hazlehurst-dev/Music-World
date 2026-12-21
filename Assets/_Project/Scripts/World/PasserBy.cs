@@ -71,8 +71,8 @@ namespace MusicWorld.World
         const float EnjoyingTimeRate = 0.35f;
         /// <summary>Seconds of enjoying their style before a listener drops an extra tip on leaving.</summary>
         const float BonusTipAfter = 3f;
-        /// <summary>Chance a listener tips when won over (most just listen).</summary>
-        public const float TipChance = 0.2f, TipChanceLiked = 0.4f;
+        /// <summary>Chance a listener tips when won over: most give a little something.</summary>
+        public const float TipChance = 0.7f, TipChanceLiked = 0.9f;
         /// <summary>Chance a happy listener drops an extra $1 on the way out.</summary>
         const float BonusTipChance = 0.15f, BonusTipChanceFan = 0.35f;
         Vector3 _listenSpot;
@@ -934,7 +934,7 @@ namespace MusicWorld.World
             CurrentState = State.Listening;
             _barRoot.gameObject.SetActive(false);
 
-            // Not everyone who listens tips. Their favourite style makes them likelier to, and a bit more
+            // Most who stop to listen give a small tip. Their favourite style makes them likelier to, and a bit more
             // generous; new fans always tip.
             float tipChance = critical ? 1f : liked ? TipChanceLiked : TipChance;
             int tipAmount = Random.value < tipChance
