@@ -506,7 +506,6 @@ namespace MusicWorld.Player
             _rollTimer = (6 + PowerChordLevel) * RollGap;
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayDrumRoll(_rollTimer);
             _strumBounce = 1.5f;
-            _pulseTime = 0f;
             FloatingText.Popup(transform.position + Vector3.up * 0.8f, "DRUM ROLL!", Genres.ColorOf(CurrentGenre), 20);
         }
 

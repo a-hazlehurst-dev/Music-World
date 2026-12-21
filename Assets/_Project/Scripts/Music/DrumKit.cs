@@ -124,12 +124,26 @@ namespace MusicWorld.Music
             public float Phase, Phase2, Phase3;
             public float Lp, PrevNoise;
             public float SvLow, SvBand; // band-pass filter state (for crisp, tuned noise)
-            public float SvLow2, SvBand2; // a second band-pass (the cymbal's metal)
-            public readonly float[] Partials = new float[CymbalOsc.Length]; // a cymbal's oscillator phases (0-1)
+            public readonly float[] BandLow = new float[CrashBandFreq.Length];  // the crash's band-pass filters
+            public readonly float[] BandBand = new float[CrashBandFreq.Length];
+            public readonly float[] BandLow2 = new float[CrashBandFreq.Length]; // a second stage, for steeper bands
+            public readonly float[] BandBand2 = new float[CrashBandFreq.Length];
+            public readonly float[] Partials = new float[CrashPartials.Length]; // phases of the crash's ringing tones
         }
 
-        // A cymbal's metal: six square waves at clashing, unrelated pitches (Hz), like classic drum machines.
-        static readonly float[] CymbalOsc = { 205.3f, 304.4f, 369.6f, 522.7f, 540f, 800f };
+        // The synthesised crash, modelled on a recorded crash cymbal (the CC0 sample in Audio/SFX/Resources):
+        // its sound was split into twelve frequency bands and each band's level, swell and fade measured.
+        // The synth plays noise through the same twelve bands with those shapes, plus the recording's strongest
+        // ringing tones (the clashing, slightly-detuned pairs are what make it shimmer).
+        static readonly float[] CrashBandFreq = { 229f, 495f, 877f, 1327f, 1918f, 2713f, 3709f, 4907f, 6350f, 8139f, 10419f, 13524f };
+        static readonly float[] CrashBandDamping = { 0.87f, 0.71f, 0.46f, 0.38f, 0.36f, 0.33f, 0.30f, 0.26f, 0.25f, 0.25f, 0.25f, 0.27f };
+        static readonly float[] CrashBandGain = { 2.711f, 0.737f, 1.370f, 0.846f, 0.977f, 0.862f, 1.523f, 0.813f, 1.282f, 0.373f, 0.506f, 0.027f };
+        static readonly float[] CrashBandRise = { 0.002f, 0.013f, 0.112f, 0.021f, 0.021f, 0.017f, 0.055f, 0.029f, 0.019f, 0.004f, 0.002f, 0.001f };
+        static readonly float[] CrashBandDecay = { 0.050f, 0.382f, 0.261f, 0.341f, 0.318f, 0.323f, 0.248f, 0.287f, 0.095f, 0.263f, 0.042f, 0.028f };
+        static readonly float[] CrashPartials = { 1265f, 1783f, 1880f, 1897f, 1929f, 2448f, 2468f, 2617f, 3173f, 3402f, 3462f, 3725f, 3771f, 4382f, 5146f, 6243f };
+        static readonly float[] CrashPartialLevel = { 0.46f, 0.36f, 0.48f, 0.43f, 0.37f, 0.33f, 0.39f, 0.45f, 0.42f, 0.51f, 0.81f, 0.49f, 0.47f, 0.54f, 0.51f, 0.39f };
+        const float CrashSplash = 0.12f, CrashNoiseGain = 1f, CrashToneGain = 0.02f, CrashGain = 1f;
+        readonly float[] _crashBandCoef = new float[CrashBandFreq.Length];
 
         const int MaxHits = 32;
         readonly Hit[] _hits = new Hit[MaxHits];
@@ -142,6 +156,8 @@ namespace MusicWorld.Music
             _sampleRate = sampleRate;
             _dt = 1f / sampleRate;
             for (int i = 0; i < MaxHits; i++) _hits[i] = new Hit();
+            for (int i = 0; i < CrashBandFreq.Length; i++)
+                _crashBandCoef[i] = 2f * Mathf.Sin(3.14159265f * Mathf.Min(CrashBandFreq[i], sampleRate * 0.4f) / sampleRate * 0.5f);
             _musicVerb = new Reverb(sampleRate);
             _fxVerb = new Reverb(sampleRate);
         }
@@ -169,8 +185,12 @@ namespace MusicWorld.Music
             hit.IsEffect = isEffect;
             hit.Phase = hit.Phase2 = hit.Phase3 = 0f;
             hit.Lp = hit.PrevNoise = 0f;
-            hit.SvLow = hit.SvBand = hit.SvLow2 = hit.SvBand2 = 0f;
-            for (int i = 0; i < hit.Partials.Length; i++) hit.Partials[i] = (i * 0.37f) % 1f;
+            hit.SvLow = hit.SvBand = 0f;
+            System.Array.Clear(hit.BandLow, 0, hit.BandLow.Length);
+            System.Array.Clear(hit.BandBand, 0, hit.BandBand.Length);
+            System.Array.Clear(hit.BandLow2, 0, hit.BandLow2.Length);
+            System.Array.Clear(hit.BandBand2, 0, hit.BandBand2.Length);
+            for (int i = 0; i < hit.Partials.Length; i++) hit.Partials[i] = i * 2.4f; // spread start phases
         }
 
         /// <summary>Adds one sample of every sounding drum to the music and effects mixes.</summary>
@@ -361,26 +381,36 @@ namespace MusicWorld.Music
                         int i = (int)(t * _sampleRate + 0.5f);
                         return i < _crashSample.Length ? _crashSample[i] * 0.8f : 0f;
                     }
-                    // A real cymbal is a dense clash of hundreds of out-of-tune overtones, so dense it's almost
-                    // noise. Six square waves at clashing pitches (their harmonics pile up into that metallic
-                    // hash), band-passed high, over a bright noise wash; a sharp splash at the hit, then a long
-                    // shimmering decay that Mix also sends through a reverb.
-                    float metal = 0f;
-                    for (int i = 0; i < CymbalOsc.Length; i++)
+                    // Synthesised from the recording's measurements: twelve bands of noise, each swelling in and
+                    // fading at its own rate (the top fizz goes first, the 3-5 kHz body rings longest), plus the
+                    // recording's ringing tones.
+                    float n = Noise();
+                    float sum = 0f;
+                    for (int i = 0; i < CrashBandFreq.Length; i++)
                     {
-                        h.Partials[i] += CymbalOsc[i] * _dt;
-                        if (h.Partials[i] >= 1f) h.Partials[i] -= 1f;
-                        metal += h.Partials[i] < 0.5f ? 1f : -1f;
+                        float f = _crashBandCoef[i], q = CrashBandDamping[i];
+                        // Two band-pass stages in a row (each run twice per sample for stability), so each band's
+                        // edges are steep and the long-ringing middle doesn't spill into the quickly-fading top.
+                        for (int pass = 0; pass < 2; pass++)
+                        {
+                            h.BandLow[i] += f * h.BandBand[i];
+                            float high = n - h.BandLow[i] - q * h.BandBand[i];
+                            h.BandBand[i] += f * high;
+                            float x = h.BandBand[i] * q;
+                            h.BandLow2[i] += f * h.BandBand2[i];
+                            float high2 = x - h.BandLow2[i] - q * h.BandBand2[i];
+                            h.BandBand2[i] += f * high2;
+                        }
+                        float env = (1f - Mathf.Exp(-t / CrashBandRise[i])) * Mathf.Exp(-t / CrashBandDecay[i]);
+                        sum += h.BandBand2[i] * q * CrashBandGain[i] * env;
                     }
-                    metal = Svf(ref h.SvLow2, ref h.SvBand2, metal, 7200f, 0.9f);
-                    float wash = BandNoise(h, 9500f, 1.0f);
-                    float env = Mathf.Exp(-t / 0.07f) * 0.55f + Mathf.Exp(-t / 0.85f) * 0.45f;
-                    float attack = 1f - Mathf.Exp(-t / 0.0005f);
-                    // Two gentle low-pass poles take the harsh fizz off the very top (above about 12 kHz).
-                    float x = metal * 0.16f + wash * 0.9f;
-                    h.Lp += (x - h.Lp) * 0.75f;
-                    h.PrevNoise += (h.Lp - h.PrevNoise) * 0.75f;
-                    return h.PrevNoise * env * attack * 1.5f;
+                    // The stick's bright splash right at the hit (the very top of the recording, gone in a blink).
+                    sum += HighNoise(h) * CrashSplash * Mathf.Exp(-t / 0.012f);
+                    float tones = 0f;
+                    float toneEnv = (1f - Mathf.Exp(-t / 0.02f)) * Mathf.Exp(-t / 0.35f);
+                    for (int i = 0; i < CrashPartials.Length; i++)
+                        tones += Sine(ref h.Partials[i], CrashPartials[i]) * CrashPartialLevel[i];
+                    return (sum * CrashNoiseGain + tones * toneEnv * CrashToneGain) * CrashGain;
                 }
                 case Drum.Rim:
                     return (Sine(ref h.Phase, 1650f) * 0.7f + HighNoise(h) * 0.5f) * Mathf.Exp(-t / 0.009f) * 0.6f;

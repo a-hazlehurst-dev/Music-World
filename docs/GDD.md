@@ -158,7 +158,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Drum sounds: a crit adds a crash and snare; Drum Roll plays one roll per use (see below), with no extra
     sound per hit. The kit is synthesised in code and kept crisp: the snare is a stick click, a tuned body
     and short snare-wire noise band-passed around 4.5 kHz (ghost strokes shorter still), and the hats,
-    ride and shaker use band-passed noise too, rather than raw white noise, which sounded like static. The crash is a recorded crash cymbal (CC0, from Versilian Studios' VSCO 2 Community Edition; see Assets/_Project/Audio/SFX/Resources/CREDITS.md), stored as a WAV in a .bytes file (so it stays out of Git LFS), loaded at start and played from memory for every crash, with a touch of room reverb. If the file is missing the game falls back to a synthesised crash. The band-pass filters run twice per sample so high, wide bands stay stable instead of whistling. The Cymbal Crash power plays just that crash, with no snare. **[Prototype]**
+    ride and shaker use band-passed noise too, rather than raw white noise, which sounded like static. The crash is a recorded crash cymbal (CC0, from Versilian Studios' VSCO 2 Community Edition; see Assets/_Project/Audio/SFX/Resources/CREDITS.md), stored as a WAV in a .bytes file (so it stays out of Git LFS), loaded at start and played from memory for every crash, with a touch of room reverb. If the file is missing the game falls back to a synthesised crash, modelled on that recording: its sound was measured in twelve frequency bands (level, swell and fade of each), and the synth plays noise through twelve matching steep band-passes with those shapes, plus the recording's sixteen strongest ringing tones (1.3 to 6.2 kHz, in slightly detuned pairs for shimmer) and a short bright splash at the hit. Band by band it matches the recording to within about 10% from 0.1 s on. The band-pass filters run twice per sample so high, wide bands stay stable instead of whistling. The Cymbal Crash power plays just that crash, with no snare. **[Prototype]**
   - **Drummers can't walk**: they play from behind their kit at the pitch, so the movement keys do nothing
     (the in-set hint leaves out WASD). They can still sit on the chair (it's within reach of the pitch). **[Prototype]**
   - **Drum powers are area-based** (the guitar's are mostly single-target):
@@ -176,7 +176,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
       so about a second, longer at higher levels) with no hits during it; when it finishes, on its closing
       crash, **four small, low-power bombs** fly out one after another (0.07 s apart) at four different people in
       range (doubling up if fewer are around). Each is a beat bomb worth 0.5 + 0.1 x level of a hit (less the
-      further it's thrown), with the usual small blast.
+      further it's thrown), with the usual small blast. No ring wave goes out from the busker (that's the guitar's
+      Power Chord); the four bombs are the whole attack.
       Its sound is a real drum roll, with a variant for each style, lasting as long as the hits:
       Folk: soft brushes swirling on the snare with a shaker, ending on a rim click and low tom (16 strokes/s).
       Pop: a snare roll in double strokes (R R L L, 24/s), each bounce softer and slightly uneven like real
