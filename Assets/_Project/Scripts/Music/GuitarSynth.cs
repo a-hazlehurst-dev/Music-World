@@ -610,9 +610,9 @@ namespace MusicWorld.Music
 
         // ---- Drum roll (the Drum Roll power): a variant for each style ----
         // Folk: soft brushes swirling on the snare with a shaker, ending on a rim click and low tom.
-        // Pop: a snare roll in double strokes (R R L L) swelling up, ending on snare, kick and crash.
-        // Rock: single strokes on the snare, then down the toms (high, mid, low) over the kick, into a big crash.
-        // Blues: a swung, shuffling roll (long-short) with the ride, ending on a laid-back snare, kick and crash.
+        // Pop: a snare roll in double strokes (R R L L) swelling up, ending on snare and kick.
+        // Rock: single strokes on the snare, then down the toms (high, mid, low) over the kick, into a big kick and snare.
+        // Blues: a swung, shuffling roll (long-short) with the ride, ending on a laid-back snare and kick.
         int _rollStrokesLeft, _rollStrokes;
         long _rollNextStroke;
         Genre _rollGenre;
@@ -656,7 +656,6 @@ namespace MusicWorld.Music
                     {
                         _drums.Play(Drum.Kick, 1f, 0.5f, true);
                         _drums.Play(Drum.Snare, 0.9f, 0.45f, true);
-                        _drums.Play(Drum.Crash, 0.95f, 0.68f, true);
                         return;
                     }
                     if (progress < 0.55f)
@@ -676,7 +675,6 @@ namespace MusicWorld.Music
                     {
                         _drums.Play(Drum.Snare, 0.85f, 0.45f, true);
                         _drums.Play(Drum.Kick, 0.85f, 0.5f, true);
-                        _drums.Play(Drum.Crash, 0.6f, 0.68f, true);
                         return;
                     }
                     _drums.Play(Drum.GhostSnare, Mathf.Lerp(0.2f, 0.6f, progress) * (done % 2 == 0 ? 1f : 0.65f) * jitter, 0.45f + hand, true);
@@ -690,7 +688,6 @@ namespace MusicWorld.Music
                     {
                         _drums.Play(Drum.Snare, 1f, 0.45f, true);
                         _drums.Play(Drum.Kick, 1f, 0.5f, true);
-                        _drums.Play(Drum.Crash, 0.85f, 0.68f, true);
                         return;
                     }
                     bool second = done % 2 == 1;               // the bounce of each double stroke

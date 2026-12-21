@@ -179,7 +179,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
       strength up close, down to 80% at the very edge of the range (decided when it's thrown, by the distance to the target).
     - **Drum Roll** (the drummer's Power Chord slot): every few seconds, the roll plays first ((6 + level) x 0.11 s,
       so about a second, longer at higher levels) with no hits during it; when it finishes, on its closing
-      crash, **four small, low-power bombs** fly out one after another (0.07 s apart), all thrown at one target
+      accent, **four small, low-power bombs** fly out one after another (0.07 s apart), all thrown at one target
       (the focus, or whoever's nearest) and landing a little apart around them (about 0.45 units left and right,
       0.3 behind and in front), so their blasts overlap on the target and catch anyone beside them. Each is a beat bomb worth 0.5 + 0.1 x level of a hit (less the
       further it's thrown), with the usual small blast. No ring wave goes out from the busker (that's the guitar's
@@ -187,9 +187,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
       Its sound is a real drum roll, with a variant for each style, lasting as long as the hits:
       Folk: soft brushes swirling on the snare with a shaker, ending on a rim click and low tom (16 strokes/s).
       Pop: a snare roll in double strokes (R R L L, 24/s), each bounce softer and slightly uneven like real
-      hands, swelling up and ending on snare, kick and crash. Rock: single strokes on the snare, then down the
-      toms (high, mid, low) over the kick, into a big crash (20/s). Blues: a swung, shuffling roll (long-short)
-      on the snare with the ride, ending on a laid-back snare, kick and soft crash. **[Prototype]**
+      hands, swelling up and ending on snare and kick. Rock: single strokes on the snare, then down the
+      toms (high, mid, low) over the kick, ending on a big kick and snare (20/s). Blues: a swung, shuffling roll (long-short)
+      on the snare with the ride, ending on a laid-back snare and kick. No roll ends on a cymbal crash. **[Prototype]**
     - **Cymbal Crash** (the Chain Chord slot): every 6 seconds, finds the biggest bunch of people in range
       and blasts everyone within 2.2 units of that spot (0.8 + 0.2 x level of a hit), with a big ring. The crash also stops people walking by (within 4 units of it, or anywhere in the busker's range): a white "!" pops up and they stand and look for 2 seconds before walking on.
     - **Flam** (drummers only, a third skill; unlocks at style level 3, max level 5): every 5 seconds, a flam
