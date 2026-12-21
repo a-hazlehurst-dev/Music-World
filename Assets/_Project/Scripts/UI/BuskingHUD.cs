@@ -188,18 +188,22 @@ namespace MusicWorld.UI
                 SetOptionsOpen(!_optionsOpen);
             x = optionsRect.x - 12;
 
-            string energy = (Career.Energy < Career.TiredThreshold ? $"<color=#B03A2E>Energy {Career.EnergyShown}</color>" : $"Energy {Career.EnergyShown}") + "   ·   " +
-                            (Career.Hungry ? $"<color=#B03A2E>Food {Career.FullnessShown}</color>" : $"Food {Career.FullnessShown}") + "   ·   ";
             string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   " : $"Cash ${Career.Cash}   ·   ";
             // The busker's condition (energy, food, sleepiness, happiness, health) sits in its own pill: under the
             // left one mid-set, and along the bottom of the screen otherwise (clear of the big panels).
             {
-                float textW = _small.CalcSize(new GUIContent(energy)).x;
+                // Energy and food as little meters too, like the rest.
+                float EnergyFood(float ex, float ey, bool draw) =>
+                    MeterSegment(ex, ey, 36, _small, draw, "Energy", Career.Energy / Career.MaxEnergy, Career.Energy < Career.TiredThreshold,
+                        Palette.Leaf, Career.TiredThreshold / Career.MaxEnergy)
+                    + MeterSegment(ex + MeterSegment(0, 0, 36, _small, false, "Energy", 0f, false, Palette.Leaf, 0f), ey, 36, _small, draw, "Food",
+                        Career.Fullness / Career.MaxFullness, Career.Hungry, Palette.Butter, Career.HungryThreshold / Career.MaxFullness);
+                float textW = EnergyFood(0, 0, false);
                 float condW = textW + SleepySegment(0, 0, 36, _small, false) + 40;
                 float condY = _session.IsPlaying ? 72 : _h - 48;
                 float condX = _session.IsPlaying ? InfoLeft : 16;
                 Pill(new Rect(condX, condY, condW, 36), Palette.Cream);
-                GUI.Label(new Rect(condX + 20, condY, textW + 4, 36), energy, _small);
+                EnergyFood(condX + 20, condY, true);
                 SleepySegment(condX + 20 + textW, condY, 36, _small, true);
             }
             string fans = $"{Career.Fans} fans";

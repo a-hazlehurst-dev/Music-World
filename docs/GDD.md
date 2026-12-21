@@ -392,7 +392,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   sleepy -1; fed and alert, +0.5. Sleep gives +3 an hour, resting at home +2 (resting elsewhere +1), a hot meal
   +3, and playing a whole set worn out costs 5. Below 50 you're **unwell** (powers -10%); below 20 you're **too
   ill** to play (the briefing and map say so). Shown as a bar at home (ticks at 20 and 50) and in the profile.
-- **Condition pill:** energy, food, and little bars for sleepiness, happiness ("Happy") and health, always on
+- **Condition pill:** little meters for energy, food, sleepiness, happiness ("Happy") and health, always on
   screen: along the bottom left between sets, under the top-left pill during a set. Labels and bars go coral
   when low. (Moved out of the top row to make room.) **[Prototype]**
 - **Market Square food stalls:** instead of the usual $2 snack kiosk, the Market Square's briefing has a row of
