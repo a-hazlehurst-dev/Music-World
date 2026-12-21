@@ -226,8 +226,8 @@ namespace MusicWorld.Music
         public void PlayPowerChord() { if (IsOn(SoundPart.PowerSkill)) _melodyRequests.Enqueue(2); }
         /// <summary>Guitar: the Chain Chord's strum (same sound as the Power Chord, its own switch).</summary>
         public void PlayChainChord() { if (IsOn(SoundPart.ChainSkill)) _melodyRequests.Enqueue(2); }
-        /// <summary>Drums: the Cymbal Crash power (a crash and snare, like a crit, its own switch).</summary>
-        public void PlayCymbalCrash() { if (IsOn(SoundPart.ChainSkill)) _melodyRequests.Enqueue(1); }
+        /// <summary>Drums: the Cymbal Crash power (just the crash, with reverb; its own switch).</summary>
+        public void PlayCymbalCrash() { if (IsOn(SoundPart.ChainSkill)) _melodyRequests.Enqueue(4); }
         /// <summary>A drummer's attack on count 1-4 of the bar: closed hi-hat on 1-3, open hi-hat on 4.
         /// It lands on the next eighth note of the beat, so it stays in time.</summary>
         public void PlayDrumCount(int count) { if (IsOn(SoundPart.AttackNotes)) _melodyRequests.Enqueue(10 + Mathf.Clamp(count, 1, 4)); }
@@ -672,6 +672,10 @@ namespace MusicWorld.Music
                     _drums.Play(Drum.Snare, 0.6f, 0.45f, true);
                     _drums.Play(Drum.Snare, 0.95f, 0.45f, true, 0.025f); // a flam
                     _drums.Play(Drum.Crash, 0.9f, 0.68f, true);
+                    break;
+                case 4:
+                    // The Cymbal Crash power: just the crash, ringing out.
+                    _drums.Play(Drum.Crash, 1f, 0.6f, true);
                     break;
             }
         }

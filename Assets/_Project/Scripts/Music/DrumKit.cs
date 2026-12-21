@@ -143,6 +143,8 @@ namespace MusicWorld.Music
             _sampleRate = sampleRate;
             _dt = 1f / sampleRate;
             for (int i = 0; i < MaxHits; i++) _hits[i] = new Hit();
+            _musicVerb = new Reverb(sampleRate);
+            _fxVerb = new Reverb(sampleRate);
         }
 
         /// <summary>Starts a drum hit (optionally after a delay in seconds).</summary>
@@ -185,6 +187,73 @@ namespace MusicWorld.Music
                 s *= h.Amp;
                 if (h.IsEffect) { fxL += s * (1f - h.Pan); fxR += s * h.Pan; }
                 else { musicL += s * (1f - h.Pan); musicR += s * h.Pan; }
+                if (h.Drum == Drum.Crash) (h.IsEffect ? _fxVerb : _musicVerb).Send += s;
+            }
+            // The crash's reverb tails (they keep ringing after the hit itself has ended).
+            _musicVerb.Process(ref musicL, ref musicR);
+            _fxVerb.Process(ref fxL, ref fxR);
+        }
+
+        readonly Reverb _musicVerb, _fxVerb;
+
+        /// <summary>
+        /// A small room reverb (four damped feedback delays into two all-pass diffusers, per side), used on the crash.
+        /// </summary>
+        sealed class Reverb
+        {
+            public float Send; // input for this sample, cleared after each Process
+            const float Wet = 0.55f, Feedback = 0.86f, Damping = 0.3f;
+            readonly float[][] _combs, _allpasses;
+            readonly int[] _combPos, _allpassPos;
+            readonly float[] _combLp;
+
+            public Reverb(int sampleRate)
+            {
+                // Freeverb-style delay lengths (at 44.1 kHz), the right side a little longer for width.
+                int[] comb = { 1116, 1188, 1277, 1356, 1139, 1211, 1300, 1379 };
+                int[] ap = { 556, 441, 579, 464 };
+                float k = sampleRate / 44100f;
+                _combs = new float[comb.Length][];
+                for (int i = 0; i < comb.Length; i++) _combs[i] = new float[Mathf.Max(1, Mathf.RoundToInt(comb[i] * k))];
+                _allpasses = new float[ap.Length][];
+                for (int i = 0; i < ap.Length; i++) _allpasses[i] = new float[Mathf.Max(1, Mathf.RoundToInt(ap[i] * k))];
+                _combPos = new int[comb.Length];
+                _allpassPos = new int[ap.Length];
+                _combLp = new float[comb.Length];
+            }
+
+            public void Process(ref float left, ref float right)
+            {
+                float input = Send * 0.12f;
+                Send = 0f;
+                left += Side(input, 0) * Wet;
+                right += Side(input, 1) * Wet;
+            }
+
+            float Side(float input, int side)
+            {
+                float sum = 0f;
+                for (int c = side * 4; c < side * 4 + 4; c++)
+                {
+                    var buf = _combs[c];
+                    int p = _combPos[c];
+                    float y = buf[p];
+                    _combLp[c] = y + (_combLp[c] - y) * Damping;
+                    buf[p] = input + _combLp[c] * Feedback;
+                    _combPos[c] = p + 1 == buf.Length ? 0 : p + 1;
+                    sum += y;
+                }
+                for (int a = side * 2; a < side * 2 + 2; a++)
+                {
+                    var buf = _allpasses[a];
+                    int p = _allpassPos[a];
+                    float b = buf[p];
+                    float y = b - sum;
+                    buf[p] = sum + b * 0.5f;
+                    _allpassPos[a] = p + 1 == buf.Length ? 0 : p + 1;
+                    sum = y;
+                }
+                return sum;
             }
         }
 
@@ -192,7 +261,7 @@ namespace MusicWorld.Music
         {
             switch (d)
             {
-                case Drum.Crash: return 1.6f;
+                case Drum.Crash: return 2f;
                 case Drum.Ride: return 1.0f;
                 case Drum.OpenHat: return 0.45f;
                 case Drum.Kick: case Drum.TomHigh: case Drum.TomMid: case Drum.TomLow: return 0.5f;
@@ -271,16 +340,13 @@ namespace MusicWorld.Music
                 }
                 case Drum.Crash:
                 {
-                    // Sharp and metallic: the stick's bright tick, a bank of clashing ringing modes, wobbled by a
-                    // ring modulator for shimmer, over a bright sizzle that's loudest right at the hit.
-                    float tick = HighNoise(h) * Mathf.Exp(-t / 0.0015f) * 1.6f;
+                    // Just the metal: a bank of clashing ringing modes, wobbled by a ring modulator for shimmer.
+                    // Mix sends it through a reverb as well, so it rings out into the space.
                     float ring = 0f;
                     for (int i = 0; i < CrashModes.Length; i++)
                         ring += Sine(ref h.Partials[i], CrashModes[i]) * Mathf.Exp(-t / CrashModeDecay[i]);
                     ring *= 0.6f + 0.4f * Sine(ref h.Phase, 437f); // ring modulation: extra clashing sidebands
-                    float sizzle = BandNoise(h, 7600f, 0.8f) * (Mathf.Exp(-t / 0.05f) * 1.4f + Mathf.Exp(-t / 0.6f) * 0.7f);
-                    float shine = HighNoise(h) * Mathf.Exp(-t / 0.25f) * 0.35f;
-                    return tick * 0.5f + ring * 0.045f + (sizzle + shine) * 0.45f;
+                    return ring * 0.12f * (1f - Mathf.Exp(-t / 0.0008f));
                 }
                 case Drum.Rim:
                     return (Sine(ref h.Phase, 1650f) * 0.7f + HighNoise(h) * 0.5f) * Mathf.Exp(-t / 0.009f) * 0.6f;

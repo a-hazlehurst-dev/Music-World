@@ -158,7 +158,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Drum sounds: a crit adds a crash and snare; Drum Roll plays one roll per use (see below), with no extra
     sound per hit. The kit is synthesised in code and kept crisp: the snare is a stick click, a tuned body
     and short snare-wire noise band-passed around 4.5 kHz (ghost strokes shorter still), and the hats,
-    ride and shaker use band-passed noise too, rather than raw white noise, which sounded like static. The crash is sharp and metallic: a bright stick tick, ten out-of-tune ringing modes (1.2 to 9.3 kHz) with a ring modulator for shimmer, and a sizzle that is loudest right at the hit. **[Prototype]**
+    ride and shaker use band-passed noise too, rather than raw white noise, which sounded like static. The crash is purely metallic: ten out-of-tune ringing modes (1.2 to 9.3 kHz) with a ring modulator for shimmer, sent through a small room reverb (damped feedback delays and all-pass diffusers) so it rings out. The Cymbal Crash power plays just that crash, with no snare. **[Prototype]**
   - **Drummers can't walk**: they play from behind their kit at the pitch, so the movement keys do nothing
     (the in-set hint leaves out WASD). They can still sit on the chair (it's within reach of the pitch). **[Prototype]**
   - **Drum powers are area-based** (the guitar's are mostly single-target):
