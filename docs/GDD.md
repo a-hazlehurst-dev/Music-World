@@ -433,9 +433,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   only the person at the front is served (2-3.5 s), and the queue moves up. A group sends one person to
   queue and the others wait beside them. If the queue is full they walk on, and after 18 s of waiting
   they give up ("I'll pay on the train"). **[Prototype]**
-- **Ticket gates:** a row of barrier gates across the walkway to the right of the pitch (5 lanes), with an
-  "ENTRANCE > / < EXIT" sign. People coming and going line up with a lane as they reach it, and the
-  paddles fold open for them (lights go green) and close behind (red). **[Prototype]**
+- **Turnstiles:** a row of turnstile gates across the walkway to the right of the pitch (5 lanes between
+  barrier cabinets), with an "ENTRANCE > / < EXIT" sign. People coming and going line up with a lane as they
+  reach it, and each person pushing through turns that lane's three-armed turnstile a third of a turn (its
+  lights go green while it turns, red when it's still). **[Prototype]**
 - Favoured styles are twice as likely to be a passer-by's hidden favourite there.
 
 ## Time and the calendar
@@ -556,7 +557,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     70 vs 35. Across all pairs of places, the train is offered for 152 of 306 (was 56). **[Prototype]**
   - The map opens centred on wherever the hero is (Home is now off the town centre's first view). **[Prototype]**
   - On the map a **train** is animated: while the hero waits on the platform it pulls in along the track and
-    slows to a stop, then an engine (coral, with a windscreen and lamps) and three teal carriages run along the
+    slows to a stop, then an engine (coral, with a windscreen and a headlamp) and three teal carriages (flat-drawn bodies with a roof stripe, windows, wheels and couplings) run along the
     track with the hero riding on top, bending round at the stations. **[Prototype]**
   - **Travel animation speed:** about a second per 10 minutes walked, with train time shown three times slower
     so the ride is easy to follow (2-8 seconds a journey; it was 0.8-3). E.g. Home to the Town Hall by train

@@ -4,20 +4,23 @@ using UnityEngine;
 namespace MusicWorld.World
 {
     /// <summary>
-    /// A row of station ticket gates across the walkway. Passers-by line up with a lane as they reach it, and
-    /// the paddles fold open for them (light green) and close again behind (light red).
+    /// A row of station turnstiles across the walkway. Passers-by line up with a lane as they reach it, and
+    /// each one who goes through turns that lane's three-armed turnstile a third of a turn (light green while it turns).
     /// </summary>
     public class TicketGates : MonoBehaviour
     {
         /// <summary>Lane width (between posts) and how far either side of the gates people line up with a lane.</summary>
         const float LaneWidth = 0.8f, PostWidth = 0.3f, LineUpDistance = 1.8f, OpenDistance = 0.9f;
-        const float PaddleLift = 0.32f, CabinetLength = 1.1f;
+        const float HubLift = 0.42f, ArmLength = 0.5f, CabinetLength = 1.1f;
+        /// <summary>How fast a turnstile turns (degrees a second); each person turns it 120.</summary>
+        const float TurnSpeed = 300f;
 
         float _x;
         float[] _postY;
-        Transform[,] _paddles;   // [lane, 0 = lower half, 1 = upper half]
+        Transform[,] _arms;      // [lane, arm 0-2]
         SpriteRenderer[] _lights; // per post
-        float[] _open;           // per lane, 0 closed .. 1 open
+        float[] _angle, _target; // per lane: the turnstile's turn now, and where it's turning to
+        System.Collections.Generic.HashSet<PasserBy>[] _through; // per lane: who's in it now (each turns it once)
 
         static readonly Color Open = new Color(0.45f, 0.82f, 0.5f), Shut = new Color(0.9f, 0.35f, 0.32f);
 
@@ -30,8 +33,11 @@ namespace MusicWorld.World
             int posts = Mathf.RoundToInt((BuskingSession.StreetMaxY - BuskingSession.StreetMinY) / LaneWidth) + 1;
             gates._postY = new float[posts];
             gates._lights = new SpriteRenderer[posts];
-            gates._paddles = new Transform[posts - 1, 2];
-            gates._open = new float[posts - 1];
+            gates._arms = new Transform[posts - 1, 3];
+            gates._angle = new float[posts - 1];
+            gates._target = new float[posts - 1];
+            gates._through = new System.Collections.Generic.HashSet<PasserBy>[posts - 1];
+            for (int i = 0; i < posts - 1; i++) gates._through[i] = new System.Collections.Generic.HashSet<PasserBy>();
             for (int i = 0; i < posts; i++)
             {
                 float y = BuskingSession.StreetMinY + i * LaneWidth;
@@ -50,22 +56,20 @@ namespace MusicWorld.World
                 gates._lights[i] = light;
                 YSort.Add(post.gameObject, true);
             }
-            // Paddles: two per lane, each folding back into its own post.
+            // Turnstiles: a hub on the side of each lane's front cabinet, with three arms; one always bars the lane.
             for (int lane = 0; lane < posts - 1; lane++)
             {
-                float mid = gates._postY[lane] + LaneWidth / 2f;
-                var g = new GameObject("GateLane").transform;
+                var g = new GameObject("Turnstile").transform;
                 g.SetParent(go.transform, false);
-                g.localPosition = new Vector3(x, mid, 0f);
-                for (int half = 0; half < 2; half++)
-                {
-                    var paddle = PlaceholderArt.CreateShape("Paddle", PlaceholderArt.Square, new Color(0.93f, 0.95f, 0.98f, 0.8f), g,
-                        Vector3.zero, new Vector2(0.07f, 0.1f), 1).transform;
-                    gates._paddles[lane, half] = paddle;
-                }
+                g.localPosition = new Vector3(x, gates._postY[lane] - 0.03f, 0f); // just in front of its cabinet
+                for (int arm = 0; arm < 3; arm++)
+                    gates._arms[lane, arm] = PlaceholderArt.CreateShape("Arm", PlaceholderArt.Square, Hex("#E8EBF1"), g,
+                        Vector3.zero, new Vector2(0.1f, ArmLength), 1).transform;
+                PlaceholderArt.CreateShape("Hub", PlaceholderArt.Circle, Hex("#5A607A"), g, new Vector3(0f, HubLift, 0f), Vector2.one * 0.2f, 2);
+                PlaceholderArt.CreateShape("HubCap", PlaceholderArt.Circle, Hex("#D9DDE6"), g, new Vector3(0f, HubLift, 0f), Vector2.one * 0.09f, 3);
                 YSort.Add(g.gameObject, true);
             }
-            gates.PlacePaddles();
+            gates.PlaceArms();
 
             // Sign at the front end: which way is in and which is out.
             var sign = new GameObject("GateSign").transform;
@@ -82,8 +86,9 @@ namespace MusicWorld.World
         void Update()
         {
             float dt = Time.deltaTime;
-            int lanes = _open.Length;
-            var want = new bool[lanes];
+            int lanes = _angle.Length;
+            var busy = new bool[lanes];
+            foreach (var set in _through) set.RemoveWhere(p => p == null || Mathf.Abs(p.transform.position.x - _x) > OpenDistance);
             foreach (var p in PasserBy.All)
             {
                 if (p == null || p.CurrentState != PasserBy.State.Walking) continue;
@@ -91,35 +96,42 @@ namespace MusicWorld.World
                 float dx = Mathf.Abs(pos.x - _x);
                 if (dx > LineUpDistance) continue;
                 int lane = Mathf.Clamp(Mathf.FloorToInt((pos.y - _postY[0]) / LaneWidth), 0, lanes - 1);
-                // Line up with the middle of the lane, so nobody walks through a post.
+                // Line up with the middle of the lane, so nobody walks through a cabinet.
                 p.KeepToLane(_postY[lane] + LaneWidth / 2f);
-                if (dx < OpenDistance) want[lane] = true;
+                if (dx < OpenDistance)
+                {
+                    busy[lane] = true;
+                    // Pushing through: a third of a turn per person.
+                    if (_through[lane].Add(p)) _target[lane] += 120f;
+                }
             }
             for (int lane = 0; lane < lanes; lane++)
-                _open[lane] = Mathf.MoveTowards(_open[lane], want[lane] ? 1f : 0f, dt * 5f);
+                _angle[lane] = Mathf.MoveTowards(_angle[lane], _target[lane], TurnSpeed * dt);
             for (int i = 0; i < _lights.Length; i++)
             {
-                bool open = (i > 0 && _open[i - 1] > 0.5f) || (i < lanes && _open[i] > 0.5f);
-                _lights[i].color = open ? Open : Shut;
+                bool Turning(int lane) => lane >= 0 && lane < lanes && (busy[lane] || _angle[lane] < _target[lane]);
+                _lights[i].color = Turning(i - 1) || Turning(i) ? Open : Shut;
             }
-            PlacePaddles();
+            PlaceArms();
         }
 
-        /// <summary>Each paddle runs from its post's edge to the middle of the lane, shrinking back as it opens.</summary>
-        void PlacePaddles()
+        /// <summary>
+        /// The three arms seen from the side: the turnstile's wheel is tilted, so an arm at angle a points
+        /// (sin a squashed, cos a) on screen; at 0 it points straight back across the lane, barring it.
+        /// </summary>
+        void PlaceArms()
         {
-            float full = LaneWidth / 2f - PostWidth / 2f * 0.6f;
-            for (int lane = 0; lane < _open.Length; lane++)
+            for (int lane = 0; lane < _angle.Length; lane++)
             {
-                float len = Mathf.Max(0.02f, full * (1f - _open[lane]));
-                for (int half = 0; half < 2; half++)
+                for (int arm = 0; arm < 3; arm++)
                 {
-                    // Lower half grows up from the lower post, upper half down from the upper post (local to the lane's middle).
-                    float from = half == 0 ? -LaneWidth / 2f + PostWidth * 0.3f : LaneWidth / 2f - PostWidth * 0.3f;
-                    float dir = half == 0 ? 1f : -1f;
-                    var t = _paddles[lane, half];
-                    t.localPosition = new Vector3(0f, from + dir * len / 2f + PaddleLift, 0f);
-                    t.localScale = new Vector3(0.07f, len, 1f);
+                    float a = (_angle[lane] + arm * 120f) * Mathf.Deg2Rad;
+                    var dir = new Vector2(Mathf.Sin(a) * 0.55f, Mathf.Cos(a));
+                    float len = ArmLength * dir.magnitude;
+                    var t = _arms[lane, arm];
+                    t.localPosition = new Vector3(dir.x * ArmLength / 2f, HubLift + dir.y * ArmLength / 2f, 0f);
+                    t.localScale = new Vector3(0.1f, Mathf.Max(0.02f, len), 1f);
+                    t.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg);
                 }
             }
         }

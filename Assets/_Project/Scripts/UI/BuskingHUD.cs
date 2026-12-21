@@ -1365,23 +1365,34 @@ namespace MusicWorld.UI
                 while (cars.Count < 4) { last += back * carGap; cars.Add(last); }
             }
 
-            // Back to front, so the engine is drawn on top.
+            // Back to front, so the engine is drawn on top. Drawn from flat rectangles and dots (rounded
+            // pills distort at this size): body, roof stripe, windows, wheels.
             for (int c = cars.Count - 1; c >= 0; c--)
             {
                 var p = cars[c];
                 bool engine = c == 0;
-                var body = new Rect(p.x - 22, p.y - 15, 44, 30);
-                Pill(new Rect(body.x + 2, body.y + 5, body.width, body.height), new Color(0.24f, 0.26f, 0.34f, 0.22f)); // shadow
-                Pill(body, engine ? Palette.Coral : Palette.Teal);
+                var body = new Rect(p.x - 21, p.y - 13, 42, 22);
+                Color fill = engine ? Palette.Coral : Palette.Teal;
+                Color dark = Color.Lerp(fill, Palette.UiText, 0.45f);
+                Line(new Rect(body.x + 2, body.y + 4, body.width, body.height + 4), new Color(0.24f, 0.26f, 0.34f, 0.25f)); // shadow
+                Line(body, fill);
+                Line(new Rect(body.x, body.y, body.width, 4), dark);                       // roof
+                Line(new Rect(body.x, body.yMax - 4, body.width, 4), dark);                // skirt
                 if (engine)
                 {
-                    Pill(new Rect(body.x + 8, body.y + 5, 28, 11), Palette.Cream);           // windscreen
-                    Dot(new Rect(body.x + 6, body.y + 20, 6, 6), Palette.Butter);           // lamps
-                    Dot(new Rect(body.xMax - 12, body.y + 20, 6, 6), Palette.Butter);
+                    Line(new Rect(body.x + 4, body.y + 6, 22, 6), Palette.Cream);          // windscreen
+                    Line(new Rect(body.xMax - 11, body.y + 6, 7, 6), Palette.Cream);       // cab window
+                    Dot(new Rect(body.xMax - 9, body.y + 13, 5, 5), Palette.Butter);       // headlamp
                 }
                 else
-                    for (int w = 0; w < 3; w++) Pill(new Rect(body.x + 5 + w * 12.5f, body.y + 6, 9, 10), Palette.Cream);
-                Line(new Rect(body.x + 3, body.yMax - 4, body.width - 6, 3), Palette.UiText);   // underframe
+                    for (int w = 0; w < 3; w++) Line(new Rect(body.x + 4 + w * 12.7f, body.y + 7, 8, 7), Palette.Cream);
+                for (int w = 0; w < 3; w++)                                                 // wheels
+                    Dot(new Rect(body.x + 5 + w * 13f, body.yMax - 3, 7, 7), Palette.UiText);
+                if (c < cars.Count - 1)                                                     // coupling to the next car
+                {
+                    var q = cars[c + 1];
+                    Line(new Rect(Mathf.Min(p.x, q.x) + 21, (p.y + q.y) / 2f, Mathf.Max(0f, Mathf.Abs(q.x - p.x) - 42f), 3), Palette.UiText);
+                }
             }
         }
 
