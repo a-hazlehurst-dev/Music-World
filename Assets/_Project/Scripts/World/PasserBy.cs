@@ -337,7 +337,35 @@ namespace MusicWorld.World
             _glowInner.color = new Color(c.r, c.g, c.b, 0.28f * _glow * pulse);
         }
 
+        // Where this frame's walking is heading (if anywhere in particular): props the goal is in are not
+        // steered round (the bench they're sitting on, a stool at the table).
+        bool _hasGoal;
+        Vector3 _goal;
+
+        /// <summary>A step towards a spot (steered round props at the end of the frame: see Update).</summary>
+        void MoveToward(Vector3 target, float maxStep)
+        {
+            _hasGoal = true;
+            _goal = target;
+            transform.position = Vector3.MoveTowards(transform.position, target, maxStep);
+        }
+
         void Update()
+        {
+            var before = transform.position;
+            _hasGoal = false;
+            UpdateMoving();
+            // People walk round scenery (benches, bins, trees, stalls, tables...), never through it.
+            // Other people aren't obstacles.
+            if (this != null && CurrentState != State.GoingInside)
+            {
+                var after = transform.position;
+                if (after.x != before.x || after.y != before.y)
+                    transform.position = Obstacles.Steer(before, after, _hasGoal, _goal);
+            }
+        }
+
+        void UpdateMoving()
         {
             float dt = Time.deltaTime;
             UpdateGlow(dt);
@@ -382,7 +410,7 @@ namespace MusicWorld.World
                     {
                         // Turn off the street towards the door.
                         var doorstep = MyGroup.Door + new Vector3(_doorOffset, -0.05f, 0f);
-                        transform.position = Vector3.MoveTowards(transform.position, doorstep, speed * dt);
+                        MoveToward(doorstep, speed * dt);
                         if ((transform.position - doorstep).sqrMagnitude < 0.0025f)
                         {
                             CurrentState = State.GoingInside;
@@ -410,7 +438,7 @@ namespace MusicWorld.World
                         break;
                     }
                     KeepNearBusker();
-                    transform.position = Vector3.MoveTowards(transform.position, _listenSpot, 2.5f * dt);
+                    MoveToward(_listenSpot, 2.5f * dt);
                     if ((transform.position - _listenSpot).sqrMagnitude > 0.0004f)
                     {
                         _rig.Walk(2.5f, dt);
@@ -471,7 +499,7 @@ namespace MusicWorld.World
                 case State.Following:
                     // Waiting with friends who are listening; can still be won over.
                     KeepNearBusker();
-                    transform.position = Vector3.MoveTowards(transform.position, _listenSpot, 2.5f * dt);
+                    MoveToward(_listenSpot, 2.5f * dt);
                     if ((transform.position - _listenSpot).sqrMagnitude > 0.0004f) _rig.Walk(2.5f, dt);
                     else _rig.StandStill();
 
@@ -517,7 +545,7 @@ namespace MusicWorld.World
                     if (MyGroup.HasDoor)
                     {
                         var doorstep = MyGroup.Door + new Vector3(_doorOffset, -0.05f, 0f);
-                        transform.position = Vector3.MoveTowards(transform.position, doorstep, leaveSpeed * dt);
+                        MoveToward(doorstep, leaveSpeed * dt);
                         if ((transform.position - doorstep).sqrMagnitude < 0.0025f)
                         {
                             CurrentState = State.GoingInside;
@@ -580,7 +608,7 @@ namespace MusicWorld.World
             // Home time: out through the door.
             float speed = _speed;
             var doorstep = g.Door + new Vector3(_doorOffset, -0.05f, 0f);
-            transform.position = Vector3.MoveTowards(transform.position, doorstep, speed * dt);
+            MoveToward(doorstep, speed * dt);
             _rig.Walk(speed, dt);
             if ((transform.position - doorstep).sqrMagnitude < 0.0025f)
             {
@@ -730,7 +758,7 @@ namespace MusicWorld.World
             float speed = _speed * CrowdSlowFactor();
             if ((transform.position - spot).sqrMagnitude > 0.0025f)
             {
-                transform.position = Vector3.MoveTowards(transform.position, spot, speed * dt);
+                MoveToward(spot, speed * dt);
                 _rig.Walk(speed, dt);
                 return;
             }
@@ -1031,7 +1059,7 @@ namespace MusicWorld.World
             var spot = _busker.CasePosition + new Vector3(_caseSide * 0.85f, 0.1f, 0f);
             if ((transform.position - spot).sqrMagnitude > 0.0025f)
             {
-                transform.position = Vector3.MoveTowards(transform.position, spot, 2.5f * dt);
+                MoveToward(spot, 2.5f * dt);
                 _rig.Walk(2.5f, dt);
                 _dropPause = 0.45f;
                 return;
@@ -1200,7 +1228,7 @@ namespace MusicWorld.World
             if (!_reporterArrived)
             {
                 float speed = _speed;
-                transform.position = Vector3.MoveTowards(transform.position, _listenSpot, speed * dt);
+                MoveToward(_listenSpot, speed * dt);
                 _rig.Walk(speed, dt);
                 if ((transform.position - _listenSpot).sqrMagnitude > 0.0025f) return;
                 _reporterArrived = true;
@@ -1330,7 +1358,7 @@ namespace MusicWorld.World
                     // Keep to their lane until nearly there, then cut across to the case.
                     var target = Mathf.Abs(transform.position.x - _patrolStop.x) > 2.5f
                         ? new Vector3(_patrolStop.x - _direction * 2.5f, transform.position.y, 0f) : _patrolStop;
-                    transform.position = Vector3.MoveTowards(transform.position, target, _speed * dt);
+                    MoveToward(target, _speed * dt);
                     _rig.Walk(_speed, dt);
                     _noteTimer -= dt;
                     if (_noteTimer <= 0f)

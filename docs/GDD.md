@@ -252,6 +252,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 ## Passers-by
 
 - Walk along the street past the busker. Each has a resistance bar (their "defence") that only shows above their head once your music first hits them. **[Prototype]**
+- People walk round scenery, never through it: every solid prop (benches, trees, lamps, bins, stalls, flower
+  beds, ticket booths, vending machines, pillars, signposts, picnic tables, barrels, the rope, the pub's bar,
+  tables, stools and amp) has an oval footprint on the ground. Walkers look about a metre ahead and bend round
+  anything in the way, on the side they're already on, and slide along its edge rather than into it. The prop
+  they're going to sit at (a bench, a stool) doesn't count. Other people are not obstacles. **[Prototype]**
 - Each has a level, 1-20, shown above their head ("LV 3", hidden once they're won over; police and returning fans have none). **[Prototype]**
   - Level = 1 + half the sets you've played + 1 per 5 fans the venue needed to open, give or take 1, rounded and capped at 20.
   - Their resistance ("hit points") = 18-30 x (1 + 0.45 per level above 1) x the venue's resistance multiplier (the reporter's x their toughness on top).

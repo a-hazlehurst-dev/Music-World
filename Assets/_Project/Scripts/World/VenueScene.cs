@@ -160,6 +160,7 @@ namespace MusicWorld.World
             RoomHalfWidth = venue.Indoors ? PubHalfWidth : HalfWidth;
             RoomBottom = venue.Indoors ? PubBottom : Bottom;
             Indoors = venue.Indoors;
+            Obstacles.Clear();
 
             switch (venue.Theme)
             {
@@ -430,6 +431,7 @@ namespace MusicWorld.World
         void BuildTicketBooth(Vector3 pos, StationLook look)
         {
             var t = PropGroup("TicketBooth", pos);
+            Block(pos, 0.85f, 0.22f, 0.15f);
             AddInterest(InterestKind.Tickets, pos + new Vector3(0f, -0.45f, 0f));
             Shadow(t, 2f);
             PlaceholderArt.CreateRounded("Body", 0.1f, look.StripeA, t, new Vector3(0f, 0.85f, 0f), new Vector2(1.7f, 1.7f), 1);
@@ -451,6 +453,7 @@ namespace MusicWorld.World
         void BuildSignpost(Vector3 pos, StationLook look)
         {
             var t = PropGroup("Signpost", pos);
+            Block(pos, 0.08f, 0.05f);
             Shadow(t, 0.6f);
             PlaceholderArt.CreateRounded("Post", 0.04f, Palette.Ink, t, new Vector3(0f, 1.15f, 0f), new Vector2(0.1f, 2.3f), 1);
             // The ticket booth is on the far side of the post from the busker (mirrored at some stations).
@@ -478,6 +481,7 @@ namespace MusicWorld.World
         void BuildRecyclingBins(Vector3 pos)
         {
             var t = PropGroup("RecyclingBins", pos);
+            Block(pos, 0.58f, 0.14f, 0.08f);
             AddInterest(InterestKind.Bin, pos + new Vector3(0.7f, -0.05f, 0f));
             Shadow(t, 1.2f);
             (float x, Color c)[] bins = { (-0.3f, Hex("#5E9E6E")), (0.3f, Hex("#4F7FB3")) };
@@ -493,6 +497,7 @@ namespace MusicWorld.World
         void BuildPillar(Vector3 pos, StationLook look)
         {
             var t = PropGroup("Pillar", pos);
+            Block(pos, 0.38f, 0.15f, 0.05f);
             Shadow(t, 1.1f);
             PlaceholderArt.CreateRounded("Column", 0.12f, Color.Lerp(look.FloorTile, Palette.Ink, 0.12f), t, new Vector3(0f, 1.3f, 0f), new Vector2(0.75f, 2.6f), 1);
             PlaceholderArt.CreateRounded("Band", 0.04f, look.StripeA, t, new Vector3(0f, 1.6f, 0f), new Vector2(0.75f, 0.14f), 2);
@@ -505,6 +510,7 @@ namespace MusicWorld.World
         void BuildBin(Vector3 pos)
         {
             var t = PropGroup("Bin", pos);
+            Block(pos, 0.27f, 0.1f);
             AddInterest(InterestKind.Bin, pos + new Vector3(0.5f, -0.05f, 0f));
             Shadow(t, 0.6f);
             PlaceholderArt.CreateRounded("Body", 0.1f, Palette.StallAwning, t, new Vector3(0f, 0.35f, 0f), new Vector2(0.5f, 0.7f), 1);
@@ -515,6 +521,7 @@ namespace MusicWorld.World
         void BuildVendingMachine(Vector3 pos)
         {
             var t = PropGroup("VendingMachine", pos);
+            Block(pos, 0.5f, 0.2f, 0.1f);
             AddInterest(InterestKind.Vending, pos + new Vector3(0f, -0.35f, 0f));
             Shadow(t, 1.2f);
             PlaceholderArt.CreateRounded("Body", 0.1f, Palette.Coral, t, new Vector3(0f, 0.9f, 0f), new Vector2(1.0f, 1.8f), 1);
@@ -566,6 +573,7 @@ namespace MusicWorld.World
             {
                 float x = i == 0 ? -1.9f : 1.9f;
                 var post = PropGroup("BandstandPost", busker + new Vector3(x, -0.25f, 0f));
+                Block(busker + new Vector3(x, -0.25f, 0f), 0.08f, 0.05f);
                 PlaceholderArt.CreateRounded("Post", 0.06f, Palette.Cream, post, new Vector3(0f, 1.1f, 0f), new Vector2(0.14f, 2.2f), 1);
                 PlaceholderArt.CreateShape("Cap", PlaceholderArt.Circle, Palette.AwningRed, post, new Vector3(0f, 2.25f, 0f), Vector2.one * 0.24f, 2);
                 YSort.Add(post.gameObject, true);
@@ -588,6 +596,7 @@ namespace MusicWorld.World
         void BuildFlowerBed(Vector3 pos)
         {
             var t = PropGroup("FlowerBed", pos);
+            Block(pos, 1.2f, 0.35f, 0.2f);
             PlaceholderArt.CreateRounded("Bed", 0.35f, Hex("#A6795A"), t, new Vector3(0f, 0.2f, 0f), new Vector2(2.4f, 0.8f), 1);
             Color[] flowers = { Palette.Heart, Palette.Butter, Palette.Lavender, Palette.Cream, Palette.Coral };
             for (int i = 0; i < 12; i++)
@@ -682,6 +691,7 @@ namespace MusicWorld.World
         void BuildPicnicTable(Vector3 pos)
         {
             var t = PropGroup("PicnicTable", pos);
+            Block(pos, 1.0f, 0.33f, 0.42f);
             AddInterest(InterestKind.Bench, pos + new Vector3(0f, -0.45f, 0f));
             Shadow(t, 2.2f);
             PlaceholderArt.CreateRounded("BenchBack", 0.06f, Hex("#B98F67"), t, new Vector3(0f, 0.75f, 0f), new Vector2(1.9f, 0.18f), 1);
@@ -695,6 +705,7 @@ namespace MusicWorld.World
         void BuildBarrel(Vector3 pos)
         {
             var t = PropGroup("Barrel", pos);
+            Block(pos, 0.3f, 0.12f);
             Shadow(t, 0.7f);
             PlaceholderArt.CreateRounded("Body", 0.2f, Hex("#A8714B"), t, new Vector3(0f, 0.35f, 0f), new Vector2(0.6f, 0.7f), 1);
             PlaceholderArt.CreateRounded("Hoop", 0.02f, Palette.Ink, t, new Vector3(0f, 0.2f, 0f), new Vector2(0.6f, 0.06f), 2);
@@ -785,6 +796,7 @@ namespace MusicWorld.World
             PlaceholderArt.CreateShape("Mic", PlaceholderArt.Circle, Palette.Ink, mic, new Vector3(0f, 1.22f, 0f), new Vector2(0.14f, 0.18f), 2);
             YSort.Add(mic.gameObject, true);
             var amp = PropGroup("Amp", busker + new Vector3(1.4f, 0.1f, 0f));
+            Block(busker + new Vector3(1.4f, 0.1f, 0f), 0.35f, 0.12f);
             Shadow(amp, 0.8f);
             PlaceholderArt.CreateRounded("Cab", 0.05f, Hex("#2C2C34"), amp, new Vector3(0f, 0.3f, 0f), new Vector2(0.7f, 0.6f), 1);
             PlaceholderArt.CreateRounded("Grille", 0.04f, Hex("#55555F"), amp, new Vector3(0f, 0.26f, 0f), new Vector2(0.56f, 0.4f), 2);
@@ -886,6 +898,7 @@ namespace MusicWorld.World
 
             // The counter itself (y-sorted, so people stand in front of it).
             var bar = PropGroup("Bar", pos);
+            Block(pos, width / 2f, 0.2f, 0.15f);
             PlaceholderArt.CreateRounded("Front", 0.06f, PubWood, bar, new Vector3(0f, 0.5f, 0f), new Vector2(width, 1.0f), 1);
             for (float x = -width / 2f + 0.6f; x < width / 2f; x += 1.2f)
                 PlaceholderArt.CreateRounded("Panel", 0.05f, Hex("#7D4D30"), bar, new Vector3(x, 0.48f, 0f), new Vector2(0.95f, 0.7f), 2);
@@ -917,6 +930,7 @@ namespace MusicWorld.World
         void BuildPubTable(Vector3 pos)
         {
             var t = PropGroup("PubTable", pos);
+            Block(pos, 0.2f, 0.1f);
             Shadow(t, 1.3f);
             PlaceholderArt.CreateRounded("Leg", 0.03f, PubWood, t, new Vector3(0f, 0.3f, 0f), new Vector2(0.12f, 0.6f), 1);
             PlaceholderArt.CreateShape("Top", PlaceholderArt.Circle, Hex("#8A5A38"), t, new Vector3(0f, 0.62f, 0f), new Vector2(1.1f, 0.42f), 2);
@@ -929,6 +943,7 @@ namespace MusicWorld.World
             foreach (var seat in seats)
             {
                 var stool = PropGroup("Stool", pos + seat + new Vector3(0f, 0.02f, 0f));
+                Block(pos + seat, 0.13f, 0.06f, 0.02f);
                 PlaceholderArt.CreateRounded("StoolLeg", 0.02f, PubWood, stool, new Vector3(0f, 0.15f, 0f), new Vector2(0.06f, 0.3f), 1);
                 PlaceholderArt.CreateShape("StoolTop", PlaceholderArt.Circle, Hex("#8A5A38"), stool, new Vector3(0f, 0.3f, 0f), new Vector2(0.4f, 0.16f), 2);
                 YSort.Add(stool.gameObject, true);
@@ -1017,6 +1032,7 @@ namespace MusicWorld.World
         void BuildRope(Vector3 pos)
         {
             var t = PropGroup("Rope", pos);
+            Block(pos, 0.8f, 0.08f);
             Shadow(t, 1.8f);
             for (int i = -1; i <= 1; i += 2)
             {
@@ -1032,6 +1048,7 @@ namespace MusicWorld.World
         void BuildTree(Vector3 position, float radius)
         {
             var tree = PropGroup("Tree", position);
+            Block(position, 0.2f, 0.1f);
             // Admirers stand beside the trunk, on the side nearer the middle of the street.
             AddInterest(InterestKind.Tree, position + new Vector3(position.x > 0f ? -0.55f : 0.55f, -0.15f, 0f));
             Shadow(tree, radius * 1.6f);
@@ -1049,6 +1066,7 @@ namespace MusicWorld.World
         void BuildStall(Vector3 position)
         {
             var t = PropGroup("MarketStall", position);
+            Block(position, 0.95f, 0.15f, 0.1f);
             AddInterest(InterestKind.Stall, position + new Vector3(0f, -0.35f, 0f));
             Shadow(t, 2.2f);
             PlaceholderArt.CreateRounded("Crate", 0.08f, Palette.Wood, t, new Vector3(0f, 0.5f, 0f), new Vector2(1.9f, 1.0f), 1);
@@ -1070,6 +1088,7 @@ namespace MusicWorld.World
         void BuildBench(Vector3 position)
         {
             var t = PropGroup("Bench", position);
+            Block(position, 0.95f, 0.1f, 0.12f);
             AddInterest(InterestKind.Bench, position + new Vector3(0f, -0.06f, 0f));
             Shadow(t, 2f);
             PlaceholderArt.CreateRounded("LegL", 0.04f, Palette.Ink, t, new Vector3(-0.7f, 0.15f, 0f), new Vector2(0.1f, 0.3f), 1);
@@ -1081,6 +1100,7 @@ namespace MusicWorld.World
         void BuildLamp(Vector3 position)
         {
             var t = PropGroup("StreetLamp", position);
+            Block(position, 0.1f, 0.06f);
             Shadow(t, 0.5f);
             PlaceholderArt.CreateRounded("Post", 0.06f, Palette.Ink, t, new Vector3(0f, 1.0f, 0f), new Vector2(0.13f, 2.0f), 1);
             var globe = PlaceholderArt.CreateShape("Globe", PlaceholderArt.Circle, Palette.LampGlobe, t,
@@ -1198,6 +1218,13 @@ namespace MusicWorld.World
         }
 
         Transform PropGroup(string name, Vector3 position) => Group(name, position);
+
+        /// <summary>A prop's solid footprint on the ground (half sizes), for people to walk round.</summary>
+        void Block(Vector3 position, float rx, float ry, float dy = 0f)
+        {
+            var w = transform.position + position;
+            Obstacles.Add(w.x, w.y + dy, rx, ry);
+        }
 
         void Shadow(Transform parent, float width)
         {
