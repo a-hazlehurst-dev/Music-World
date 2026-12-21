@@ -2136,24 +2136,34 @@ namespace MusicWorld.UI
             if (Button(new Rect(panel.xMax - 44 - 200, y + 2, 200, 52), "Profile", Palette.Lavender, true))
                 _profileOpen = true;
             y += 62;
-            GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   energy {Career.EnergyShown}/{Career.MaxEnergy:0}" +
-                $"   ·   food {Career.FullnessShown}/{Career.MaxFullness:0}" +
+            GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>" +
                 (Career.Starving ? "   ·   starving: eat before you play" : !Career.CanGig ? "   ·   too tired to play" : Career.WornOut ? $"   ·   worn out: you'll play weaker (a set uses {Career.GigEnergyCost:0})" : ""), _text);
             y += 38;
+            // Three labelled bars: name on the left, value on the right.
+            const float labelW = 130f, valueW = 90f;
+            float barX = x + labelW, barW = w - labelW - valueW;
+            void BarLabels(float by, string name, string value)
+            {
+                GUI.Label(new Rect(x, by - 4, labelW - 10, 26), $"<b>{name}</b>", _small);
+                GUI.Label(new Rect(barX + barW + 10, by - 4, valueW - 10, 26), value, new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
+            }
             // Energy bar.
-            var bar = new Rect(x, y, w, 18);
+            var bar = new Rect(barX, y, barW, 18);
+            BarLabels(y, "Energy", $"{Career.EnergyShown}/{Career.MaxEnergy:0}");
             Pill(bar, Card);
             Pill(new Rect(bar.x, bar.y, bar.width * Career.Energy / Career.MaxEnergy, bar.height),
                 Career.Energy < Career.TiredThreshold ? Palette.Coral : Palette.Leaf);
-            y += 26;
+            y += 28;
             // Food bar.
-            var foodBar = new Rect(x, y, w, 18);
+            var foodBar = new Rect(barX, y, barW, 18);
+            BarLabels(y, "Food", $"{Career.FullnessShown}/{Career.MaxFullness:0}");
             Pill(foodBar, Card);
             Pill(new Rect(foodBar.x, foodBar.y, foodBar.width * Career.Fullness / Career.MaxFullness, foodBar.height),
                 Career.Hungry ? Palette.Coral : Palette.Butter);
-            y += 26;
+            y += 28;
             // Sleepiness bar: the body clock. A faint line across it marks where grumpiness starts to be a risk.
-            var sleepBar = new Rect(x, y, w, 18);
+            var sleepBar = new Rect(barX, y, barW, 18);
+            BarLabels(y, "Sleepiness", $"{Career.SleepinessShown}/100");
             Pill(sleepBar, Card);
             Pill(new Rect(sleepBar.x, sleepBar.y, Mathf.Max(18f, sleepBar.width * Career.Sleepiness / 100f), sleepBar.height),
                 Career.Sleepy ? Palette.Coral : Palette.Lavender);
@@ -2196,7 +2206,7 @@ namespace MusicWorld.UI
             y += 76;
             string sleepNote = Career.Grumpy ? "<color=#B03A2E><b>Grumpy</b> from lack of sleep: powers down until you sleep an hour or more.</color>"
                 : Career.Sleepy ? "<color=#B03A2E>Very sleepy: you may turn grumpy. Sleepiness builds while you're awake and peaks at night.</color>"
-                : "Sleepiness (the lavender bar): builds while awake, drains in sleep, and follows your body clock (sleepiest 2-6am, most alert early evening).";
+                : "Sleepiness: builds while awake, drains in sleep, and follows your body clock (sleepiest 2-6am, most alert early evening).";
             GUI.Label(new Rect(x, y, w, 30), sleepNote != "" ? sleepNote : $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping lasts until your energy is full.", _small);
             y += 44;
 
