@@ -51,7 +51,7 @@ namespace MusicWorld.Core
             {
                 if (_white == null)
                 {
-                    _white = new Texture2D(1, 1);
+                    _white = Keep(new Texture2D(1, 1));
                     _white.SetPixel(0, 0, Color.white);
                     _white.Apply();
                 }
@@ -84,7 +84,7 @@ namespace MusicWorld.Core
             float ppu = border / radius;
             var sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), ppu, 0,
                 SpriteMeshType.FullRect, new Vector4(border, border, border, border));
-            RoundedByRadius[radius] = sprite;
+            RoundedByRadius[radius] = Keep(sprite);
             return sprite;
         }
 
@@ -93,7 +93,7 @@ namespace MusicWorld.Core
         {
             int key = size * 1000 + radius;
             if (RoundedTextures.TryGetValue(key, out var tex) && tex != null) return tex;
-            tex = new Texture2D(size, size) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            tex = Keep(new Texture2D(size, size) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp });
             var pixels = new Color[size * size];
             for (int y = 0; y < size; y++)
             {
@@ -163,19 +163,26 @@ namespace MusicWorld.Core
             return Mathf.Clamp01(-f * 40f);
         }
 
+        /// <summary>Stops Unity unloading a generated texture or sprite while the caches here still use it.</summary>
+        static T Keep<T>(T obj) where T : Object
+        {
+            obj.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+            return obj;
+        }
+
         static Sprite MakeSquare()
         {
-            var tex = new Texture2D(4, 4) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            var tex = Keep(new Texture2D(4, 4) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp });
             var pixels = new Color[16];
             for (int i = 0; i < pixels.Length; i++) pixels[i] = Color.white;
             tex.SetPixels(pixels);
             tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
+            return Keep(Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f));
         }
 
         static Sprite MakeShape(int width, int height, ShapeFn fn, Vector2? pivot = null)
         {
-            var tex = new Texture2D(width, height) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var tex = Keep(new Texture2D(width, height) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp });
             var pixels = new Color[width * height];
             for (int y = 0; y < height; y++)
             {
@@ -188,7 +195,7 @@ namespace MusicWorld.Core
             }
             tex.SetPixels(pixels);
             tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, width, height), pivot ?? new Vector2(0.5f, 0.5f), Mathf.Max(width, height));
+            return Keep(Sprite.Create(tex, new Rect(0, 0, width, height), pivot ?? new Vector2(0.5f, 0.5f), Mathf.Max(width, height)));
         }
     }
 }

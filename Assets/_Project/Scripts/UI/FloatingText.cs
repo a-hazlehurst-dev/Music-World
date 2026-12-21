@@ -107,7 +107,7 @@ namespace MusicWorld.UI
                     GUI.color = new Color(1f, 1f, 1f, alpha);
                     // Tail pointing down at the speaker.
                     float tail = 12f * uiScale;
-                    GUI.DrawTexture(new Rect(guiPos.x - tail * 0.5f - 6f * uiScale, rect.yMax - 1f, tail, tail), _tail);
+                    if (_tail != null) GUI.DrawTexture(new Rect(guiPos.x - tail * 0.5f - 6f * uiScale, rect.yMax - 1f, tail, tail), _tail);
                     // Speech bubbles are white: darken the text colour as needed for 4.5:1, and never change on hover.
                     var bubbleText = Palette.Readable(e.Color, Color.white);
                     style.normal.textColor = bubbleText;
@@ -121,7 +121,7 @@ namespace MusicWorld.UI
                         Palette.NoHover(_plainStyle);
                         var textRect = new Rect(rect.x, rect.y, size.x, size.y);
                         GUI.Label(textRect, content, _plainStyle);
-                        GUI.DrawTexture(new Rect(textRect.xMax - 10f, rect.y + (size.y - heartSize) / 2f, heartSize, heartSize), _heart);
+                        if (_heart != null) GUI.DrawTexture(new Rect(textRect.xMax - 10f, rect.y + (size.y - heartSize) / 2f, heartSize, heartSize), _heart);
                     }
                     else
                     {
@@ -152,7 +152,9 @@ namespace MusicWorld.UI
 
         static void EnsureStyles()
         {
-            if (_bubbleStyle != null) return;
+            // Unity can destroy the generated textures (e.g. after leaving play mode or unloading
+            // unused assets) while these statics still point at them: rebuild whenever one is gone.
+            if (_bubbleStyle != null && _tail != null && _heart != null && _bubbleStyle.normal.background != null) return;
             _bubbleStyle = new GUIStyle(GUI.skin.label)
             {
                 alignment = TextAnchor.MiddleCenter,
