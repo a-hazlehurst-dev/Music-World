@@ -177,6 +177,11 @@ namespace MusicWorld.Music
         public void PlayAttackNote() => _melodyRequests.Enqueue(0);
         public void PlayCritAccent() => _melodyRequests.Enqueue(1);
         public void PlayPowerChord() => _melodyRequests.Enqueue(2);
+        /// <summary>A drummer's attack on count 1-4 of the bar: closed hi-hat on 1-3, open hi-hat on 4.
+        /// It lands on the next eighth note of the beat, so it stays in time.</summary>
+        public void PlayDrumCount(int count) => _melodyRequests.Enqueue(10 + Mathf.Clamp(count, 1, 4));
+        /// <summary>One hit of a Drum Roll (a tom or snare round the kit).</summary>
+        public void PlayRollHit() => _melodyRequests.Enqueue(0);
 
         // ---- Coin drop: a bright little "clink-clink" when a tip lands in the guitar case ----
 
@@ -347,7 +352,16 @@ namespace MusicWorld.Music
 
             if (playing)
             {
-                if (Drums) _drums.PlayStep(DrumBeat.For((Genre)_activeGenre), _step, _bar);
+                if (Drums)
+                {
+                    _drums.PlayStep(DrumBeat.For((Genre)_activeGenre), _step, _bar);
+                    if (_pendingHatCount > 0)
+                    {
+                        bool open = _pendingHatCount == 4;
+                        _drums.Play(open ? Drum.OpenHat : Drum.ClosedHat, _pendingHatCount == 1 ? 1f : 0.8f, 0.3f, true);
+                        _pendingHatCount = -1;
+                    }
+                }
                 else
                 {
                     var chord = style.Chords[_bar % style.Chords.Length];
@@ -458,8 +472,15 @@ namespace MusicWorld.Music
 
         /// <summary>Drummer's attacks: tom and snare hits that wander round the kit, a crash for a crit,
         /// and a big kick, snare and crash together for the power move.</summary>
+        int _pendingHatCount = -1; // a counted hi-hat waiting for the next eighth note
+
         void DrumEffect(int kind)
         {
+            if (kind >= 10)
+            {
+                _pendingHatCount = kind - 10;
+                return;
+            }
             switch (kind)
             {
                 case 0:

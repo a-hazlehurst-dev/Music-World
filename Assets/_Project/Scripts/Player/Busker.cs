@@ -407,7 +407,15 @@ namespace MusicWorld.Player
                 if (target != null)
                 {
                     NoteProjectile.Fire(this, target, CurrentGenre);
-                    if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayAttackNote();
+                    if (Career.Instrument == Instrument.Drums)
+                    {
+                        // Drummers count each hit as part of a four-beat bar: hat, hat, hat, open hat.
+                        _beatCount = _beatCount % 4 + 1;
+                        if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayDrumCount(_beatCount);
+                        FloatingText.Popup(transform.position + new Vector3(0.45f, 1.55f, 0f), _beatCount.ToString(),
+                            _beatCount == 4 ? Palette.Coral : Palette.Ink, _beatCount == 4 ? 22 : 17);
+                    }
+                    else if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayAttackNote();
                     _attackTimer = AttackInterval;
                     _strumBounce = 1f;
                 }
@@ -443,6 +451,7 @@ namespace MusicWorld.Player
         // ---- Drum skills: area-based ----
 
         int _rollHitsLeft;
+        int _beatCount; // 1-4: where the drummer's last hit fell in the bar
         float _rollTimer;
         const float RollGap = 0.11f;
         /// <summary>Cymbal Crash hits everyone this close to the spot it lands on.</summary>
@@ -473,7 +482,7 @@ namespace MusicWorld.Player
             var hit = inRange[Random.Range(0, inRange.Count)];
             ResolveHit(hit, 0.3f + 0.1f * PowerChordLevel, CurrentGenre);
             ChainFx.Burst(hit.transform.position + new Vector3(0f, 0.6f, 0f), Genres.ColorOf(CurrentGenre), 0.9f);
-            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayAttackNote();
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayRollHit();
             _strumBounce = 1f;
         }
 
@@ -516,6 +525,7 @@ namespace MusicWorld.Player
         public void ReturnToPitch()
         {
             StandUp();
+            _beatCount = 0; // each set's count starts again on 1
             transform.position = _pitch;
             if (_ground != null) { _ground.position = _pitch; _ground.localScale = Vector3.one; }
             _movingFor = 0f;

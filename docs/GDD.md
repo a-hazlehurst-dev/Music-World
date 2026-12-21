@@ -144,7 +144,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
       every 4 bars and a tom fill rolling down the kit every 8th bar.
     - Blues (88 bpm, shuffle): ride cymbal shuffle, feathered kick on every beat, snare on 2 and 4 with ghost
       notes, hi-hat foot on 2 and 4.
-  - Drum sounds: each attack is a tom or snare hit wandering round the kit; a crit adds a crash and snare; Drum
+  - **Counting the bar:** each of the drummer's attacks is counted 1, 2, 3, 4 as a four-beat bar: closed hi-hat
+    on 1, 2 and 3 (1 accented), an open hi-hat on 4, then back to 1. The count pops up by the drummer (4 in
+    coral). Each hat waits for the next eighth note of the backing beat, so it's always in time. A new set
+    starts the count on 1.
+  - Drum sounds: each Drum Roll hit is a tom or snare wandering round the kit; a crit adds a crash and snare; Drum
     Roll is a kick, flammed snare and crash, then a tom per hit. **[Prototype]**
   - **Drum powers are area-based** (the guitar's are mostly single-target):
     - **Beat bombs** (the basic attack): instead of a flying note, the drummer lobs a little bomb in the
