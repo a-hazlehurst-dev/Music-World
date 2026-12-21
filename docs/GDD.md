@@ -182,6 +182,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   newspaper clippings. The start screen shows **Load saved game** with a one-line summary (name, day and
   time, cash, fans, when it was saved). Loading puts you at home if you saved there, otherwise on the map,
   playing the style you had selected. **[Prototype]**
+- **Quitting** (Options page): **Quit to main menu** drops the game in progress (even mid-set) and goes back
+  to the start screen, where you can start a new busker or load the save. **Quit game** closes the game (stops
+  Play mode in the editor). Both need a second click within 3 seconds, since anything not saved is lost. **[Prototype]**
 - Vocals, more instruments, recorded songs, sound effects. **[Later]**
 
 ## Passers-by

@@ -440,12 +440,37 @@ namespace MusicWorld.UI
 
         string _saveMessage;
         float _saveMessageAt;
+        int _quitArmed;      // 1 = quit to menu, 2 = quit game: waiting for the second click
+        float _quitArmedAt;
+
+        void QuitToMenu()
+        {
+            _quitArmed = 0;
+            SetOptionsOpen(false);
+            _profileOpen = false;
+            _newspaperOpen = false;
+            _homeGenre = null;
+            _choice = null;
+            _travelArrive = null; // (a walk or train ride in progress is dropped, not finished)
+            _passDone = null;
+            _saveSummaryFrame = -1000;
+            _session.QuitToMenu();
+        }
+
+        static void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
         string _saveSummary;
         int _saveSummaryFrame = -1000;
 
         void DrawOptions()
         {
-            var panel = Panel(960, 600);
+            var panel = Panel(960, 690);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
             GUI.Label(new Rect(x, y, w, 56), "Options", _title);
             y += 64;
@@ -466,6 +491,25 @@ namespace MusicWorld.UI
                     on => synth.MusicOn = on, v => synth.MusicVolume = v);
                 VolumeRow(ref y, x, w, 2, "Sound effects", "Notes, crits, Power Chord  ·  key N", synth.EffectsOn, synth.EffectsVolume, soundOn,
                     on => synth.EffectsOn = on, v => synth.EffectsVolume = v);
+            }
+
+            // Quitting: back to the start screen (a new game, or load the save), or close the game.
+            // Either asks for a second click, since anything not saved is lost.
+            bool armed = _quitArmed != 0 && Time.unscaledTime - _quitArmedAt < 3f;
+            if (!armed) _quitArmed = 0;
+            bool onMenu = _session.CurrentPhase == BuskingSession.Phase.ChooseStyle;
+            float qw = (w - 16) / 2f, qy = panel.yMax - 180;
+            if (Button(new Rect(x, qy, qw, 60), _quitArmed == 1 ? "Click again: unsaved progress is lost" : "Quit to main menu",
+                    onMenu ? Disabled : _quitArmed == 1 ? Palette.Coral : Card, !onMenu))
+            {
+                if (_quitArmed == 1) QuitToMenu();
+                else { _quitArmed = 1; _quitArmedAt = Time.unscaledTime; }
+            }
+            if (Button(new Rect(x + qw + 16, qy, qw, 60), _quitArmed == 2 ? "Click again to close the game" : "Quit game",
+                    _quitArmed == 2 ? Palette.Coral : Card, true))
+            {
+                if (_quitArmed == 2 || onMenu) QuitGame();
+                else { _quitArmed = 2; _quitArmedAt = Time.unscaledTime; }
             }
 
             // Save game: one slot, loaded from the start screen. Not mid-set, and not before the game has started.

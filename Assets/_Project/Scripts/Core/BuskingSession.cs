@@ -615,6 +615,27 @@ namespace MusicWorld.Core
             CurrentPhase = Phase.Map;
         }
 
+        /// <summary>From the options: drop this game (mid-set too) and go back to the start screen.</summary>
+        public void QuitToMenu()
+        {
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
+            ClearStreet();
+            _busker.ClearCoins();
+            _busker.ShowPermitTicket(false);
+            _busker.ShowFineTicket(false);
+            _busker.SetChairOut(false);
+            ActivePermit = null;
+            ShowLastSetSummary = false;
+            Career.Reset();
+            _busker.RebuildLook();
+            _busker.ReturnToPitch();
+            LoadVenue(CurrentVenue);
+            SnapCamera();
+            RefreshTimeOfDay();
+            CurrentPhase = Phase.ChooseStyle;
+            PreviewStyle(Genre.Folk);
+        }
+
         /// <summary>From the start screen: replace this game with the saved one. Home if you saved at home, else the map.</summary>
         public bool LoadGame()
         {
