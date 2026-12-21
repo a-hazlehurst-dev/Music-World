@@ -592,6 +592,21 @@ namespace MusicWorld.Player
 
         /// <summary>Chance a drummer's hit slips behind the beat: 40% at style level 1, 4% less each level, never from level 11.</summary>
         public static float BeatMissChance(int level) => Mathf.Max(0f, 0.4f - 0.04f * (Mathf.Max(1, level) - 1));
+        /// <summary>
+        /// Tiredness makes you sloppier, at any level: +15% chance to miss a beat when tired (energy under 40),
+        /// rising to +30% as you run out of energy; +10% more when sleepy.
+        /// </summary>
+        public static float TiredMissExtra()
+        {
+            float extra = 0f;
+            if (Career.Energy < Career.TiredThreshold)
+                extra += 0.15f + 0.15f * (1f - Mathf.Clamp01(Career.Energy / Career.TiredThreshold));
+            if (Career.Sleepy) extra += 0.1f;
+            return extra;
+        }
+
+        /// <summary>The chance to miss this beat: your level's, plus tiredness (at most 75%).</summary>
+        public static float BeatMissChanceNow(int level) => Mathf.Min(0.75f, BeatMissChance(level) + TiredMissExtra());
         /// <summary>A bomb from a hit that missed the beat does this share of the damage.</summary>
         public const float MissedBeatDamage = 0.6f;
         float _stepsStalledFor;
@@ -625,7 +640,7 @@ namespace MusicWorld.Player
                 if (!_slipDecided)
                 {
                     _slipDecided = true;
-                    _slipSeconds = Random.value < BeatMissChance(Career.GenreLevel(CurrentGenre)) ? Random.Range(0.05f, 0.11f) : 0f;
+                    _slipSeconds = Random.value < BeatMissChanceNow(Career.GenreLevel(CurrentGenre)) ? Random.Range(0.05f, 0.11f) : 0f;
                 }
                 synth.ArmDrumHit(AttackInterval < beatSeconds * 0.75f, _slipSeconds);
             }

@@ -172,7 +172,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     up with the beat. Sticks faster than three-quarters of a beat may also hit the "and" between beats (a soft
     closed hat, "&" pops up). If the audio isn't running, the drummer falls back to their own timer.
     **Missing the beat:** at low style levels the drummer sometimes slips behind the beat: 40% of hits at
-    level 1, 4% less each level, never from level 11. A slipped hit comes in 0.05-0.11 s late (a little
+    level 1, 4% less each level, never from level 11 (unless tired). Tiredness adds to it at any level: +15% when tired (energy under 40), rising to +30% as energy runs out, and +10% more when sleepy (75% at most). A slipped hit comes in 0.05-0.11 s late (a little
     softer), the count pops up grey with "late", and its bomb does 60% damage and looks grey and colourless
     (grey ball, faded band and shine, pale spark, grey burst).
   - Drum sounds: a crit adds a crash and snare; Drum Roll plays one roll per use (see below), with no extra
