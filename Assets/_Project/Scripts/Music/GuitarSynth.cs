@@ -311,7 +311,7 @@ namespace MusicWorld.Music
         public void PlayRollHit() => _melodyRequests.Enqueue(0);
         /// <summary>Drums: a flam (a soft grace stroke just before an accented one), voiced for the style.</summary>
         public void PlayFlam() { if (IsOn(SoundPart.Flam)) _melodyRequests.Enqueue(3); }
-        /// <summary>Drums: a snare roll lasting this many seconds, building up and ending on an accent with a crash.</summary>
+        /// <summary>Drums: a snare roll lasting this many seconds, building up, with no closing hit.</summary>
         public void PlayDrumRoll(float seconds) { if (IsOn(SoundPart.PowerSkill)) _melodyRequests.Enqueue(1000 + Mathf.Clamp(Mathf.RoundToInt(seconds * 100f), 10, 400)); }
 
         // ---- Coin drop: a bright little "clink-clink" when a tip lands in the guitar case ----
@@ -609,10 +609,10 @@ namespace MusicWorld.Music
         int _pendingHatCount = -1; // a counted hi-hat waiting for the next eighth note
 
         // ---- Drum roll (the Drum Roll power): a variant for each style ----
-        // Folk: soft brushes swirling on the snare with a shaker, ending on a rim click and low tom.
-        // Pop: a snare roll in double strokes (R R L L) swelling up, ending on snare and kick.
-        // Rock: single strokes on the snare, then down the toms (high, mid, low) over the kick, into a big kick and snare.
-        // Blues: a swung, shuffling roll (long-short) with the ride, ending on a laid-back snare and kick.
+        // Folk: soft brushes swirling on the snare with a shaker.
+        // Pop: a snare roll in double strokes (R R L L) swelling up.
+        // Rock: single strokes on the snare, then down the toms (high, mid, low) over the kick.
+        // Blues: a swung, shuffling roll (long-short) with the ride.
         int _rollStrokesLeft, _rollStrokes;
         long _rollNextStroke;
         Genre _rollGenre;
@@ -632,7 +632,6 @@ namespace MusicWorld.Music
             int done = _rollStrokes - _rollStrokesLeft;
             _rollStrokesLeft--;
             float progress = done / (float)Mathf.Max(1, _rollStrokes - 1);
-            bool last = _rollStrokesLeft == 0;
             float jitter = 0.92f + 0.16f * NextRandom();
             float swell = Mathf.Lerp(0.22f, 0.75f, progress * progress);
             float hand = done % 2 == 0 ? -0.03f : 0.03f;
@@ -641,23 +640,11 @@ namespace MusicWorld.Music
             switch (_rollGenre)
             {
                 case Genre.Folk:
-                    if (last)
-                    {
-                        _drums.Play(Drum.Rim, 0.9f, 0.4f, true);
-                        _drums.Play(Drum.TomLow, 0.7f, DrumKit.PanOf(Drum.TomLow), true);
-                        return;
-                    }
                     _drums.Play(Drum.Brush, Mathf.Lerp(0.3f, 0.75f, progress) * jitter, 0.4f + hand, true);
                     if (done % 4 == 2) _drums.Play(Drum.Shaker, 0.35f * jitter, DrumKit.PanOf(Drum.Shaker), true);
                     break;
 
                 case Genre.Rock:
-                    if (last)
-                    {
-                        _drums.Play(Drum.Kick, 1f, 0.5f, true);
-                        _drums.Play(Drum.Snare, 0.9f, 0.45f, true);
-                        return;
-                    }
                     if (progress < 0.55f)
                         _drums.Play(Drum.Snare, Mathf.Lerp(0.35f, 0.75f, progress / 0.55f) * jitter, 0.45f + hand, true);
                     else
@@ -671,12 +658,6 @@ namespace MusicWorld.Music
                     break;
 
                 case Genre.Blues:
-                    if (last)
-                    {
-                        _drums.Play(Drum.Snare, 0.85f, 0.45f, true);
-                        _drums.Play(Drum.Kick, 0.85f, 0.5f, true);
-                        return;
-                    }
                     _drums.Play(Drum.GhostSnare, Mathf.Lerp(0.2f, 0.6f, progress) * (done % 2 == 0 ? 1f : 0.65f) * jitter, 0.45f + hand, true);
                     if (done % 2 == 0) _drums.Play(Drum.Ride, 0.35f, DrumKit.PanOf(Drum.Ride), true);
                     // Swung: long then short (two thirds and one third of a beat).
@@ -684,12 +665,6 @@ namespace MusicWorld.Music
                     break;
 
                 default: // Pop
-                    if (last)
-                    {
-                        _drums.Play(Drum.Snare, 1f, 0.45f, true);
-                        _drums.Play(Drum.Kick, 1f, 0.5f, true);
-                        return;
-                    }
                     bool second = done % 2 == 1;               // the bounce of each double stroke
                     _drums.Play(Drum.GhostSnare, swell * (second ? 0.78f : 1f) * jitter, 0.45f + (done % 4 < 2 ? -0.03f : 0.03f), true);
                     gap *= second ? 0.92f : 1.08f;             // slightly uneven, like real hands

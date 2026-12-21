@@ -622,7 +622,7 @@ namespace MusicWorld.Player
             _rollTimer -= Time.deltaTime;
             if (_rollTimer > 0f) return;
             _rolling = false;
-            Strike(true, true, 34f); // the closing accent
+            Strike(true, true, 22f); // both sticks lift as the bombs fly
             // The roll's crash: four small, low-power bombs all thrown at one target (the focus, or whoever's
             // nearest), each landing a little apart around them.
             var target = FindNearestTarget();
