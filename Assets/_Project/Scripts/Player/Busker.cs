@@ -661,7 +661,10 @@ namespace MusicWorld.Player
         public const float CrashRadius = 2.2f;
         /// <summary>Cymbal Crash: people walking this close to it (or in the busker's range) stop and look for this long.</summary>
         public const float CrashStartleRadius = 4f;
-        public const float CrashStartleTime = 2f;
+        /// <summary>How long they stop: 2 seconds at level 1, half a second more each level (4 s at level 5).</summary>
+        public static float CrashPauseFor(int level) => 2f + 0.5f * Mathf.Max(0, level - 1);
+        /// <summary>Cymbal Crash's damage to everyone near it: minor (a third of a hit), the same at every level.</summary>
+        public const float CrashDamage = 0.35f;
 
         /// <summary>Drum Roll: the roll plays first (longer at higher levels), then four small bombs fly out.</summary>
         void StartDrumRoll()
@@ -720,16 +723,17 @@ namespace MusicWorld.Player
             }
             if (centre == null) return;
             var at = centre.transform.position;
-            float scale = 0.8f + 0.2f * ChainChordLevel;
+            // Everyone near the crash takes a little damage...
             foreach (var q in PasserBy.All.ToArray())
-                if (q != null && q.CanBeHit && (q.transform.position - at).sqrMagnitude <= CrashRadius * CrashRadius)
-                    ResolveHit(q, scale, CurrentGenre);
-            // The crash rings out: everyone walking near the busker or the crash stops to look for a moment.
+                if (q != null && q.CanBeHit && (q.transform.position - at).sqrMagnitude <= CrashStartleRadius * CrashStartleRadius)
+                    ResolveHit(q, CrashDamage, CurrentGenre);
+            // ...and the crash rings out: everyone walking near it (or in range) stops to look, longer each level.
+            float pause = CrashPauseFor(ChainChordLevel);
             foreach (var q in PasserBy.All.ToArray())
                 if (q != null && ((q.transform.position - at).sqrMagnitude <= CrashStartleRadius * CrashStartleRadius
                     || (q.transform.position - transform.position).sqrMagnitude <= Range * Range))
-                    q.Startle(CrashStartleTime);
-            ChainFx.Burst(at + new Vector3(0f, 0.5f, 0f), Genres.ColorOf(CurrentGenre), CrashRadius * 2f);
+                    q.Startle(pause);
+            ChainFx.Burst(at + new Vector3(0f, 0.5f, 0f), Genres.ColorOf(CurrentGenre), CrashStartleRadius * 2f);
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayCymbalCrash();
             Strike(false, true, 45f); // a big swing at the cymbal
             _strumBounce = 1.5f;
