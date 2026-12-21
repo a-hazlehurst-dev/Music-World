@@ -1289,13 +1289,17 @@ namespace MusicWorld.UI
             // Info card for the venue under the mouse.
             if (hovered != null)
             {
-                var info = new Rect(map.x + 16, map.y + 16, 450, 150);
-                Pill(info, Palette.Cream);
-                GUI.Label(new Rect(info.x + 20, info.y + 10, info.width - 40, 36), $"<b>{hovered.Name}</b>", _text);
-                GUI.Label(new Rect(info.x + 20, info.y + 44, info.width - 40, 56), hovered.Blurb, _small);
                 string stats = $"Today {hovered.HoursText(GameClock.Weekday)}   ·   " + (hovered.NeedsPermit ? $"Permit from ${hovered.PermitPrice}/h" : $"${hovered.EntryFee} to play, no permit") + $"   ·   Crowd x{hovered.SpawnMultiplier * hovered.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{hovered.TipMultiplier:0.#}" +
                                (hovered.IsOpen(Career.Fans) ? "" : $"   ·   {hovered.FansNeeded - Career.Fans} more fans");
-                GUI.Label(new Rect(info.x + 20, info.y + 106, info.width - 40, 30), stats, _small);
+                // The card grows to fit the blurb and the stats, however long they are.
+                const float infoW = 450f;
+                float blurbH = _small.CalcHeight(new GUIContent(hovered.Blurb), infoW - 40);
+                float statsH = _small.CalcHeight(new GUIContent(stats), infoW - 40);
+                var info = new Rect(map.x + 16, map.y + 16, infoW, 44 + blurbH + 8 + statsH + 14);
+                Pill(info, Palette.Cream);
+                GUI.Label(new Rect(info.x + 20, info.y + 10, info.width - 40, 36), $"<b>{hovered.Name}</b>", _text);
+                GUI.Label(new Rect(info.x + 20, info.y + 44, info.width - 40, blurbH), hovered.Blurb, _small);
+                GUI.Label(new Rect(info.x + 20, info.y + 44 + blurbH + 8, info.width - 40, statsH), stats, _small);
             }
         }
 
@@ -2835,7 +2839,9 @@ namespace MusicWorld.UI
 
         void DrawBriefing()
         {
-            var panel = Panel(1120, 660);
+            // A long blurb (The Local's) wraps onto a second line: the panel grows to make room.
+            float blurbH = Mathf.Max(30f, _small.CalcHeight(new GUIContent(_session.CurrentVenue.Blurb), 1120 - 88));
+            var panel = Panel(1120, 660 + blurbH - 30f);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
 
             var permit = _session.ActivePermit;
@@ -2844,8 +2850,8 @@ namespace MusicWorld.UI
             if (pub) permit = null;
             GUI.Label(new Rect(x, y, w, 56), pub ? "Open mic night" : permit != null ? "Busking permit" : "No permit here", _title);
             y += 62;
-            GUI.Label(new Rect(x, y, w, 30), _session.CurrentVenue.Blurb, _small);
-            y += 32;
+            GUI.Label(new Rect(x, y, w, blurbH), _session.CurrentVenue.Blurb, _small);
+            y += blurbH + 2;
             string slot = $"{_session.LocationName}, {GameClock.DateText}, {_session.PermitSlot}";
             GUI.Label(new Rect(x, y, w, 40), slot, _statNumber);
             y += 44;
