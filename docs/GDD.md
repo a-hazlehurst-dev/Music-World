@@ -168,6 +168,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
       strength up close, down to 80% at the very edge of the range (decided when it's thrown, by the distance to the target).
     - **Drum Roll** (the drummer's Power Chord slot): every few seconds, a fast roll of 6 + level hits, 0.11 s
       apart, each on someone random in range (0.3 + 0.1 x level of a hit each), with a small burst on each.
+      It sounds like a real snare roll: double strokes (R R L L) at about 24 a second, each bounce a little
+      softer and slightly uneven like real hands, swelling from quiet to loud over the roll, then finishing on
+      an accented snare with kick and crash. **[Prototype]**
     - **Cymbal Crash** (the Chain Chord slot): every 6 seconds, finds the biggest bunch of people in range
       and blasts everyone within 2.2 units of that spot (0.8 + 0.2 x level of a hit), with a big ring.
     - Bigger Drums (Louder Amp), Faster Sticks (Faster Strumming) and Stage Presence work the same.

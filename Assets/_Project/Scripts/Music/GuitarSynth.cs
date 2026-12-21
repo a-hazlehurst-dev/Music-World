@@ -182,6 +182,8 @@ namespace MusicWorld.Music
         public void PlayDrumCount(int count) => _melodyRequests.Enqueue(10 + Mathf.Clamp(count, 1, 4));
         /// <summary>One hit of a Drum Roll (a tom or snare round the kit).</summary>
         public void PlayRollHit() => _melodyRequests.Enqueue(0);
+        /// <summary>Drums: a snare roll lasting this many seconds, building up and ending on an accent with a crash.</summary>
+        public void PlayDrumRoll(float seconds) => _melodyRequests.Enqueue(1000 + Mathf.Clamp(Mathf.RoundToInt(seconds * 100f), 10, 400));
 
         // ---- Coin drop: a bright little "clink-clink" when a tip lands in the guitar case ----
 
@@ -265,6 +267,7 @@ namespace MusicWorld.Music
                 if (_sampleClock >= _nextStepTime) SequencerStep(playing);
                 ProcessMelodyRequests(playing);
                 if (_pendingCount > 0) FirePendingNotes();
+                if (_rollStrokesLeft > 0 && _sampleClock >= _rollNextStroke) RollStroke();
 
                 _master = Mathf.MoveTowards(_master, playing ? 1f : 0f, stepFade);
 
@@ -475,8 +478,49 @@ namespace MusicWorld.Music
         /// and a big kick, snare and crash together for the power move.</summary>
         int _pendingHatCount = -1; // a counted hi-hat waiting for the next eighth note
 
+        // ---- Snare roll (the Drum Roll power) ----
+        // Double strokes (R R L L...) at about 24 a second: each pair's second stroke a little softer, the whole
+        // roll swelling from quiet to loud, then an accented snare with kick and crash to finish.
+        const float RollStrokesPerSecond = 24f;
+        int _rollStrokesLeft, _rollStrokes;
+        long _rollNextStroke;
+
+        void StartSnareRoll(float seconds)
+        {
+            _rollStrokes = _rollStrokesLeft = Mathf.Max(6, Mathf.RoundToInt(seconds * RollStrokesPerSecond));
+            _rollNextStroke = _sampleClock;
+        }
+
+        void RollStroke()
+        {
+            int done = _rollStrokes - _rollStrokesLeft;
+            _rollStrokesLeft--;
+            float progress = done / (float)Mathf.Max(1, _rollStrokes - 1);
+            if (_rollStrokesLeft == 0)
+            {
+                // The accent that ends the roll.
+                _drums.Play(Drum.Snare, 1f, 0.45f, true);
+                _drums.Play(Drum.Kick, 1f, 0.5f, true);
+                _drums.Play(Drum.Crash, 0.85f, 0.68f, true);
+                return;
+            }
+            float swell = Mathf.Lerp(0.22f, 0.75f, progress * progress);
+            bool second = done % 2 == 1;               // the bounce of each double stroke
+            float amp = swell * (second ? 0.78f : 1f) * (0.92f + 0.16f * NextRandom());
+            float pan = 0.45f + (done % 4 < 2 ? -0.03f : 0.03f); // right hand, left hand
+            _drums.Play(Drum.GhostSnare, amp, pan, true);
+            // Strokes come slightly unevenly, like real hands.
+            float gap = _sampleRate / RollStrokesPerSecond * (second ? 0.92f : 1.08f);
+            _rollNextStroke = _sampleClock + (long)gap;
+        }
+
         void DrumEffect(int kind)
         {
+            if (kind >= 1000)
+            {
+                StartSnareRoll((kind - 1000) / 100f);
+                return;
+            }
             if (kind >= 10)
             {
                 _pendingHatCount = kind - 10;

@@ -476,7 +476,8 @@ namespace MusicWorld.Player
         {
             _rollHitsLeft = 6 + PowerChordLevel;
             _rollTimer = 0f;
-            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayPowerChord();
+            // The sound: one snare roll lasting as long as the hits, ending on a crash.
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayDrumRoll(_rollHitsLeft * RollGap);
             _strumBounce = 1.5f;
             _pulseTime = 0f;
             FloatingText.Popup(transform.position + Vector3.up * 0.8f, "DRUM ROLL!", Genres.ColorOf(CurrentGenre), 20);
@@ -496,8 +497,7 @@ namespace MusicWorld.Player
             var hit = inRange[Random.Range(0, inRange.Count)];
             ResolveHit(hit, 0.3f + 0.1f * PowerChordLevel, CurrentGenre);
             ChainFx.Burst(hit.transform.position + new Vector3(0f, 0.6f, 0f), Genres.ColorOf(CurrentGenre), 0.9f);
-            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayRollHit();
-            _strumBounce = 1f;
+            _strumBounce = 1f; // (the roll's sound is already playing: no separate hit sound)
         }
 
         /// <summary>Cymbal Crash: lands on the biggest bunch of people in range and hits everyone around that spot.</summary>
