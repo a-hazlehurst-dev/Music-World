@@ -119,7 +119,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     you own are tinted in the style's colour.
     The in-set hint says whether Power Chord (and Chain Chord) is on for the style being played. **[Prototype]**
   - There's always a way forward: the map's Go home is always available, and at home Sleep is there whenever the hero isn't fully rested. When nothing on the map is usable right now, the map says so and suggests waiting or resting. **[Prototype]**
-  - Levels show on the genre buttons, on the Home screen (xp progress) and in the last-set summary
+  - Levels show on the genre buttons (each known style's button also has an xp bar along its bottom,
+    filling live as you earn xp in a set), on the Home screen (xp progress) and in the last-set summary
     (xp earned per style); a level-up pops up over the busker. **[Prototype]**
   - Styles not yet learned show as locked on the genre buttons.
   - More styles (Jazz, Country, Classical, Reggae...). **[Later]**

@@ -626,7 +626,7 @@ namespace MusicWorld.UI
 
         void DrawGenreButtons()
         {
-            const float bw = 230, bh = 66, gap = 16;
+            const float bw = 230, bh = 80, gap = 16;
             float total = Genres.All.Length * bw + (Genres.All.Length - 1) * gap;
             float x = (_w - total) / 2f;
             float y = _h - bh - 70;
@@ -648,8 +648,15 @@ namespace MusicWorld.UI
                     // Cream outline lifts the current style off the page.
                     Pill(new Rect(rect.x - 6, rect.y - 6, rect.width + 12, rect.height + 12), Palette.Cream);
                 }
-                if (Button(rect, $"{i + 1}   {g}  <size=17>Lv {Career.GenreLevel(g)}</size>", selected ? c : Color.Lerp(c, Palette.Cream, 0.45f), true))
-                    _busker.SetGenre(g);
+                // Label sits in the top part; the bottom strip is the xp bar towards the next level.
+                bool clicked = Button(rect, "", selected ? c : Color.Lerp(c, Palette.Cream, 0.45f), true);
+                GUI.Label(new Rect(rect.x, rect.y + 2, rect.width, rect.height - 22), $"{i + 1}   {g}  <size=17>Lv {Career.GenreLevel(g)}</size>", _buttonText);
+                var (have, need) = Career.GenreProgress(g);
+                var bar = new Rect(rect.x + 22, rect.yMax - 22, rect.width - 44, 12);
+                Pill(bar, Palette.Cream);
+                float frac = need > 0 ? Mathf.Clamp01(have / need) : 1f;
+                if (frac > 0f) Pill(new Rect(bar.x, bar.y, Mathf.Max(bar.height, bar.width * frac), bar.height), Color.Lerp(c, Palette.Ink, 0.35f));
+                if (clicked) _busker.SetGenre(g);
             }
 
             int listening = 0;
