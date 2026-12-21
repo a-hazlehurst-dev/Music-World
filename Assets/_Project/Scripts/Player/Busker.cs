@@ -544,6 +544,8 @@ namespace MusicWorld.Player
                 if (kb.sKey.isPressed || kb.downArrowKey.isPressed) dir.y -= 1f;
                 if (kb.wKey.isPressed || kb.upArrowKey.isPressed) dir.y += 1f;
             }
+            // A drummer is set up behind their kit: they play from one spot and can't walk about.
+            if (Career.Instrument == Instrument.Drums) dir = Vector2.zero;
             // C sits down on the chair when you're beside it, or stands up again. You can't walk while
             // sitting: the movement keys do nothing until you stand (press C).
             if (kb != null && kb.cKey.wasPressedThisFrame)

@@ -647,7 +647,7 @@ namespace MusicWorld.UI
             var (story, buzz) = Career.NewsBuzz;
             string news = story != null ? $"In the paper: more {story.Genre} fans about   ·   " : "";
             string chairHint = _busker.ChairOut ? (_busker.IsSitting ? "C: stand up   ·   " : _busker.NearChair ? "C: sit on your chair   ·   " : "") : "";
-            string hint = chairHint + power + news + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   WASD/arrows: walk   ·   Keys 1-4: style   ·   M: music   ·   N: effects";
+            string hint = chairHint + power + news + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   " + (Career.Instrument == Instrument.Drums ? "" : "WASD/arrows: walk   ·   ") + "Keys 1-4: style   ·   M: music   ·   N: effects";
             float hw = _small.CalcSize(new GUIContent(hint)).x + 40;
             var hintRect = new Rect((_w - hw) / 2f, _h - 52, hw, 38);
             Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.9f));

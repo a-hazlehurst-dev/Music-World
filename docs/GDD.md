@@ -150,13 +150,15 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     starts the count on 1.
   - Drum sounds: each Drum Roll hit is a tom or snare wandering round the kit; a crit adds a crash and snare; Drum
     Roll is a kick, flammed snare and crash, then a tom per hit. **[Prototype]**
+  - **Drummers can't walk**: they play from behind their kit at the pitch, so the movement keys do nothing
+    (the in-set hint leaves out WASD). They can still sit on the chair (it's within reach of the pitch). **[Prototype]**
   - **Drum powers are area-based** (the guitar's are mostly single-target):
     - **Beat bombs** (the basic attack): instead of a flying note, the drummer lobs a little bomb in the
       style's colour (dark band, shine, a fuse with a fizzing spark) up and over in an arc. It aims at **where its
       target was when it was thrown**, then drifts after them only a little (0.8 units a second, slower than
       people walk), so people walking past can still partly get out of the way. Sim: a target standing still
-      or strolling at 0.8/s took a full-centre 2.2, at 1.5/s 1.6 (edge of the blast), at 2.5/s it got clear. It bursts with a ring of light, hitting **everyone within 1.1 units**: 40% of a hit in the middle,
-      fading to 15% at the edge (nerfed twice: first 100% on the target plus 50% nearby, then 60%/25%). Bombs fly
+      or strolling at 0.8/s took a full-centre 2.2, at 1.5/s 1.6 (edge of the blast), at 2.5/s it got clear. It bursts with a ring of light, hitting **everyone within 1.1 units**: 35% of a hit in the middle,
+      fading to 13% at the edge (nerfed three times: 100% on the target plus 50% nearby, then 60%/25%, 40%/15%). Bombs fly
       at 5 units a second (notes fly at 11), so they're easy to watch.
     - **Drum Roll** (the drummer's Power Chord slot): every few seconds, a fast roll of 6 + level hits, 0.11 s
       apart, each on someone random in range (0.3 + 0.1 x level of a hit each), with a small burst on each.

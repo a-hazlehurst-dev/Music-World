@@ -113,7 +113,7 @@ namespace MusicWorld.Music
 
         /// <summary>A beat bomb bursts where it lands, hitting everyone close by: hardest in the middle,
         /// fading out to the edge. Whoever it was thrown at may have walked out of it by then.</summary>
-        public const float ExplosionRadius = 1.1f, ExplosionCentre = 0.4f, ExplosionEdge = 0.15f;
+        public const float ExplosionRadius = 1.1f, ExplosionCentre = 0.35f, ExplosionEdge = 0.13f;
 
         void Explode()
         {
