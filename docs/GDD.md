@@ -415,8 +415,20 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Riverside | 25 fans | busy-ish, relaxed | x1.5 | Blues, Rock |
 | Neon Row (west of the centre) | 20 fans | night-time bars and clubs: dead early, packed from 9pm; open 6pm-1am every night; $12 an hour | x1.4 | Rock, Pop |
 
-- There are several **station underpasses** around the town (same tunnel look and rush hours, 7-10 and 16-19),
+- There are several **station underpasses** around the town (same rush hours, 7-10 and 16-19),
   each with its own crowd, hours and permit price ($6-9). **[Prototype]**
+- **Each station looks different:** its own wall tiles, stripe and ceiling colours, and its name on the sign
+  in the middle of the wall (Central: grey-blue with teal and coral; Old Quarter: cream tiles, green and
+  maroon; University: lavender and butter; Southbank: river blue). The tunnels and the network map sit at
+  different places along each wall, and the street props are mirrored at some stations. **[Prototype]**
+- **Station furniture:** tunnel mouths in the wall, with hanging signs over them ("< PLATFORMS 1-4",
+  "WAY OUT ^", "PLATFORMS 5-8 >", or "CAMPUS" / "THEATRES" / "RIVER LINE" at the other stations). Passers-by
+  heading indoors can walk off into a tunnel, like shop doors elsewhere. Also: a **network map** on the wall
+  (coloured lines, stops and a red "you are here"), where people stop to work out their route; a **ticket
+  booth** with a clerk and a TICKETS board, where people stop to buy a ticket; a **signpost** with finger
+  signs to the platforms, the tickets and the way out; platform number plates on the pillars; ordinary bins
+  and a pair of green and blue **recycling bins**; and a bench at Old Quarter and Southbank. Sign lettering is
+  a tiny built-in pixel font drawn in code (no font files). **[Prototype]**
 - Favoured styles are twice as likely to be a passer-by's hidden favourite there.
 
 ## Time and the calendar

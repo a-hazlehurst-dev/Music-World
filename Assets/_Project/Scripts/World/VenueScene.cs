@@ -58,7 +58,7 @@ namespace MusicWorld.World
 
         public Venue Venue { get; private set; }
 
-        public enum InterestKind { Bench, Tree, Bin, ShopWindow, Vending, Stall }
+        public enum InterestKind { Bench, Tree, Bin, ShopWindow, Vending, Stall, Tickets, Map }
 
         /// <summary>Scenery a passer-by might stop at on their way: where to stand, and what it is.</summary>
         public sealed class Interest
@@ -184,31 +184,88 @@ namespace MusicWorld.World
 
         // ================= Station Underpass =================
 
+        /// <summary>How one station's underpass looks: its colours, name and where things are along the wall.</summary>
+        sealed class StationLook
+        {
+            public string Name, Platforms, OtherPlatforms, WayOut;
+            public Color Floor, FloorTile, Wall, WallLine, StripeA, StripeB, Ceiling;
+            public float[] Tunnels;   // wall x positions (on the 3-unit poster grid) of tunnel mouths
+            public float MapX;        // the network map on the wall
+            public int Mirror = 1;    // flips the street props left/right
+            public bool Bench;
+        }
+
+        static StationLook LookFor(string venueName)
+        {
+            if (venueName.StartsWith("Old Quarter"))
+                return new StationLook
+                {
+                    Name = "OLD QUARTER", Platforms = "PLATFORMS 1-2", OtherPlatforms = "PLATFORM 3", WayOut = "WAY OUT",
+                    Floor = Hex("#CFC4B4"), FloorTile = Hex("#C2B6A4"), Wall = Hex("#EFE3CF"), WallLine = Hex("#E0D0B5"),
+                    StripeA = Hex("#4E7D5B"), StripeB = Hex("#8E3B46"), Ceiling = Hex("#5B4F4A"),
+                    Tunnels = new[] { -18f, -9f, 15f }, MapX = 6f, Mirror = -1, Bench = true
+                };
+            if (venueName.StartsWith("University"))
+                return new StationLook
+                {
+                    Name = "UNIVERSITY", Platforms = "PLATFORMS 1-3", OtherPlatforms = "PLATFORM 4", WayOut = "CAMPUS",
+                    Floor = Hex("#CACBDA"), FloorTile = Hex("#BDBED0"), Wall = Hex("#E6E1F2"), WallLine = Hex("#D8D1EA"),
+                    StripeA = Palette.Lavender, StripeB = Palette.Butter, Ceiling = Hex("#4F4A6E"),
+                    Tunnels = new[] { -15f, 9f, 21f }, MapX = -6f, Mirror = 1, Bench = false
+                };
+            if (venueName.StartsWith("Southbank"))
+                return new StationLook
+                {
+                    Name = "SOUTHBANK", Platforms = "PLATFORMS 1-2", OtherPlatforms = "RIVER LINE", WayOut = "THEATRES",
+                    Floor = Hex("#C4D2D6"), FloorTile = Hex("#B6C6CB"), Wall = Hex("#DCEEF0"), WallLine = Hex("#C8E2E6"),
+                    StripeA = Hex("#3C6E9E"), StripeB = Palette.Teal, Ceiling = Hex("#3E5566"),
+                    Tunnels = new[] { -21f, -12f, 12f, 24f }, MapX = 6f, Mirror = -1, Bench = true
+                };
+            return new StationLook
+            {
+                Name = "CENTRAL", Platforms = "PLATFORMS 1-4", OtherPlatforms = "PLATFORMS 5-8", WayOut = "WAY OUT",
+                Floor = Hex("#C9CDD8"), FloorTile = Hex("#BCC1CE"), Wall = Hex("#E3E8EE"), WallLine = Hex("#D5DCE4"),
+                StripeA = Palette.Teal, StripeB = Palette.Coral, Ceiling = Hex("#5A607A"),
+                Tunnels = new[] { -24f, -12f, 12f, 24f }, MapX = -6f, Mirror = 1, Bench = false
+            };
+        }
+
         void BuildUnderpass(Vector3 busker)
         {
-            var floor = Hex("#C9CDD8");
-            Ground(floor, Hex("#BCC1CE"), 0.0f, checker: true);
-            Strip("FloorEdge", KerbY - 0.06f, 0.14f, Hex("#A9AFBE"), GroundOrder + 2);
+            var look = LookFor(Venue != null ? Venue.Name : "");
+            Ground(look.Floor, look.FloorTile, 0.0f, checker: true);
+            Strip("FloorEdge", KerbY - 0.06f, 0.14f, Color.Lerp(look.FloorTile, Palette.Ink, 0.15f), GroundOrder + 2);
 
-            // Tiled wall with a stripe, posters and a ceiling with strip lights.
+            // Tiled wall with two stripes and a ceiling with strip lights.
             var wall = Group("Wall", new Vector3(0f, KerbY, 0f));
-            Shape(wall, PlaceholderArt.Square, Hex("#E3E8EE"), new Vector3(0f, 1.5f, 0f), new Vector2(HalfWidth * 2f, 3f), BackdropOrder);
+            Shape(wall, PlaceholderArt.Square, look.Wall, new Vector3(0f, 1.5f, 0f), new Vector2(HalfWidth * 2f, 3f), BackdropOrder);
             for (float x = -HalfWidth; x < HalfWidth; x += 0.5f)
-                Shape(wall, PlaceholderArt.Square, Hex("#D5DCE4"), new Vector3(x, 1.5f, 0f), new Vector2(0.03f, 3f), BackdropOrder + 1);
-            Shape(wall, PlaceholderArt.Square, Palette.Teal, new Vector3(0f, 0.35f, 0f), new Vector2(HalfWidth * 2f, 0.22f), BackdropOrder + 2);
-            Shape(wall, PlaceholderArt.Square, Palette.Coral, new Vector3(0f, 0.6f, 0f), new Vector2(HalfWidth * 2f, 0.08f), BackdropOrder + 2);
-            Shape(wall, PlaceholderArt.Square, Hex("#5A607A"), new Vector3(0f, 2.6f, 0f), new Vector2(HalfWidth * 2f, 0.7f), BackdropOrder + 3);
+                Shape(wall, PlaceholderArt.Square, look.WallLine, new Vector3(x, 1.5f, 0f), new Vector2(0.03f, 3f), BackdropOrder + 1);
+            Shape(wall, PlaceholderArt.Square, look.StripeA, new Vector3(0f, 0.35f, 0f), new Vector2(HalfWidth * 2f, 0.22f), BackdropOrder + 2);
+            Shape(wall, PlaceholderArt.Square, look.StripeB, new Vector3(0f, 0.6f, 0f), new Vector2(HalfWidth * 2f, 0.08f), BackdropOrder + 2);
+            Shape(wall, PlaceholderArt.Square, look.Ceiling, new Vector3(0f, 2.6f, 0f), new Vector2(HalfWidth * 2f, 0.7f), BackdropOrder + 3);
 
+            // Along the wall, on a 3-unit grid: the station's name in the middle, tunnels to the platforms and
+            // the way out, the network map, and posters everywhere else.
             Color[] posters = { Palette.Lavender, Palette.Butter, Palette.Coral, Palette.Teal, Palette.Peach };
-            int p = 0;
+            int p = 0, tunnel = 0;
             for (float x = -HalfWidth + 3f; x <= HalfWidth - 3f; x += 3f, p++)
             {
                 if (Mathf.Abs(x) < 0.5f)
                 {
-                    // Station sign in the middle.
-                    PlaceholderArt.CreateRounded("StationSign", 0.12f, Palette.Ink, wall, new Vector3(0f, 1.45f, 0f), new Vector2(2.6f, 0.8f), BackdropOrder + 3);
-                    PlaceholderArt.CreateRounded("SignStripe", 0.05f, Palette.AwningRed, wall, new Vector3(0f, 1.45f, 0f), new Vector2(2.2f, 0.18f), BackdropOrder + 4);
-                    PlaceholderArt.CreateShape("SignRoundel", PlaceholderArt.Ring, Palette.AwningRed, wall, new Vector3(0f, 1.45f, 0f), Vector2.one * 0.6f, BackdropOrder + 4);
+                    StationNameSign(wall, look);
+                    continue;
+                }
+                if (System.Array.IndexOf(look.Tunnels, x) >= 0)
+                {
+                    // Alternate: platforms, the way out, the other platforms...
+                    string[] signs = { (x < 0 ? "< " : "") + look.Platforms + (x > 0 ? " >" : ""), look.WayOut + " ^", (x < 0 ? "< " : "") + look.OtherPlatforms + (x > 0 ? " >" : "") };
+                    BuildTunnel(wall, x, signs[tunnel++ % signs.Length], look);
+                    continue;
+                }
+                if (Mathf.Abs(x - look.MapX) < 0.5f)
+                {
+                    BuildWallMap(wall, x, look);
                     continue;
                 }
                 var c = posters[p % posters.Length];
@@ -224,24 +281,155 @@ namespace MusicWorld.World
                 AddPointLight(wall, new Vector3(x, 1.8f, 0f), 3.5f);
             }
 
-            PitchRing(busker, Hex("#B3B9C8"));
+            PitchRing(busker, Color.Lerp(look.FloorTile, Palette.Ink, 0.08f));
             // The props repeat along the wider street (a copy each side of the pitch's set).
+            float m = look.Mirror;
             Spread(() =>
             {
-                BuildPillar(At(-6.8f, -3.6f));
-                BuildPillar(At(6.8f, -3.6f));
-                BuildBin(At(-8.6f, -1.4f));
-                BuildBin(At(4.6f, -3.9f));
-                BuildVendingMachine(At(9.0f, -1.6f));
+                BuildPillar(At(-6.8f, -3.6f), look);
+                BuildPillar(At(6.8f, -3.6f), look);
+                BuildBin(At(m * 4.6f, -3.9f));
+                BuildRecyclingBins(At(m * -3.9f, -4.3f));
+                BuildVendingMachine(At(m * 9.0f, -1.6f));
+                BuildTicketBooth(At(m * -9.4f, -1.9f), look);
+                BuildSignpost(At(m * -5.0f, -1.0f), look);
+                if (look.Bench) BuildBench(At(m * 8.2f, -4.7f));
             });
         }
 
-        void BuildPillar(Vector3 pos)
+        /// <summary>The station's name on a dark board with a roundel, in the middle of the wall.</summary>
+        void StationNameSign(Transform wall, StationLook look)
+        {
+            const float letter = 0.3f;
+            float w = PixelText.Width(look.Name, letter) + 1.3f;
+            PlaceholderArt.CreateRounded("StationSign", 0.12f, Palette.Ink, wall, new Vector3(0f, 1.45f, 0f), new Vector2(w, 0.9f), BackdropOrder + 3);
+            PlaceholderArt.CreateShape("SignRoundel", PlaceholderArt.Ring, look.StripeB, wall, new Vector3(-w / 2f + 0.45f, 1.45f, 0f), Vector2.one * 0.5f, BackdropOrder + 4);
+            PlaceholderArt.CreateRounded("SignBar", 0.03f, look.StripeB, wall, new Vector3(-w / 2f + 0.45f, 1.45f, 0f), new Vector2(0.62f, 0.1f), BackdropOrder + 5);
+            PixelText.Create("StationName", look.Name, Palette.Cream, wall, new Vector3(0.3f, 1.45f, 0f), letter, BackdropOrder + 5);
+        }
+
+        /// <summary>A tunnel mouth in the wall with a sign over it. People walking by may head into it.</summary>
+        void BuildTunnel(Transform wall, float x, string sign, StationLook look)
+        {
+            // Tiled frame, the dark opening, and the tunnel going back to a lit far end.
+            PlaceholderArt.CreateRounded("TunnelFrame", 0.5f, look.StripeA, wall, new Vector3(x, 1.1f, 0f), new Vector2(2.5f, 2.25f), BackdropOrder + 3);
+            Shape(wall, PlaceholderArt.Square, look.StripeA, new Vector3(x, 0.3f, 0f), new Vector2(2.5f, 0.6f), BackdropOrder + 3);
+            PlaceholderArt.CreateRounded("TunnelMouth", 0.45f, Hex("#2E3142"), wall, new Vector3(x, 1.0f, 0f), new Vector2(2.1f, 2.0f), BackdropOrder + 4);
+            Shape(wall, PlaceholderArt.Square, Hex("#2E3142"), new Vector3(x, 0.3f, 0f), new Vector2(2.1f, 0.6f), BackdropOrder + 4);
+            PlaceholderArt.CreateRounded("TunnelInner", 0.3f, Hex("#464B60"), wall, new Vector3(x, 0.8f, 0f), new Vector2(1.4f, 1.4f), BackdropOrder + 5);
+            Shape(wall, PlaceholderArt.Square, Hex("#3A3E52"), new Vector3(x, 0.12f, 0f), new Vector2(1.4f, 0.24f), BackdropOrder + 5);
+            var far = PlaceholderArt.CreateRounded("TunnelEnd", 0.2f, Hex("#9AA0B8"), wall, new Vector3(x, 0.7f, 0f), new Vector2(0.7f, 0.9f), BackdropOrder + 6);
+            PlaceholderArt.MakeUnlit(far); // (glows a little at dusk)
+            // The sign hangs on the ceiling band above.
+            const float letter = 0.2f;
+            float w = PixelText.Width(sign, letter) + 0.4f;
+            PlaceholderArt.CreateRounded("TunnelSign", 0.06f, Palette.Butter, wall, new Vector3(x, 2.62f, 0f), new Vector2(w, 0.4f), BackdropOrder + 5);
+            PixelText.Create("TunnelSignText", sign, Palette.Ink, wall, new Vector3(x, 2.62f, 0f), letter, BackdropOrder + 6);
+            Doors.Add(new Vector3(x, KerbY, 0f));
+        }
+
+        /// <summary>The network map on the wall: coloured lines and stops. People stop to work out their route.</summary>
+        void BuildWallMap(Transform wall, float x, StationLook look)
+        {
+            PlaceholderArt.CreateRounded("MapFrame", 0.08f, Palette.Ink, wall, new Vector3(x, 1.4f, 0f), new Vector2(2.6f, 1.8f), BackdropOrder + 3);
+            PlaceholderArt.CreateRounded("MapPaper", 0.05f, Palette.Cream, wall, new Vector3(x, 1.4f, 0f), new Vector2(2.4f, 1.6f), BackdropOrder + 4);
+            PixelText.Create("MapTitle", "NETWORK MAP", Palette.Ink, wall, new Vector3(x, 2.05f, 0f), 0.13f, BackdropOrder + 5);
+            // Four lines, each a stepped route with stops along it.
+            (Color c, float y1, float y2, float bend)[] lines =
+            {
+                (Palette.Teal, 1.75f, 1.35f, -0.3f), (Palette.Coral, 0.95f, 1.5f, 0.35f),
+                (Palette.Lavender, 1.2f, 1.2f, 0f), (Palette.Butter, 1.6f, 0.85f, 0.6f),
+            };
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var (c, y1, y2, bend) = lines[i];
+                float left = x - 1.0f, right = x + 1.0f, mid = x + bend;
+                Shape(wall, PlaceholderArt.Square, c, new Vector3((left + mid) / 2f, y1, 0f), new Vector2(mid - left, 0.06f), BackdropOrder + 5);
+                Shape(wall, PlaceholderArt.Square, c, new Vector3(mid, (y1 + y2) / 2f, 0f), new Vector2(0.06f, Mathf.Abs(y2 - y1) + 0.06f), BackdropOrder + 5);
+                Shape(wall, PlaceholderArt.Square, c, new Vector3((mid + right) / 2f, y2, 0f), new Vector2(right - mid, 0.06f), BackdropOrder + 5);
+                foreach (var stop in new[] { new Vector3(left + 0.15f, y1, 0f), new Vector3(mid, y1, 0f), new Vector3(right - 0.2f, y2, 0f) })
+                {
+                    PlaceholderArt.CreateShape("Stop", PlaceholderArt.Circle, Palette.Ink, wall, stop, Vector2.one * 0.11f, BackdropOrder + 6);
+                    PlaceholderArt.CreateShape("StopDot", PlaceholderArt.Circle, Palette.Cream, wall, stop, Vector2.one * 0.06f, BackdropOrder + 7);
+                }
+            }
+            // "You are here".
+            PlaceholderArt.CreateShape("YouAreHere", PlaceholderArt.Circle, Palette.AwningRed, wall, new Vector3(x + 0.35f, 1.2f, 0f), Vector2.one * 0.16f, BackdropOrder + 8);
+            AddInterest(InterestKind.Map, new Vector3(x, KerbY - 0.12f, 0f));
+        }
+
+        /// <summary>A ticket booth: a little kiosk with a window, a counter and a TICKETS board on the roof.</summary>
+        void BuildTicketBooth(Vector3 pos, StationLook look)
+        {
+            var t = PropGroup("TicketBooth", pos);
+            AddInterest(InterestKind.Tickets, pos + new Vector3(0f, -0.45f, 0f));
+            Shadow(t, 2f);
+            PlaceholderArt.CreateRounded("Body", 0.1f, look.StripeA, t, new Vector3(0f, 0.85f, 0f), new Vector2(1.7f, 1.7f), 1);
+            PlaceholderArt.CreateRounded("Base", 0.06f, Color.Lerp(look.StripeA, Palette.Ink, 0.35f), t, new Vector3(0f, 0.15f, 0f), new Vector2(1.7f, 0.3f), 2);
+            var glass = PlaceholderArt.CreateRounded("Window", 0.08f, Palette.Cream, t, new Vector3(0f, 1.08f, 0f), new Vector2(1.2f, 0.7f), 2);
+            PlaceholderArt.MakeUnlit(glass);
+            _windows.Add(glass);
+            // The clerk behind the glass.
+            PlaceholderArt.CreateShape("Clerk", PlaceholderArt.Circle, Hex("#C98F6B"), t, new Vector3(0.25f, 1.1f, 0f), Vector2.one * 0.3f, 3);
+            PlaceholderArt.CreateShape("ClerkCap", PlaceholderArt.HalfCircle, look.StripeB, t, new Vector3(0.25f, 1.2f, 0f), new Vector2(0.32f, 0.16f), 4);
+            PlaceholderArt.CreateRounded("Counter", 0.03f, Palette.Ink, t, new Vector3(0f, 0.72f, 0f), new Vector2(1.36f, 0.08f), 4);
+            PlaceholderArt.CreateRounded("Roof", 0.06f, Palette.Ink, t, new Vector3(0f, 1.78f, 0f), new Vector2(1.9f, 0.2f), 3);
+            PlaceholderArt.CreateRounded("Board", 0.06f, Palette.Butter, t, new Vector3(0f, 2.1f, 0f), new Vector2(1.5f, 0.42f), 3);
+            PixelText.Create("BoardText", "TICKETS", Palette.Ink, t, new Vector3(0f, 2.1f, 0f), 0.22f, 4);
+            YSort.Add(t.gameObject, true);
+        }
+
+        /// <summary>A post with finger signs pointing to the platforms, tickets and the way out.</summary>
+        void BuildSignpost(Vector3 pos, StationLook look)
+        {
+            var t = PropGroup("Signpost", pos);
+            Shadow(t, 0.6f);
+            PlaceholderArt.CreateRounded("Post", 0.04f, Palette.Ink, t, new Vector3(0f, 1.15f, 0f), new Vector2(0.1f, 2.3f), 1);
+            // The ticket booth is on the far side of the post from the busker (mirrored at some stations).
+            float tickets = -look.Mirror;
+            string Arrow(string text, float side) => side < 0 ? "< " + text : text + " >";
+            (string text, Color fill, Color ink, float y, float side)[] fingers =
+            {
+                (Arrow(look.Platforms, -tickets), Palette.Butter, Palette.Ink, 2.05f, -tickets),
+                (Arrow("TICKETS", tickets), look.StripeA, Palette.Cream, 1.6f, tickets),
+                (look.WayOut + " ^", Palette.Cream, Palette.Ink, 1.15f, -tickets),
+            };
+            const float letter = 0.15f;
+            foreach (var (text, fill, ink, y, side) in fingers)
+            {
+                float w = PixelText.Width(text, letter) + 0.3f;
+                var c = new Vector3(side * (w / 2f - 0.05f), y, 0f);
+                PlaceholderArt.CreateRounded("Finger", 0.05f, fill, t, c, new Vector2(w, 0.3f), 2);
+                PixelText.Create("FingerText", text, ink, t, c, letter, 3);
+            }
+            YSort.Add(t.gameObject, true);
+        }
+
+        /// <summary>A pair of recycling bins (green and blue) with a little label each.</summary>
+        void BuildRecyclingBins(Vector3 pos)
+        {
+            var t = PropGroup("RecyclingBins", pos);
+            AddInterest(InterestKind.Bin, pos + new Vector3(0.7f, -0.05f, 0f));
+            Shadow(t, 1.2f);
+            (float x, Color c)[] bins = { (-0.3f, Hex("#5E9E6E")), (0.3f, Hex("#4F7FB3")) };
+            foreach (var (x, c) in bins)
+            {
+                PlaceholderArt.CreateRounded("Body", 0.08f, c, t, new Vector3(x, 0.38f, 0f), new Vector2(0.52f, 0.76f), 1);
+                PlaceholderArt.CreateRounded("Lid", 0.05f, Color.Lerp(c, Palette.Ink, 0.4f), t, new Vector3(x, 0.79f, 0f), new Vector2(0.58f, 0.1f), 2);
+                PlaceholderArt.CreateShape("Symbol", PlaceholderArt.Ring, Palette.Cream, t, new Vector3(x, 0.45f, 0f), Vector2.one * 0.22f, 2);
+            }
+            YSort.Add(t.gameObject, true);
+        }
+
+        void BuildPillar(Vector3 pos, StationLook look)
         {
             var t = PropGroup("Pillar", pos);
             Shadow(t, 1.1f);
-            PlaceholderArt.CreateRounded("Column", 0.12f, Hex("#AEB4C3"), t, new Vector3(0f, 1.3f, 0f), new Vector2(0.75f, 2.6f), 1);
-            PlaceholderArt.CreateRounded("Band", 0.04f, Palette.Teal, t, new Vector3(0f, 1.6f, 0f), new Vector2(0.75f, 0.14f), 2);
+            PlaceholderArt.CreateRounded("Column", 0.12f, Color.Lerp(look.FloorTile, Palette.Ink, 0.12f), t, new Vector3(0f, 1.3f, 0f), new Vector2(0.75f, 2.6f), 1);
+            PlaceholderArt.CreateRounded("Band", 0.04f, look.StripeA, t, new Vector3(0f, 1.6f, 0f), new Vector2(0.75f, 0.14f), 2);
+            // A small platform number plate on each pillar.
+            PlaceholderArt.CreateRounded("Plate", 0.04f, Palette.Cream, t, new Vector3(0f, 2.05f, 0f), new Vector2(0.56f, 0.32f), 2);
+            PixelText.Create("PlateText", pos.x < 0 ? "<1" : "2>", Palette.Ink, t, new Vector3(0f, 2.05f, 0f), 0.16f, 3);
             YSort.Add(t.gameObject, true);
         }
 

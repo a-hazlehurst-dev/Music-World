@@ -104,6 +104,8 @@ namespace MusicWorld.World
         static readonly string[] WindowLines = { "Ooh, nice", "I like that one", "Window shopping...", "How much is that?" };
         static readonly string[] VendingLines = { "Need a drink", "*clunk*", "Fizzy pop!" };
         static readonly string[] StallLines = { "Fresh fruit!", "Lovely apples", "Ooh, berries" };
+        static readonly string[] TicketLines = { "A return, please", "Off-peak, is it?", "*taps card*", "How much?!" };
+        static readonly string[] MapLines = { "Which line is it?", "We are here...", "Two stops, then change", "Is this the right way?" };
 
         /// <summary>How far before the stop (along the street) they turn towards it.</summary>
         const float VisitTurnDistance = 2.4f;
@@ -461,6 +463,8 @@ namespace MusicWorld.World
                     case VenueScene.InterestKind.Bin: length = Random.Range(0.8f, 1.4f); lines = BinLines; break;
                     case VenueScene.InterestKind.Vending: length = Random.Range(1.5f, 2.5f); lines = VendingLines; break;
                     case VenueScene.InterestKind.Stall: length = Random.Range(2.5f, 4f); lines = StallLines; break;
+                    case VenueScene.InterestKind.Tickets: length = Random.Range(2f, 3.5f); lines = TicketLines; break;
+                    case VenueScene.InterestKind.Map: length = Random.Range(2f, 4f); lines = MapLines; break;
                     default: length = Random.Range(2.5f, 4.5f); lines = WindowLines; break;
                 }
                 MyGroup.VisitEndTime = Time.time + length;

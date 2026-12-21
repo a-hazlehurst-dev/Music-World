@@ -136,6 +136,11 @@ namespace MusicWorld.World
         /// <summary>How much they're drawn to each kind of scenery (higher = more likely).</summary>
         public float StopWeight(VenueScene.InterestKind kind)
         {
+            // At the stations: commuters (the default agenda) and sightseers check the map or buy a ticket.
+            if (kind == VenueScene.InterestKind.Tickets)
+                return Agenda == Agenda.Sightseeing || Agenda == Agenda.MeetingFriends ? 2f : Agenda == Agenda.Errands ? 1.5f : Agenda == Agenda.Shopping || Agenda == Agenda.DogWalk ? 0.3f : 2.5f;
+            if (kind == VenueScene.InterestKind.Map)
+                return Agenda == Agenda.Sightseeing ? 4f : Agenda == Agenda.MeetingFriends ? 2f : Agenda == Agenda.DogWalk ? 0.2f : 1f;
             switch (Agenda)
             {
                 case Agenda.LunchBreak:
