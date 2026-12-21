@@ -641,9 +641,9 @@ namespace MusicWorld.UI
                 if (p.CurrentState == PasserBy.State.Listening) listening++;
 
             string power = Career.Level(UpgradeId.PowerChord, _busker.CurrentGenre) > 0
-                ? "Power Chord: on   ·   "
-                : $"No Power Chord for {_busker.CurrentGenre} yet   ·   ";
-            if (Career.Level(UpgradeId.ChainChord, _busker.CurrentGenre) > 0) power += "Chain Chord: on   ·   ";
+                ? $"{SkillName(UpgradeId.PowerChord)}: on   ·   "
+                : $"No {SkillName(UpgradeId.PowerChord)} for {_busker.CurrentGenre} yet   ·   ";
+            if (Career.Level(UpgradeId.ChainChord, _busker.CurrentGenre) > 0) power += $"{SkillName(UpgradeId.ChainChord)}: on   ·   ";
             var (story, buzz) = Career.NewsBuzz;
             string news = story != null ? $"In the paper: more {story.Genre} fans about   ·   " : "";
             string chairHint = _busker.ChairOut ? (_busker.IsSitting ? "C: stand up   ·   " : _busker.NearChair ? "C: sit on your chair   ·   " : "") : "";
@@ -962,6 +962,9 @@ namespace MusicWorld.UI
         }
 
         bool _showCalendar;
+
+        /// <summary>A skill's name for the busker's instrument, without the "(skill)" tag.</summary>
+        static string SkillName(UpgradeId id) => UpgradeDef.For(id).DisplayName.Replace(" (skill)", "");
 
         // ---------- A bigger town: panning and the outskirts ----------
 
@@ -1606,7 +1609,8 @@ namespace MusicWorld.UI
                 var now = _busker.StatsFor(g, true);
                 var (have, need) = Career.GenreProgress(g);
                 string Now(string bestText, string nowText) => penalised && nowText != bestText ? $"{bestText}\n<color=#B03A2E>now {nowText}</color>" : bestText;
-                string ups = $"Amp {Career.Level(UpgradeId.Volume, g)}  Strum {Career.Level(UpgradeId.Strumming, g)}  Stage {Career.Level(UpgradeId.StagePresence, g)}\nChord {Career.Level(UpgradeId.PowerChord, g)}  Chain {Career.Level(UpgradeId.ChainChord, g)}";
+                string Up(UpgradeId id) => $"{UpgradeDef.For(id).ShortName} {Career.Level(id, g)}";
+                string ups = $"{Up(UpgradeId.Volume)}  {Up(UpgradeId.Strumming)}  {Up(UpgradeId.StagePresence)}\n{Up(UpgradeId.PowerChord)}  {Up(UpgradeId.ChainChord)}";
                 string[] cells =
                 {
                     $"<b>{g}</b>",
@@ -2442,7 +2446,7 @@ namespace MusicWorld.UI
                 var tile = new Rect((i % columns) * (tileW + gap), (i / columns) * (tileH + gap), tileW, tileH);
                 Pill(tile, owned > 0 ? Color.Lerp(Genres.ColorOf(g), Palette.Cream, 0.78f) : Card);
                 float tx = tile.x + 20, tw = tile.width - 40, ty = tile.y + 12;
-                GUI.Label(new Rect(tx, ty, tw, 32), $"<b>{def.Name}</b>", _text);
+                GUI.Label(new Rect(tx, ty, tw, 32), $"<b>{def.DisplayName}</b>", _text);
                 ty += 34;
 
                 // A pip for each level: filled once owned.
@@ -2455,7 +2459,7 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(tx + def.MaxLevel * (pip + 6) + 6, ty, 120, 28), $"Lv {owned}/{def.MaxLevel}", _small);
                 ty += 32;
 
-                GUI.Label(new Rect(tx, ty, tw, 48), def.Description, _small);
+                GUI.Label(new Rect(tx, ty, tw, 48), def.DisplayDescription, _small);
                 ty += 50;
 
                 string label = maxed ? "Maxed" : !unlocked ? $"Needs Lv {needLvNext}" : points < 1 ? "No points" : "Unlock (1 pt)";

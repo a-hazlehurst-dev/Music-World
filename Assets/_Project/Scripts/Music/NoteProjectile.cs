@@ -1,3 +1,4 @@
+using System.Linq;
 using MusicWorld.Core;
 using MusicWorld.Player;
 using MusicWorld.UI;
@@ -10,6 +11,7 @@ namespace MusicWorld.Music
     public class NoteProjectile : MonoBehaviour
     {
         const float Speed = 11f;
+        const float BombSpeed = 8f;
 
         Busker _busker;
         PasserBy _target;
@@ -18,6 +20,10 @@ namespace MusicWorld.Music
         float _damageScale = 1f;
         int _jumpsLeft;
         bool _isChain;
+        bool _isBomb;          // a drummer's beat: lobbed like a little bomb that bursts over an area
+        float _startDist;
+        Transform _art;        // the drawn shape (lifted along the lob's arc)
+        SpriteRenderer _spark;
         float _speckTimer;
 
         /// <summary>How far a chain chord can jump from one listener to the next.</summary>
@@ -38,7 +44,7 @@ namespace MusicWorld.Music
 
         static void Fire(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps)
         {
-            var go = new GameObject(jumps > 0 || size > 1f ? "ChainNote" : "Note");
+            var go = new GameObject(jumps > 0 || size > 1f ? "ChainNote" : Career.Instrument == Instrument.Drums ? "BeatBomb" : "Note");
             go.transform.position = from;
             go.transform.localScale = Vector3.one * busker.NoteScale * size; // a tired busker's notes come out smaller
             var note = go.AddComponent<NoteProjectile>();
@@ -50,9 +56,26 @@ namespace MusicWorld.Music
             note._genre = genre;
             note._wobble = Random.Range(0f, 10f);
 
-            // A quaver: tilted oval head, stem and flag, drawn above everything else.
             Color c = Genres.ColorOf(genre);
             const int order = 30000;
+            note._art = new GameObject("Art").transform;
+            note._art.SetParent(go.transform, false);
+            note._isBomb = !note._isChain && Career.Instrument == Instrument.Drums;
+            note._startDist = (target.transform.position + new Vector3(0f, 0.6f, 0f) - from).magnitude;
+            if (note._isBomb)
+            {
+                // A little round bomb in the style's colour, with a dark band, a shine, a fuse and a fizzing spark.
+                PlaceholderArt.CreateShape("Ball", PlaceholderArt.Circle, c, note._art, Vector3.zero, Vector2.one * 0.3f, order);
+                PlaceholderArt.CreateShape("Band", PlaceholderArt.ThickRing, Palette.Ink, note._art, Vector3.zero, Vector2.one * 0.31f, order + 1);
+                PlaceholderArt.CreateShape("Shine", PlaceholderArt.Circle, new Color(1f, 1f, 1f, 0.7f), note._art, new Vector3(-0.06f, 0.06f, 0f), Vector2.one * 0.08f, order + 2);
+                PlaceholderArt.CreateRounded("Fuse", 0.01f, Palette.GuitarNeck, note._art, new Vector3(0.05f, 0.18f, 0f), new Vector2(0.03f, 0.1f), order + 1)
+                    .transform.localRotation = Quaternion.Euler(0f, 0f, -25f);
+                note._spark = PlaceholderArt.CreateShape("Spark", PlaceholderArt.Circle, Palette.Butter, note._art, new Vector3(0.08f, 0.24f, 0f), Vector2.one * 0.09f, order + 3);
+                return;
+            }
+
+            // A quaver: tilted oval head, stem and flag, drawn above everything else.
+            go = note._art.gameObject;
             PlaceholderArt.CreateShape("Head", PlaceholderArt.Circle, c, go.transform, Vector3.zero, new Vector2(0.24f, 0.18f), order)
                 .transform.localRotation = Quaternion.Euler(0f, 0f, 20f);
             PlaceholderArt.CreateRounded("Stem", 0.02f, c, go.transform, new Vector3(0.1f, 0.2f, 0f), new Vector2(0.045f, 0.4f), order);
@@ -85,6 +108,18 @@ namespace MusicWorld.Music
             FloatingText.Popup(from + Vector3.up * 1.4f, "CHAIN!", Genres.ColorOf(_genre), 16);
         }
 
+        /// <summary>Drummers hit an area: each beat also catches people close to the target, at half strength.</summary>
+        public const float SplashRadius = 1.3f, SplashDamage = 0.5f;
+
+        void Splash()
+        {
+            var at = _target.transform.position;
+            foreach (var p in PasserBy.All.ToArray())
+                if (p != null && p != _target && p.CanBeHit && (p.transform.position - at).sqrMagnitude <= SplashRadius * SplashRadius)
+                    _busker.ResolveHit(p, _damageScale * SplashDamage, _genre);
+            ChainFx.Burst(at + new Vector3(0f, 0.6f, 0f), Genres.ColorOf(_genre), SplashRadius * 2f);
+        }
+
         void Update()
         {
             if (_target == null || !_target.CanBeHit)
@@ -94,11 +129,12 @@ namespace MusicWorld.Music
             }
 
             Vector3 to = _target.transform.position + new Vector3(0f, 0.6f, 0f) - transform.position;
-            float step = Speed * Time.deltaTime;
+            float step = (_isBomb ? BombSpeed : Speed) * Time.deltaTime;
             if (to.magnitude <= step + 0.15f)
             {
                 _busker.ResolveHit(_target, _damageScale, _genre);
                 if (_isChain) ChainFx.Burst(_target.transform.position + new Vector3(0f, 0.6f, 0f), Genres.ColorOf(_genre));
+                else if (Career.Instrument == Instrument.Drums) Splash();
                 if (_jumpsLeft > 0) Jump();
                 Destroy(gameObject);
                 return;
@@ -114,6 +150,15 @@ namespace MusicWorld.Music
                 }
             }
             _wobble += Time.deltaTime * 12f;
+            if (_isBomb)
+            {
+                // Lobbed: up and over in an arc, tumbling, with the fuse spark fizzing.
+                float progress = _startDist > 0.01f ? Mathf.Clamp01(1f - to.magnitude / _startDist) : 1f;
+                _art.localPosition = new Vector3(0f, Mathf.Sin(progress * Mathf.PI) * Mathf.Min(1.4f, 0.25f + _startDist * 0.25f), 0f);
+                _art.localRotation = Quaternion.Euler(0f, 0f, -_wobble * 25f);
+                if (_spark != null) _spark.transform.localScale = Vector3.one * (0.7f + 0.5f * Mathf.Abs(Mathf.Sin(_wobble * 3f)));
+                return;
+            }
             transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(_wobble) * 15f);
         }
     }

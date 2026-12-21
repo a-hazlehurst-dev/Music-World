@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MusicWorld.Core;
 using MusicWorld.Music;
 using MusicWorld.UI;
@@ -397,6 +398,7 @@ namespace MusicWorld.Player
             if (_session == null || !_session.IsPlaying) return;
 
             ReadMovement();
+            UpdateDrumRoll();
 
             _attackTimer -= Time.deltaTime;
             if (_attackTimer <= 0f)
@@ -416,7 +418,8 @@ namespace MusicWorld.Player
                 _chordTimer -= Time.deltaTime * PowerFactor;
                 if (_chordTimer <= 0f && FindNearestTarget() != null)
                 {
-                    PowerChord();
+                    if (Career.Instrument == Instrument.Drums) StartDrumRoll();
+                    else PowerChord();
                     _chordTimer = powerChordInterval;
                 }
             }
@@ -429,11 +432,74 @@ namespace MusicWorld.Player
                     var target = FindNearestTarget();
                     if (target != null)
                     {
-                        ChainChord(target);
+                        if (Career.Instrument == Instrument.Drums) CymbalCrash();
+                        else ChainChord(target);
                         _chainTimer = chainChordInterval;
                     }
                 }
             }
+        }
+
+        // ---- Drum skills: area-based ----
+
+        int _rollHitsLeft;
+        float _rollTimer;
+        const float RollGap = 0.11f;
+        /// <summary>Cymbal Crash hits everyone this close to the spot it lands on.</summary>
+        public const float CrashRadius = 2.2f;
+
+        /// <summary>Drum Roll: a burst of quick hits, each on someone random in range (the same person can be hit again).</summary>
+        void StartDrumRoll()
+        {
+            _rollHitsLeft = 6 + PowerChordLevel;
+            _rollTimer = 0f;
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayPowerChord();
+            _strumBounce = 1.5f;
+            _pulseTime = 0f;
+            FloatingText.Popup(transform.position + Vector3.up * 0.8f, "DRUM ROLL!", Genres.ColorOf(CurrentGenre), 20);
+        }
+
+        void UpdateDrumRoll()
+        {
+            if (_rollHitsLeft <= 0) return;
+            _rollTimer -= Time.deltaTime;
+            if (_rollTimer > 0f) return;
+            _rollTimer = RollGap;
+            _rollHitsLeft--;
+            var inRange = new List<PasserBy>();
+            foreach (var p in PasserBy.All)
+                if (p != null && p.CanBeHit && (p.transform.position - transform.position).sqrMagnitude <= Range * Range) inRange.Add(p);
+            if (inRange.Count == 0) { _rollHitsLeft = 0; return; }
+            var hit = inRange[Random.Range(0, inRange.Count)];
+            ResolveHit(hit, 0.3f + 0.1f * PowerChordLevel, CurrentGenre);
+            ChainFx.Burst(hit.transform.position + new Vector3(0f, 0.6f, 0f), Genres.ColorOf(CurrentGenre), 0.9f);
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayAttackNote();
+            _strumBounce = 1f;
+        }
+
+        /// <summary>Cymbal Crash: lands on the biggest bunch of people in range and hits everyone around that spot.</summary>
+        void CymbalCrash()
+        {
+            PasserBy centre = null;
+            int most = -1;
+            foreach (var p in PasserBy.All)
+            {
+                if (p == null || !p.CanBeHit || (p.transform.position - transform.position).sqrMagnitude > Range * Range) continue;
+                int near = 0;
+                foreach (var q in PasserBy.All)
+                    if (q != null && q.CanBeHit && (q.transform.position - p.transform.position).sqrMagnitude <= CrashRadius * CrashRadius) near++;
+                if (near > most) { most = near; centre = p; }
+            }
+            if (centre == null) return;
+            var at = centre.transform.position;
+            float scale = 0.8f + 0.2f * ChainChordLevel;
+            foreach (var q in PasserBy.All.ToArray())
+                if (q != null && q.CanBeHit && (q.transform.position - at).sqrMagnitude <= CrashRadius * CrashRadius)
+                    ResolveHit(q, scale, CurrentGenre);
+            ChainFx.Burst(at + new Vector3(0f, 0.5f, 0f), Genres.ColorOf(CurrentGenre), CrashRadius * 2f);
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayCritAccent();
+            _strumBounce = 1.5f;
+            FloatingText.Popup(at + Vector3.up * 1.6f, "CYMBAL CRASH!", Genres.ColorOf(CurrentGenre), 20);
         }
 
         /// <summary>A big note at the nearest listener that jumps on to a second one nearby.</summary>

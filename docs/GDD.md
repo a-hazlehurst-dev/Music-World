@@ -144,8 +144,20 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
       every 4 bars and a tom fill rolling down the kit every 8th bar.
     - Blues (88 bpm, shuffle): ride cymbal shuffle, feathered kick on every beat, snare on 2 and 4 with ghost
       notes, hi-hat foot on 2 and 4.
-  - Drum attacks: each note is a tom or snare hit wandering round the kit; a crit adds a crash and snare; Power
-    Chord (and Chain Chord) is a kick, flammed snare and crash together. **[Prototype]**
+  - Drum sounds: each attack is a tom or snare hit wandering round the kit; a crit adds a crash and snare; Drum
+    Roll is a kick, flammed snare and crash, then a tom per hit. **[Prototype]**
+  - **Drum powers are area-based** (the guitar's are mostly single-target):
+    - **Beat bombs** (the basic attack): instead of a flying note, the drummer lobs a little bomb in the
+      style's colour (dark band, shine, a fuse with a fizzing spark) up and over in an arc. It bursts on the
+      target with a ring of light: full damage to the target and **half to everyone within 1.3 units**.
+    - **Drum Roll** (the drummer's Power Chord slot): every few seconds, a fast roll of 6 + level hits, 0.11 s
+      apart, each on someone random in range (0.3 + 0.1 x level of a hit each), with a small burst on each.
+    - **Cymbal Crash** (the Chain Chord slot): every 6 seconds, finds the biggest bunch of people in range
+      and blasts everyone within 2.2 units of that spot (0.8 + 0.2 x level of a hit), with a big ring.
+    - Bigger Drums (Louder Amp), Faster Sticks (Faster Strumming) and Stage Presence work the same.
+      The skill tree, profile and in-set hint use the drum names.
+    - Sim: a beat bomb on one person (5.6) also hit someone 0.9 away for 2.8, and missed someone 2.6 away;
+      Cymbal Crash hit both of the close pair for 5.6 each. **[Prototype]**
 - **Options page** (the Options button, top right, any time): three rows, Sound (master), Music and
   Sound effects, each with an on/off checkbox and a volume slider (0-100%). Settings are remembered
   between sessions. Opening it during a set pauses the set. Keys M and N still toggle music and effects. **[Prototype]**

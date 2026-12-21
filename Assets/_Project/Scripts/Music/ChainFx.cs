@@ -48,13 +48,16 @@ namespace MusicWorld.Music
         }
 
         /// <summary>An expanding, fading ring where a chain note lands.</summary>
-        public static void Burst(Vector3 at, Color color)
+        public static void Burst(Vector3 at, Color color) => Burst(at, color, 1.6f);
+
+        /// <summary>An expanding, fading ring that grows to the given size (world units across).</summary>
+        public static void Burst(Vector3 at, Color color, float size)
         {
             var go = new GameObject("ChainBurst");
             go.transform.position = at;
             PlaceholderArt.CreateShape("Ring", PlaceholderArt.ThickRing, color, go.transform, Vector3.zero, Vector2.one, Order);
             PlaceholderArt.CreateShape("Flash", PlaceholderArt.Circle, new Color(1f, 1f, 1f, 0.6f), go.transform, Vector3.zero, Vector2.one * 0.45f, Order + 1);
-            Attach(go, 0.4f, 0.4f, 1.6f);
+            Attach(go, 0.4f, size * 0.25f, size);
         }
 
         /// <summary>One glowing speck of a chain note's trail.</summary>

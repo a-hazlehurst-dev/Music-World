@@ -47,6 +47,14 @@ namespace MusicWorld.Music
         public UpgradeId Id;
         public string Name;
         public string Description;
+        /// <summary>The drummer's version of this power: its own name and, for the two skills, its own area effect.</summary>
+        public string DrumName, DrumDescription;
+        /// <summary>Name and description for the busker's instrument.</summary>
+        public string DisplayName => MusicWorld.Core.Career.Instrument == Instrument.Drums && DrumName != null ? DrumName : Name;
+        public string DisplayDescription => MusicWorld.Core.Career.Instrument == Instrument.Drums && DrumDescription != null ? DrumDescription : Description;
+        /// <summary>Short label for tables (Amp, Strum, ...).</summary>
+        public string ShortName => MusicWorld.Core.Career.Instrument == Instrument.Drums ? DrumShort : GuitarShort;
+        public string GuitarShort, DrumShort;
         public int BaseCost;
         public float CostGrowth;
         public int MaxLevel;
@@ -77,31 +85,33 @@ namespace MusicWorld.Music
         {
             new UpgradeDef
             {
-                Id = UpgradeId.Volume, Name = "Louder Amp",
-                Description = "+25% music power per level", BaseCost = 15, CostGrowth = 1.6f, MaxLevel = 10,
+                Id = UpgradeId.Volume, Name = "Louder Amp", DrumName = "Bigger Drums", GuitarShort = "Amp", DrumShort = "Drums",
+                Description = "+25% music power per level", DrumDescription = "+25% power per level", BaseCost = 15, CostGrowth = 1.6f, MaxLevel = 10,
                 UnlockSkill = 2, SkillStep = 1f
             },
             new UpgradeDef
             {
-                Id = UpgradeId.Strumming, Name = "Faster Strumming",
+                Id = UpgradeId.Strumming, Name = "Faster Strumming", DrumName = "Faster Sticks", DrumDescription = "Hit 12% faster per level", GuitarShort = "Strum", DrumShort = "Sticks",
                 Description = "Play notes 12% faster per level", BaseCost = 20, CostGrowth = 1.7f, MaxLevel = 8,
                 UnlockSkill = 2, SkillStep = 1f
             },
             new UpgradeDef
             {
-                Id = UpgradeId.StagePresence, Name = "Stage Presence",
+                Id = UpgradeId.StagePresence, Name = "Stage Presence", GuitarShort = "Stage", DrumShort = "Stage",
                 Description = "+5% critical chance per level (crits make fans)", BaseCost = 25, CostGrowth = 1.8f, MaxLevel = 8,
                 UnlockSkill = 3, SkillStep = 1f
             },
             new UpgradeDef
             {
-                Id = UpgradeId.PowerChord, Name = "Power Chord (skill)",
+                Id = UpgradeId.PowerChord, Name = "Power Chord (skill)", DrumName = "Drum Roll (skill)", GuitarShort = "Chord", DrumShort = "Roll",
+                DrumDescription = "Every few seconds, a fast roll of hits spread across everyone in range",
                 Description = "Every few seconds, hit everyone in range at once", BaseCost = 40, CostGrowth = 2.0f, MaxLevel = 5,
                 UnlockSkill = 3, SkillStep = 1.5f
             },
             new UpgradeDef
             {
-                Id = UpgradeId.ChainChord, Name = "Chain Chord (skill)",
+                Id = UpgradeId.ChainChord, Name = "Chain Chord (skill)", DrumName = "Cymbal Crash (skill)", GuitarShort = "Chain", DrumShort = "Crash",
+                DrumDescription = "Every few seconds, a crash blasts the biggest group in range",
                 Description = "Every few seconds, a big chord hits your target, then jumps to someone nearby", BaseCost = 40, CostGrowth = 2.0f, MaxLevel = 5,
                 UnlockSkill = 4, SkillStep = 1.5f
             },
