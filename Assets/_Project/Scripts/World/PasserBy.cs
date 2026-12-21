@@ -40,6 +40,10 @@ namespace MusicWorld.World
 
         // Hidden from the player: they find out by watching the hits.
         public Genre PreferredGenre { get; private set; }
+        /// <summary>The style they like least: it hits them for much less, and they moan about it.</summary>
+        public Genre LeastFavouriteGenre { get; private set; }
+        float _nextMoan;
+        static readonly string[] MoanLines = { "Ugh, not this...", "Turn it off!", "I hate this stuff", "Make it stop!", "Seriously?", "*groans*", "My ears!" };
         public State CurrentState { get; private set; } = State.Walking;
         public bool IsFan { get; private set; }
 
@@ -204,6 +208,15 @@ namespace MusicWorld.World
             _speed = speed * Profile.SpeedFactor;
             _tipBase = tipBase;
             PreferredGenre = preferredGenre;
+            // Least favourite: any other style (a returning fan's is remembered).
+            if (_spawningFan != null && _spawningFan.Hated >= 0 && (Genre)_spawningFan.Hated != preferredGenre)
+                LeastFavouriteGenre = (Genre)_spawningFan.Hated;
+            else
+            {
+                var others = new List<Genre>(Genres.All);
+                others.Remove(preferredGenre);
+                LeastFavouriteGenre = others[Random.Range(0, others.Count)];
+            }
             _patience = Random.Range(1.5f, 3f) * Profile.PatienceFactor;
 
             // Clothes and looks are random and say nothing about their taste.
@@ -832,6 +845,12 @@ namespace MusicWorld.World
             _flashTimer = 0.08f;
 
             bool liked = genre == PreferredGenre;
+            // Their least favourite style: a moan (not every hit).
+            if (genre == LeastFavouriteGenre && Time.time >= _nextMoan && Resistance > 0f)
+            {
+                FloatingText.Bubble(transform, Pick(MoanLines), new Color(0.45f, 0.47f, 0.55f), 1.6f, 15);
+                _nextMoan = Time.time + 4f;
+            }
             string label = Mathf.CeilToInt(damage).ToString();
             if (critical) label = "CRIT " + label;
             Color color = critical ? Palette.Coin : liked ? Genres.ColorOf(genre) : new Color(0.82f, 0.8f, 0.78f);
@@ -868,7 +887,7 @@ namespace MusicWorld.World
                 Career.AddFan(new FanRecord
                 {
                     Venue = Career.VenueIndex, Hour = GameClock.Hour, Day = GameClock.DayIndex, Name = Profile.Name, Age = Profile.Age,
-                    Gender = (int)Profile.Gender, Agenda = (int)Profile.Agenda, Genre = (int)PreferredGenre, Seed = _lookSeed,
+                    Gender = (int)Profile.Gender, Agenda = (int)Profile.Agenda, Genre = (int)PreferredGenre, Hated = (int)LeastFavouriteGenre, Seed = _lookSeed,
                     Tip = _tipBase, Scale = _scale, Shirt = _shirt, Skin = _skin, Hair = _hair,
                 });
             }

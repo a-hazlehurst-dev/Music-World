@@ -913,7 +913,8 @@ namespace MusicWorld.Player
         {
             if (target == null || !target.CanBeHit) return;
             bool crit = Random.value < CritChance;
-            float genreMult = genre == target.PreferredGenre ? Genres.MatchMultiplier : Genres.MismatchMultiplier;
+            float genreMult = genre == target.PreferredGenre ? Genres.MatchMultiplier
+                : genre == target.LeastFavouriteGenre ? Genres.HatedMultiplier : Genres.MismatchMultiplier;
             float dmg = Damage * damageScale * genreMult * Career.GenreDamageMultiplier(genre) * (crit ? critMultiplier : 1f);
             if (extra != 0f) dmg = Mathf.Max(0.5f, dmg + extra);
             target.TakeHit(dmg, crit, genre);

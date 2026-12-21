@@ -21,6 +21,9 @@ namespace MusicWorld.Music
         /// <summary>Damage multiplier for any other style.</summary>
         public const float MismatchMultiplier = 0.7f;
 
+        /// <summary>Damage multiplier for the passer-by's least favourite style: it barely gets through (and they moan).</summary>
+        public const float HatedMultiplier = 0.35f;
+
         public static Color ColorOf(Genre genre)
         {
             switch (genre)
