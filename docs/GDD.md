@@ -165,8 +165,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
       notes, hi-hat foot on 2 and 4.
   - **Counting the bar:** each of the drummer's attacks is counted 1, 2, 3, 4 as a four-beat bar: closed hi-hat
     on 1, 2 and 3 (1 accented, with a snare on 2), an open hi-hat on 4, then back to 1. The count pops up by the drummer (4 in
-    coral). Each hat waits for the next eighth note of the backing beat, so it's always in time. A new set
-    starts the count on 1.
+    coral). **Synced to the backing bar:** the count is the beat of the backing beat's 4-beat bar, not the
+    drummer's own tally. When the sticks are ready, a hit is armed and lands on the next beat (the hat, and the
+    bomb thrown at that moment); the stick speed is banked, so the average hit rate stays the same, just lined
+    up with the beat. Sticks faster than three-quarters of a beat may also hit the "and" between beats (a soft
+    closed hat, "&" pops up). If the audio isn't running, the drummer falls back to their own timer.
   - Drum sounds: a crit adds a crash and snare; Drum Roll plays one roll per use (see below), with no extra
     sound per hit. The kit is synthesised in code and kept crisp: the snare is a stick click, a tuned body
     and short snare-wire noise band-passed around 4.5 kHz (ghost strokes shorter still), and the hats,

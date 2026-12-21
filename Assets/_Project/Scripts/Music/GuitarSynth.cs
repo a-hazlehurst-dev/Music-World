@@ -186,6 +186,19 @@ namespace MusicWorld.Music
         /// (so a change means a new one); bit 1 is the left hand, bit 2 the right.
         /// </summary>
         public int BeatStrokes => _beatStrokes;
+
+        // ---- Drums: the busker's counted hits land on the beat of the bar ----
+        // The game arms a hit when the busker is ready; the audio thread plays it on the next beat of the backing
+        // bar (or the next eighth, for very fast sticks) and counts it, and the game then throws the bomb.
+        volatile int _armedHit;     // 0 none, 1 on the next beat, 2 on the next eighth
+        volatile int _drumHits;     // counted hits played so far
+        volatile int _lastHitBeat;  // where the last one fell: 1-4, or 0 for an "and" (off-beat eighth)
+        volatile int _steps;        // sequencer steps so far (to tell whether the beat is running)
+        public void ArmDrumHit(bool eighthsToo) => _armedHit = eighthsToo ? 2 : 1;
+        public void DisarmDrumHit() => _armedHit = 0;
+        public int DrumHits => _drumHits;
+        public int LastDrumHitBeat => _lastHitBeat;
+        public int Steps => _steps;
         int _bar;
         int _activeGenre = -1;
         GenreStyle _style;
@@ -488,6 +501,25 @@ namespace MusicWorld.Music
                 {
                     int hands = _drums.PlayStep(DrumBeat.For((Genre)_activeGenre), _step, _bar, _beatDrumOn ??= BeatDrumOn);
                     if (hands != 0) _beatStrokes = (((_beatStrokes >> 2) + 1) << 2) | hands;
+                    // An armed counted hit lands here, on the beat (1-4 of the bar), or on an "and" if allowed.
+                    bool onBeat = _step % 2 == 0;
+                    int armed = _armedHit;
+                    if (armed == 2 || (armed == 1 && onBeat))
+                    {
+                        int beat = onBeat ? (_step / 2) % 4 + 1 : 0;
+                        if (IsOn(SoundPart.AttackNotes))
+                        {
+                            if (beat == 0) _drums.Play(Drum.ClosedHat, 0.6f, 0.3f, true);
+                            else
+                            {
+                                _drums.Play(beat == 4 ? Drum.OpenHat : Drum.ClosedHat, beat == 1 ? 1f : 0.8f, 0.3f, true);
+                                if (beat == 2) _drums.Play(Drum.Snare, 0.85f, 0.45f, true); // the backbeat on 2
+                            }
+                        }
+                        _armedHit = 0;
+                        _lastHitBeat = beat;
+                        _drumHits++;
+                    }
                     if (_pendingHatCount > 0)
                     {
                         bool open = _pendingHatCount == 4;
@@ -504,6 +536,7 @@ namespace MusicWorld.Music
             }
 
             _step++;
+            _steps++;
             if (_step >= style.Pattern.Length)
             {
                 _step = 0;

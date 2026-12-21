@@ -505,7 +505,11 @@ namespace MusicWorld.Player
             UpdateFlam();
 
             _attackTimer -= Time.deltaTime;
-            if (_attackTimer <= 0f)
+            if (Career.Instrument == Instrument.Drums && DrumBeatRunning())
+            {
+                UpdateDrumBeatHits();
+            }
+            else if (_attackTimer <= 0f)
             {
                 var target = FindNearestTarget();
                 if (target != null)
@@ -580,6 +584,49 @@ namespace MusicWorld.Player
 
         bool _rolling;
         int _beatCount; // 1-4: where the drummer's last hit fell in the bar
+        int _seenDrumHits, _seenSteps;
+        float _stepsStalledFor;
+
+        /// <summary>Is the backing beat ticking (so hits can land on it)? If the audio isn't running, the drummer
+        /// falls back to hitting on their own timer.</summary>
+        bool DrumBeatRunning()
+        {
+            var synth = GuitarSynth.Instance;
+            if (synth == null) return false;
+            int steps = synth.Steps;
+            if (steps != _seenSteps) { _seenSteps = steps; _stepsStalledFor = 0f; }
+            else _stepsStalledFor += Time.deltaTime;
+            return _stepsStalledFor < 1f;
+        }
+
+        /// <summary>
+        /// Drums: hits land on the beat of the backing bar, counted 1-2-3-4 (1 accented, a snare on 2, an open hat on
+        /// 4). When the sticks are ready, a hit is armed and plays on the next beat; then the bomb is thrown. Faster
+        /// sticks bank their speed, so the average rate is the same, only lined up with the beat; sticks faster than
+        /// three-quarters of a beat may also hit the "and" between beats.
+        /// </summary>
+        void UpdateDrumBeatHits()
+        {
+            var synth = GuitarSynth.Instance;
+            float beatSeconds = 60f / GenreStyle.For(CurrentGenre).Bpm;
+            if (_attackTimer < -AttackInterval) _attackTimer = -AttackInterval; // don't bank more than one hit
+            if (_attackTimer <= 0f && FindNearestTarget() != null) synth.ArmDrumHit(AttackInterval < beatSeconds * 0.75f);
+            else synth.DisarmDrumHit();
+
+            int hits = synth.DrumHits;
+            if (hits == _seenDrumHits) return;
+            _seenDrumHits = hits;
+            var target = FindNearestTarget();
+            if (target == null) return; // they went: no bomb, and the hit is still to come
+            NoteProjectile.Fire(this, target, CurrentGenre);
+            int beat = synth.LastDrumHitBeat;
+            _beatCount = beat == 0 ? _beatCount : beat;
+            Strike(beat == 4, true, beat == 4 ? 32f : beat == 0 ? 18f : 26f);
+            FloatingText.Popup(transform.position + new Vector3(0.45f, 1.55f, 0f), beat == 0 ? "&" : beat.ToString(),
+                beat == 4 ? Palette.Coral : Palette.Ink, beat == 4 ? 22 : beat == 0 ? 14 : 17);
+            _attackTimer += AttackInterval;
+            _strumBounce = 1f;
+        }
         float _rollTimer;
         const float RollGap = 0.11f;
         /// <summary>Drum Roll: how many small bombs fly out when the roll finishes, and each one's share of a hit.</summary>
