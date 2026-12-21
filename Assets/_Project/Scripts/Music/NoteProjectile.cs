@@ -23,6 +23,7 @@ namespace MusicWorld.Music
         bool _isChain;
         bool _isBomb;          // a drummer's beat: lobbed like a little bomb that bursts over an area
         float _startDist;
+        Vector3 _landAt;       // a bomb flies to where its target was when thrown, not after them
         Transform _art;        // the drawn shape (lifted along the lob's arc)
         SpriteRenderer _spark;
         float _speckTimer;
@@ -62,7 +63,8 @@ namespace MusicWorld.Music
             note._art = new GameObject("Art").transform;
             note._art.SetParent(go.transform, false);
             note._isBomb = !note._isChain && Career.Instrument == Instrument.Drums;
-            note._startDist = (target.transform.position + new Vector3(0f, 0.6f, 0f) - from).magnitude;
+            note._landAt = target.transform.position + new Vector3(0f, 0.6f, 0f);
+            note._startDist = (note._landAt - from).magnitude;
             if (note._isBomb)
             {
                 // A little round bomb in the style's colour, with a dark band, a shine, a fuse and a fizzing spark.
@@ -109,20 +111,50 @@ namespace MusicWorld.Music
             FloatingText.Popup(from + Vector3.up * 1.4f, "CHAIN!", Genres.ColorOf(_genre), 16);
         }
 
-        /// <summary>Drummers hit an area: each beat also catches people close to the target, at half strength.</summary>
-        public const float SplashRadius = 1.3f, SplashDamage = 0.5f;
+        /// <summary>A beat bomb bursts where it lands, hitting everyone close by: hardest in the middle,
+        /// fading out to the edge. Whoever it was thrown at may have walked out of it by then.</summary>
+        public const float ExplosionRadius = 1.1f, ExplosionCentre = 0.6f, ExplosionEdge = 0.25f;
 
-        void Splash()
+        void Explode()
         {
-            var at = _target.transform.position;
+            var ground = _landAt - new Vector3(0f, 0.6f, 0f);
             foreach (var p in PasserBy.All.ToArray())
-                if (p != null && p != _target && p.CanBeHit && (p.transform.position - at).sqrMagnitude <= SplashRadius * SplashRadius)
-                    _busker.ResolveHit(p, _damageScale * SplashDamage, _genre);
-            ChainFx.Burst(at + new Vector3(0f, 0.6f, 0f), Genres.ColorOf(_genre), SplashRadius * 2f);
+            {
+                if (p == null || !p.CanBeHit) continue;
+                float d = (p.transform.position - ground).magnitude;
+                if (d <= ExplosionRadius)
+                    _busker.ResolveHit(p, _damageScale * Mathf.Lerp(ExplosionCentre, ExplosionEdge, d / ExplosionRadius), _genre);
+            }
+            ChainFx.Burst(_landAt, Genres.ColorOf(_genre), ExplosionRadius * 2f);
+        }
+
+        void UpdateBomb()
+        {
+            Vector3 to = _landAt - transform.position;
+            float step = BombSpeed * Time.deltaTime;
+            if (to.magnitude <= step + 0.05f)
+            {
+                Explode();
+                Destroy(gameObject);
+                return;
+            }
+            transform.position += to.normalized * step;
+            _wobble += Time.deltaTime * 12f;
+            // Lobbed: up and over in an arc, tumbling, with the fuse spark fizzing.
+            float progress = _startDist > 0.01f ? Mathf.Clamp01(1f - to.magnitude / _startDist) : 1f;
+            _art.localPosition = new Vector3(0f, Mathf.Sin(progress * Mathf.PI) * Mathf.Min(1.4f, 0.25f + _startDist * 0.25f), 0f);
+            _art.localRotation = Quaternion.Euler(0f, 0f, -_wobble * 25f);
+            // (The spark's scale is its size: flicker around that, not around 1, or it becomes a big yellow disc.)
+            if (_spark != null) _spark.transform.localScale = Vector3.one * SparkSize * (0.7f + 0.5f * Mathf.Abs(Mathf.Sin(_wobble * 3f)));
         }
 
         void Update()
         {
+            if (_isBomb)
+            {
+                UpdateBomb();
+                return;
+            }
             if (_target == null || !_target.CanBeHit)
             {
                 Destroy(gameObject);
@@ -130,12 +162,11 @@ namespace MusicWorld.Music
             }
 
             Vector3 to = _target.transform.position + new Vector3(0f, 0.6f, 0f) - transform.position;
-            float step = (_isBomb ? BombSpeed : Speed) * Time.deltaTime;
+            float step = Speed * Time.deltaTime;
             if (to.magnitude <= step + 0.15f)
             {
                 _busker.ResolveHit(_target, _damageScale, _genre);
                 if (_isChain) ChainFx.Burst(_target.transform.position + new Vector3(0f, 0.6f, 0f), Genres.ColorOf(_genre));
-                else if (Career.Instrument == Instrument.Drums) Splash();
                 if (_jumpsLeft > 0) Jump();
                 Destroy(gameObject);
                 return;
@@ -151,16 +182,6 @@ namespace MusicWorld.Music
                 }
             }
             _wobble += Time.deltaTime * 12f;
-            if (_isBomb)
-            {
-                // Lobbed: up and over in an arc, tumbling, with the fuse spark fizzing.
-                float progress = _startDist > 0.01f ? Mathf.Clamp01(1f - to.magnitude / _startDist) : 1f;
-                _art.localPosition = new Vector3(0f, Mathf.Sin(progress * Mathf.PI) * Mathf.Min(1.4f, 0.25f + _startDist * 0.25f), 0f);
-                _art.localRotation = Quaternion.Euler(0f, 0f, -_wobble * 25f);
-                // (The spark's scale is its size, 0.09: flicker around that, not around 1, or it becomes a big yellow disc.)
-                if (_spark != null) _spark.transform.localScale = Vector3.one * SparkSize * (0.7f + 0.5f * Mathf.Abs(Mathf.Sin(_wobble * 3f)));
-                return;
-            }
             transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(_wobble) * 15f);
         }
     }
