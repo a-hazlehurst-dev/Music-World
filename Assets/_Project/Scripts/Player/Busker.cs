@@ -35,7 +35,7 @@ namespace MusicWorld.Player
 
         /// <summary>True while the busker is walking (and for a moment after), when their powers are a little weaker.</summary>
         public bool IsMoving => _movingFor > 0f;
-        float PowerFactor => (IsMoving ? movingPowerFactor : 1f) * Career.GrumpyFactor * Career.WornOutFactor; // walking, grumpy from too little sleep, and playing worn out
+        float PowerFactor => (IsMoving ? movingPowerFactor : 1f) * Career.GrumpyFactor * Career.WornOutFactor * Career.HappinessFactor * Career.HealthFactor; // walking, grumpy from too little sleep, and playing worn out
 
         // Powers belong to the style being played: each style has its own skill tree.
         public float Damage => baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, CurrentGenre)) * PowerFactor;
@@ -83,7 +83,7 @@ namespace MusicWorld.Player
         /// </summary>
         public (float damage, float interval, float crit) StatsFor(Genre genre, bool withCondition)
         {
-            float power = withCondition ? Career.GrumpyFactor * Career.WornOutFactor : 1f;
+            float power = withCondition ? Career.GrumpyFactor * Career.WornOutFactor * Career.HappinessFactor * Career.HealthFactor : 1f;
             float condition = withCondition ? Career.ConditionFactor : 1f;
             float damage = baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, genre)) * Career.GenreDamageMultiplier(genre) * power;
             float interval = baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, genre)) / condition / power;

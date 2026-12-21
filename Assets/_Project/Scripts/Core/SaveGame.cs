@@ -25,6 +25,8 @@ namespace MusicWorld.Core
         public int Minutes;
         public int Cash, Fans, SetsPlayed, VenueIndex, Location, ReporterWonDay;
         public float Energy, Fullness, SleepPressure;
+        public float Happiness = -1f; // -1: a save from before happiness
+        public float Health = -1f;    // -1: a save from before health
         public bool Grumpy, TestMode, HasChosenStartingGenre;
         public int StartingGenre, CurrentGenre, Instrument, Gender;
         public string Name;
@@ -83,7 +85,7 @@ namespace MusicWorld.Core
                 Summary = $"{BuskerName}   ·   {GameClock.DateText}, {GameClock.TimeText}   ·   ${Cash}   ·   {Fans} fan{(Fans == 1 ? "" : "s")}",
                 Minutes = GameClock.Minutes,
                 Cash = Cash, Fans = Fans, SetsPlayed = SetsPlayed, VenueIndex = VenueIndex, Location = Location, ReporterWonDay = ReporterWonDay,
-                Energy = Energy, Fullness = Fullness, SleepPressure = SleepPressure,
+                Energy = Energy, Fullness = Fullness, SleepPressure = SleepPressure, Happiness = Happiness, Health = Health,
                 Grumpy = Grumpy, TestMode = TestMode, HasChosenStartingGenre = HasChosenStartingGenre,
                 StartingGenre = (int)StartingGenre, CurrentGenre = (int)currentGenre, Instrument = (int)Instrument,
                 Gender = (int)BuskerGender, Name = BuskerName,
@@ -124,6 +126,8 @@ namespace MusicWorld.Core
             Cash = d.Cash; Fans = d.Fans; SetsPlayed = d.SetsPlayed; VenueIndex = d.VenueIndex; Location = d.Location;
             ReporterWonDay = d.ReporterWonDay;
             Energy = d.Energy; Fullness = d.Fullness; SleepPressure = d.SleepPressure; Grumpy = d.Grumpy;
+            Happiness = d.Happiness >= 0f ? d.Happiness : StartingHappiness;
+            Health = d.Health >= 0f ? d.Health : MaxHealth;
             TestMode = d.TestMode;
             HasChosenStartingGenre = d.HasChosenStartingGenre;
             StartingGenre = (Genre)d.StartingGenre;

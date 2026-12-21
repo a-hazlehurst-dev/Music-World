@@ -1163,6 +1163,7 @@ namespace MusicWorld.UI
                 PassTime(60, "Resting", _session.RestHere);
             y += 64;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + FinesNote() + (Career.Starving ? "You're starving and can't play. Go home and eat."
+                : Career.TooIll ? $"You're too ill to play (health {Career.HealthShown}): go home, eat and sleep to get better."
                 : !Career.CanGig ? $"You're completely spent (energy {Career.EnergyShown}): rest here, or go home to rest better or sleep."
                 : $"Click any venue to busk (a set takes 1 hour). Without a permit from the Town Hall, a passing police officer gives you a ${BuskingSession.NoPermitFine} fine ticket. Walking takes longer the further you go."), _small);
             y += 36;
@@ -1948,8 +1949,10 @@ namespace MusicWorld.UI
             if (Career.Energy < Career.TiredThreshold) effects.Add($"tired: strumming -{Mathf.RoundToInt((1f - Career.TiredFactor) * 100)}%");
             if (Career.Hungry) effects.Add($"hungry: strumming -{Mathf.RoundToInt((1f - Career.HungerFactor) * 100)}%");
             if (Career.Grumpy) effects.Add($"grumpy: powers -{Mathf.RoundToInt((1f - Career.GrumpyPowerFactor) * 100)}%");
+            if (Career.Unwell) effects.Add($"unwell: powers -{Mathf.RoundToInt((1f - Career.UnwellPowerFactor) * 100)}%" + (Career.TooIll ? ", too ill to play" : ""));
+            if (Career.FeelingLow) effects.Add($"feeling low: powers -{Mathf.RoundToInt((1f - Career.LowPowerFactor) * 100)}%");
             GUI.Label(new Rect(x, y, w, 30),
-                $"Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Sleepiness {Career.SleepinessShown}/100   ·   " +
+                $"Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Sleepiness {Career.SleepinessShown}/100   ·   Happiness {Career.HappinessShown}/100   ·   Health {Career.HealthShown}/100" + (Career.InGreatSpirits ? $" (great spirits: powers +{Mathf.RoundToInt((Career.HappyPowerFactor - 1f) * 100)}%)" : "") + "   ·   " +
                 (effects.Count == 0 ? "<b>on top form</b>: no penalties" : $"<color=#B03A2E>{string.Join(", ", effects)}</color>"), _small);
             y += 48;
 
@@ -2490,7 +2493,9 @@ namespace MusicWorld.UI
             var xp = new System.Text.StringBuilder();
             foreach (var kv in _session.SetXp)
                 xp.Append(xp.Length == 0 ? "" : "   ·   ").Append($"{kv.Key} +{kv.Value:0} xp (Lv {Career.GenreLevel(kv.Key)})");
-            GUI.Label(new Rect(card.x + 22, card.y + 204, card.width - 44, 56), xp.Length > 0 ? xp.ToString() : "No experience this set", _small);
+            float dh = _session.SetHappinessChange;
+            xp.Append(xp.Length == 0 ? "No experience this set" : "").Append($"   ·   Happiness {(dh >= 0f ? "+" : "")}{Mathf.RoundToInt(dh)} (now {Career.HappinessShown})");
+            GUI.Label(new Rect(card.x + 22, card.y + 204, card.width - 44, 56), xp.ToString(), _small);
             if (_session.SetReporterVisited)
                 GUI.Label(new Rect(card.x + 22, card.y + 262, card.width - 44, 34), _session.SetReporterWon
                     ? "<b>A news reporter</b> loved your set! Look out for tomorrow's paper."
@@ -2683,7 +2688,7 @@ namespace MusicWorld.UI
             }
             y += 62;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>" +
-                (Career.Starving ? "   ·   starving: eat before you play" : !Career.CanGig ? "   ·   too tired to play" : Career.WornOut ? $"   ·   worn out: you'll play weaker (a set uses {Career.GigEnergyCost:0})" : ""), _text);
+                (Career.Starving ? "   ·   starving: eat before you play" : Career.TooIll ? "   ·   too ill to play: eat, rest and sleep" : !Career.CanGig ? "   ·   too tired to play" : Career.WornOut ? $"   ·   worn out: you'll play weaker (a set uses {Career.GigEnergyCost:0})" : ""), _text);
             y += 38;
             // Three labelled bars: name on the left, value on the right.
             const float labelW = 130f, valueW = 90f;
@@ -2714,6 +2719,24 @@ namespace MusicWorld.UI
             Pill(new Rect(sleepBar.x, sleepBar.y, Mathf.Max(18f, sleepBar.width * Career.Sleepiness / 100f), sleepBar.height),
                 Career.Sleepy ? Palette.Coral : Palette.Lavender);
             Line(new Rect(sleepBar.x + sleepBar.width * Career.GrumpyFrom / 100f, sleepBar.y - 3, 2, sleepBar.height + 6), Palette.UiTextSoft);
+            y += 28;
+            // Happiness bar: low (coral) below 30, great spirits (pink) from 75; ticks mark both.
+            var happyBar = new Rect(barX, y, barW, 18);
+            BarLabels(y, "Happiness", $"{Career.HappinessShown}/100");
+            Pill(happyBar, Card);
+            Pill(new Rect(happyBar.x, happyBar.y, Mathf.Max(18f, happyBar.width * Career.Happiness / Career.MaxHappiness), happyBar.height),
+                Career.FeelingLow ? Palette.Coral : Career.InGreatSpirits ? Palette.Heart : Palette.Peach);
+            Line(new Rect(happyBar.x + happyBar.width * Career.LowHappiness / 100f, happyBar.y - 3, 2, happyBar.height + 6), Palette.UiTextSoft);
+            Line(new Rect(happyBar.x + happyBar.width * Career.HighHappiness / 100f, happyBar.y - 3, 2, happyBar.height + 6), Palette.UiTextSoft);
+            y += 28;
+            // Health bar: unwell (coral) below 50, with ticks at 50 and at 20 (too ill to play).
+            var healthBar = new Rect(barX, y, barW, 18);
+            BarLabels(y, "Health", $"{Career.HealthShown}/100");
+            Pill(healthBar, Card);
+            Pill(new Rect(healthBar.x, healthBar.y, Mathf.Max(18f, healthBar.width * Career.Health / Career.MaxHealth), healthBar.height),
+                Career.Unwell ? Palette.Coral : Palette.Teal);
+            Line(new Rect(healthBar.x + healthBar.width * Career.UnwellHealth / 100f, healthBar.y - 3, 2, healthBar.height + 6), Palette.UiTextSoft);
+            Line(new Rect(healthBar.x + healthBar.width * Career.TooIllHealth / 100f, healthBar.y - 3, 2, healthBar.height + 6), Palette.UiTextSoft);
             y += 30;
 
             // Food: sandwiches are quick, a hot meal takes half an hour.
@@ -2876,6 +2899,8 @@ namespace MusicWorld.UI
             bool tooTired = !Career.CanGig;
             GUI.Label(new Rect(x, y, w, 30), Career.Starving
                 ? "<color=#B03A2E><b>Too hungry to play.</b></color> Grab a snack from the kiosk, or go home and eat."
+                : Career.TooIll
+                ? $"<color=#B03A2E><b>Too ill to play.</b></color> Health {Career.HealthShown}: go home to eat, rest and sleep it off."
                 : tooTired
                 ? $"<color=#B03A2E><b>Too tired to play.</b></color> Energy {Career.EnergyShown}. Rest here (+{Career.RestEnergyHere:0}), or go home where resting does more."
                 : Career.WornOut
@@ -2957,7 +2982,7 @@ namespace MusicWorld.UI
             // With a permit running: start. Without one: busk anyway (risking a fine). Early for a permit: either.
             float sx = panel.x + 44 + 280, sw = panel.width - 88 - 280;
             bool blocked = tooTired || cantPay || pubClosed; // (too tired also covers starving)
-            string blockedLabel = pubClosed ? "Closed" : Career.Starving ? "Too hungry" : tooTired ? "Too tired" : $"Need ${venueHere.EntryFee}";
+            string blockedLabel = pubClosed ? "Closed" : Career.Starving ? "Too hungry" : Career.TooIll ? "Too ill" : tooTired ? "Too tired" : $"Need ${venueHere.EntryFee}";
             if (early)
             {
                 float half = (sw - 12) / 2;
@@ -2966,7 +2991,7 @@ namespace MusicWorld.UI
                 // Waiting rests you (energy back at the resting rate), so it can get you past "too tired".
                 int waitMins = permit.StartMinutes - GameClock.Minutes;
                 float waitGain = Mathf.Min(Career.MaxEnergy - Career.Energy, BuskingSession.WaitRestEnergy(waitMins));
-                bool waitBlocked = Career.Starving || Career.Energy + waitGain < Career.MinGigEnergy;
+                bool waitBlocked = Career.Starving || Career.TooIll || Career.Energy + waitGain < Career.MinGigEnergy;
                 string waitLabel = waitBlocked ? blockedLabel
                     : $"Wait until {GameClock.Format(permit.StartHour * 60)} and start" + (waitGain >= 1f ? $"\n<size=16>resting  +{waitGain:0} energy</size>" : "");
                 if (Button(new Rect(sx + half + 12, panel.yMax - 100, half, 66), waitLabel, waitBlocked ? Disabled : Palette.Coral, !waitBlocked))

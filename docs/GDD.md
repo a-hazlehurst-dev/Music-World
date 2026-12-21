@@ -369,6 +369,16 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Steady but dull: busking pays better when it goes well, jobs pay the same every time. **[Prototype]**
   - Prototype upgrades: Louder Amp (power), Faster Strumming (attack speed), Stage Presence
     (critical chance, so more fans), Power Chord (area skill), Chain Chord (hits one, then jumps to a second).
+- **Happiness** (the busker's, 0-100, starts at 70). **[Prototype]** Each set changes it: +0.5 per listener,
+  +3 per new fan, +0.25 per $1 of tips, -0.5 per person who wandered off (kept between -15 and +20), then -8 if
+  you got a fine and -10 if the police stopped you. A hot meal gives +6, a sandwich +2. Each hour awake, being
+  hungry (-2), grumpy (-3) or very sleepy (-1) wears it down; with none of those it drifts 1 an hour back
+  towards 60. Below 30 you're **feeling low** (powers -10%); from 75 you're **in great spirits** (powers +5%).
+  Shown as a bar at home (ticks at 30 and 75), in the profile, and on the last-set card ("Happiness +6 (now 76)").
+- **Health** (the busker's, 0-100, starts full). **[Prototype]** Each hour awake: starving -4, hungry -1, very
+  sleepy -1; fed and alert, +0.5. Sleep gives +3 an hour, resting at home +2 (resting elsewhere +1), a hot meal
+  +3, and playing a whole set worn out costs 5. Below 50 you're **unwell** (powers -10%); below 20 you're **too
+  ill** to play (the briefing and map say so). Shown as a bar at home (ticks at 20 and 50) and in the profile.
 - **Fans** unlock better venues **[Prototype]** and better equipment **[Later]**.
 - **Fans belong to a venue and come back.** **[Prototype]** Each new fan is remembered (name, look, favourite
   style, tip) as a fan of the venue where they were won over, along with the hour it happened (up to 40 per
@@ -450,7 +460,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   "Profile" button on the Home screen, and has an **Inventory** section: 8 empty slots for now
   ("Nothing yet: items are coming later"). Each style row's cells and coloured dot are centred in the row. **[Prototype]**
   - Items for the inventory (what they are, how you get them and what they do). **[Later]**
-- Going home (the Home pin or the Go home button) opens the **Home screen**: three labelled bars (Energy, Food, Sleepiness, each with its name on the left and value on the right), Rest 1 hour
+- Going home (the Home pin or the Go home button) opens the **Home screen**: five labelled bars (Energy, Food, Sleepiness, Happiness, Health, each with its name on the left and value on the right), Rest 1 hour
   (+35 energy; works even with full energy, to pass the time), Sleep till rested (until energy is full and the
   sleep pressure has drained, up to 8 hours; shows how long and when you'll wake; greyed out when fully rested;
   while sleeping, a "Wake up" button stops early and you keep what the time slept gave you), a **Map** button

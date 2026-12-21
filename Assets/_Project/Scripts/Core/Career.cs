@@ -273,7 +273,7 @@ namespace MusicWorld.Core
         public static float Energy = MaxEnergy;
         /// <summary>You can still play with less than a set's worth of energy, just less well: only completely spent stops you.</summary>
         public const float MinGigEnergy = 5f;
-        public static bool CanGig => Energy >= MinGigEnergy && !Starving;
+        public static bool CanGig => Energy >= MinGigEnergy && !Starving && !TooIll;
         /// <summary>Playing with less energy than a set needs: powers weaken (down to WornOutPowerMin at 0 energy).</summary>
         public static bool WornOut => Energy < GigEnergyCost;
         public const float WornOutPowerMin = 0.6f;
@@ -345,6 +345,8 @@ namespace MusicWorld.Core
             Cash -= food.Price;
             if (food.Minutes > 0) GameClock.Advance(food.Minutes);
             Fullness = UnityEngine.Mathf.Min(MaxFullness, Fullness + food.Fills);
+            ChangeHappiness(food.Minutes > 0 ? 6f : 2f); // a hot meal cheers you up more than a sandwich
+            if (food.Minutes > 0) ChangeHealth(HealthPerHotMeal);
             return true;
         }
         public static int EnergyShown => UnityEngine.Mathf.RoundToInt(Energy);
@@ -476,6 +478,7 @@ namespace MusicWorld.Core
             if (end <= start) return;
             SleepPressure = UnityEngine.Mathf.Max(0f, SleepPressure - PressurePerHourAsleep * (end - start) / 60f);
             if (end - start >= GrumpyCureSleepMinutes) Grumpy = false;
+            ChangeHealth(HealthPerHourAsleep * (end - start) / 60f);
         }
 
         /// <summary>Awake as time passes: pressure builds, and each hour while very sleepy there's a chance of turning grumpy.</summary>
@@ -486,6 +489,8 @@ namespace MusicWorld.Core
             {
                 SleepPressure = UnityEngine.Mathf.Min(100f, SleepPressure + PressurePerHourAwake * (hour * 60 - prev) / 60f);
                 prev = hour * 60;
+                HappinessHour();
+                HealthHour();
                 if (Grumpy) continue;
                 float over = UnityEngine.Mathf.Clamp01((SleepinessWith(SleepPressure, prev % GameClock.MinutesPerDay) - GrumpyFrom) / (100f - GrumpyFrom));
                 if (over > 0f && UnityEngine.Random.value < GrumpyChancePerHour * over)
@@ -523,6 +528,8 @@ namespace MusicWorld.Core
             GameClock.Reset();
             SleepPressure = 0f; // the game starts with the hero not tired at all (sleepiness 0)
             Grumpy = JustGotGrumpy = false;
+            Happiness = StartingHappiness;
+            Health = MaxHealth;
             BuskerName = "Sam";
             BuskerGender = World.Gender.Male;
             Levels.Clear();

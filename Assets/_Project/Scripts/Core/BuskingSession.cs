@@ -170,6 +170,9 @@ namespace MusicWorld.Core
         // This set's tally.
         public int SetTips { get; private set; }
         public int SetNewFans { get; private set; }
+        /// <summary>How much the last set changed the busker's happiness.</summary>
+        public float SetHappinessChange { get; private set; }
+        bool _startedWornOut;
         /// <summary>Fans from earlier sets who came back to this venue this set.</summary>
         public int SetReturningFans { get; private set; }
         readonly System.Collections.Generic.HashSet<FanRecord> _fansSeenThisSet = new System.Collections.Generic.HashSet<FanRecord>();
@@ -459,6 +462,7 @@ namespace MusicWorld.Core
             if (!job.WorksOn(GameClock.Weekday)) return "No shift today";
             if (GameClock.MinuteOfDay >= job.EndHour * 60) return "Shift's over";
             if (Career.Starving) return "Too hungry";
+            if (Career.TooIll) return "Too ill";
             if (Career.Energy < job.Energy * ShiftMinutesLeft(job) / (job.ShiftHours * 60f)) return "Too tired";
             return null;
         }
@@ -553,6 +557,7 @@ namespace MusicWorld.Core
             GameClock.Advance(60);
             Career.Location = Career.Home;
             Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Career.NapEnergy);
+            Career.ChangeHealth(Career.HealthPerRest);
             DropExpiredPermits();
             RefreshTimeOfDay();
         }
@@ -563,6 +568,7 @@ namespace MusicWorld.Core
             float gain = Career.RestEnergyHere;
             GameClock.Advance(60);
             Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + gain);
+            Career.ChangeHealth(Career.HealthPerRest * 0.5f); // not as good as resting at home
             DropExpiredPermits();
             RefreshTimeOfDay();
         }
@@ -742,7 +748,7 @@ namespace MusicWorld.Core
             // Too tired now, but waiting for the permit would rest you enough? That's fine.
             bool willWait = usePermit && ActivePermit != null && GameClock.Minutes < ActivePermit.StartMinutes;
             float energyAtStart = Career.Energy + (willWait ? WaitRestEnergy(ActivePermit.StartMinutes - GameClock.Minutes) : 0f);
-            if (Career.Starving || energyAtStart < Career.MinGigEnergy) return;
+            if (Career.Starving || Career.TooIll || energyAtStart < Career.MinGigEnergy) return;
             var venue = CurrentVenue;
             // Indoors (the pub): pay at the bar to play. No permit needed, and no police.
             if (venue.Indoors)
@@ -763,6 +769,7 @@ namespace MusicWorld.Core
             }
             RefreshTimeOfDay();
             ClearStreet();
+            _startedWornOut = Career.WornOut;
             SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = SetReturningFans = 0;
             _fansSeenThisSet.Clear();
             SetXp.Clear();
@@ -811,6 +818,11 @@ namespace MusicWorld.Core
             foreach (var p in PasserBy.All)
                 if (p != null && p.PendingTip > 0) { OnTipDropped(p.PendingTip); p.ForgetPendingTip(); }
             ClearStreet();
+            // Playing a whole set worn out takes it out of you.
+            if (_startedWornOut) Career.ChangeHealth(-Career.WornOutSetHealth);
+            // How the set left the busker feeling.
+            SetHappinessChange = Career.SetHappiness(SetListeners, SetNewFans, SetTips, SetWalkedAway, SetFine > 0, SetStoppedByPolice);
+            Career.ChangeHappiness(SetHappinessChange);
             // A happy reporter files a story; it's in tomorrow morning's paper.
             if (SetReporterWon)
             {
