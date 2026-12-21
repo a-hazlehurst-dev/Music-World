@@ -210,6 +210,14 @@ namespace MusicWorld.World
             _rig = CharacterRig.Build(transform, _shirt, _skin, _hair, _scale, Profile.Gender, Profile.Age, _lookSeed,
                 allowDress: !_spawningOfficer); // officers wear uniform trousers
 
+            // A soft glow in their favourite style's colour, shown while that style is playing (see UpdateGlow).
+            Color gc = Genres.ColorOf(preferredGenre);
+            _glowOuter = PlaceholderArt.CreateShape("TasteGlow", PlaceholderArt.Circle, new Color(gc.r, gc.g, gc.b, 0f), transform,
+                new Vector3(0f, 0.55f, 0f), new Vector2(1.05f, 1.45f), 0);
+            _glowInner = PlaceholderArt.CreateShape("TasteGlowCore", PlaceholderArt.Circle, new Color(gc.r, gc.g, gc.b, 0f), transform,
+                new Vector3(0f, 0.55f, 0f), new Vector2(0.75f, 1.1f), 0);
+            _glowOuter.enabled = _glowInner.enabled = false;
+
             // Fans wear a little heart above their head.
             _fanMarker = PlaceholderArt.CreateShape("FanHeart", PlaceholderArt.Heart, Palette.Heart, _rig.Body,
                 new Vector3(0f, 1.32f, 0f), Vector2.one * 0.26f, 6);
@@ -261,9 +269,29 @@ namespace MusicWorld.World
             All.Remove(this);
         }
 
+        SpriteRenderer _glowOuter, _glowInner;
+        float _glow; // 0..1, fades in and out
+
+        /// <summary>Glow in their favourite style's colour while the busker is playing it (fading in and out, gently pulsing).</summary>
+        void UpdateGlow(float dt)
+        {
+            if (_glowOuter == null) return;
+            bool on = !IsOfficer && _busker != null && _session != null && _session.IsPlaying && _busker.CurrentGenre == PreferredGenre
+                      && CurrentState != State.GoingInside;
+            _glow = Mathf.MoveTowards(_glow, on ? 1f : 0f, dt * 3f);
+            bool show = _glow > 0.001f;
+            _glowOuter.enabled = _glowInner.enabled = show;
+            if (!show) return;
+            float pulse = 0.85f + 0.15f * Mathf.Sin(Time.time * 4f + _patience * 7f);
+            Color c = Genres.ColorOf(PreferredGenre);
+            _glowOuter.color = new Color(c.r, c.g, c.b, 0.18f * _glow * pulse);
+            _glowInner.color = new Color(c.r, c.g, c.b, 0.28f * _glow * pulse);
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
+            UpdateGlow(dt);
 
             if (_flashTimer > 0f)
             {

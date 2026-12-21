@@ -269,6 +269,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   When friends leave a fan behind they have a quick exchange: the fan says "I'm going to stay and watch",
   a friend replies "See ya!". **[Prototype]**
 - Listeners who don't like the current style get bored and walk away ("Not my thing..."). **[Prototype]**
+- **Taste glow:** while the busker plays someone's favourite style, they glow softly in that style's colour
+  (two translucent ovals behind them, gently pulsing, fading in and out as the style changes). Officers don't
+  glow. So switching styles shows at a glance who likes what. **[Prototype]**
 - Listeners enjoying their favourite style stay much longer (their listening time runs at about a third
   of the speed), and if they enjoyed it for a while they may drop an extra $1 when they leave (15%, fans 35%). **[Prototype]**
 - Tips are small change: a base of about $1-2 (a little more as you play more sets, capped after 25), times the venue's tip
