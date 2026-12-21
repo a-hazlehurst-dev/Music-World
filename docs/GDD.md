@@ -34,7 +34,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Every busker starts at 18. **[Prototype]**
 - Static: stands on a pitch and cannot move. **[Prototype]**
 - **Energy (fatigue):** the busker has 100 energy. It goes up and down quickly (the slow, sleep-driven
-  tiredness is **sleepiness**, below). A set uses 20 (it was 45; halved-plus so energy doesn't drop so quickly), drained over the set. You can still start a set with less
+  tiredness is **sleepiness**, below). A set uses 20 (down from 45, so energy doesn't drop so quickly), drained over the set. You can still start a set with less
   (anything from 5 up): you're **worn out** while below 20 (less than a set's worth), and your powers (damage, strum speed, crits, Power
   Chord charge) drop by up to 40% at 0 energy, getting weaker as the set drains you. A "Worn out: powers -N%"
   badge shows during the set, and the permit screen warns before you start. A fresh busker manages four full-power gigs.
