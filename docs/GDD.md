@@ -451,6 +451,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Park Bandstand | 12 fans | quieter, people stroll | x1.2 | Folk, Blues |
 | Riverside | 25 fans | busy-ish, relaxed | x1.5 | Blues, Rock |
 | Neon Row (west of the centre) | 20 fans | night-time bars and clubs: dead early, packed from 9pm; open 6pm-1am every night; $12 an hour | x1.4 | Rock, Pop |
+| The Local (pub, south-west by Home) | 0 fans | indoors: regulars already in, patrons coming and going; open all hours for now; $10 to play, no permit | x1.4 | Folk, Rock |
 
 - There are several **station underpasses** around the town (same rush hours, 7-10 and 16-19),
   each with its own crowd, hours and permit price ($6-9). **[Prototype]**
@@ -522,7 +523,27 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Park Bandstand | closed | 10-20 | 10-20 | 10-20 | 10-20 | 09-21 | 09-21 |
 | Riverside | closed | closed | 16-23 | 16-23 | 16-00 | 12-00 | 12-22 |
 | Neon Row | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 |
+| The Local | 24h | 24h | 24h | 24h | 24h | 24h | 24h |
 
+- **The Local** is the town's pub, and the first **indoor** venue. **[Prototype]**
+  - **Paying to play:** an open mic, $10 to play a set, paid at the bar when the set starts (the briefing's
+    button says "Pay $10 and play"; it's greyed out without the cash). There's no permit and no police
+    indoors, so the Town Hall's permit desk doesn't list it. The last-set card notes the fee under tips.
+    For now it's open all hours (the idea is an open mic on Thursday evenings).
+  - **The room:** wooden floorboards and a deep red back wall over dark panelling, with a beamed ceiling and
+    hanging lamps. Along the wall are two doors ("WAY IN & OUT"), windows that show the sky outside, pictures,
+    a dartboard and a fireplace with a clock. There's an "OPEN MIC / $10 TO PLAY" chalkboard behind the stage,
+    and a bar with taps, bottles and a mirror behind it, plus a barmaid. The busker plays on a low wooden stage
+    with a rug, mic stand and amp. Round tables with three stools and spots where friends stand chatting
+    repeat along the room. The light is always warm lamplight.
+  - **Patrons:** when the set starts, the regulars are already in: about half the tables have one to three
+    people sat at them, some groups are standing about with drinks, and a few are leaning on the bar. They
+    stay 10-60 s before moving on. Newcomers (groups of 1-3) come in through the door nearest the busker.
+    Each group makes one or two stops, picking somewhere nearby with room for them all: the bar (3-5 s,
+    "Pint, please!", never twice running), a table (15-35 s, sat down) or a standing group (12-28 s). Then
+    they leave by the door. At tables and standing about they hold a pint (or a glass of red) and now and
+    then laugh or say "Cheers!". They can be played to anywhere, and once won over they come to the stage
+    like anyone else. When they've had enough, they leave by the door.
 - **Neon Row** is the night-time spot: open past midnight, until 1am. Hours past midnight belong to the night
   before (so Monday's 18-01 runs into early Tuesday). Its permits can run past midnight (e.g. 11pm-1am, or
   12am-1am bought as part of Monday night), and the street has neon signs, glowing doorways, puddles and a

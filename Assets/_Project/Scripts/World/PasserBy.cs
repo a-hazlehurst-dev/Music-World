@@ -96,6 +96,12 @@ namespace MusicWorld.World
             public VenueScene.Interest Visit;
             public bool VisitStarted, VisitDone;
             public float VisitEndTime;
+
+            // Pub patrons: they come in by the door, go between the bar, tables and standing groups, then leave.
+            public bool Patrons;
+            public int PubStops;      // stops still to make before heading home
+            public bool PubLeaving;
+            public bool LastWasBar;
         }
 
         static readonly string[] SandwichLines = { "Mmm, sandwich", "Lunch time!", "Nom nom", "Ahh, a sit down" };
@@ -105,6 +111,8 @@ namespace MusicWorld.World
         static readonly string[] VendingLines = { "Need a drink", "*clunk*", "Fizzy pop!" };
         static readonly string[] StallLines = { "Fresh fruit!", "Lovely apples", "Ooh, berries" };
         static readonly string[] TicketLines = { "A return, please", "Off-peak, is it?", "*taps card*", "How much?!" };
+        static readonly string[] BarLines = { "Pint, please!", "Same again!", "Two halves, ta", "What's on tap?", "Cheers, love" };
+        static readonly string[] PubChatLines = { "Ha ha ha!", "Cheers!", "No way!", "Your round!", "Get in!", "Oh, I love this one", "Another?", "*clink*", "He never!", "Ha! Classic" };
         static readonly string[] MapLines = { "Which line is it?", "We are here...", "Two stops, then change", "Is this the right way?" };
 
         /// <summary>How far before the stop (along the street) they turn towards it.</summary>
@@ -139,13 +147,33 @@ namespace MusicWorld.World
             p.Init(busker, session, direction, resistance, speed, tipBase, preferredGenre);
             p.MyGroup = group ?? new Group();
             // The first in the group decides where they're going: lunch, errands and shopping often mean a shop door.
-            if (p.MyGroup.Members.Count == 0)
+            // (Pub patrons decide as they go: see UpdatePatron.)
+            if (p.MyGroup.Members.Count == 0 && !p.MyGroup.Patrons)
             {
                 p.PickDoor();
                 p.PickVisit();
             }
             p.MyGroup.Members.Add(p);
             p._doorOffset = Random.Range(-0.2f, 0.2f);
+            return p;
+        }
+
+        /// <summary>
+        /// A pub regular who's already in when the set starts: sat at a table, stood with friends or at the bar,
+        /// for a while yet. The group must be a patrons' group with its Door (the way out) set.
+        /// </summary>
+        public static PasserBy SpawnRegular(Busker busker, BuskingSession session, VenueScene.Interest at, int seat,
+            float stayFor, float resistance, float speed, int tipBase, Genre preferredGenre, Group group)
+        {
+            var p = Spawn(busker, session, at.SeatPosition(seat), Random.value < 0.5f ? 1f : -1f, resistance, speed, tipBase, preferredGenre, group);
+            at.TakeSeat(p, seat);
+            p._seat = seat;
+            group.HasVisit = true;
+            group.Visit = at;
+            group.VisitStarted = true;
+            group.VisitDone = false;
+            group.VisitEndTime = Time.time + stayFor;
+            p.CurrentState = State.Visiting;
             return p;
         }
 
@@ -246,6 +274,7 @@ namespace MusicWorld.World
             switch (CurrentState)
             {
                 case State.Walking:
+                    if (MyGroup.Patrons) { UpdatePatron(dt); break; }
                     float speed = GroupWalkSpeed();
                     // A stop on the way: a bench, a tree, a bin, a shop window...
                     if (MyGroup.HasVisit && !MyGroup.VisitDone && (MyGroup.Visit.Stand.x - transform.position.x) * _direction < VisitTurnDistance)
@@ -420,6 +449,85 @@ namespace MusicWorld.World
             }
         }
 
+        /// <summary>
+        /// A pub patron between stops: the group's first member picks the next (the bar, a table or a group
+        /// standing about), or once they've done enough, the group heads for the door and out.
+        /// </summary>
+        void UpdatePatron(float dt)
+        {
+            var g = MyGroup;
+            if (g.HasVisit && !g.VisitDone) { CurrentState = State.Visiting; return; }
+            PasserBy leader = null;
+            foreach (var m in g.Members)
+                if (m != null && (m.CurrentState == State.Walking || m.CurrentState == State.Visiting)) { leader = m; break; }
+            if (leader == this && !g.PubLeaving)
+            {
+                if (g.PubStops > 0 && PickPubVisit())
+                {
+                    g.PubStops--;
+                    CurrentState = State.Visiting;
+                    return;
+                }
+                g.PubLeaving = true;
+            }
+            if (!g.PubLeaving)
+            {
+                _rig.StandStill(); // waiting for the others to decide
+                return;
+            }
+            // Home time: out through the door.
+            float speed = _speed;
+            var doorstep = g.Door + new Vector3(_doorOffset, -0.05f, 0f);
+            transform.position = Vector3.MoveTowards(transform.position, doorstep, speed * dt);
+            _rig.Walk(speed, dt);
+            if ((transform.position - doorstep).sqrMagnitude < 0.0025f)
+            {
+                CurrentState = State.GoingInside; // (through the door and gone)
+                _barRoot.gameObject.SetActive(false);
+                _insideTimer = GoInsideTime;
+            }
+        }
+
+        /// <summary>The next stop in the pub, with room for the whole group: somewhere nearby, not the bar twice running.</summary>
+        bool PickPubVisit()
+        {
+            var scene = _session != null ? _session.Scene : null;
+            if (scene == null) return false;
+            int size = 0;
+            foreach (var m in MyGroup.Members) if (m != null && (m.CurrentState == State.Walking || m.CurrentState == State.Visiting)) size++;
+            float total = 0f;
+            var options = new List<(VenueScene.Interest it, float w)>();
+            foreach (var it in scene.Interests)
+            {
+                if (it == MyGroup.Visit || it.Seats == null) continue;
+                if (it.Kind != VenueScene.InterestKind.PubTable && it.Kind != VenueScene.InterestKind.Bar && it.Kind != VenueScene.InterestKind.Standing) continue;
+                if (it.FreeSeats < Mathf.Max(1, size)) continue;
+                float dx = Mathf.Abs(it.Stand.x - transform.position.x);
+                if (dx > 12f || Mathf.Abs(it.Stand.x) > BuskingSession.StreetHalfWidth - 1f) continue;
+                float w = it.Kind == VenueScene.InterestKind.Bar ? (MyGroup.LastWasBar ? 0f : 3f)
+                    : it.Kind == VenueScene.InterestKind.PubTable ? 2.5f : 2f;
+                w *= 1f / (1f + dx * 0.15f); // nearer is likelier
+                if (w <= 0f) continue;
+                options.Add((it, w));
+                total += w;
+            }
+            if (options.Count == 0) return false;
+            float roll = Random.value * total;
+            foreach (var (it, w) in options)
+            {
+                roll -= w;
+                if (roll > 0f) continue;
+                // Everyone leaves their old place (and puts down their drink) before moving on together.
+                foreach (var m in MyGroup.Members) if (m != null) { m.EndVisitProps(); m._grumbled = false; }
+                MyGroup.HasVisit = true;
+                MyGroup.Visit = it;
+                MyGroup.VisitStarted = MyGroup.VisitDone = false;
+                MyGroup.LastWasBar = it.Kind == VenueScene.InterestKind.Bar;
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>Maybe plan a stop at some scenery further along the street, depending on their agenda.</summary>
         void PickVisit()
         {
@@ -455,7 +563,9 @@ namespace MusicWorld.World
         void UpdateVisit(float dt)
         {
             var visit = MyGroup.Visit;
-            bool bench = visit.Kind == VenueScene.InterestKind.Bench;
+            bool bench = visit.Seats != null; // a place each: benches, and the pub's tables, bar and standing groups
+            bool sits = visit.Kind == VenueScene.InterestKind.Bench || visit.Kind == VenueScene.InterestKind.PubTable;
+            bool pubSocial = visit.Kind == VenueScene.InterestKind.PubTable || visit.Kind == VenueScene.InterestKind.Standing;
             int index = Mathf.Max(0, MyGroup.Members.IndexOf(this));
             Vector3 spot;
             if (bench)
@@ -544,6 +654,9 @@ namespace MusicWorld.World
                     case VenueScene.InterestKind.Stall: length = Random.Range(2.5f, 4f); lines = StallLines; break;
                     case VenueScene.InterestKind.Tickets: length = Random.Range(2f, 3.5f); lines = TicketLines; break;
                     case VenueScene.InterestKind.Map: length = Random.Range(2f, 4f); lines = MapLines; break;
+                    case VenueScene.InterestKind.Bar: length = Random.Range(3f, 5f); lines = BarLines; break;
+                    case VenueScene.InterestKind.PubTable: length = Random.Range(15f, 35f); lines = PubChatLines; break;
+                    case VenueScene.InterestKind.Standing: length = Random.Range(12f, 28f); lines = PubChatLines; break;
                     default: length = Random.Range(2.5f, 4.5f); lines = WindowLines; break;
                 }
                 MyGroup.VisitEndTime = Time.time + length;
@@ -557,7 +670,19 @@ namespace MusicWorld.World
                 FloatingText.Bubble(transform, Pick(NoSeatLines), new Color(0.6f, 0.38f, 0.3f), 2f, 15, false, 0.4f);
             }
 
-            if (sitting)
+            if (pubSocial && (_seat >= 0))
+            {
+                // Down the pub: a drink in hand, and now and then a laugh or a "cheers!".
+                if (sits) _rig.Sit(); else _rig.StandStill();
+                if (_snack == null)
+                {
+                    _snack = PlaceholderArt.CreateRounded("Pint", 0.03f, Random.value < 0.7f ? new Color(0.88f, 0.64f, 0.23f) : new Color(0.48f, 0.12f, 0.17f),
+                        _rig.Body, new Vector3(0.22f, 0.5f, 0f), new Vector2(0.13f, 0.2f), 7);
+                }
+                if (Random.value < dt * 0.05f)
+                    FloatingText.Bubble(transform, Pick(PubChatLines), new Color(0.42f, 0.44f, 0.52f), 1.6f, 15);
+            }
+            else if (sitting && sits)
             {
                 _rig.Sit();
                 // Out comes a sandwich.

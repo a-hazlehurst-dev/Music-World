@@ -14,6 +14,7 @@ namespace MusicWorld.Core
         // Each glyph is 5 rows, top to bottom; '#' is ink.
         static readonly Dictionary<char, string[]> Glyphs = new Dictionary<char, string[]>
         {
+            ['$'] = new[] { ".##", "##.", ".#.", ".##", "##." },
             ['A'] = new[] { ".#.", "#.#", "###", "#.#", "#.#" },
             ['B'] = new[] { "##.", "#.#", "##.", "#.#", "##." },
             ['C'] = new[] { ".##", "#..", "#..", "#..", ".##" },

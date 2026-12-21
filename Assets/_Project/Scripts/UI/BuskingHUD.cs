@@ -996,6 +996,7 @@ namespace MusicWorld.UI
                 case VenueTheme.ParkBandstand: return Palette.Leaf;
                 case VenueTheme.Riverside: return Palette.Lavender;
                 case VenueTheme.NightStrip: return Palette.Heart;
+                case VenueTheme.Pub: return Palette.Wood;
                 default: return Palette.Coral;
             }
         }
@@ -1102,7 +1103,8 @@ namespace MusicWorld.UI
                     DrawPermitTicket(new Rect(centre.x - size / 2 - 14, centre.y - size / 2 - 10, 38, 28), current != null);
 
                 string away = i == Career.Location ? "here" : $"{_session.TravelTo(i)} min";
-                string status = current != null ? $"Permit now, till {GameClock.FormatHour(current.StartHour + current.Hours)} · {away}"
+                string status = !v.NeedsPermit ? $"Open mic · ${v.EntryFee} to play · {away}"
+                    : current != null ? $"Permit now, till {GameClock.FormatHour(current.StartHour + current.Hours)} · {away}"
                     : next != null ? $"Permit {next.DayText} {next.SlotText} · {away}"
                     : v.IsClosedAllDay(GameClock.Weekday) ? $"Closed today · {away}"
                     : $"{(openNow ? "Open" : "Closed")} · {v.HoursText(GameClock.Weekday)} · {away}";
@@ -1148,7 +1150,7 @@ namespace MusicWorld.UI
                 Pill(info, Palette.Cream);
                 GUI.Label(new Rect(info.x + 20, info.y + 10, info.width - 40, 36), $"<b>{hovered.Name}</b>", _text);
                 GUI.Label(new Rect(info.x + 20, info.y + 44, info.width - 40, 56), hovered.Blurb, _small);
-                string stats = $"Today {hovered.HoursText(GameClock.Weekday)}   ·   Permit from ${hovered.PermitPrice}/h   ·   Crowd x{hovered.SpawnMultiplier * hovered.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{hovered.TipMultiplier:0.#}" +
+                string stats = $"Today {hovered.HoursText(GameClock.Weekday)}   ·   " + (hovered.NeedsPermit ? $"Permit from ${hovered.PermitPrice}/h" : $"${hovered.EntryFee} to play, no permit") + $"   ·   Crowd x{hovered.SpawnMultiplier * hovered.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{hovered.TipMultiplier:0.#}" +
                                (hovered.IsOpen(Career.Fans) ? "" : $"   ·   {hovered.FansNeeded - Career.Fans} more fans");
                 GUI.Label(new Rect(info.x + 20, info.y + 106, info.width - 40, 30), stats, _small);
             }
@@ -2303,7 +2305,7 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
             (string value, string label)[] stats =
             {
-                ($"${_session.SetTips}", "tips"),
+                ($"${_session.SetTips}", _session.SetEntryFee > 0 ? $"tips (paid ${_session.SetEntryFee} to play)" : "tips"),
                 ($"{_session.SetListeners}", "listened"),
                 ($"{_session.SetNewFans}", "new fans"),
                 ($"{_session.SetLikedIt}", "loved style"),
@@ -2373,18 +2375,24 @@ namespace MusicWorld.UI
 
             // Venue tabs, up to 4 per row.
             const float tabGap = 12, tabH = 64;
-            int tabsPerRow = Mathf.Min(4, Venue.All.Length);
+            // (Only venues that need a permit: the pub doesn't, you pay there.)
+            int permitVenues = 0;
+            foreach (var pv in Venue.All) if (pv.NeedsPermit) permitVenues++;
+            if (!Venue.All[_deskVenue].NeedsPermit) _deskVenue = 0;
+            int tabsPerRow = Mathf.Min(4, permitVenues);
             float tabW = (w - tabGap * (tabsPerRow - 1)) / tabsPerRow;
-            for (int i = 0; i < Venue.All.Length; i++)
+            for (int i = 0, n = 0; i < Venue.All.Length; i++)
             {
                 var v = Venue.All[i];
+                if (!v.NeedsPermit) continue;
                 bool unlocked = v.IsOpen(Career.Fans);
                 Color c = !unlocked ? Disabled : i == _deskVenue ? VenueColor(v.Theme) : Color.Lerp(VenueColor(v.Theme), Palette.Cream, 0.6f);
-                var tab = new Rect(x + (i % tabsPerRow) * (tabW + tabGap), y + (i / tabsPerRow) * (tabH + 10), tabW, tabH);
+                var tab = new Rect(x + (n % tabsPerRow) * (tabW + tabGap), y + (n / tabsPerRow) * (tabH + 10), tabW, tabH);
+                n++;
                 if (Button(tab, $"<size=19>{v.Name}</size>\n<size=16>from ${v.PermitPrice}</size>", c, unlocked))
                     _deskVenue = i;
             }
-            y += ((Venue.All.Length + tabsPerRow - 1) / tabsPerRow) * (tabH + 10) + 6;
+            y += ((permitVenues + tabsPerRow - 1) / tabsPerRow) * (tabH + 10) + 6;
 
             // Day tabs.
             float dayW = (w - 8 * 6) / 7;
@@ -2688,7 +2696,10 @@ namespace MusicWorld.UI
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
 
             var permit = _session.ActivePermit;
-            GUI.Label(new Rect(x, y, w, 56), permit != null ? "Busking permit" : "No permit here", _title);
+            var venueHere = _session.CurrentVenue;
+            bool pub = !venueHere.NeedsPermit;
+            if (pub) permit = null;
+            GUI.Label(new Rect(x, y, w, 56), pub ? "Open mic night" : permit != null ? "Busking permit" : "No permit here", _title);
             y += 62;
             GUI.Label(new Rect(x, y, w, 30), _session.CurrentVenue.Blurb, _small);
             y += 32;
@@ -2715,7 +2726,15 @@ namespace MusicWorld.UI
                 PassTime(60, "Resting", _session.RestHere);
             y += 54;
             bool early = permit != null && GameClock.Minutes < permit.StartMinutes;
-            if (permit == null)
+            bool cantPay = pub && Career.Cash < venueHere.EntryFee;
+            if (pub)
+            {
+                GUI.Label(new Rect(x, y, w, 30), cantPay
+                    ? $"<color=#B03A2E><b>It's ${venueHere.EntryFee} to play</b></color> and you have ${Career.Cash}. Earn some busking outside first."
+                    : $"Pay <b>${venueHere.EntryFee}</b> at the bar to play a set. No permit needed indoors, and no police. The regulars are in already.", _small);
+                y += 34;
+            }
+            else if (permit == null)
             {
                 var next = BuskingSession.NextPermit(Career.VenueIndex);
                 var v = _session.CurrentVenue;
@@ -2736,7 +2755,7 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(x, y, w, 30), $"Permit until {GameClock.Format(permit.StartHour * 60 + permit.Hours * 60)}: {thisSet}. Leave and come back any time before then.", _small);
                 y += 34;
             }
-            if (_session.IsEvening)
+            if (_session.IsEvening && !pub)
             {
                 GUI.Label(new Rect(x, y, w, 30), "Evening slot: the lamps are on and the street glows at dusk.", _small);
                 y += 34;
@@ -2767,8 +2786,8 @@ namespace MusicWorld.UI
                 _session.ShowMap();
             // With a permit running: start. Without one: busk anyway (risking a fine). Early for a permit: either.
             float sx = panel.x + 44 + 280, sw = panel.width - 88 - 280;
-            bool blocked = tooTired; // (too tired also covers starving)
-            string blockedLabel = Career.Starving ? "Too hungry" : "Too tired";
+            bool blocked = tooTired || cantPay; // (too tired also covers starving)
+            string blockedLabel = Career.Starving ? "Too hungry" : tooTired ? "Too tired" : $"Need ${venueHere.EntryFee}";
             if (early)
             {
                 float half = (sw - 12) / 2;
@@ -2784,7 +2803,7 @@ namespace MusicWorld.UI
                     PassTime(waitMins, "Waiting (resting)", () => _session.StartSet());
             }
             else if (Button(new Rect(sx, panel.yMax - 100, sw, 66),
-                    blocked ? blockedLabel : permit == null ? "Start set without a permit" : "Start set",
+                    blocked ? blockedLabel : pub ? $"Pay ${venueHere.EntryFee} and play" : permit == null ? "Start set without a permit" : "Start set",
                     blocked ? Disabled : permit == null ? Palette.Butter : Palette.Coral, !blocked))
                 _session.StartSet(permit != null);
         }

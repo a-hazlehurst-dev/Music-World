@@ -260,6 +260,7 @@ namespace MusicWorld.Core
         /// <summary>The permit's time slot, e.g. "14:00 - 15:00".</summary>
         public string PermitSlot => ActivePermit != null
             ? ActivePermit.SlotText
+            : CurrentVenue != null && CurrentVenue.Indoors ? $"open mic, {GameClock.TimeText}"
             : GameClock.TimeText;
 
         int _playingStartMinute;
@@ -701,6 +702,8 @@ namespace MusicWorld.Core
 
         /// <summary>Playing this set without a valid permit (allowed, but a police officer will fine you).</summary>
         public bool PlayingWithoutPermit { get; private set; }
+        /// <summary>What this set cost to play (the pub's fee), for the summary.</summary>
+        public int SetEntryFee { get; private set; }
         /// <summary>The fine for being caught busking without a permit.</summary>
         public const int NoPermitFine = 10;
         /// <summary>Fined by the police this set (the amount actually paid).</summary>
@@ -732,8 +735,17 @@ namespace MusicWorld.Core
             bool willWait = usePermit && ActivePermit != null && GameClock.Minutes < ActivePermit.StartMinutes;
             float energyAtStart = Career.Energy + (willWait ? WaitRestEnergy(ActivePermit.StartMinutes - GameClock.Minutes) : 0f);
             if (Career.Starving || energyAtStart < Career.MinGigEnergy) return;
+            var venue = CurrentVenue;
+            // Indoors (the pub): pay at the bar to play. No permit needed, and no police.
+            if (venue.Indoors)
+            {
+                if (Career.Cash < venue.EntryFee) return;
+                Career.Cash -= venue.EntryFee;
+                usePermit = false;
+            }
+            SetEntryFee = venue.Indoors ? venue.EntryFee : 0;
             var permit = usePermit && ActivePermit != null && ActivePermit.HasRoomForSetAt(GameClock.Minutes) ? ActivePermit : null;
-            PlayingWithoutPermit = permit == null;
+            PlayingWithoutPermit = permit == null && venue.NeedsPermit;
             // Arrived early? Wait for the permit's start. A set is an hour, or whatever's left of the permit.
             // Waiting is resting: energy comes back at the resting rate for wherever you are.
             if (permit != null && GameClock.Minutes < permit.StartMinutes)
@@ -754,14 +766,15 @@ namespace MusicWorld.Core
             bool reporterDone = Career.ReporterWonDay == GameClock.DayIndex; // one story a day
             _reporterAt = _setMinutes >= 40 && !reporterDone && Random.value < ReporterChance ? SetLength * Random.Range(0.45f, 0.75f) : -1f;
             SetOfficerChecked = false;
-            _officerAt = Random.value < OfficerChance ? SetLength * Random.Range(0.3f, 0.9f) : -1f;
+            _officerAt = venue.NeedsPermit && Random.value < OfficerChance ? SetLength * Random.Range(0.3f, 0.9f) : -1f;
             _playingStartMinute = GameClock.MinuteOfDay;
             _busker.ClearCoins();
             _busker.ReturnToPitch();
             SnapCamera(); // hero in the middle of the screen
-            _busker.ShowPermitTicket(!PlayingWithoutPermit);
+            _busker.ShowPermitTicket(permit != null);
             _busker.ShowFineTicket(false);
             _busker.SetChairOut(true); // (only if you own one)
+            if (venue.Indoors) SeatRegulars();
             _spawnTimer = 0.5f;
             CurrentPhase = Phase.Playing;
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(true);
@@ -881,6 +894,7 @@ namespace MusicWorld.Core
         int SpawnGroup()
         {
             var venue = CurrentVenue;
+            if (venue.Indoors) return SpawnPatrons();
             // Mostly singles and pairs, sometimes threes and fours.
             float r = Random.value;
             int size = r < 0.4f ? 1 : r < 0.72f ? 2 : r < 0.9f ? 3 : 4;
@@ -909,6 +923,98 @@ namespace MusicWorld.Core
                 PasserBy.Spawn(_busker, this, pos, dir, resistance, speed * Random.Range(0.97f, 1.03f), tip, genre, group);
             }
             return size;
+        }
+
+        // ---- The pub: patrons come and go by the door; some are already in when you start ----
+
+        /// <summary>A newcomer's toughness and tip, as for anyone passing by.</summary>
+        (float resistance, int tip) PersonStats(Venue venue)
+        {
+            int set = Career.SetsPlayed;
+            float resistance = Random.Range(18f, 30f) * (1f + 0.35f * set);
+            int tip = Mathf.Max(1, Mathf.RoundToInt(Random.Range(1f, 1.45f) * (1f + 0.04f * Mathf.Min(set, 25)) * venue.TipMultiplier));
+            return (resistance, tip);
+        }
+
+        /// <summary>The way out nearest a spot (the pub's doors).</summary>
+        Vector3 NearestEntrance(Vector3 at)
+        {
+            var best = at;
+            float bestD = float.MaxValue;
+            foreach (var e in _scene.Entrances)
+            {
+                float d = Mathf.Abs(e.x - at.x);
+                if (d < bestD) { bestD = d; best = e; }
+            }
+            return best;
+        }
+
+        PasserBy.Group NewPatronGroup(Vector3 door, int stops) =>
+            new PasserBy.Group { Patrons = true, HasDoor = true, Door = door, PubStops = stops };
+
+        /// <summary>A group of 1-3 comes in through the door nearest the busker and heads for the bar, a table or
+        /// friends standing about. Returns the group size.</summary>
+        int SpawnPatrons()
+        {
+            var venue = CurrentVenue;
+            if (_scene == null || _scene.Entrances.Count == 0) return 1;
+            float r = Random.value;
+            int size = r < 0.45f ? 1 : r < 0.8f ? 2 : 3;
+            var door = NearestEntrance(new Vector3(CameraX + Random.Range(-6f, 6f), 0f, 0f));
+            var group = NewPatronGroup(door, Random.Range(1, 3));
+            Genre groupGenre = venue.RollPreferredGenre();
+            if (Random.value < NewsFanChance(venue)) groupGenre = Career.NewsBuzz.article.Genre;
+            float speed = Random.Range(1.1f, 1.6f) * venue.SpeedMultiplier;
+            for (int i = 0; i < size; i++)
+            {
+                var pos = door + new Vector3((i - (size - 1) / 2f) * 0.45f, -0.2f - 0.15f * (i % 2), 0f);
+                Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
+                var (resistance, tip) = PersonStats(venue);
+                PasserBy.Spawn(_busker, this, pos, pos.x < CameraX ? 1f : -1f, resistance, speed * Random.Range(0.97f, 1.03f), tip, genre, group);
+            }
+            return size;
+        }
+
+        /// <summary>
+        /// At the start of a set in the pub, the regulars are already in: sat at tables, stood chatting in little
+        /// groups and leaning on the bar, each staying a while before moving on (or going home).
+        /// </summary>
+        void SeatRegulars()
+        {
+            var venue = CurrentVenue;
+            foreach (var it in _scene.Interests)
+            {
+                if (it.Seats == null || Mathf.Abs(it.Stand.x - _buskerPosition.x) > 17f) continue;
+                if (Mathf.Abs(it.Stand.x) > StreetHalfWidth - 1f) continue;
+                float chance = it.Kind == VenueScene.InterestKind.PubTable ? 0.55f
+                    : it.Kind == VenueScene.InterestKind.Standing ? 0.4f
+                    : it.Kind == VenueScene.InterestKind.Bar ? 0.6f : 0f;
+                if (Random.value >= chance) continue;
+                bool bar = it.Kind == VenueScene.InterestKind.Bar;
+                // At the bar, one or two on their own; elsewhere a group of friends together.
+                int people = bar ? Random.Range(1, 3) : Random.Range(it.Kind == VenueScene.InterestKind.Standing ? 2 : 1, it.Seats.Length + 1);
+                PasserBy.Group group = null;
+                Genre groupGenre = venue.RollPreferredGenre();
+                float stay = Random.Range(10f, 60f);
+                for (int i = 0; i < people; i++)
+                {
+                    int seat = -1;
+                    for (int k = 0; k < it.Seats.Length; k++)
+                    {
+                        int s = (k + i * (bar ? 2 : 1)) % it.Seats.Length;
+                        if (it.Seats[s] == null) { seat = s; break; }
+                    }
+                    if (seat < 0) break;
+                    if (bar || group == null)
+                    {
+                        group = NewPatronGroup(NearestEntrance(it.Stand), Random.Range(0, 2));
+                        if (bar) { group.LastWasBar = true; stay = Random.Range(3f, 12f); groupGenre = venue.RollPreferredGenre(); }
+                    }
+                    Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
+                    var (resistance, tip) = PersonStats(venue);
+                    PasserBy.SpawnRegular(_busker, this, it, seat, stay, resistance, Random.Range(1.1f, 1.6f) * venue.SpeedMultiplier, tip, genre, group);
+                }
+            }
         }
 
         void ClearStreet()

@@ -58,7 +58,7 @@ namespace MusicWorld.World
 
         public Venue Venue { get; private set; }
 
-        public enum InterestKind { Bench, Tree, Bin, ShopWindow, Vending, Stall, Tickets, Map }
+        public enum InterestKind { Bench, Tree, Bin, ShopWindow, Vending, Stall, Tickets, Map, PubTable, Bar, Standing }
 
         /// <summary>Scenery a passer-by might stop at on their way: where to stand, and what it is.</summary>
         public sealed class Interest
@@ -69,7 +69,30 @@ namespace MusicWorld.World
             public PasserBy[] Seats;
             public const float SeatSpacing = 0.6f;
 
-            public Vector3 SeatPosition(int seat) => Stand + new Vector3((seat - 1) * SeatSpacing, 0f, 0f);
+            /// <summary>Where each place is, from Stand (pub tables, the bar and standing groups); null: a row like a bench.</summary>
+            public Vector3[] SeatOffsets;
+
+            public Vector3 SeatPosition(int seat) =>
+                SeatOffsets != null ? Stand + SeatOffsets[seat] : Stand + new Vector3((seat - 1) * SeatSpacing, 0f, 0f);
+
+            public int FreeSeats
+            {
+                get
+                {
+                    if (Seats == null) return 0;
+                    int n = 0;
+                    foreach (var s in Seats) if (s == null) n++;
+                    return n;
+                }
+            }
+
+            /// <summary>Sit (or stand) someone in a particular place straight away: the pub's regulars.</summary>
+            public bool TakeSeat(PasserBy who, int seat)
+            {
+                if (Seats == null || seat < 0 || seat >= Seats.Length || Seats[seat] != null) return false;
+                Seats[seat] = who;
+                return true;
+            }
 
             /// <summary>Takes the free seat nearest to where they're coming from; -1 if the bench is full.</summary>
             public int ClaimSeat(PasserBy who, Vector3 from)
@@ -133,15 +156,24 @@ namespace MusicWorld.World
                 case VenueTheme.ParkBandstand: BuildPark(busker); break;
                 case VenueTheme.Riverside: BuildRiverside(busker); break;
                 case VenueTheme.NightStrip: BuildNightStrip(busker); break;
+                case VenueTheme.Pub: BuildPubInterior(busker); break;
                 default: BuildMarketSquare(busker); break;
             }
-            LowerPath();
+            if (!venue.Indoors) LowerPath();
             ApplyTimeOfDay(false);
         }
 
         public void ApplyTimeOfDay(bool evening)
         {
             IsEvening = evening;
+            if (Venue != null && Venue.Indoors)
+            {
+                // Indoors: the same warm lamplight whatever the time; the windows show the sky outside.
+                if (_globalLight != null) { _globalLight.color = new Color(1f, 0.93f, 0.82f); _globalLight.intensity = 1f; }
+                foreach (var w in _windows) w.color = evening ? Hex("#2E3358") : Hex("#BFE3F2");
+                foreach (var l in _lampLights) l.enabled = true;
+                return;
+            }
             if (_globalLight != null)
             {
                 _globalLight.color = evening ? Palette.DuskAmbient : Color.white;
@@ -657,6 +689,240 @@ namespace MusicWorld.World
             PlaceholderArt.CreateRounded("Hoop", 0.02f, Palette.Ink, t, new Vector3(0f, 0.2f, 0f), new Vector2(0.6f, 0.06f), 2);
             PlaceholderArt.CreateRounded("Hoop", 0.02f, Palette.Ink, t, new Vector3(0f, 0.5f, 0f), new Vector2(0.6f, 0.06f), 2);
             YSort.Add(t.gameObject, true);
+        }
+
+        // ================= The Local (a pub, indoors) =================
+
+        /// <summary>The pub's ways in and out (where patrons arrive and leave), on the back wall.</summary>
+        public readonly List<Vector3> Entrances = new List<Vector3>();
+
+        static readonly Color PubFloor = Hex("#B07A4F"), PubPlank = Hex("#9C6A43"), PubWall = Hex("#7A3B3B"),
+            PubPanel = Hex("#5E3A28"), PubPanelLine = Hex("#4A2D1F"), PubWood = Hex("#6B4128"), PubBrass = Hex("#E2B85A");
+
+        void BuildPubInterior(Vector3 busker)
+        {
+            // Wooden floorboards.
+            Shape(transform, PlaceholderArt.Square, PubFloor, new Vector3(0f, (KerbY + Bottom) / 2f, 0f),
+                new Vector2(HalfWidth * 2f, KerbY - Bottom), GroundOrder);
+            for (float y = Bottom; y < KerbY; y += 0.45f)
+                Shape(transform, PlaceholderArt.Square, PubPlank, new Vector3(0f, y, 0f), new Vector2(HalfWidth * 2f, 0.04f), GroundOrder + 1);
+            for (int i = 0; i < Scaled(46); i++)
+            {
+                float y = Mathf.Floor(Rand(Bottom, KerbY) / 0.45f) * 0.45f + 0.225f;
+                Shape(transform, PlaceholderArt.Square, PubPlank, new Vector3(Rand(-HalfWidth, HalfWidth), y, 0f), new Vector2(0.04f, 0.45f), GroundOrder + 1);
+            }
+            Strip("Skirting", KerbY - 0.05f, 0.12f, PubPanelLine, GroundOrder + 2);
+
+            // The back wall: deep red paper over dark wood panelling, a picture rail, and a beamed ceiling.
+            var wall = Group("Wall", new Vector3(0f, KerbY, 0f));
+            Shape(wall, PlaceholderArt.Square, PubWall, new Vector3(0f, 1.5f, 0f), new Vector2(HalfWidth * 2f, 3f), BackdropOrder);
+            Shape(wall, PlaceholderArt.Square, PubPanel, new Vector3(0f, 0.45f, 0f), new Vector2(HalfWidth * 2f, 0.9f), BackdropOrder + 1);
+            for (float x = -HalfWidth; x < HalfWidth; x += 0.8f)
+                Shape(wall, PlaceholderArt.Square, PubPanelLine, new Vector3(x, 0.45f, 0f), new Vector2(0.04f, 0.9f), BackdropOrder + 1);
+            Shape(wall, PlaceholderArt.Square, PubPanelLine, new Vector3(0f, 0.92f, 0f), new Vector2(HalfWidth * 2f, 0.07f), BackdropOrder + 2);
+            Shape(wall, PlaceholderArt.Square, PubWood, new Vector3(0f, 2.75f, 0f), new Vector2(HalfWidth * 2f, 0.5f), BackdropOrder + 3);
+            for (float x = -HalfWidth + 2f; x < HalfWidth; x += 4f)
+                Shape(wall, PlaceholderArt.Square, PubPanelLine, new Vector3(x, 2.75f, 0f), new Vector2(0.3f, 0.5f), BackdropOrder + 4);
+
+            // Along the wall: the front door either side, windows, pictures, a dartboard, the fireplace,
+            // the open mic chalkboard behind the stage and the bar (with its shelves of bottles).
+            foreach (float x in new[] { -15f, 15f }) BuildPubDoor(wall, x);
+            BuildChalkboard(wall, 0f);
+            BuildPubBar(new Vector3(7.6f, KerbY - 0.55f, 0f), 7f, wall);
+            BuildPubBar(new Vector3(-22f, KerbY - 0.55f, 0f), 6f, wall);
+            BuildFireplace(wall, -7.5f);
+            BuildDartboard(wall, 12.2f);
+            BuildDartboard(wall, -27f);
+            BuildFireplace(wall, 22f);
+            foreach (float x in new[] { -18.5f, -11.5f, -4f, 3.6f, 18.5f, 26f })
+                PubWindow(wall, x);
+            Color[] frames = { PubBrass, Palette.Cream, PubBrass };
+            int f = 0;
+            foreach (float x in new[] { -25f, -12.8f, -9.6f, -2.4f, 2.4f, 11f, 20f, 27.6f })
+                BuildPicture(wall, x, frames[f++ % frames.Length]);
+            // Hanging lamps from the beams, glowing.
+            for (float x = -HalfWidth + 2f; x < HalfWidth; x += 4f)
+            {
+                var lamp = PlaceholderArt.CreateShape("PubLamp", PlaceholderArt.HalfCircle, PubBrass, wall, new Vector3(x, 2.35f, 0f), new Vector2(0.5f, 0.28f), BackdropOrder + 5);
+                PlaceholderArt.MakeUnlit(lamp);
+                PlaceholderArt.CreateRounded("Flex", 0.01f, Palette.Ink, wall, new Vector3(x, 2.48f, 0f), new Vector2(0.03f, 0.2f), BackdropOrder + 4);
+                AddPointLight(wall, new Vector3(x, 1.8f, 0f), 4.5f);
+            }
+
+            // The stage: a low wooden platform with a rug, a mic stand and a little amp.
+            var stage = Group("Stage", busker + new Vector3(0f, -0.35f, 0f));
+            PlaceholderArt.CreateRounded("Platform", 0.12f, PubWood, stage, Vector3.zero, new Vector2(5f, 3f), GroundMarkOrder);
+            PlaceholderArt.CreateRounded("PlatformTop", 0.1f, Hex("#8A5A38"), stage, new Vector3(0f, 0.08f, 0f), new Vector2(4.8f, 2.8f), GroundMarkOrder + 1);
+            PlaceholderArt.CreateRounded("Rug", 0.2f, Hex("#9E3D3D"), stage, new Vector3(0f, 0.05f, 0f), new Vector2(3.4f, 1.9f), GroundMarkOrder + 2);
+            PlaceholderArt.CreateRounded("RugBorder", 0.18f, Hex("#D9A441"), stage, new Vector3(0f, 0.05f, 0f), new Vector2(3.0f, 1.55f), GroundMarkOrder + 3);
+            PlaceholderArt.CreateRounded("RugMiddle", 0.16f, Hex("#9E3D3D"), stage, new Vector3(0f, 0.05f, 0f), new Vector2(2.8f, 1.35f), GroundMarkOrder + 4);
+            var mic = PropGroup("MicStand", busker + new Vector3(-1.1f, 0.15f, 0f));
+            PlaceholderArt.CreateRounded("Base", 0.03f, Palette.Ink, mic, new Vector3(0f, 0.03f, 0f), new Vector2(0.4f, 0.06f), 1);
+            PlaceholderArt.CreateRounded("Pole", 0.02f, Hex("#9AA0AC"), mic, new Vector3(0f, 0.6f, 0f), new Vector2(0.05f, 1.2f), 1);
+            PlaceholderArt.CreateShape("Mic", PlaceholderArt.Circle, Palette.Ink, mic, new Vector3(0f, 1.22f, 0f), new Vector2(0.14f, 0.18f), 2);
+            YSort.Add(mic.gameObject, true);
+            var amp = PropGroup("Amp", busker + new Vector3(1.4f, 0.1f, 0f));
+            Shadow(amp, 0.8f);
+            PlaceholderArt.CreateRounded("Cab", 0.05f, Hex("#2C2C34"), amp, new Vector3(0f, 0.3f, 0f), new Vector2(0.7f, 0.6f), 1);
+            PlaceholderArt.CreateRounded("Grille", 0.04f, Hex("#55555F"), amp, new Vector3(0f, 0.26f, 0f), new Vector2(0.56f, 0.4f), 2);
+            PlaceholderArt.CreateRounded("Panel", 0.02f, PubBrass, amp, new Vector3(0f, 0.53f, 0f), new Vector2(0.56f, 0.06f), 2);
+            YSort.Add(amp.gameObject, true);
+
+            // Tables and groups standing about with drinks, repeated along the room (and a row further down).
+            Spread(() =>
+            {
+                BuildPubTable(At(-5.6f, 0.6f));
+                BuildPubTable(At(5.2f, -0.6f));
+                BuildPubTable(At(-6.4f, -4.4f));
+                BuildPubTable(At(6.6f, -5.0f));
+                BuildPubTable(At(-9.8f, -1.8f));
+                AddStandingGroup(At(-2.8f, 1.6f));
+                AddStandingGroup(At(3.2f, 1.9f));
+                AddStandingGroup(At(9.6f, -2.6f));
+                AddStandingGroup(At(-3.6f, -6.0f));
+            });
+        }
+
+        void BuildPubDoor(Transform wall, float x)
+        {
+            PlaceholderArt.CreateRounded("DoorFrame", 0.06f, PubWood, wall, new Vector3(x, 0.95f, 0f), new Vector2(1.5f, 1.95f), BackdropOrder + 3);
+            PlaceholderArt.CreateRounded("Door", 0.05f, Hex("#2F4F3E"), wall, new Vector3(x, 0.9f, 0f), new Vector2(1.2f, 1.8f), BackdropOrder + 4);
+            var glass = PlaceholderArt.CreateRounded("DoorGlass", 0.05f, Palette.Cream, wall, new Vector3(x, 1.3f, 0f), new Vector2(0.8f, 0.6f), BackdropOrder + 5);
+            PlaceholderArt.MakeUnlit(glass);
+            _windows.Add(glass);
+            PlaceholderArt.CreateShape("Handle", PlaceholderArt.Circle, PubBrass, wall, new Vector3(x + 0.42f, 0.85f, 0f), Vector2.one * 0.09f, BackdropOrder + 5);
+            PlaceholderArt.CreateRounded("SignBack", 0.04f, Palette.Ink, wall, new Vector3(x, 2.15f, 0f), new Vector2(2.3f, 0.34f), BackdropOrder + 5);
+            PixelText.Create("Entrance", "WAY IN & OUT", Hex("#7CE08A"), wall, new Vector3(x - PixelText.Width("WAY IN & OUT", 0.18f) / 2f, 2.06f, 0f), 0.18f, BackdropOrder + 6);
+            var at = new Vector3(x, KerbY - 0.15f, 0f);
+            Entrances.Add(at);
+            Doors.Add(at);
+        }
+
+        void PubWindow(Transform wall, float x)
+        {
+            PlaceholderArt.CreateRounded("WindowFrame", 0.06f, PubWood, wall, new Vector3(x, 1.75f, 0f), new Vector2(1.5f, 1.15f), BackdropOrder + 3);
+            Window(wall, new Vector3(x, 1.75f, 0f), new Vector2(1.3f, 0.95f), 0.05f);
+            _windows[_windows.Count - 1].sortingOrder = BackdropOrder + 4;
+            Shape(wall, PlaceholderArt.Square, PubWood, new Vector3(x, 1.75f, 0f), new Vector2(0.06f, 0.95f), BackdropOrder + 5);
+            Shape(wall, PlaceholderArt.Square, PubWood, new Vector3(x, 1.75f, 0f), new Vector2(1.3f, 0.06f), BackdropOrder + 5);
+        }
+
+        void BuildPicture(Transform wall, float x, Color frame)
+        {
+            float y = Rand(1.6f, 1.95f);
+            PlaceholderArt.CreateRounded("Frame", 0.03f, frame, wall, new Vector3(x, y, 0f), new Vector2(0.75f, 0.6f), BackdropOrder + 3);
+            PlaceholderArt.CreateRounded("Canvas", 0.02f, Hex("#7FA6C9"), wall, new Vector3(x, y, 0f), new Vector2(0.6f, 0.45f), BackdropOrder + 4);
+            PlaceholderArt.CreateShape("Hill", PlaceholderArt.HalfCircle, Hex("#6FA15A"), wall, new Vector3(x - 0.08f, y - 0.2f, 0f), new Vector2(0.5f, 0.3f), BackdropOrder + 5);
+        }
+
+        void BuildDartboard(Transform wall, float x)
+        {
+            PlaceholderArt.CreateShape("Board", PlaceholderArt.Circle, Palette.Ink, wall, new Vector3(x, 1.75f, 0f), Vector2.one * 0.72f, BackdropOrder + 3);
+            PlaceholderArt.CreateShape("Ring", PlaceholderArt.Circle, Hex("#C0392B"), wall, new Vector3(x, 1.75f, 0f), Vector2.one * 0.56f, BackdropOrder + 4);
+            PlaceholderArt.CreateShape("Inner", PlaceholderArt.Circle, Palette.Cream, wall, new Vector3(x, 1.75f, 0f), Vector2.one * 0.42f, BackdropOrder + 5);
+            PlaceholderArt.CreateShape("Treble", PlaceholderArt.Circle, Hex("#2E8B57"), wall, new Vector3(x, 1.75f, 0f), Vector2.one * 0.26f, BackdropOrder + 6);
+            PlaceholderArt.CreateShape("Bull", PlaceholderArt.Circle, Hex("#C0392B"), wall, new Vector3(x, 1.75f, 0f), Vector2.one * 0.08f, BackdropOrder + 7);
+        }
+
+        void BuildFireplace(Transform wall, float x)
+        {
+            PlaceholderArt.CreateRounded("Mantel", 0.04f, PubWood, wall, new Vector3(x, 1.3f, 0f), new Vector2(2.1f, 0.16f), BackdropOrder + 4);
+            PlaceholderArt.CreateRounded("Surround", 0.06f, Hex("#8C8C8C"), wall, new Vector3(x, 0.62f, 0f), new Vector2(1.8f, 1.24f), BackdropOrder + 3);
+            PlaceholderArt.CreateRounded("Hearth", 0.08f, Hex("#2A1C16"), wall, new Vector3(x, 0.5f, 0f), new Vector2(1.1f, 0.85f), BackdropOrder + 4);
+            var fire = PlaceholderArt.CreateShape("Flame", PlaceholderArt.Triangle, Hex("#FF9A3C"), wall, new Vector3(x, 0.42f, 0f), new Vector2(0.6f, 0.55f), BackdropOrder + 5);
+            PlaceholderArt.MakeUnlit(fire);
+            var core = PlaceholderArt.CreateShape("FlameCore", PlaceholderArt.Triangle, Hex("#FFE07A"), wall, new Vector3(x, 0.36f, 0f), new Vector2(0.32f, 0.32f), BackdropOrder + 6);
+            PlaceholderArt.MakeUnlit(core);
+            AddPointLight(wall, new Vector3(x, 0.4f, 0f), 3f);
+            PlaceholderArt.CreateShape("Clock", PlaceholderArt.Circle, Palette.Cream, wall, new Vector3(x, 1.75f, 0f), Vector2.one * 0.5f, BackdropOrder + 4);
+            PlaceholderArt.CreateRounded("Hand", 0.01f, Palette.Ink, wall, new Vector3(x, 1.82f, 0f), new Vector2(0.03f, 0.16f), BackdropOrder + 5);
+        }
+
+        void BuildChalkboard(Transform wall, float x)
+        {
+            PlaceholderArt.CreateRounded("BoardFrame", 0.05f, PubWood, wall, new Vector3(x, 1.75f, 0f), new Vector2(3.4f, 1.3f), BackdropOrder + 3);
+            PlaceholderArt.CreateRounded("Board", 0.04f, Hex("#26302B"), wall, new Vector3(x, 1.75f, 0f), new Vector2(3.2f, 1.1f), BackdropOrder + 4);
+            PixelText.Create("OpenMic", "OPEN MIC", Palette.Cream, wall, new Vector3(x - PixelText.Width("OPEN MIC", 0.3f) / 2f, 1.88f, 0f), 0.3f, BackdropOrder + 5);
+            PixelText.Create("Price", "$10 TO PLAY", Hex("#F5D76E"), wall, new Vector3(x - PixelText.Width("$10 TO PLAY", 0.18f) / 2f, 1.38f, 0f), 0.18f, BackdropOrder + 5);
+        }
+
+        /// <summary>A bar counter in front of the back wall: shelves of bottles and a mirror behind, beer taps on
+        /// top, and room along the front for four people to stand and order.</summary>
+        void BuildPubBar(Vector3 pos, float width, Transform wall)
+        {
+            // Behind the bar, on the wall: a mirror and two shelves of bottles.
+            float wx = pos.x;
+            PlaceholderArt.CreateRounded("Mirror", 0.05f, Hex("#B9C9CF"), wall, new Vector3(wx, 1.8f, 0f), new Vector2(width - 0.6f, 1.0f), BackdropOrder + 3);
+            Color[] bottles = { Hex("#2E8B57"), Hex("#8B4513"), Hex("#D4A017"), Hex("#5B7DB1"), Hex("#A23B3B") };
+            foreach (float sy in new[] { 1.38f, 2.12f })
+            {
+                PlaceholderArt.CreateRounded("Shelf", 0.02f, PubWood, wall, new Vector3(wx, sy - 0.2f, 0f), new Vector2(width - 0.4f, 0.07f), BackdropOrder + 4);
+                int b = 0;
+                for (float bx = wx - width / 2f + 0.5f; bx < wx + width / 2f - 0.4f; bx += 0.26f, b++)
+                {
+                    float h = 0.26f + 0.08f * ((b * 7) % 3);
+                    PlaceholderArt.CreateRounded("Bottle", 0.04f, bottles[(b * 3 + (int)(sy * 10)) % bottles.Length], wall,
+                        new Vector3(bx, sy - 0.17f + h / 2f, 0f), new Vector2(0.13f, h), BackdropOrder + 5);
+                }
+            }
+
+            // The counter itself (y-sorted, so people stand in front of it).
+            var bar = PropGroup("Bar", pos);
+            PlaceholderArt.CreateRounded("Front", 0.06f, PubWood, bar, new Vector3(0f, 0.5f, 0f), new Vector2(width, 1.0f), 1);
+            for (float x = -width / 2f + 0.6f; x < width / 2f; x += 1.2f)
+                PlaceholderArt.CreateRounded("Panel", 0.05f, Hex("#7D4D30"), bar, new Vector3(x, 0.48f, 0f), new Vector2(0.95f, 0.7f), 2);
+            PlaceholderArt.CreateRounded("Top", 0.05f, Hex("#8A5A38"), bar, new Vector3(0f, 1.02f, 0f), new Vector2(width + 0.2f, 0.16f), 3);
+            PlaceholderArt.CreateRounded("FootRail", 0.02f, PubBrass, bar, new Vector3(0f, 0.12f, 0f), new Vector2(width - 0.2f, 0.05f), 3);
+            for (int t = 0; t < 3; t++)
+            {
+                float tx = -0.9f + t * 0.9f;
+                PlaceholderArt.CreateRounded("Tap", 0.02f, PubBrass, bar, new Vector3(tx, 1.25f, 0f), new Vector2(0.07f, 0.34f), 4);
+                PlaceholderArt.CreateRounded("TapHandle", 0.02f, bottles[t], bar, new Vector3(tx, 1.48f, 0f), new Vector2(0.11f, 0.2f), 5);
+            }
+            PlaceholderArt.CreateRounded("Pint", 0.03f, Hex("#E0A43A"), bar, new Vector3(1.8f, 1.22f, 0f), new Vector2(0.16f, 0.24f), 4);
+            PlaceholderArt.CreateRounded("Head", 0.03f, Palette.Cream, bar, new Vector3(1.8f, 1.36f, 0f), new Vector2(0.16f, 0.06f), 5);
+            YSort.Add(bar.gameObject, true);
+
+            // Four places along the front to stand and order.
+            var spots = new Vector3[4];
+            for (int i = 0; i < spots.Length; i++) spots[i] = new Vector3(-width * 0.36f + i * width * 0.24f, 0f, 0f);
+            Interests.Add(new Interest { Kind = InterestKind.Bar, Stand = pos + new Vector3(0f, -0.42f, 0f), Seats = new PasserBy[4], SeatOffsets = spots });
+
+            // The bar staff, behind the counter.
+            var keep = Group("BarStaff", pos + new Vector3(-width * 0.18f, 0.55f, 0f));
+            CharacterRig.Build(keep, Hex("#2F2F38"), Palette.Skin[2 % Palette.Skin.Length], Palette.Hair[1 % Palette.Hair.Length], 1f,
+                Gender.Female, 34, 4321);
+            YSort.Add(keep.gameObject, true); // behind the counter (higher up), in front of the wall
+        }
+
+        /// <summary>A round pub table with three stools: seats for three, drinks on top.</summary>
+        void BuildPubTable(Vector3 pos)
+        {
+            var t = PropGroup("PubTable", pos);
+            Shadow(t, 1.3f);
+            PlaceholderArt.CreateRounded("Leg", 0.03f, PubWood, t, new Vector3(0f, 0.3f, 0f), new Vector2(0.12f, 0.6f), 1);
+            PlaceholderArt.CreateShape("Top", PlaceholderArt.Circle, Hex("#8A5A38"), t, new Vector3(0f, 0.62f, 0f), new Vector2(1.1f, 0.42f), 2);
+            PlaceholderArt.CreateShape("TopEdge", PlaceholderArt.Circle, PubWood, t, new Vector3(0f, 0.58f, 0f), new Vector2(1.1f, 0.42f), 1);
+            PlaceholderArt.CreateRounded("Glass", 0.03f, Hex("#E0A43A"), t, new Vector3(-0.2f, 0.72f, 0f), new Vector2(0.12f, 0.18f), 3);
+            PlaceholderArt.CreateRounded("Glass", 0.03f, Hex("#7B1E2B"), t, new Vector3(0.22f, 0.7f, 0f), new Vector2(0.11f, 0.15f), 3);
+            YSort.Add(t.gameObject, true);
+            // Stools at the left, right and front (sitters cover the front one).
+            var seats = new[] { new Vector3(-0.78f, 0.08f, 0f), new Vector3(0.78f, 0.08f, 0f), new Vector3(0f, -0.42f, 0f) };
+            foreach (var seat in seats)
+            {
+                var stool = PropGroup("Stool", pos + seat + new Vector3(0f, 0.02f, 0f));
+                PlaceholderArt.CreateRounded("StoolLeg", 0.02f, PubWood, stool, new Vector3(0f, 0.15f, 0f), new Vector2(0.06f, 0.3f), 1);
+                PlaceholderArt.CreateShape("StoolTop", PlaceholderArt.Circle, Hex("#8A5A38"), stool, new Vector3(0f, 0.3f, 0f), new Vector2(0.4f, 0.16f), 2);
+                YSort.Add(stool.gameObject, true);
+            }
+            Interests.Add(new Interest { Kind = InterestKind.PubTable, Stand = pos, Seats = new PasserBy[seats.Length], SeatOffsets = seats });
+        }
+
+        /// <summary>A spot where a few people stand chatting with their drinks (up to three, in a little circle).</summary>
+        void AddStandingGroup(Vector3 pos)
+        {
+            var spots = new[] { new Vector3(-0.42f, 0.12f, 0f), new Vector3(0.42f, 0.1f, 0f), new Vector3(0.02f, -0.3f, 0f) };
+            Interests.Add(new Interest { Kind = InterestKind.Standing, Stand = pos, Seats = new PasserBy[spots.Length], SeatOffsets = spots });
         }
 
         // ================= Neon Row (night-time) =================

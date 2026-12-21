@@ -9,7 +9,8 @@ namespace MusicWorld.World
         StationUnderpass,
         ParkBandstand,
         Riverside,
-        NightStrip
+        NightStrip,
+        Pub
     }
 
     /// <summary>
@@ -27,6 +28,12 @@ namespace MusicWorld.World
         public float SpawnMultiplier = 1f;  // how busy it is
         public float SpeedMultiplier = 1f;  // how fast people walk past
         public Genre[] FavouredGenres = new Genre[0]; // more of the crowd likes these
+        /// <summary>Indoors (the pub): no permit or police; you pay EntryFee at the bar to play instead.</summary>
+        public bool Indoors;
+        /// <summary>What it costs to play a set here (paid when you start). 0: busk with a permit as usual.</summary>
+        public int EntryFee;
+        /// <summary>Busking here needs a Town Hall permit (everywhere outdoors).</summary>
+        public bool NeedsPermit => !Indoors;
 
         /// <summary>Opening hours for Monday..Sunday as (open, close) hours; close 24 = midnight, and past
         /// 24 runs on into the small hours of the next day (25 = 1am). A day with open == close is closed all day.</summary>
@@ -110,6 +117,17 @@ namespace MusicWorld.World
                 SpawnMultiplier = 1.2f, SpeedMultiplier = 0.95f, TipMultiplier = 1.4f,
                 FavouredGenres = new[] { Genre.Rock, Genre.Pop }
             },
+            // The local pub: indoors. Pay at the bar to play; no permit needed, and no police.
+            new Venue
+            {
+                Name = "The Local", Theme = VenueTheme.Pub, FansNeeded = 0, Indoors = true, EntryFee = 10,
+                Blurb = "Your local pub: open mic, any time ($10 to play). The regulars are already in, drinks in hand. Likes Folk and Rock.",
+                MapPosition = new Vector2(0.22f, 1.03f),
+                // Open all hours for now (the plan: open mic on Thursday evenings).
+                Hours = new[] { (0, 24), (0, 24), (0, 24), (0, 24), (0, 24), (0, 24), (0, 24) },
+                SpawnMultiplier = 0.5f, SpeedMultiplier = 0.8f, TipMultiplier = 1.4f,
+                FavouredGenres = new[] { Genre.Folk, Genre.Rock }
+            },
         };
 
         /// <summary>Is it open at this moment (absolute game minutes)?</summary>
@@ -160,6 +178,8 @@ namespace MusicWorld.World
                     return hour >= 19 ? 1.3f : 1f;
                 case VenueTheme.NightStrip:
                     return hour >= 21 || hour < 2 ? 1.5f : 0.8f; // dead early on, packed late
+                case VenueTheme.Pub:
+                    return hour >= 20 && hour < 22 ? 1.2f : 1f; // the busiest part of the night
                 default:
                     return 1f;
             }
