@@ -199,6 +199,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - **Options page** (the Options button, top right, any time): three rows, Sound (master), Music and
   Sound effects, each with an on/off checkbox and a volume slider (0-100%). Settings are remembered
   between sessions. Opening it during a set pauses the set. Keys M and N still toggle music and effects. **[Prototype]**
+- **Each sound** (Options > "Each sound..."): a tick box for every sound the game makes, to switch them on
+  and off one at a time and pick out what's playing. Music: guitar chords, and the beat's kick, snare,
+  hi-hats, ride and crash, tom fills, and rim/brushes/shaker. What you play: attacks (melody notes, or the
+  drummer's counted hi-hats), crits, Power Chord / Drum Roll, Chain Chord / Cymbal Crash, Flam, and the
+  coin clink for tips. Remembered between sessions. **[Prototype]**
 - **Save and load** (one save slot): the Options page has a **Save game** button (not during a set, and not
   before the game has started), which writes everything about the game to `musicworld-save.json` in the
   player's data folder, replacing any earlier save: name, gender, instrument, day and time, cash, fans,

@@ -451,6 +451,55 @@ namespace MusicWorld.UI
             if (_optionsOpen || _newspaperOpen) Time.timeScale = 1f;
         }
 
+        bool _eachSoundOpen;
+
+        /// <summary>A tick box per sound the game makes, in two columns (the backing music, and what the busker plays),
+        /// so each can be switched off to hear what's what.</summary>
+        void DrawEachSound(GuitarSynth synth, float x, float y, float w)
+        {
+            bool drums = Career.Instrument == Instrument.Drums;
+            (GuitarSynth.SoundPart part, string label)[] music =
+            {
+                (GuitarSynth.SoundPart.BackingGuitar, "Guitar chords" + (drums ? "  (guitar only)" : "")),
+                (GuitarSynth.SoundPart.BeatKick, "Beat: kick drum"),
+                (GuitarSynth.SoundPart.BeatSnare, "Beat: snare"),
+                (GuitarSynth.SoundPart.BeatHats, "Beat: hi-hats"),
+                (GuitarSynth.SoundPart.BeatCymbals, "Beat: ride and crash"),
+                (GuitarSynth.SoundPart.BeatToms, "Beat: tom fills"),
+                (GuitarSynth.SoundPart.BeatPercussion, "Beat: rim, brushes, shaker"),
+            };
+            (GuitarSynth.SoundPart part, string label)[] effects =
+            {
+                (GuitarSynth.SoundPart.AttackNotes, drums ? "Counted hi-hats (attacks)" : "Melody notes (attacks)"),
+                (GuitarSynth.SoundPart.Crits, "Crits"),
+                (GuitarSynth.SoundPart.PowerSkill, drums ? "Drum Roll" : "Power Chord"),
+                (GuitarSynth.SoundPart.ChainSkill, drums ? "Cymbal Crash" : "Chain Chord"),
+                (GuitarSynth.SoundPart.Flam, "Flam" + (drums ? "" : "  (drums only)")),
+                (GuitarSynth.SoundPart.Coins, "Tips (coin clink)"),
+            };
+            float cw = (w - 24) / 2f;
+            GUI.Label(new Rect(x, y, cw, 32), "<b>Music</b>", _text);
+            GUI.Label(new Rect(x + cw + 24, y, cw, 32), "<b>What you play</b>", _text);
+            for (int col = 0; col < 2; col++)
+            {
+                var list = col == 0 ? music : effects;
+                for (int i = 0; i < list.Length; i++)
+                {
+                    var row = new Rect(x + col * (cw + 24), y + 40 + i * 44, cw, 40);
+                    bool on = synth.IsOn(list[i].part);
+                    var box = new Rect(row.x, row.y + 4, 32, 32);
+                    bool hover = row.Contains(Event.current.mousePosition);
+                    Pill(box, Palette.UiText);
+                    Pill(new Rect(box.x + 3, box.y + 3, box.width - 6, box.height - 6), hover ? Color.white : Palette.Cream);
+                    if (on) Pill(new Rect(box.x + 8, box.y + 8, box.width - 16, box.height - 16), Palette.Leaf);
+                    GUI.Label(new Rect(row.x + 44, row.y + 4, row.width - 44, 32), list[i].label, _small);
+                    if (GUI.Button(row, GUIContent.none, GUIStyle.none)) synth.SetOn(list[i].part, !on);
+                }
+            }
+            GUI.Label(new Rect(x + cw + 24, y + 40 + 6 * 44 + 6, cw, 30),
+                _session.IsPlaying ? "Takes effect when you close this." : "Remembered next time you play.", _small);
+        }
+
         string _saveMessage;
         float _saveMessageAt;
         int _quitArmed;      // 1 = quit to menu, 2 = quit game: waiting for the second click
@@ -485,7 +534,10 @@ namespace MusicWorld.UI
         {
             var panel = Panel(960, 690);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
-            GUI.Label(new Rect(x, y, w, 56), "Options", _title);
+            GUI.Label(new Rect(x, y, w, 56), _eachSoundOpen ? "Options: each sound" : "Options", _title);
+            if (GuitarSynth.Instance != null &&
+                Button(new Rect(panel.xMax - 44 - 260, y + 4, 260, 52), _eachSoundOpen ? "Back to volumes" : "Each sound...", Card, true))
+                _eachSoundOpen = !_eachSoundOpen;
             y += 64;
             GUI.Label(new Rect(x, y, w, 30), _session.IsPlaying ? "The set is paused while this is open." : "Sound settings are remembered next time you play.", _small);
             y += 54;
@@ -494,6 +546,10 @@ namespace MusicWorld.UI
             if (synth == null)
             {
                 GUI.Label(new Rect(x, y, w, 40), "No sound device found.", _text);
+            }
+            else if (_eachSoundOpen)
+            {
+                DrawEachSound(synth, x, y - 6, w);
             }
             else
             {

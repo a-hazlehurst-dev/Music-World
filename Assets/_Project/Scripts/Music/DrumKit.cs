@@ -291,18 +291,19 @@ namespace MusicWorld.Music
         }
 
         /// <summary>Plays one eighth-note step of a style's beat.</summary>
-        public void PlayStep(DrumBeat beat, int step, int bar)
+        public void PlayStep(DrumBeat beat, int step, int bar, System.Func<Drum, bool> isOn = null)
         {
+            bool On(Drum d) => isOn == null || isOn(d);
             foreach (var (drum, hits) in beat.Lanes)
             {
                 char c = hits[step % hits.Length];
-                if (c == '.') continue;
+                if (c == '.' || !On(drum)) continue;
                 float amp = c == 'X' ? 1f : c == 'x' ? 0.75f : 0.4f;
                 Play(drum, amp, PanOf(drum), false);
             }
-            if (beat.CrashEvery > 0 && step == 0 && bar % beat.CrashEvery == 0) Play(Drum.Crash, 0.8f, 0.7f, false);
+            if (beat.CrashEvery > 0 && step == 0 && bar % beat.CrashEvery == 0 && On(Drum.Crash)) Play(Drum.Crash, 0.8f, 0.7f, false);
             // A tom fill rolling down the kit over the last half of the bar.
-            if (beat.FillEvery > 0 && bar % beat.FillEvery == beat.FillEvery - 1 && step >= 4)
+            if (beat.FillEvery > 0 && bar % beat.FillEvery == beat.FillEvery - 1 && step >= 4 && On(Drum.TomHigh))
             {
                 Drum[] fill = { Drum.TomHigh, Drum.TomMid, Drum.TomLow, Drum.TomLow };
                 Play(fill[step - 4], 0.8f, PanOf(fill[step - 4]), false);

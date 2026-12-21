@@ -44,6 +44,52 @@ namespace MusicWorld.Music
             }
         }
 
+        // ---- Each sound on or off (Options > Each sound), to pick out what's playing ----
+        public enum SoundPart
+        {
+            BackingGuitar, BeatKick, BeatSnare, BeatHats, BeatCymbals, BeatToms, BeatPercussion,
+            AttackNotes, Crits, PowerSkill, ChainSkill, Flam, Coins
+        }
+        public static readonly SoundPart[] AllParts = (SoundPart[])System.Enum.GetValues(typeof(SoundPart));
+        readonly bool[] _partOn = BuildPartFlags();
+
+        static bool[] BuildPartFlags()
+        {
+            var on = new bool[AllParts.Length];
+            for (int i = 0; i < on.Length; i++) on[i] = true;
+            return on;
+        }
+
+        public bool IsOn(SoundPart part) => _partOn[(int)part];
+
+        public void SetOn(SoundPart part, bool on)
+        {
+            _partOn[(int)part] = on;
+            PlayerPrefs.SetInt("MusicWorld.Sound." + part, on ? 1 : 0);
+        }
+
+        void LoadPartFlags()
+        {
+            foreach (var part in AllParts) _partOn[(int)part] = PlayerPrefs.GetInt("MusicWorld.Sound." + part, 1) == 1;
+        }
+
+        /// <summary>Which switch a drum of the backing beat belongs to.</summary>
+        public static SoundPart BeatPartOf(Drum d)
+        {
+            switch (d)
+            {
+                case Drum.Kick: return SoundPart.BeatKick;
+                case Drum.Snare: case Drum.GhostSnare: return SoundPart.BeatSnare;
+                case Drum.ClosedHat: case Drum.OpenHat: return SoundPart.BeatHats;
+                case Drum.Ride: case Drum.Crash: return SoundPart.BeatCymbals;
+                case Drum.TomHigh: case Drum.TomMid: case Drum.TomLow: return SoundPart.BeatToms;
+                default: return SoundPart.BeatPercussion;
+            }
+        }
+
+        bool BeatDrumOn(Drum d) => IsOn(BeatPartOf(d));
+        System.Func<Drum, bool> _beatDrumOn; // (cached, so the audio thread doesn't allocate)
+
         const string SoundOnKey = "MusicWorld.SoundOn";
         const string MasterVolumeKey = "MusicWorld.MasterVolume";
         const string MusicVolumeKey = "MusicWorld.MusicVolume";
@@ -143,6 +189,7 @@ namespace MusicWorld.Music
         void Awake()
         {
             Instance = this;
+            LoadPartFlags();
             _musicOn = PlayerPrefs.GetInt(MusicOnKey, 1) == 1;
             _effectsOn = PlayerPrefs.GetInt(EffectsOnKey, 1) == 1;
             _soundOn = PlayerPrefs.GetInt(SoundOnKey, 1) == 1;
@@ -174,24 +221,28 @@ namespace MusicWorld.Music
         /// <summary>Guitar or drums: the backing beat and the attack sounds follow it.</summary>
         public void SetInstrument(Instrument instrument) => _instrument = (int)instrument;
         public void SetPlaying(bool playing) => _playing = playing;
-        public void PlayAttackNote() => _melodyRequests.Enqueue(0);
-        public void PlayCritAccent() => _melodyRequests.Enqueue(1);
-        public void PlayPowerChord() => _melodyRequests.Enqueue(2);
+        public void PlayAttackNote() { if (IsOn(SoundPart.AttackNotes)) _melodyRequests.Enqueue(0); }
+        public void PlayCritAccent() { if (IsOn(SoundPart.Crits)) _melodyRequests.Enqueue(1); }
+        public void PlayPowerChord() { if (IsOn(SoundPart.PowerSkill)) _melodyRequests.Enqueue(2); }
+        /// <summary>Guitar: the Chain Chord's strum (same sound as the Power Chord, its own switch).</summary>
+        public void PlayChainChord() { if (IsOn(SoundPart.ChainSkill)) _melodyRequests.Enqueue(2); }
+        /// <summary>Drums: the Cymbal Crash power (a crash and snare, like a crit, its own switch).</summary>
+        public void PlayCymbalCrash() { if (IsOn(SoundPart.ChainSkill)) _melodyRequests.Enqueue(1); }
         /// <summary>A drummer's attack on count 1-4 of the bar: closed hi-hat on 1-3, open hi-hat on 4.
         /// It lands on the next eighth note of the beat, so it stays in time.</summary>
-        public void PlayDrumCount(int count) => _melodyRequests.Enqueue(10 + Mathf.Clamp(count, 1, 4));
+        public void PlayDrumCount(int count) { if (IsOn(SoundPart.AttackNotes)) _melodyRequests.Enqueue(10 + Mathf.Clamp(count, 1, 4)); }
         /// <summary>One hit of a Drum Roll (a tom or snare round the kit).</summary>
         public void PlayRollHit() => _melodyRequests.Enqueue(0);
         /// <summary>Drums: a flam (a soft grace stroke just before an accented one), voiced for the style.</summary>
-        public void PlayFlam() => _melodyRequests.Enqueue(3);
+        public void PlayFlam() { if (IsOn(SoundPart.Flam)) _melodyRequests.Enqueue(3); }
         /// <summary>Drums: a snare roll lasting this many seconds, building up and ending on an accent with a crash.</summary>
-        public void PlayDrumRoll(float seconds) => _melodyRequests.Enqueue(1000 + Mathf.Clamp(Mathf.RoundToInt(seconds * 100f), 10, 400));
+        public void PlayDrumRoll(float seconds) { if (IsOn(SoundPart.PowerSkill)) _melodyRequests.Enqueue(1000 + Mathf.Clamp(Mathf.RoundToInt(seconds * 100f), 10, 400)); }
 
         // ---- Coin drop: a bright little "clink-clink" when a tip lands in the guitar case ----
 
         int _coinRequests; // bumped from the game thread, taken by the audio thread
         /// <summary>A tip lands in the case. On the effects mix, and it plays even between sets.</summary>
-        public void PlayCoin() => System.Threading.Interlocked.Increment(ref _coinRequests);
+        public void PlayCoin() { if (IsOn(SoundPart.Coins)) System.Threading.Interlocked.Increment(ref _coinRequests); }
 
         /// <summary>One bell-like ding: a few inharmonic partials (like struck metal) dying away fast.</summary>
         struct Ding { public bool Active; public float Delay, Freq, Amp, Decay, P1, P2, P3; }
@@ -359,7 +410,7 @@ namespace MusicWorld.Music
             {
                 if (Drums)
                 {
-                    _drums.PlayStep(DrumBeat.For((Genre)_activeGenre), _step, _bar);
+                    _drums.PlayStep(DrumBeat.For((Genre)_activeGenre), _step, _bar, _beatDrumOn ??= BeatDrumOn);
                     if (_pendingHatCount > 0)
                     {
                         bool open = _pendingHatCount == 4;
@@ -371,7 +422,7 @@ namespace MusicWorld.Music
                 else
                 {
                     var chord = style.Chords[_bar % style.Chords.Length];
-                    PlayStep(style, chord, style.Pattern[_step % style.Pattern.Length], _step);
+                    if (IsOn(SoundPart.BackingGuitar)) PlayStep(style, chord, style.Pattern[_step % style.Pattern.Length], _step);
                 }
             }
 

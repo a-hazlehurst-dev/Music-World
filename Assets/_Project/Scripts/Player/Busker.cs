@@ -553,7 +553,7 @@ namespace MusicWorld.Player
                 if (q != null && q.CanBeHit && (q.transform.position - at).sqrMagnitude <= CrashRadius * CrashRadius)
                     ResolveHit(q, scale, CurrentGenre);
             ChainFx.Burst(at + new Vector3(0f, 0.5f, 0f), Genres.ColorOf(CurrentGenre), CrashRadius * 2f);
-            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayCritAccent();
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayCymbalCrash();
             _strumBounce = 1.5f;
             FloatingText.Popup(at + Vector3.up * 1.6f, "CYMBAL CRASH!", Genres.ColorOf(CurrentGenre), 20);
         }
@@ -563,7 +563,7 @@ namespace MusicWorld.Player
         {
             float scale = 0.8f + 0.2f * ChainChordLevel;
             NoteProjectile.FireChain(this, target, CurrentGenre, scale, 1);
-            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayPowerChord();
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayChainChord();
             _strumBounce = 1.5f;
             FloatingText.Popup(transform.position + Vector3.up * 0.8f, "CHAIN CHORD!", Genres.ColorOf(CurrentGenre), 20);
         }
