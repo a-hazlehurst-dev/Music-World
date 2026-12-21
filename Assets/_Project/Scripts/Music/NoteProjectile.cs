@@ -128,8 +128,14 @@ namespace MusicWorld.Music
             ChainFx.Burst(_landAt, Genres.ColorOf(_genre), ExplosionRadius * 2f);
         }
 
+        /// <summary>How fast a bomb's landing spot can drift after its target (units a second): it follows a little,
+        /// but slower than people walk, so someone walking on can still get clear.</summary>
+        const float BombTracking = 0.8f;
+
         void UpdateBomb()
         {
+            if (_target != null && _target.CanBeHit)
+                _landAt = Vector3.MoveTowards(_landAt, _target.transform.position + new Vector3(0f, 0.6f, 0f), BombTracking * Time.deltaTime);
             Vector3 to = _landAt - transform.position;
             float step = BombSpeed * Time.deltaTime;
             if (to.magnitude <= step + 0.05f)
