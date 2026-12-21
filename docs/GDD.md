@@ -85,16 +85,18 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - The busker starts out knowing only one style and learns others over time. **[Prototype]**
   - At the start of the game the player picks the style the busker knows (Folk, Pop, Rock or Blues),
     hearing each one before choosing.
-  - Music lessons in the shop at home teach the other styles. Each new style costs more
+  - Music lessons in the **Practice session** section at home teach the other styles. Each new style costs more
     than the last: 2nd style $100, 3rd $200 and 3 fans, 4th $350 and 6 fans. Learning takes an hour.
   - **Style skill levels (Lv 1-10):** each known style has experience. Playing a style earns
     1 xp per second of the set (about 60 a set) plus 3 xp each time it wins someone over.
     Each level needs 50% more xp than the last: 80, 120, 180, 270, 405, 608, 911, 1367, 2050
     (about 6,000 xp from Lv 1 to Lv 10). Each level above 1 makes that style hit 10% harder.
     **[Prototype]**
-  - **Lessons** in a known style cost $50 + $25 x level and an hour at home, and give 60% of the
-    current level's requirement (at least 100 xp): faster than playing a set (about 60), but
-    expensive and no tips come in. **[Prototype]**
+  - **Practice sessions** (they replaced paid lessons in a known style): the home screen's "Shop" is now
+    "Practice session", and each known style has a **Practise** button instead of "Lesson $X". Practising is
+    free, takes an hour at home and uses 10 energy, and gives half what a lesson gave: 30% of the current
+    level's requirement (at least 50 xp). "Too tired" shows below 10 energy. Paid lessons are only for
+    learning a new style. **[Prototype]**
   - **Each style has its own skill tree of powers.** Every power (Louder Amp, Faster Strumming, Stage
     Presence, Power Chord, Chain Chord) can be had in every style, but is unlocked separately for each style with
     that style's **skill points** (no money): each level a style gains gives it 1 point, and each
@@ -104,8 +106,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     Rock. Once Pop reaches Lv 3 you can unlock Power Chord for Pop too. With 9 points per style by
     Lv 10 and 36 power levels in a tree, the player has to choose. Money is kept for other things
     later (equipment). **[Prototype]**
-  - At home, clicking a learned style opens its skill tree page: level, xp bar, damage bonus, lesson
-    price, skill points to spend, and each power's level for that style, the style levels it unlocks
+  - At home, clicking a learned style opens its skill tree page: level, xp bar, damage bonus, practice
+    xp, skill points to spend, and each power's level for that style, the style levels it unlocks
     at, and an Unlock button.
     The in-set hint says whether Power Chord (and Chain Chord) is on for the style being played. **[Prototype]**
   - There's always a way forward: the map's Go home is always available, and at home Sleep is there whenever the hero isn't fully rested. When nothing on the map is usable right now, the map says so and suggests waiting or resting. **[Prototype]**
@@ -329,7 +331,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   sleep pressure has drained, up to 8 hours; shows how long and when you'll wake; greyed out when fully rested;
   while sleeping, a "Wake up" button stops early and you keep what the time slept gave you), Head out to the
   map, and the skills shop
-  (lessons and upgrades). The shop is only at home, never on the permit screen before a set. **[Prototype]**
+  (practice, learning new styles, and upgrades). The practice section is only at home, never on the permit screen before a set. **[Prototype]**
 - Each venue has its own look, crowd and taste in music: **[Prototype]**
 
 (For now every venue is unlocked from the start, via `Venue.UnlockAll`; the fan counts below come back when it is set to false.)

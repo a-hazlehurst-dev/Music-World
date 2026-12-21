@@ -169,15 +169,15 @@ namespace MusicWorld.Core
         }
 
         /// <summary>
-        /// Lessons at home: learn a new style, or practise a known one with a teacher.
-        /// Either way it costs money and an hour.
+        /// At home: a practice session in a known style (free, an hour, a little energy), or a lesson to learn a
+        /// new style (money and an hour).
         /// </summary>
         public bool CanTakeLesson => CurrentPhase == Phase.Home;
 
         public bool TakeLesson(GenreLesson lesson)
         {
             if (!CanTakeLesson) return false;
-            bool ok = Career.Knows(lesson.Genre) ? Career.TryTakeLesson(lesson.Genre) : Career.TryLearn(lesson);
+            bool ok = Career.Knows(lesson.Genre) ? Career.TryPractise(lesson.Genre) : Career.TryLearn(lesson);
             if (!ok) return false;
             GameClock.Advance(60);
             RefreshTimeOfDay();

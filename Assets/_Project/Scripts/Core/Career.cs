@@ -134,6 +134,20 @@ namespace MusicWorld.Core
             return true;
         }
 
+        /// <summary>Experience from an hour's practice session at home: half a lesson's worth, but free.</summary>
+        public static float PracticeXp(Genre genre) => UnityEngine.Mathf.Round(LessonXp(genre) * 0.5f);
+        /// <summary>Energy an hour's practice uses.</summary>
+        public const float PracticeEnergy = 10f;
+
+        /// <summary>A practice session in a known style: free, tires you a little, gives some experience. (The hour is spent by the caller.)</summary>
+        public static bool TryPractise(Genre genre)
+        {
+            if (!Knows(genre) || GenreLevel(genre) >= MaxGenreLevel || Energy < PracticeEnergy) return false;
+            Energy -= PracticeEnergy;
+            AddGenreXp(genre, PracticeXp(genre));
+            return true;
+        }
+
         /// <summary>Index into Venue.All of where the next permit is for.</summary>
         public static int VenueIndex;
 

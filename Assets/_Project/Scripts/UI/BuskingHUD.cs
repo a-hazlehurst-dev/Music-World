@@ -2217,7 +2217,7 @@ namespace MusicWorld.UI
             if (Button(new Rect(head.xMax - 24 - 160, head.y + 12, 160, 44), "Back", Card, true))
                 _homeGenre = null;
             string sub = level >= Career.MaxGenreLevel ? "Mastered" : $"{have:0}/{need:0} xp to Lv {level + 1}";
-            GUI.Label(new Rect(head.x + 24, head.y + 56, w - 48, 26), $"{sub}   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}% with {g}   ·   lesson ${Career.LessonPrice(g)}: +{Career.LessonXp(g):0} xp", _small);
+            GUI.Label(new Rect(head.x + 24, head.y + 56, w - 48, 26), $"{sub}   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}% with {g}   ·   practice: +{Career.PracticeXp(g):0} xp an hour", _small);
             var bar = new Rect(head.x + 24, head.y + 90, w - 48, 14);
             Pill(bar, Palette.Cream);
             if (need > 0) Pill(new Rect(bar.x, bar.y, bar.width * have / need, bar.height), Genres.ColorOf(g));
@@ -2327,12 +2327,12 @@ namespace MusicWorld.UI
                 "Your music does the work (walk with WASD or the arrows, but your powers dip while moving). Notes fly at passers-by and wear down their " +
                 "resistance. At zero they stop, listen and tip. Win someone over with a critical hit and they become a fan.\n" +
                 "Everyone secretly likes one style. The right one hits harder and keeps listeners around; " +
-                "the wrong one makes them wander off. Take lessons at home to learn more styles.";
+                "the wrong one makes them wander off. Learn more styles at home.";
             float hh = _text.CalcHeight(new GUIContent(howTo), w);
             GUI.Label(new Rect(x, y, w, hh), howTo, _text);
             y += hh + 18;
 
-            GUI.Label(new Rect(x, y, w, 30), "Skills and lessons are bought at home.", _small);
+            GUI.Label(new Rect(x, y, w, 30), "Practise styles and unlock skills at home.", _small);
 
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back to map", Card, true))
                 _session.ShowMap();
@@ -2362,11 +2362,11 @@ namespace MusicWorld.UI
 
         float DrawShop(float x, float y, float w)
         {
-            GUI.Label(new Rect(x, y, w, 40), $"Shop   ·   cash ${Career.Cash}", _statNumberLeft);
+            GUI.Label(new Rect(x, y, w, 40), $"Practice session   ·   cash ${Career.Cash}", _statNumberLeft);
             y += 44;
 
-            // Lessons, one row per style: learn a new style, or practise a known one for experience.
-            // Every lesson costs money and an hour.
+            // One row per style: practise a known one for experience (free, an hour, a little energy),
+            // or learn a new one (money and an hour).
             var price = Career.NextLessonPrice();
             bool canLesson = _session.CanTakeLesson;
             foreach (var lesson in GenreLesson.All)
@@ -2380,19 +2380,19 @@ namespace MusicWorld.UI
                 {
                     var (have, need) = Career.GenreProgress(g);
                     bool maxed = level >= Career.MaxGenreLevel;
-                    int cost = Career.LessonPrice(g);
                     int pts = Career.SkillPoints(g);
                     title = $"<b>{g}</b>   <size=17>Lv {level}/{Career.MaxGenreLevel}{(pts > 0 ? $"  ·  {pts} skill point{(pts == 1 ? "" : "s")}!" : "")}</size>";
-                    desc = maxed ? "Mastered" : $"{have:0}/{need:0} xp   ·   lesson: +{Career.LessonXp(g):0} xp, 1 hour   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}%";
-                    enabled = canLesson && !maxed && Career.Cash >= cost;
-                    label = maxed ? "Mastered" : $"Lesson ${cost}";
+                    desc = maxed ? "Mastered" : $"{have:0}/{need:0} xp   ·   practice: +{Career.PracticeXp(g):0} xp, 1 hour, -{Career.PracticeEnergy:0} energy   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}%";
+                    bool rested = Career.Energy >= Career.PracticeEnergy;
+                    enabled = canLesson && !maxed && rested;
+                    label = maxed ? "Mastered" : rested ? "Practise" : "Too tired";
                 }
                 else
                 {
                     int cost = price?.cost ?? 0, fans = price?.fans ?? 0;
                     bool enoughFans = Career.Fans >= fans;
                     title = $"<b>{g}</b>   <size=17>not learned</size>";
-                    desc = $"{lesson.Description}   ·   first lesson teaches it, 1 hour" + (fans > 0 ? $"   ·   needs {fans} fans" : "");
+                    desc = $"{lesson.Description}   ·   a lesson teaches it, 1 hour" + (fans > 0 ? $"   ·   needs {fans} fans" : "");
                     enabled = canLesson && price != null && enoughFans && Career.Cash >= cost;
                     label = !enoughFans ? $"Need {fans} fans" : $"Learn ${cost}";
                 }
@@ -2400,7 +2400,7 @@ namespace MusicWorld.UI
                 if (ShopRow(x, y, w, title, desc, label, enabled ? (known ? Genres.ColorOf(g) : ButtonTeal) : Disabled, enabled))
                 {
                     var taking = lesson;
-                    PassTime(60, "In a lesson", () => _session.TakeLesson(taking));
+                    PassTime(60, Career.Knows(taking.Genre) ? "Practising" : "In a lesson", () => _session.TakeLesson(taking));
                 }
                 // Click a learned style to see its level and which powers work with it.
                 if (known && _session.CurrentPhase == BuskingSession.Phase.Home && !Travelling &&
