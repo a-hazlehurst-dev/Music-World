@@ -266,7 +266,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   and the bored one says something like "I've had enough" or "Let's go". **[Prototype]**
 - Each one has a hidden favourite genre. The player has to work it out. **[Prototype]**
   - Matching genre: music hits harder (x1.5). Other genres: weaker (x0.7). **[Prototype]**
-  - Feedback: big coloured damage numbers mean a match, small grey numbers mean no interest. **[Prototype]**
+  - Feedback: damage numbers are gold for a critical hit, green when they like the style (and bigger), red when it's their least favourite, and grey for an ordinary hit. **[Prototype]**
 - Resistance reaches zero, so they're "defeated":
   - They stop and join the crowd to listen. Only some tip: 20% normally, 40% if it's their favourite style, and always if they become a fan. **[Prototype]**
   - They say something in a speech bubble, like "That's interesting". **[Prototype]**

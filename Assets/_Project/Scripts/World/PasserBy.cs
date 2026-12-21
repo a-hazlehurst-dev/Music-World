@@ -313,6 +313,9 @@ namespace MusicWorld.World
         float _glow; // 0..1, fades in and out
         Color _glowColor;
         static readonly Color HateRed = new Color(0.9f, 0.16f, 0.16f);
+        static readonly Color DamageGold = new Color(1f, 0.8f, 0.2f);
+        static readonly Color DamageGreen = new Color(0.3f, 0.8f, 0.36f);
+        static readonly Color DamageGrey = new Color(0.72f, 0.72f, 0.72f);
         /// <summary>Their taste is only shown once the music has hit them (a returning fan's is already known).</summary>
         bool _tasteRevealed;
 
@@ -884,7 +887,8 @@ namespace MusicWorld.World
             }
             string label = Mathf.CeilToInt(damage).ToString();
             if (critical) label = "CRIT " + label;
-            Color color = critical ? Palette.Coin : liked ? Genres.ColorOf(genre) : new Color(0.82f, 0.8f, 0.78f);
+            // Damage numbers: gold for a crit, green when they like the style, red when it's their least favourite, grey otherwise.
+            Color color = critical ? DamageGold : liked ? DamageGreen : genre == LeastFavouriteGenre ? HateRed : DamageGrey;
             FloatingText.Popup(transform.position, label, color, critical ? 20 : liked ? 17 : 13);
 
             if (Resistance <= 0f)
