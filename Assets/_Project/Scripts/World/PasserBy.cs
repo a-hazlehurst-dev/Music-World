@@ -201,6 +201,20 @@ namespace MusicWorld.World
         /// <summary>Walk along this line from now on (they drift over to it), e.g. to pass through a ticket gate.</summary>
         public void KeepToLane(float y) => _laneY = y;
 
+        float _startleTimer;
+
+        /// <summary>
+        /// Stops someone on their way for a moment to look round, e.g. at a Cymbal Crash.
+        /// Only people walking past (or tagging along with a friend) stop; anyone listening, sitting or queuing carries on.
+        /// </summary>
+        public void Startle(float seconds)
+        {
+            if (CurrentState != State.Walking && CurrentState != State.Following) return;
+            if (_startleTimer <= 0f)
+                FloatingText.Popup(transform.position + Vector3.up * 0.75f, "!", Color.white, 22);
+            _startleTimer = Mathf.Max(_startleTimer, seconds);
+        }
+
         void OnDestroy()
         {
             if (MyGroup != null && MyGroup.Visit != null) MyGroup.Visit.ReleaseSeat(this);
@@ -215,6 +229,18 @@ namespace MusicWorld.World
             {
                 _flashTimer -= dt;
                 _rig.SetFlash(_flashTimer > 0f);
+            }
+
+            // Stopped in their tracks (a Cymbal Crash): stand and look until it wears off.
+            if (_startleTimer > 0f)
+            {
+                _startleTimer -= dt;
+                if (CurrentState == State.Walking || CurrentState == State.Following)
+                {
+                    _rig.StandStill();
+                    return;
+                }
+                _startleTimer = 0f;
             }
 
             switch (CurrentState)

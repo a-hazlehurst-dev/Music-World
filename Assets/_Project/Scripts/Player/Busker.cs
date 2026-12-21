@@ -495,6 +495,9 @@ namespace MusicWorld.Player
         public static float RollBombScale(int level) => 0.5f + 0.1f * level;
         /// <summary>Cymbal Crash hits everyone this close to the spot it lands on.</summary>
         public const float CrashRadius = 2.2f;
+        /// <summary>Cymbal Crash: people walking this close to it (or in the busker's range) stop and look for this long.</summary>
+        public const float CrashStartleRadius = 4f;
+        public const float CrashStartleTime = 2f;
 
         /// <summary>Drum Roll: the roll plays first (longer at higher levels), then four small bombs fly out.</summary>
         void StartDrumRoll()
@@ -552,6 +555,11 @@ namespace MusicWorld.Player
             foreach (var q in PasserBy.All.ToArray())
                 if (q != null && q.CanBeHit && (q.transform.position - at).sqrMagnitude <= CrashRadius * CrashRadius)
                     ResolveHit(q, scale, CurrentGenre);
+            // The crash rings out: everyone walking near the busker or the crash stops to look for a moment.
+            foreach (var q in PasserBy.All.ToArray())
+                if (q != null && ((q.transform.position - at).sqrMagnitude <= CrashStartleRadius * CrashStartleRadius
+                    || (q.transform.position - transform.position).sqrMagnitude <= Range * Range))
+                    q.Startle(CrashStartleTime);
             ChainFx.Burst(at + new Vector3(0f, 0.5f, 0f), Genres.ColorOf(CurrentGenre), CrashRadius * 2f);
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayCymbalCrash();
             _strumBounce = 1.5f;

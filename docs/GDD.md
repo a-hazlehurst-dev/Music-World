@@ -184,7 +184,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
       toms (high, mid, low) over the kick, into a big crash (20/s). Blues: a swung, shuffling roll (long-short)
       on the snare with the ride, ending on a laid-back snare, kick and soft crash. **[Prototype]**
     - **Cymbal Crash** (the Chain Chord slot): every 6 seconds, finds the biggest bunch of people in range
-      and blasts everyone within 2.2 units of that spot (0.8 + 0.2 x level of a hit), with a big ring.
+      and blasts everyone within 2.2 units of that spot (0.8 + 0.2 x level of a hit), with a big ring. The crash also stops people walking by (within 4 units of it, or anywhere in the busker's range): a white "!" pops up and they stand and look for 2 seconds before walking on.
     - **Flam** (drummers only, a third skill; unlocks at style level 3, max level 5): every 5 seconds, a flam
       at the target (or the nearest person): a small soft grace bomb (35% of a hit) from one stick, then
       0.06 s later a big accented bomb (1 + 0.25 x level of a hit, less the further it's thrown) from the
