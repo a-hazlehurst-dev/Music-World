@@ -771,6 +771,9 @@ namespace MusicWorld.UI
 
             // Who the busker is.
             GUI.Label(new Rect(x, y, w, 56), "Your busker", _title);
+            // Exit: closes the game (nothing to lose on this screen, so no second click).
+            if (Button(new Rect(panel.xMax - 44 - 160, y + 4, 160, 52), "Exit", Card, true))
+                QuitGame();
             y += 66;
             GUI.Label(new Rect(x, y, 120, 54), "<b>Name</b>", _text);
             Pill(new Rect(x + 110, y, 360, 54), Card);

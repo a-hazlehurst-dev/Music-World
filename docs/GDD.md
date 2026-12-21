@@ -188,6 +188,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - **Quitting** (Options page): **Quit to main menu** drops the game in progress (even mid-set) and goes back
   to the start screen, where you can start a new busker or load the save. **Quit game** closes the game (stops
   Play mode in the editor). Both need a second click within 3 seconds, since anything not saved is lost. **[Prototype]**
+- The start screen has an **Exit** button (top right) that closes the game straight away. **[Prototype]**
 - Vocals, more instruments, recorded songs, sound effects. **[Later]**
 
 ## Passers-by
