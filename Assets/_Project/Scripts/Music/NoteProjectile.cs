@@ -33,12 +33,15 @@ namespace MusicWorld.Music
         /// <summary>Each jump hits for this share of the hit before it.</summary>
         public const float ChainFalloff = 0.7f;
 
-        public static void Fire(Busker busker, PasserBy target, Genre genre, float extraScale = 1f)
+        /// <param name="dull">A drummer's hit that missed the beat: a grey, colourless bomb (and a weaker one: extraScale).</param>
+        public static void Fire(Busker busker, PasserBy target, Genre genre, float extraScale = 1f, bool dull = false)
         {
-            // Drums: a beat bomb thrown further lands a little softer (and one off the beat is weaker: extraScale).
+            // Drums: a beat bomb thrown further lands a little softer.
             float scale = (Career.Instrument == Instrument.Drums ? busker.DrumDistanceFactor(target.transform.position) : 1f) * extraScale;
-            Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), scale, 1f, 0);
+            Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), scale, 1f, 0, 0f, dull);
         }
+
+        static readonly Color DullGrey = new Color(0.62f, 0.63f, 0.65f), DullBand = new Color(0.45f, 0.46f, 0.49f);
 
         /// <summary>A chain chord note: bigger, hits harder, and jumps on to someone nearby after it lands.</summary>
         public static void FireChain(Busker busker, PasserBy target, Genre genre, float damageScale, int jumps)
@@ -71,6 +74,7 @@ namespace MusicWorld.Music
         }
 
         static readonly Color FlamSilver = new Color(0.86f, 0.89f, 0.94f);
+        bool _dull;                  // a missed-beat bomb: grey, with a grey burst
         float _extraDamage;          // a flam bomb's +/- 1
         SpriteRenderer _silver, _glint; // a flam bomb's shimmering outline and the glint running round it
 
@@ -89,7 +93,7 @@ namespace MusicWorld.Music
         /// <summary>How far behind the first flam bomb the second leaves (seconds).</summary>
         public const float FlamAccentDelay = 0.06f;
 
-        static NoteProjectile Fire(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps, float delay = 0f)
+        static NoteProjectile Fire(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps, float delay = 0f, bool dull = false)
         {
             var go = new GameObject(jumps > 0 || size > 1.5f ? "ChainNote" : Career.Instrument == Instrument.Drums ? "BeatBomb" : "Note");
             go.transform.position = from;
@@ -104,7 +108,8 @@ namespace MusicWorld.Music
             note._genre = genre;
             note._wobble = Random.Range(0f, 10f);
 
-            Color c = Genres.ColorOf(genre);
+            Color c = dull ? DullGrey : Genres.ColorOf(genre);
+            note._dull = dull;
             const int order = 30000;
             note._art = new GameObject("Art").transform;
             note._art.SetParent(go.transform, false);
@@ -115,11 +120,11 @@ namespace MusicWorld.Music
             {
                 // A little round bomb in the style's colour, with a dark band, a shine, a fuse and a fizzing spark.
                 PlaceholderArt.CreateShape("Ball", PlaceholderArt.Circle, c, note._art, Vector3.zero, Vector2.one * 0.3f, order);
-                PlaceholderArt.CreateShape("Band", PlaceholderArt.ThickRing, Palette.Ink, note._art, Vector3.zero, Vector2.one * 0.31f, order + 1);
-                PlaceholderArt.CreateShape("Shine", PlaceholderArt.Circle, new Color(1f, 1f, 1f, 0.7f), note._art, new Vector3(-0.06f, 0.06f, 0f), Vector2.one * 0.08f, order + 2);
+                PlaceholderArt.CreateShape("Band", PlaceholderArt.ThickRing, dull ? DullBand : Palette.Ink, note._art, Vector3.zero, Vector2.one * 0.31f, order + 1);
+                PlaceholderArt.CreateShape("Shine", PlaceholderArt.Circle, new Color(1f, 1f, 1f, dull ? 0.25f : 0.7f), note._art, new Vector3(-0.06f, 0.06f, 0f), Vector2.one * 0.08f, order + 2);
                 PlaceholderArt.CreateRounded("Fuse", 0.01f, Palette.GuitarNeck, note._art, new Vector3(0.05f, 0.18f, 0f), new Vector2(0.03f, 0.1f), order + 1)
                     .transform.localRotation = Quaternion.Euler(0f, 0f, -25f);
-                note._spark = PlaceholderArt.CreateShape("Spark", PlaceholderArt.Circle, Palette.Butter, note._art, new Vector3(0.08f, 0.24f, 0f), Vector2.one * SparkSize, order + 3);
+                note._spark = PlaceholderArt.CreateShape("Spark", PlaceholderArt.Circle, dull ? new Color(0.8f, 0.8f, 0.8f) : Palette.Butter, note._art, new Vector3(0.08f, 0.24f, 0f), Vector2.one * SparkSize, order + 3);
                 return note;
             }
 
@@ -172,7 +177,7 @@ namespace MusicWorld.Music
                 if (d <= ExplosionRadius)
                     _busker.ResolveHit(p, _damageScale * Mathf.Lerp(ExplosionCentre, ExplosionEdge, d / ExplosionRadius), _genre, _extraDamage);
             }
-            ChainFx.Burst(_landAt, Genres.ColorOf(_genre), ExplosionRadius * 2f);
+            ChainFx.Burst(_landAt, _dull ? DullGrey : Genres.ColorOf(_genre), ExplosionRadius * 2f);
         }
 
         /// <summary>How fast a bomb's landing spot can drift after its target (units a second): it follows a little,

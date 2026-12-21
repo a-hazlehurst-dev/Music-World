@@ -637,7 +637,7 @@ namespace MusicWorld.Player
             _slipDecided = false;
             bool missed = synth.LastDrumHitMissed;
             // A hit that missed the beat throws a weaker bomb.
-            NoteProjectile.Fire(this, target, CurrentGenre, missed ? MissedBeatDamage : 1f);
+            NoteProjectile.Fire(this, target, CurrentGenre, missed ? MissedBeatDamage : 1f, missed);
             int beat = synth.LastDrumHitBeat;
             _beatCount = beat == 0 ? _beatCount : beat;
             Strike(beat == 4, true, beat == 4 ? 32f : beat == 0 ? 18f : 26f);
