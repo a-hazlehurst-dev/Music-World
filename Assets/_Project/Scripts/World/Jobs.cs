@@ -76,7 +76,7 @@ namespace MusicWorld.World
     public static class JobCentre
     {
         public const string Name = "Job Centre";
-        public static readonly Vector2 MapPosition = new Vector2(0.24f, 0.28f);
+        public static readonly Vector2 MapPosition = new Vector2(0.9f, 0.14f);
 
         /// <summary>Monday..Sunday (open, close) hours; open == close is closed.</summary>
         public static readonly (int open, int close)[] Hours =
@@ -107,19 +107,19 @@ namespace MusicWorld.World
             new Job { Id = 0, Title = "Dock worker", Workplace = "Harbour Docks", MapPosition = new Vector2(1.1f, 0.5f),
                 Description = "Load and unload the boats. Hard graft and an early start.",
                 Days = new[] { 0, 1, 3 }, StartHour = 6, EndHour = 12, Pay = 45, Energy = 45f, DoneText = "loaded boats at the docks" },
-            new Job { Id = 1, Title = "Washer-up", Workplace = "Corner Café", MapPosition = new Vector2(0.6f, 0.3f),
+            new Job { Id = 1, Title = "Washer-up", Workplace = "Corner Café", MapPosition = new Vector2(0.62f, 0.3f),
                 Description = "The lunchtime rush at the café. Bring rubber gloves.",
                 Days = new[] { 2, 4, 5 }, StartHour = 11, EndHour = 14, Pay = 21, Energy = 25f, DoneText = "washed up at the café" },
-            new Job { Id = 2, Title = "Shelf stacker", Workplace = "Supermarket", MapPosition = new Vector2(0.06f, 0.36f),
+            new Job { Id = 2, Title = "Shelf stacker", Workplace = "Supermarket", MapPosition = new Vector2(-0.1f, 0.1f),
                 Description = "Unpack the evening delivery and fill the shelves.",
                 Days = new[] { 0, 2, 4 }, StartHour = 19, EndHour = 22, Pay = 24, Energy = 30f, DoneText = "stacked shelves" },
-            new Job { Id = 3, Title = "Parcel sorter", Workplace = "Sorting Office", MapPosition = new Vector2(0.95f, 0.12f),
+            new Job { Id = 3, Title = "Parcel sorter", Workplace = "Sorting Office", MapPosition = new Vector2(1.02f, -0.06f),
                 Description = "Sort the morning post into sacks before the vans go out.",
                 Days = new[] { 1, 3, 5 }, StartHour = 7, EndHour = 10, Pay = 22, Energy = 25f, DoneText = "sorted parcels" },
-            new Job { Id = 4, Title = "Library assistant", Workplace = "University Library", MapPosition = new Vector2(1.1f, 0.28f),
+            new Job { Id = 4, Title = "Library assistant", Workplace = "University Library", MapPosition = new Vector2(1.32f, 0.08f),
                 Description = "Shelve books and say \"shh\". Quiet, easy work.",
                 Days = new[] { 0, 2 }, StartHour = 13, EndHour = 17, Pay = 28, Energy = 20f, DoneText = "shelved books at the library" },
-            new Job { Id = 5, Title = "Bar back", Workplace = "The Ferry Inn", MapPosition = new Vector2(0.3f, 1.1f),
+            new Job { Id = 5, Title = "Bar back", Workplace = "The Ferry Inn", MapPosition = new Vector2(0.85f, 1.1f),
                 Description = "Collect glasses and change the barrels on a busy night.",
                 Days = new[] { 4, 5 }, StartHour = 18, EndHour = 23, Pay = 35, Energy = 35f, DoneText = "worked behind the bar" },
         };

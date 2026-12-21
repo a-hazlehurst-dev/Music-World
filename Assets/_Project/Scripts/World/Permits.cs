@@ -39,7 +39,7 @@ namespace MusicWorld.World
     public static class TownHall
     {
         public const string Name = "Town Hall";
-        public static readonly Vector2 MapPosition = new Vector2(0.6f, 0.6f);
+        public static readonly Vector2 MapPosition = new Vector2(0.68f, 0.12f);
 
         /// <summary>Monday..Sunday (open, close) hours; open == close is closed.</summary>
         public static readonly (int open, int close)[] Hours =

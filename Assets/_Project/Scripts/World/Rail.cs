@@ -29,7 +29,7 @@ namespace MusicWorld.World
         public const int WaitMinutes = 5;
         public const int BaseFare = 2, FarePerStop = 1;
         /// <summary>Only offer the train when it saves at least this much time over walking.</summary>
-        public const int MinSaving = 10;
+        public const int MinSaving = 5;
 
         static readonly string[] LineNames =
         {

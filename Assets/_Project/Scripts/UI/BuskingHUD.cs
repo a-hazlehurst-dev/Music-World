@@ -824,6 +824,9 @@ namespace MusicWorld.UI
                 return;
             }
             Pill(map, MapGrass);
+            // Each time the map opens, start with the hero in the middle of the view.
+            if (Time.frameCount > _mapLastFrame + 2) CentreMapOn(MapPositionOf(Career.Location));
+            _mapLastFrame = Time.frameCount;
             HandleMapPanning(map);
 
             // Everything on the map scrolls inside this group (and is clipped to it).
@@ -952,6 +955,14 @@ namespace MusicWorld.UI
         /// <summary>Scroll position, in centre-widths/heights from the town's top-left. Starts on the centre.</summary>
         Vector2 _mapPan = new Vector2(MapMarginX, MapMarginY);
         bool _mapDragging, _mouseInMap;
+        int _mapLastFrame = -100;
+
+        /// <summary>Scroll the map so a point (town fractions) is in the middle of the view.</summary>
+        void CentreMapOn(Vector2 at)
+        {
+            _mapPan.x = Mathf.Clamp(MapMarginX + at.x - 0.5f, 0f, 2f * MapMarginX);
+            _mapPan.y = Mathf.Clamp(MapMarginY + at.y - 0.5f, 0f, 2f * MapMarginY);
+        }
         float _mapDragDistance;
         Vector2 _lastMouse;
 

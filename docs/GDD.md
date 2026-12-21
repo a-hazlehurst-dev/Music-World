@@ -298,9 +298,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   up, all on a cream badge) stands above the pin where they are (a venue, the Town Hall or
   Home, a house pin on the map). Clicking somewhere else walks the figure across the map first
   (about 1-2 seconds), then the scene or screen opens. **[Prototype]**
-- **Music store** ("Riff Raff Music"): a lavender shopfront pin with a striped, scalloped awning and a music note in the window, on
-  the riverside road south of the Market Square (about 35 minutes' walk from home, 15 from the Town Hall; it
-  first sat east of the Town Hall, hidden under the Home pin). Open Mon-Wed 10-6,
+- **Music store** ("Riff Raff Music"): a lavender shopfront pin with a striped, scalloped awning and a music note in the window, in
+  the Old Quarter, just north of the Old Quarter Underpass (see the town layout under Trains). Open Mon-Wed 10-6,
   Thu-Fri 10-8, Sat 9-6, Sun 11-4; greyed out when closed, like the other pins. Inside, the shelves show what's
   coming: a folding chair $30 (for sale), then spare strings $6, guitar picks $2, capo $12, busking sign $15 and
   small amp $90, marked "coming soon". **[Prototype]**
@@ -462,9 +461,18 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Train time = 5 min wait + track length x 12 min per map-width (walking is 45). Fare $2 + $1 per stop. **[Prototype]**
   - A journey can walk to a station, ride, and walk on from the station at the other end. Only the walking
     legs cost energy and extra food; the ride just takes time. **[Prototype]**
-  - When a train route saves at least 10 minutes, clicking a place asks "Walk or Train?" with the time, cost,
+  - When a train route saves at least 5 minutes, clicking a place asks "Walk or Train?" with the time, cost,
     energy and food for each (Train is greyed out without the fare). Hovering a place also mentions the train
-    option. E.g. Old Quarter Underpass to Home: walk 60 min free, or train 32 min for $3. **[Prototype]**
+    option. E.g. Home to the Town Hall: walk 50 min free, or train 31 min for $3. **[Prototype]**
+  - **Town layout built around the stations** (so the train is worth taking): each district has its station
+    with its places clustered nearby. **Home** is in Southbank, across the river (15 min walk to the Southbank
+    Underpass; the Ferry Inn is nearby too). **Central** (by Central Station): Town Hall, Job Centre, Corner Café,
+    Sorting Office. **Old Quarter** (by the Old Quarter Underpass): Riff Raff Music and the Supermarket.
+    **University** (by the University Underpass): the University Library and Harbour Docks. Market Square, the
+    Park, Riverside and Neon Row stay in the town centre, within walking distance. From home, the train is
+    offered to every district: Town Hall 50 min walk vs 31 by train, Music store 60 vs 43, University Library
+    70 vs 35. Across all pairs of places, the train is offered for 152 of 306 (was 56). **[Prototype]**
+  - The map opens centred on wherever the hero is (Home is now off the town centre's first view). **[Prototype]**
   - On the map the hero rides a little train carriage along the track. **[Prototype]**
 - Bikes and bus passes. **[Later]**
 

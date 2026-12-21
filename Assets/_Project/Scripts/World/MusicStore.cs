@@ -11,7 +11,7 @@ namespace MusicWorld.World
     {
         public const string Name = "Riff Raff Music";
         /// <summary>On the riverside road, south of the Market Square (clear of every other pin).</summary>
-        public static readonly Vector2 MapPosition = new Vector2(0.44f, 0.8f);
+        public static readonly Vector2 MapPosition = new Vector2(-0.32f, 0.06f);
 
         /// <summary>Monday..Sunday (open, close) hours; open == close is closed.</summary>
         public static readonly (int open, int close)[] Hours =

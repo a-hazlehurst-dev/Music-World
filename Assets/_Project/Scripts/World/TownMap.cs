@@ -18,7 +18,7 @@ namespace MusicWorld.World
         public const float MinutesPerMapWidth = 45f;
         public const int MinTravelMinutes = 5;
 
-        public static readonly Vector2 HomePosition = new Vector2(0.9f, 0.58f);
+        public static readonly Vector2 HomePosition = new Vector2(0.36f, 1.12f);
 
         /// <summary>Road centrelines (start, end). They match the roads drawn on the map.</summary>
         public static readonly (Vector2 a, Vector2 b)[] Roads =
