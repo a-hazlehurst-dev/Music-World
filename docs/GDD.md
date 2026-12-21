@@ -107,8 +107,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     Lv 10 and 36 power levels in a tree, the player has to choose. Money is kept for other things
     later (equipment). **[Prototype]**
   - At home, clicking a learned style opens its skill tree page: level, xp bar, damage bonus, practice
-    xp, skill points to spend, and each power's level for that style, the style levels it unlocks
-    at, and an Unlock button.
+    xp, skill points to spend, and the powers as a **grid of tiles** (two across) in a box that scrolls up and
+    down (mouse wheel or scroll bar) so nothing runs off screen. Each tile shows the power's name, a pip per level
+    (filled once owned), what it does, the style levels each level needs, and an Unlock button. Tiles of powers
+    you own are tinted in the style's colour.
     The in-set hint says whether Power Chord (and Chain Chord) is on for the style being played. **[Prototype]**
   - There's always a way forward: the map's Go home is always available, and at home Sleep is there whenever the hero isn't fully rested. When nothing on the map is usable right now, the map says so and suggests waiting or resting. **[Prototype]**
   - Levels show on the genre buttons, on the Home screen (xp progress) and in the last-set summary

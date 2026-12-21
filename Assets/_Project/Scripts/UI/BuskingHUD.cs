@@ -2200,14 +2200,14 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 30), sleepNote != "" ? sleepNote : $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping lasts until your energy is full.", _small);
             y += 44;
 
-            if (_homeGenre.HasValue && Career.Knows(_homeGenre.Value)) DrawGenreDetails(_homeGenre.Value, x, y, w);
+            if (_homeGenre.HasValue && Career.Knows(_homeGenre.Value)) DrawGenreDetails(_homeGenre.Value, x, y, w, panel.yMax - 28);
             else DrawShop(x, y, w);
         }
 
         Genre? _homeGenre;
 
         /// <summary>A learned style's page at home: level, experience and which powers work with it.</summary>
-        void DrawGenreDetails(Genre g, float x, float y, float w)
+        void DrawGenreDetails(Genre g, float x, float y, float w, float bottom)
         {
             int level = Career.GenreLevel(g);
             var (have, need) = Career.GenreProgress(g);
@@ -2226,32 +2226,64 @@ namespace MusicWorld.UI
             int points = Career.SkillPoints(g);
             GUI.Label(new Rect(x, y, w, 36), $"<b>{g} skill tree</b>   ·   <b>{points}</b> skill point{(points == 1 ? "" : "s")} to spend   <size=17>(1 per level gained; each power level also needs {g} at the level shown)</size>", _text);
             y += 42;
-            foreach (var def in UpgradeDef.All)
+
+            // The powers as a grid of tiles, two across, in a box that scrolls up and down (mouse wheel or the bar)
+            // when there are more than fit.
+            const int columns = 2;
+            const float gap = 16f, tileH = 214f;
+            float tileW = (w - 24 - gap * (columns - 1)) / columns; // leave room for the scroll bar
+            int rows = Mathf.CeilToInt(UpgradeDef.All.Length / (float)columns);
+            var view = new Rect(x, y, w, Mathf.Max(tileH, bottom - y));
+            var content = new Rect(0, 0, w - 24, rows * (tileH + gap) - gap);
+            // Clicks only count inside the visible box, not on tiles scrolled out of sight.
+            bool mouseInView = view.Contains(Event.current.mousePosition);
+            _treeScroll = GUI.BeginScrollView(view, _treeScroll, content, false, false);
+            for (int i = 0; i < UpgradeDef.All.Length; i++)
             {
+                var def = UpgradeDef.All[i];
                 int owned = Career.Level(def.Id, g);
                 bool maxed = owned >= def.MaxLevel;
                 int needLvNext = def.SkillNeededFor(owned);
                 bool unlocked = Career.CanUnlock(def, g);
                 bool affordable = unlocked && points >= 1;
-                var row = new Rect(x, y, w, 76);
-                Pill(row, Card);
-                GUI.Label(new Rect(row.x + 22, row.y + 6, w - 300, 32), $"<b>{def.Name}</b>   <size=17>Lv {owned}/{def.MaxLevel} for {g}</size>", _text);
+                var tile = new Rect((i % columns) * (tileW + gap), (i / columns) * (tileH + gap), tileW, tileH);
+                Pill(tile, owned > 0 ? Color.Lerp(Genres.ColorOf(g), Palette.Cream, 0.78f) : Card);
+                float tx = tile.x + 20, tw = tile.width - 40, ty = tile.y + 12;
+                GUI.Label(new Rect(tx, ty, tw, 32), $"<b>{def.Name}</b>", _text);
+                ty += 34;
+
+                // A pip for each level: filled once owned.
+                float pip = Mathf.Min(20f, (tw - 120) / def.MaxLevel - 6);
+                for (int k = 0; k < def.MaxLevel; k++)
+                {
+                    var pr = new Rect(tx + k * (pip + 6), ty + 4, pip, pip);
+                    Dot(pr, k < owned ? Genres.ColorOf(g) : new Color(0.24f, 0.26f, 0.34f, 0.2f));
+                }
+                GUI.Label(new Rect(tx + def.MaxLevel * (pip + 6) + 6, ty, 120, 28), $"Lv {owned}/{def.MaxLevel}", _small);
+                ty += 32;
+
+                GUI.Label(new Rect(tx, ty, tw, 48), def.Description, _small);
+                ty += 50;
 
                 // The tree: the style level each power level needs, in bold once reached.
-                var ladder = new System.Text.StringBuilder($"{def.Description}   ·   unlocks at {g} Lv ");
+                var ladder = new System.Text.StringBuilder($"Needs {g} Lv ");
                 for (int k = 0; k < def.MaxLevel; k++)
                 {
                     int needLv = def.SkillNeededFor(k);
                     if (k > 0) ladder.Append(", ");
                     ladder.Append(needLv <= level ? $"<b>{needLv}</b>" : needLv.ToString());
                 }
-                GUI.Label(new Rect(row.x + 22, row.y + 40, w - 300, 30), ladder.ToString(), _small);
                 string label = maxed ? "Maxed" : !unlocked ? $"Needs Lv {needLvNext}" : points < 1 ? "No points" : "Unlock (1 pt)";
-                if (Button(new Rect(row.xMax - 240, row.y + 14, 220, 48), label, affordable ? Genres.ColorOf(g) : Disabled, affordable))
+                var btn = new Rect(tile.xMax - 20 - 200, tile.yMax - 60, 200, 46);
+                GUI.Label(new Rect(tx, tile.yMax - 62, tw - 210, 52), ladder.ToString(), _small);
+                bool canClick = affordable && mouseInView;
+                if (Button(btn, label, affordable ? Genres.ColorOf(g) : Disabled, canClick))
                     Career.TryUnlock(def, g);
-                y += 84;
             }
+            GUI.EndScrollView();
         }
+
+        Vector2 _treeScroll;
 
         void DrawBriefing()
         {
