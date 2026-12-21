@@ -52,12 +52,35 @@ namespace MusicWorld.Core
         public const float DeadZoneHalfWidth = 2.2f, DeadZoneHalfHeight = 1.3f;
         float _camTargetX, _camTargetY;
 
-        /// <summary>Where the camera can go: it stops at the scene's edges.</summary>
+        /// <summary>Where the camera can go: it stops at the scene's edges (the top edge is the top of the
+        /// buildings, so zoomed out the camera sits lower).</summary>
         Vector2 ClampCamera(float x, float y)
         {
             float limit = Mathf.Max(0f, VenueScene.HalfWidth - 0.5f - ViewHalfWidth);
-            float lowest = Mathf.Min(CameraTopY, VenueScene.Bottom + 0.3f + ViewHalfHeight);
-            return new Vector2(Mathf.Clamp(x, -limit, limit), Mathf.Clamp(y, lowest, CameraTopY));
+            float highest = Mathf.Min(CameraTopY, SceneTopY - ViewHalfHeight);
+            float lowest = Mathf.Min(highest, VenueScene.Bottom + 0.3f + ViewHalfHeight);
+            return new Vector2(Mathf.Clamp(x, -limit, limit), Mathf.Clamp(y, lowest, highest));
+        }
+
+        // ---- Zoom (mouse wheel, at a venue) ----
+        /// <summary>The highest the view may show (just above the buildings), and the zoom range (half the view's height).</summary>
+        const float SceneTopY = CameraTopY + DefaultZoom;
+        public const float DefaultZoom = 5.4f, MinZoom = 3.2f, MaxZoom = 7.5f;
+        /// <summary>How far the view is zoomed (kept between sets and venues).</summary>
+        static float _zoom = DefaultZoom;
+
+        /// <summary>Mouse wheel at a venue: up zooms in, down zooms out, a step at a time, eased.</summary>
+        void UpdateZoom(Camera cam)
+        {
+            bool atVenue = CurrentPhase == Phase.Playing || CurrentPhase == Phase.Briefing;
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (atVenue && Time.timeScale > 0f && mouse != null)
+            {
+                float wheel = mouse.scroll.ReadValue().y;
+                if (wheel > 0.01f) _zoom = Mathf.Max(MinZoom, _zoom * 0.88f);
+                else if (wheel < -0.01f) _zoom = Mathf.Min(MaxZoom, _zoom / 0.88f);
+            }
+            cam.orthographicSize = Mathf.Lerp(cam.orthographicSize, _zoom, 1f - Mathf.Exp(-10f * Time.deltaTime));
         }
 
         /// <summary>Put the camera straight onto the busker, centred (start of a set, new venue).</summary>
@@ -79,6 +102,7 @@ namespace MusicWorld.Core
         {
             var cam = Camera.main;
             if (cam == null || _busker == null) return;
+            UpdateZoom(cam);
             ViewHalfHeight = cam.orthographicSize;
             ViewHalfWidth = cam.orthographicSize * cam.aspect;
             var b = _busker.transform.position;

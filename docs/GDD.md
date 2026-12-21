@@ -72,7 +72,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   there are people to play to. **Camera**: each set (and each venue visit) starts with the busker in the middle of the screen. A dead
   zone (2.2 units each side, 1.3 up and down) lets them walk about without the camera moving; step out of it and
   the camera follows smoothly to keep them just inside, stopping at the scene's edges (it never goes above the
-  old view, so walking up to the street shows the buildings). Another staggered row of props sits below the lower path, and people only stop at
+  old view, so walking up to the street shows the buildings). **Zoom**: at a venue (in a set or the briefing),
+  the mouse wheel zooms in (up) and out (down), 12% a notch, eased, between half-heights of 3.2 and 7.5 units
+  (5.4 is the normal view); the zoom is kept between sets, and zoomed out the camera sits lower so it never
+  shows past the top of the buildings. **[Prototype]** Another staggered row of props sits below the lower path, and people only stop at
   scenery or go through doors near their own walkway. At the Riverside the river moved down to the bottom edge. **[Prototype]**
 - When the busker walks off, the listening crowd shuffles after them a little: each group keeps its place
   around the busker but never stands further than about 3.6 units across (2 up or down) from them, well
@@ -301,7 +304,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Ideas for later: being moved on, bigger fines for repeat offenders, or an officer who can be won over
     and turns a blind eye. **[Later]**
 - Gender and age change how people look (busker included): women have longer hair and sometimes a
-  dress; men have short hair and sometimes a beard or, when older, a balding head; teens are smaller;
+  dress (with an A-line hem, widest at the bottom); men have short hair and sometimes a beard or, when older, a balding head; teens are smaller;
   hair greys from the late 50s; people over 72 are a little shorter and carry a walking stick. **[Prototype]**
 - Revealing profiles (e.g. on fans), music critics, agendas with goals (a date, a party booking). **[Later]**
 
