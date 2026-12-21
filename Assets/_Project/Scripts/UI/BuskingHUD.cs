@@ -2833,7 +2833,7 @@ namespace MusicWorld.UI
             foreach (var (food, fx) in new[] { (Career.Sandwich, x), (Career.HotMeal, x + fw + 12) })
             {
                 bool canEat = Career.CanBuy(food);
-                string what = $"{food.Name}  ${food.Price}  +{food.Fills:0}" + (food.Minutes > 0 ? $"  ({food.Minutes} min)" : "");
+                string what = $"{food.Name}  {(food.Price == 0 ? "free" : "$" + food.Price)}  +{food.Fills:0}" + (food.Minutes > 0 ? $"  ({food.Minutes} min)" : "");
                 if (Button(new Rect(fx, y, fw, 52), what, canEat ? Palette.Butter : Disabled, canEat))
                 {
                     var eat = food;

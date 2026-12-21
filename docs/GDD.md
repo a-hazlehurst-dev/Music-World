@@ -48,8 +48,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Energy shows in the top bar and on the permit screen. **[Prototype]**
 - **Hunger (food):** the busker has 100 food. It drops 4 per in-game hour awake, 6 extra per set,
   and 15 overnight. Below 30 they're hungry and strum more slowly (down to 75% when empty, on top
-  of tiredness); at 0 they're starving and can't start a set. Food costs tips: at home a Sandwich
-  ($3, +25, instant) or a Hot meal ($8, +60, 30 minutes); at a venue a Snack from the kiosk ($2, +15).
+  of tiredness); at 0 they're starving and can't start a set. Food at home is always free: a Sandwich
+  (+25, instant) or a Hot meal (+60, 30 minutes). Out and about it costs: a Snack from a venue's kiosk ($2, +15),
+  or the Market Square's cheaper stalls.
   Food shows in the top bar (red when hungry), on the Home screen and on the permit screen. **[Prototype]**
 - Instrument: a standard acoustic guitar, plus vocals. **[Prototype, placeholder shapes]**
 - Plays automatically at passers-by within range. **[Prototype]**

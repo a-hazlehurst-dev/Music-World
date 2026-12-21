@@ -333,8 +333,8 @@ namespace MusicWorld.Core
             public int Minutes;
         }
 
-        public static readonly Food Sandwich = new Food { Name = "Sandwich", Price = 3, Fills = 25f, Minutes = 0 };
-        public static readonly Food HotMeal = new Food { Name = "Hot meal", Price = 8, Fills = 60f, Minutes = 30 };
+        public static readonly Food Sandwich = new Food { Name = "Sandwich", Price = 0, Fills = 25f, Minutes = 0 };
+        public static readonly Food HotMeal = new Food { Name = "Hot meal", Price = 0, Fills = 60f, Minutes = 30 };
         public static readonly Food Snack = new Food { Name = "Snack", Price = 2, Fills = 15f, Minutes = 0 };
         /// <summary>The Market Square's stalls: cheaper than anywhere else, and more to choose from.</summary>
         public static readonly Food[] MarketFoods =
