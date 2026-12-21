@@ -461,6 +461,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   A venue with fans has a cream badge at the bottom right of its pin: a heart and how many fans are from there.
   The hover card says it too ("3 fans from here", or "no fans here yet"). (Fans made before fans were tied to
   a venue aren't counted on any pin.)
+  On a venue's briefing, a **Fans here (N)** button lists that venue's fans: name, age, favourite style and
+  when they tend to come by (around the hour they became a fan, from an hour before to two after), sorted by
+  time. Anyone due about now (and not made today) is marked "Likely now". **[Prototype]**
   A coral "P" ticket means you hold a permit that is running now; a grey ticket means a permit there for later.
   The label shows the permit time (or the venue's hours) and minutes away. **[Prototype]**
 - The town map is bigger than the screen: it opens on the Town Centre (where today's venues are)

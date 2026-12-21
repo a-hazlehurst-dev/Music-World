@@ -142,6 +142,7 @@ namespace MusicWorld.UI
                     DrawChooseStyle();
                     break;
                 case BuskingSession.Phase.Map:
+                    _showVenueFans = false;
                     DrawMap();
                     break;
                 case BuskingSession.Phase.Briefing:
@@ -2975,8 +2976,41 @@ namespace MusicWorld.UI
 
         Vector2 _treeScroll;
 
+        bool _showVenueFans;
+
+        /// <summary>The fans who belong to this venue: who they are, what they like and when they tend to come by.</summary>
+        void DrawVenueFans()
+        {
+            int vi = Career.VenueIndex;
+            var fans = Career.FanBook.FindAll(f => f.Venue == vi);
+            fans.Sort((a, b) => a.Hour != b.Hour ? a.Hour.CompareTo(b.Hour) : string.CompareOrdinal(a.Name, b.Name));
+            const float rowH = 34f;
+            int rows = Mathf.Max(1, (fans.Count + 1) / 2);
+            var panel = Panel(1120, 230 + rows * rowH);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
+            GUI.Label(new Rect(x, y, w, 56), $"Fans at {_session.CurrentVenue.Name}", _title);
+            y += 62;
+            GUI.Label(new Rect(x, y, w, 30), fans.Count == 0
+                ? "No fans here yet. Win someone over with a critical hit and they'll belong to this spot."
+                : "They tend to come back around the hour you won them over (not the same day). <b>Likely now</b> means about now.", _small);
+            y += 40;
+            float colW = (w - 24) / 2;
+            for (int i = 0; i < fans.Count; i++)
+            {
+                var f = fans[i];
+                float cx = x + (i % 2) * (colW + 24), cy = y + (i / 2) * rowH;
+                bool now = f.Day < GameClock.DayIndex && Career.FanHourWeight(f, GameClock.Hour) >= 0.5f;
+                string when = GameClock.FormatHours(f.Hour - 1, f.Hour + 2);
+                GUI.Label(new Rect(cx, cy, colW, rowH),
+                    $"<b>{f.Name}</b>, {f.Age}  ·  likes {(Genre)f.Genre}  ·  around {when}" + (now ? "  <color=#2E7D4F><b>Likely now</b></color>" : ""), _small);
+            }
+            if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back", Card, true))
+                _showVenueFans = false;
+        }
+
         void DrawBriefing()
         {
+            if (_showVenueFans) { DrawVenueFans(); return; }
             // A long blurb (The Local's) wraps onto a second line: the panel grows to make room.
             float blurbH = Mathf.Max(30f, _small.CalcHeight(new GUIContent(_session.CurrentVenue.Blurb), 1120 - 88));
             bool market = _session.CurrentVenue.Theme == VenueTheme.MarketSquare;
@@ -3091,7 +3125,10 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, hh), howTo, _text);
             y += hh + 18;
 
-            GUI.Label(new Rect(x, y, w, 30), "Practise styles and unlock skills at home.", _small);
+            GUI.Label(new Rect(x, y, w - 300, 30), "Practise styles and unlock skills at home.", _small);
+            int fansHere = Career.FansAt(Career.VenueIndex);
+            if (Button(new Rect(x + w - 280, y - 8, 280, 44), $"Fans here ({fansHere})", Palette.Butter, true))
+                _showVenueFans = true;
 
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back to map", Card, true))
                 _session.ShowMap();
