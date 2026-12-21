@@ -1592,18 +1592,39 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y + 4, w, 30), "Damage per note includes the style's level bonus. A passer-by's favourite style hits harder still. Upgrades are bought at home.", _small);
             y += 46;
 
-            // Inventory: empty slots for now (items come later).
+            // Inventory: items in the first slots, then any police fine tickets (these don't use up item slots).
             GUI.Label(new Rect(x, y, w, 34), $"<b>Equipment</b>", _text);
-            GUI.Label(new Rect(x + 160, y + 2, w - 160, 30), Career.Inventory.Count == 0 ? "Nothing yet: buy gear at the music store." :
-                $"{Career.Inventory.Count}/{Career.InventorySlots} slots used" + (Career.Owns(Busker.ChairItem) ? $"   ·   Folding chair: out at every set; press C by it to sit (range -{Mathf.RoundToInt((1f - Busker.SittingRangeFactor) * 100)}%, +{Busker.SittingEnergyPerSet:0} energy a set instead of -{Career.GigEnergyCost:0})" : ""), _small);
+            string finesText = Career.Fines.Count == 0 ? "" : $"   ·   {Career.Fines.Count} fine ticket{(Career.Fines.Count == 1 ? "" : "s")}, ${Career.FinesOwed}: pay at the Town Hall";
+            GUI.Label(new Rect(x + 160, y + 2, w - 160, 30), (Career.Inventory.Count == 0 ? "Nothing yet: buy gear at the music store." :
+                $"{Career.Inventory.Count}/{Career.InventorySlots} slots used" + (Career.Owns(Busker.ChairItem) ? $"   ·   Folding chair: press C by it to sit (range -{Mathf.RoundToInt((1f - Busker.SittingRangeFactor) * 100)}%, +{Busker.SittingEnergyPerSet:0} energy a set)" : "")) + finesText, _small);
             y += 40;
             float sg = 10, sw = Mathf.Min(120f, (w - sg * (Career.InventorySlots - 1)) / Career.InventorySlots);
-            for (int i = 0; i < Career.InventorySlots; i++)
+            int slots = Mathf.Max(Career.InventorySlots, Career.Inventory.Count + Career.Fines.Count);
+            var ticketStyle = new GUIStyle(Centred(_small)) { fontSize = 15 };
+            for (int i = 0; i < slots; i++)
             {
-                var slot = new Rect(x + i * (sw + sg), y, sw, 70);
-                Pill(slot, Card);
-                bool has = i < Career.Inventory.Count;
-                GUI.Label(slot, has ? Career.Inventory[i] : "<color=#5F6472>empty</color>", Centred(_small));
+                var slot = new Rect(x + (i % Career.InventorySlots) * (sw + sg), y + (i / Career.InventorySlots) * 80, sw, 70);
+                int fine = i - Career.Inventory.Count;
+                if (i < Career.Inventory.Count)
+                {
+                    Pill(slot, Card);
+                    GUI.Label(slot, Career.Inventory[i], Centred(_small));
+                }
+                else if (fine >= 0 && fine < Career.Fines.Count)
+                {
+                    // A fine ticket: yellow with a red band, like the one left on the ground by the guitar case.
+                    var f = Career.Fines[fine];
+                    Pill(slot, new Color(0.98f, 0.86f, 0.36f));
+                    Line(new Rect(slot.x + 8, slot.y + 6, slot.width - 16, 6), new Color(0.75f, 0.2f, 0.16f));
+                    string due = f.Overdue ? "<color=#B03A2E><b>OVERDUE</b></color>"
+                        : $"by {GameClock.ShortDayNames[f.DueDay % 7]}, day {f.DueDay + 1}";
+                    GUI.Label(new Rect(slot.x, slot.y + 10, slot.width, slot.height - 10), $"<b>${f.Amount} fine</b>\n{due}", ticketStyle);
+                }
+                else
+                {
+                    Pill(slot, Card);
+                    GUI.Label(slot, "<color=#5F6472>empty</color>", Centred(_small));
+                }
             }
         }
 

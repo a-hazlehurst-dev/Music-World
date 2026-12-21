@@ -283,7 +283,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   "Start set without a permit" (a one-hour set, right away). If a police officer checks while you're playing
   without one, you get a **$10 fine ticket** (not taken from your cash on the spot): a yellow ticket with a red band
   lands on the pavement left of the guitar case for the rest of the set, and the Last set card says to pay at the
-  Town Hall within 7 days. Unpaid fines show in red on the map's status line ("Fine $10 due in 5 days"). At the
+  Town Hall within 7 days. Unpaid fines show in red on the map's status line ("Fine $10 due in 5 days"), and each unpaid
+  ticket sits in the profile's **Equipment** after your items (yellow with a red band, like the one on the
+  pavement) showing the amount and the day to pay by ("$10 fine, by Tue, day 8"), or OVERDUE in red. Tickets
+  don't use up item slots, and they disappear once paid. At the
   Town Hall a "Pay fines" button beside Back to map pays them, oldest first, as far as your cash goes. If a fine
   goes **overdue**, the Town Hall won't sell you permits until it's paid. A "No permit" badge shows during the set. Outside a venue's opening hours the street is half as busy. Early for a
   permit? Choose "Play now, no permit" or "Wait until X and start". **[Prototype]**
