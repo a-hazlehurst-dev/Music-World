@@ -21,6 +21,8 @@ namespace MusicWorld.World
         public string Name;
         public VenueTheme Theme;
         public int FansNeeded;
+        /// <summary>The toughest people here (their level, 1-20): the Market Square is the easy starting spot.</summary>
+        public int MaxPersonLevel = 20;
         public string Blurb;
         public Vector2 MapPosition;     // 0..1 across the town map, (0,0) top-left
         public float TipMultiplier = 1f;
@@ -45,7 +47,7 @@ namespace MusicWorld.World
         {
             new Venue
             {
-                Name = "Market Square", Theme = VenueTheme.MarketSquare, FansNeeded = 0,
+                Name = "Market Square", Theme = VenueTheme.MarketSquare, FansNeeded = 0, MaxPersonLevel = 3,
                 Blurb = "Shoppers of every taste. A good place to start.",
                 MapPosition = new Vector2(0.42f, 0.42f),
                 // Market days; short hours on Sunday.

@@ -955,12 +955,14 @@ namespace MusicWorld.Core
 
         /// <summary>
         /// How hard a newcomer is to win over, 1-20: they get tougher as your career goes on (about one level every
-        /// two sets) and at the bigger venues (a level for every 5 fans the venue needed to open), give or take one.
+        /// two sets) and at the bigger venues (a level for every 5 fans the venue needed to open), give or take one,
+        /// up to the venue's cap (the Market Square's people are level 1-3).
         /// </summary>
         public static int RollLevel(Venue venue)
         {
             float level = 1f + Career.SetsPlayed * 0.5f + (venue != null ? venue.FansNeeded / 5f : 0f) + Random.Range(-1f, 1f);
-            return System.Math.Max(1, System.Math.Min(MaxPersonLevel, (int)System.Math.Round(level)));
+            int cap = venue != null ? System.Math.Min(MaxPersonLevel, venue.MaxPersonLevel) : MaxPersonLevel;
+            return System.Math.Max(1, System.Math.Min(cap, (int)System.Math.Round(level)));
         }
 
         /// <summary>A person's "hit points" (resistance) at a level, before the venue's multiplier: +45% a level.</summary>
