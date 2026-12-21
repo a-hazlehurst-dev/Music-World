@@ -176,7 +176,8 @@ namespace MusicWorld.World
             switch (Theme)
             {
                 case VenueTheme.StationUnderpass:
-                    return (hour >= 7 && hour < 10) || (hour >= 16 && hour < 19) ? 1.6f : 0.8f;
+                    // Commuters: rush hour 7-10am and 4-6pm, much busier than the rest of the day.
+                    return (hour >= 7 && hour < 10) || (hour >= 16 && hour < 18) ? 2.2f : 0.7f;
                 case VenueTheme.MarketSquare:
                     return hour >= 11 && hour < 14 ? 1.3f : 1f;
                 case VenueTheme.ParkBandstand:

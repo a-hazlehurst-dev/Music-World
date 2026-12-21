@@ -526,7 +526,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Neon Row (west of the centre) | 20 fans | night-time bars and clubs: dead early, packed from 9pm; open 6pm-1am every night; $12 an hour | x1.4 | Rock, Pop |
 | The Local (pub, south-west by Home) | 0 fans | indoors, one small crowded room: packed at lunch (12-2pm) and dinner (5-8pm), even more on Saturdays, quiet otherwise; open 11am-11pm (Saturday till 1am); $10 to play, no permit; unlimited range, x1.8 resistance | x1.4 | Folk, Rock |
 
-- There are several **station underpasses** around the town (same rush hours, 7-10 and 16-19),
+- There are several **station underpasses** around the town (same rush hours, 7-10am and 4-6pm, x2.2 people vs x0.7 the rest of the day),
   each with its own crowd, hours and permit price ($6-9). **[Prototype]**
 - **Each station looks different:** its own wall tiles, stripe and ceiling colours, and its name on the sign
   in the middle of the wall (Central: grey-blue with teal and coral; Old Quarter: cream tiles, green and
@@ -636,7 +636,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   12am-1am bought as part of Monday night), and the street has neon signs, glowing doorways, puddles and a
   velvet rope outside the club. **[Prototype]**
 
-- Busy times: the Underpass at rush hour (07-10, 16-19), the Market at lunchtime, the Park in the
+- Busy times: the Underpass at rush hour (07-10, 16-18), the Market at lunchtime, the Park in the
   afternoon, the Riverside late evening. **[Prototype]**
 - From 18:00 venues switch to the dusk look. **[Prototype]** (This replaces alternating midday/evening permits.)
 - The town map has a Calendar view showing the week ahead's opening hours, starting from today,
