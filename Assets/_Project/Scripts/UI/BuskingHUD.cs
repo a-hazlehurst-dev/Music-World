@@ -1559,7 +1559,6 @@ namespace MusicWorld.UI
             // steel railings, split across the middle where the two leaves meet (a dark seam with yellow warning
             // lines), and a slate tower on each bank, wider than the deck, with a red light on top.
             const float edge = 0.008f, rail = 0.004f;
-            DrawFootbridge(town);
             foreach (var b in spans)
             {
                 float dx = b.x - edge, dw = b.w + 2f * edge;
@@ -1584,7 +1583,7 @@ namespace MusicWorld.UI
             }
         }
 
-        static readonly Color FootPaving = new Color(0.86f, 0.84f, 0.8f), FootEdge = new Color(0.7f, 0.68f, 0.64f);
+        static readonly Color FootPaving = new Color(0.93f, 0.86f, 0.72f), FootEdge = new Color(0.74f, 0.66f, 0.54f), FootJoint = new Color(0.82f, 0.74f, 0.6f);
         static readonly Color Planks = new Color(0.78f, 0.6f, 0.42f), PlankLine = new Color(0.6f, 0.44f, 0.3f);
 
         /// <summary>
@@ -1594,12 +1593,30 @@ namespace MusicWorld.UI
         /// </summary>
         void DrawFootbridge(Rect town)
         {
-            const float x = 0.5575f, w = 0.035f;
-            // Footpaths either side of the river (the river covers the middle).
-            foreach (var (top, bottom) in new[] { (0.775f, 0.885f), (0.975f, 1.165f) })
+            const float x = 0.5625f, w = 0.025f;
+            // Walkways either side of the river: warm stone paving with joints, a little narrower than the
+            // bridge, with bollards where it leaves the road, and trees and lamps along the south one.
+            const float pw = 0.014f, px = x + (w - pw) / 2f;
+            foreach (var (top, bottom) in new[] { (0.78f, 0.88f), (0.98f, 1.16f) })
             {
-                Tile(Sub(town, x - 0.004f, top, w + 0.008f, bottom - top), FootEdge);
-                Tile(Sub(town, x, top, w, bottom - top), FootPaving);
+                var path = Sub(town, px, top, pw, bottom - top);
+                Line(new Rect(path.x - 1.5f, path.y, path.width + 3f, path.height), FootEdge);
+                Line(path, FootPaving);
+                for (float jy = path.y + 5f; jy < path.yMax; jy += 6f)
+                    Line(new Rect(path.x, jy, path.width, 1f), FootJoint);
+            }
+            // Bollards across the north end, where it meets the river road.
+            var north = Sub(town, px, 0.78f, pw, 0.01f);
+            for (int i = 0; i < 3; i++)
+                Dot(new Rect(north.x + north.width * (0.1f + 0.4f * i) - 2f, north.y + 2f, 4f, 4f), Palette.Ink);
+            // Trees and lamps either side of the south walkway.
+            var south = Sub(town, px, 0.98f, pw, 0.18f);
+            for (float ty = south.y + 14f; ty < south.yMax - 10f; ty += 26f)
+            {
+                Dot(new Rect(south.x - 14f, ty - 6f, 12f, 12f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.1f));
+                Dot(new Rect(south.xMax + 2f, ty - 6f, 12f, 12f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.1f));
+                Dot(new Rect(south.x - 6f, ty + 10f, 4f, 4f), Palette.Ink);
+                Dot(new Rect(south.xMax + 2f, ty + 10f, 4f, 4f), Palette.Ink);
             }
             // The bridge: a little wider than the path where it meets the banks.
             const float bTop = 0.87f, bLen = 0.12f;
@@ -1749,12 +1766,12 @@ namespace MusicWorld.UI
             District(town, -0.205f, 1.215f, 1.205f, 1.35f, 36, mixed, true);
             District(town, 1.275f, 1.215f, 1.4f, 1.35f, 37, mixed, true);
             // The riverside walk below the river road: paving and trees.
-            // In two halves, either side of the road down to the old bridge.
-            Tile(Sub(town, 0.455f, 0.795f, 0.08f, 0.075f), MapPavement);
-            Tile(Sub(town, 0.615f, 0.795f, 0.385f, 0.075f), MapPavement);
+            // One long strip; the footbridge walkway crosses it.
+            Tile(Sub(town, 0.455f, 0.795f, 0.545f, 0.075f), MapPavement); // the footbridge's walkway crosses it
             for (float tx = 0.47f; tx < 0.99f; tx += 0.06f)
                 if (tx + 0.018f < 0.535f || tx > 0.615f)
                     Dot(Sub(town, tx, 0.82f, 0.018f, 0.032f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.1f));
+            DrawFootbridge(town); // on top of the riverside walk it crosses
         }
 
         /// <summary>roadSide: which edge of the area faces a road, for car park entrances (0 none, 1 top, 2 bottom).</summary>
