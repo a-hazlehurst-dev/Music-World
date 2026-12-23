@@ -488,10 +488,13 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Roads look modern: dark tarmac with pale kerbs and a dashed white centre line that stops at junctions; the
   footpaths to each place are pale paving, and the hover route is drawn as red dots with a cream outline.
   Wherever a road meets water there's a modern bridge (a dark deck with a dashed centre line and pale steel
-  railings): on the ring roads and the west bridge, and a long harbour bridge on the east ring road. The old
-  bridge to Southbank is a footbridge: a narrow wooden deck with white railings and a lamp at each end, reached
-  by slim stone-paved walkways (bollards at the river road, trees and lamps along the south side, crossing the
-  riverside walk); walking routes use it as before. The harbour bridge is also a bascule drawbridge (a seam with yellow warning lines where
+  railings): on the ring roads, the old bridge to Southbank, and a long harbour bridge on the east ring road. The
+  west bridge is a footbridge: a narrow wooden deck with white railings and a lamp at each end, reached by
+  slim stone-paved walkways (from the west ring road, with bollards, where the lane used to be; and on to the
+  south ring, lined with trees and lamps); walking routes use it as before. Both river banks have a promenade:
+  stone paving with a white railing at the water, lamps, benches and trees standing up in the same
+  three-quarter view as the buildings, and on the north bank the embankment wall showing above the water.
+  It stops at each bridge. The harbour bridge is also a bascule drawbridge (a seam with yellow warning lines where
   the two leaves meet mid-span, and a slate tower with a red light on each bank).
   The drawbridge opens to let boats through at 9am, noon, 3pm, 6pm and 9pm, for 20 minutes each time. While
   it's up, the map shows the two leaves raised (short stubs with shadows on the water), open water with a boat

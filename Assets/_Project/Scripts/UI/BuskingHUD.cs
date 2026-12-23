@@ -1317,6 +1317,7 @@ namespace MusicWorld.UI
             Road(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.78f + MapMarginY));  // ends at the river road
             Road(Sub(town, 0.76f, -MapMarginY, 0.04f, 0.78f + MapMarginY)); // ends at the river road
             Road(Sub(town, 0.4f, 0.74f, 0.6f, 0.04f));
+            Road(Sub(town, 0.55f, 0.74f, 0.05f, 0.26f)); // the road down to the old bridge
             DrawOutskirts(town);
 
             // Town centre scenery: river, park, roads and blocks of buildings.
@@ -1551,7 +1552,7 @@ namespace MusicWorld.UI
             (float x, float w, float top, float len, bool draw)[] spans =
             {
                 (-0.26f, 0.04f, 0.865f, 0.13f, false), // west ring road
-                (-0.1f, 0.05f, 0.865f, 0.13f, false),  // the west bridge
+                (0.55f, 0.05f, 0.865f, 0.13f, false),  // the old bridge, to Southbank
                 (1.22f, 0.04f, 0.485f, 0.51f, true),   // the harbour bridge (east ring road), a drawbridge
             };
             // All modern bridges: a dark deck with a dashed centre line and pale steel railings. The harbour one is
@@ -1587,17 +1588,25 @@ namespace MusicWorld.UI
         static readonly Color Planks = new Color(0.78f, 0.6f, 0.42f), PlankLine = new Color(0.6f, 0.44f, 0.3f);
 
         /// <summary>
-        /// The old bridge to Southbank is for people on foot: a paved footpath from the river road, a narrow
-        /// wooden footbridge (planks across, white railings on posts, a lamp at each end), and a footpath on
-        /// to the south ring road.
+        /// The west bridge is for people on foot: a slim stone-paved walkway from the west ring road (bollards
+        /// at the road), along where the lane used to be and down to a narrow wooden footbridge (planks across,
+        /// white railings on posts, a lamp at each end), then a walkway lined with trees and lamps on to the
+        /// south ring road.
         /// </summary>
         void DrawFootbridge(Rect town)
         {
-            const float x = 0.5625f, w = 0.025f;
-            // Walkways either side of the river: warm stone paving with joints, a little narrower than the
-            // bridge, with bollards where it leaves the road, and trees and lamps along the south one.
+            const float x = -0.0875f, w = 0.025f;
             const float pw = 0.014f, px = x + (w - pw) / 2f;
-            foreach (var (top, bottom) in new[] { (0.78f, 0.88f), (0.98f, 1.16f) })
+            float ph = pw * town.width / town.height; // the same width in pixels, laid across
+            const float laneY = 0.84f;
+            // Across from the west ring road.
+            var across = Sub(town, -0.22f, laneY - ph / 2f, px + pw - (-0.22f), ph);
+            Line(new Rect(across.x, across.y - 1.5f, across.width, across.height + 3f), FootEdge);
+            Line(across, FootPaving);
+            for (float jx = across.x + 5f; jx < across.xMax; jx += 6f)
+                Line(new Rect(jx, across.y, 1f, across.height), FootJoint);
+            // Down to the bridge, and on from it to the south ring.
+            foreach (var (top, bottom) in new[] { (laneY, 0.88f), (0.98f, 1.16f) })
             {
                 var path = Sub(town, px, top, pw, bottom - top);
                 Line(new Rect(path.x - 1.5f, path.y, path.width + 3f, path.height), FootEdge);
@@ -1605,10 +1614,9 @@ namespace MusicWorld.UI
                 for (float jy = path.y + 5f; jy < path.yMax; jy += 6f)
                     Line(new Rect(path.x, jy, path.width, 1f), FootJoint);
             }
-            // Bollards across the north end, where it meets the river road.
-            var north = Sub(town, px, 0.78f, pw, 0.01f);
+            // Bollards where it leaves the west ring road.
             for (int i = 0; i < 3; i++)
-                Dot(new Rect(north.x + north.width * (0.1f + 0.4f * i) - 2f, north.y + 2f, 4f, 4f), Palette.Ink);
+                Dot(new Rect(across.x + 2f, across.y + across.height * (0.1f + 0.4f * i) - 2f, 4f, 4f), Palette.Ink);
             // Trees and lamps either side of the south walkway.
             var south = Sub(town, px, 0.98f, pw, 0.18f);
             for (float ty = south.y + 14f; ty < south.yMax - 10f; ty += 26f)
@@ -1637,6 +1645,80 @@ namespace MusicWorld.UI
             {
                 Dot(new Rect(deck.xMax + 3f, ly - 4f, 8f, 8f), new Color(1f, 0.92f, 0.6f, 0.45f));
                 Dot(new Rect(deck.xMax + 5f, ly - 2f, 4f, 4f), Palette.Ink);
+            }
+        }
+
+        static readonly (float a, float b)[] NorthBankGaps = { (-0.268f, -0.212f), (-0.094f, -0.056f), (0.542f, 0.608f) };
+        static readonly (float a, float b)[] SouthBankGaps = { (-0.268f, -0.212f), (-0.094f, -0.056f), (0.542f, 0.608f), (1.212f, 1.268f) };
+
+        /// <summary>A promenade along each bank of the river: stone paving with a railing at the water's edge,
+        /// and lamps, benches and trees in turn. It stops at every bridge.</summary>
+        void DrawPromenades(Rect town)
+        {
+            Promenade(town, -0.4f, 1.0f, 0.856f, 0.882f, true, NorthBankGaps);
+            Promenade(town, -0.4f, 1.4f, 0.978f, 1.006f, false, SouthBankGaps);
+        }
+
+        void Promenade(Rect town, float x0, float x1, float y0, float y1, bool waterBelow, (float a, float b)[] gaps)
+        {
+            float from = x0;
+            for (int g = 0; g <= gaps.Length; g++)
+            {
+                float to = g < gaps.Length ? gaps[g].a : x1;
+                if (to - from > 0.02f) PromenadeStretch(Sub(town, from, y0, to - from, y1 - y0), waterBelow, g);
+                if (g < gaps.Length) from = gaps[g].b;
+            }
+        }
+
+        void PromenadeStretch(Rect r, bool waterBelow, int seed)
+        {
+            Line(r, FootPaving);
+            for (float jx = r.x + 8f; jx < r.xMax; jx += 10f)
+                Line(new Rect(jx, r.y, 1f, r.height), FootJoint);
+            // The edge over the water: a stone kerb, and (in the same three-quarter view as the buildings) the
+            // embankment wall dropping to the water below the north bank. A white railing on little posts.
+            float edgeY = waterBelow ? r.yMax - 3f : r.y;
+            Line(new Rect(r.x, edgeY, r.width, 3f), FootEdge);
+            if (waterBelow)
+            {
+                var wall = new Rect(r.x, r.yMax, r.width, 8f);
+                Line(wall, Color.Lerp(FootEdge, Palette.Ink, 0.25f));
+                Line(new Rect(wall.x, wall.y + 3f, wall.width, 1f), Color.Lerp(FootEdge, Palette.Ink, 0.4f));
+                Line(new Rect(wall.x, wall.yMax, wall.width, 3f), new Color(0.2f, 0.3f, 0.4f, 0.2f)); // its shadow on the water
+            }
+            float railY = waterBelow ? r.yMax - 4f : r.y + 2.5f;
+            var postColour = Color.Lerp(Palette.Cream, Palette.Ink, 0.4f);
+            for (float px = r.x + 4f; px < r.xMax - 2f; px += 12f)
+                Line(new Rect(px, railY - 4f, 1.5f, 5f), postColour);
+            Line(new Rect(r.x, railY - 4f, r.width, 1.5f), Palette.Cream);
+            // Along the land side: lamp, bench, tree, in turn, each standing up with a shadow.
+            float footY = waterBelow ? r.y + r.height * 0.55f : r.y + r.height * 0.8f;
+            var shadow = new Color(0.2f, 0.22f, 0.3f, 0.22f);
+            int k = seed * 7;
+            for (float fx = r.x + 16f; fx < r.xMax - 12f; fx += 34f, k++)
+            {
+                switch (k % 3)
+                {
+                    case 0: // lamp post: a pole with a glowing head
+                        Line(new Rect(fx, footY - 1f, 6f, 2f), shadow);
+                        Line(new Rect(fx - 0.75f, footY - 14f, 1.5f, 14f), Palette.Ink);
+                        Dot(new Rect(fx - 6f, footY - 20f, 12f, 12f), new Color(1f, 0.92f, 0.6f, 0.4f));
+                        Dot(new Rect(fx - 2.5f, footY - 16.5f, 5f, 5f), new Color(1f, 0.95f, 0.75f));
+                        break;
+                    case 1: // bench: seat and backrest
+                        Line(new Rect(fx - 5f, footY - 1f, 13f, 3f), shadow);
+                        Line(new Rect(fx - 6f, footY - 5f, 12f, 3f), Planks);
+                        Line(new Rect(fx - 6f, footY - 8f, 12f, 2f), PlankLine);
+                        Line(new Rect(fx - 5f, footY - 2f, 1.5f, 2f), PlankLine);
+                        Line(new Rect(fx + 3.5f, footY - 2f, 1.5f, 2f), PlankLine);
+                        break;
+                    default: // tree: trunk, round crown, shadow
+                        Dot(new Rect(fx - 3f, footY - 3f, 14f, 7f), shadow);
+                        Line(new Rect(fx - 1f, footY - 8f, 2f, 8f), PlankLine);
+                        Dot(new Rect(fx - 7f, footY - 20f, 14f, 14f), Color.Lerp(Palette.Leaf, Palette.Ink, 0.12f));
+                        Dot(new Rect(fx - 4.5f, footY - 18.5f, 7f, 7f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.3f));
+                        break;
+                }
             }
         }
 
@@ -1698,8 +1780,7 @@ namespace MusicWorld.UI
             Road(Sub(town, -0.26f, -MapMarginY, 0.04f, 1.2f + MapMarginY));
             Road(Sub(town, 1.22f, -MapMarginY, 0.04f, 1.2f + MapMarginY));
             Road(Sub(town, -MapMarginX, 1.16f, 1f + 2f * MapMarginX, 0.04f));
-            Road(Sub(town, -0.1f, 0.82f, 0.05f, 0.36f));  // west bridge
-            Road(Sub(town, -0.26f, 0.82f, 0.21f, 0.04f)); // lane from the west ring to the west bridge
+            Road(Sub(town, 0.55f, 0.96f, 0.05f, 0.22f));  // the old bridge, on to Southbank
 
             DrawRoads();
 
@@ -1757,21 +1838,23 @@ namespace MusicWorld.UI
             District(town, 0.455f, 0.465f, 0.745f, 0.725f, 22, mixed, false, 1);
             District(town, 0.815f, 0.465f, 0.985f, 0.725f, 23, mixed, false, 1);
             // Southbank, between the river and the south ring, and below it.
-            District(town, -0.4f, 0.995f, -0.275f, 1.145f, 30, mixed, true);
-            District(town, -0.205f, 0.995f, -0.115f, 1.145f, 31, mixed, true);
-            District(town, -0.035f, 0.995f, 0.535f, 1.145f, 32, mixed, false, 2);
-            District(town, 0.615f, 0.995f, 1.205f, 1.145f, 33, mixed, false, 2);
-            District(town, 1.275f, 0.995f, 1.4f, 1.145f, 34, mixed, true);
+            District(town, -0.4f, 1.01f, -0.275f, 1.145f, 30, mixed, true);
+            District(town, -0.205f, 1.01f, -0.115f, 1.145f, 31, mixed, true);
+            District(town, -0.035f, 1.01f, 0.535f, 1.145f, 32, mixed, false, 2);
+            District(town, 0.615f, 1.01f, 1.205f, 1.145f, 33, mixed, false, 2);
+            District(town, 1.275f, 1.01f, 1.4f, 1.145f, 34, mixed, true);
             District(town, -0.4f, 1.215f, -0.275f, 1.35f, 35, mixed, true);
             District(town, -0.205f, 1.215f, 1.205f, 1.35f, 36, mixed, true);
             District(town, 1.275f, 1.215f, 1.4f, 1.35f, 37, mixed, true);
             // The riverside walk below the river road: paving and trees.
-            // One long strip; the footbridge walkway crosses it.
-            Tile(Sub(town, 0.455f, 0.795f, 0.545f, 0.075f), MapPavement); // the footbridge's walkway crosses it
+            // In two halves, either side of the road down to the old bridge.
+            Tile(Sub(town, 0.455f, 0.795f, 0.08f, 0.075f), MapPavement);
+            Tile(Sub(town, 0.615f, 0.795f, 0.385f, 0.075f), MapPavement);
             for (float tx = 0.47f; tx < 0.99f; tx += 0.06f)
                 if (tx + 0.018f < 0.535f || tx > 0.615f)
                     Dot(Sub(town, tx, 0.82f, 0.018f, 0.032f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.1f));
-            DrawFootbridge(town); // on top of the riverside walk it crosses
+            DrawPromenades(town);
+            DrawFootbridge(town);
         }
 
         /// <summary>roadSide: which edge of the area faces a road, for car park entrances (0 none, 1 top, 2 bottom).</summary>
