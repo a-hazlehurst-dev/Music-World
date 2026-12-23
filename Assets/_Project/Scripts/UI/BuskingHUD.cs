@@ -1960,22 +1960,7 @@ namespace MusicWorld.UI
                 Dot(new Rect(town.x + p.x * town.width - 5, town.y + p.y * town.height - 5, 10, 10), TitleColor);
             }
 
-            // What the walk costs, half-way along the route: time, arrival, energy and food.
-            int minutes = _session.TravelTo(_hoverPlace);
-            float energy = Career.WalkEnergyCost(minutes);
-            float food = Career.WalkHunger(minutes) + Career.HungerPerHour * minutes / 60f;
-            var train = Rail.BestTrip(Career.Location, _hoverPlace);
-            string text = $"<b>{minutes} min walk</b> · arrive {GameClock.Format(GameClock.MinuteOfDay + minutes)}\n" +
-                          $"<size=17>Energy -{Mathf.CeilToInt(energy)}   ·   Food -{Mathf.CeilToInt(food)}</size>" +
-                          (train != null ? $"\n<size=17>or <b>train {train.Minutes} min</b> for ${train.Fare}</size>" : "");
-            var mid = TownMap.PointAlong(route, length / 2f);
-            var at = new Vector2(town.x + mid.x * town.width, town.y + mid.y * town.height);
-            float tw = Mathf.Max(_text.CalcSize(new GUIContent($"{minutes} min walk · arrive {GameClock.Format(GameClock.MinuteOfDay + minutes)}")).x, 240) + 36;
-            float ch = train != null ? 88 : 62;
-            var card = MapPopup(at, tw, ch, 16f, 24f);
-            Pill(new Rect(card.x + 3, card.y + 5, card.width, card.height), PanelShadow);
-            Pill(card, Palette.Cream);
-            GUI.Label(card, text, _textCentre);
+            // (Just the dotted route: the pin's label already says how far it is.)
         }
 
         /// <summary>A small house pin for home (not clickable: use Rest or Sleep).</summary>
