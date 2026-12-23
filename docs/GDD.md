@@ -506,7 +506,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   under the pin, and trees and benches. Its path runs from the plaza's edge to the road.
   An "Open now" list sits at the top right of the map: every venue you can play at this minute, each with
   its colour, when it closes and how far away it is (or "you're here"), updating as the clock moves. Venues
-  that are open but still locked are left out, with one line at the bottom saying how many. Hovering a row
+  that are open but still locked are left out, with one line at the bottom saying how many. Long names step down a size to fit on one line. Hovering a row
   shows that venue's card and the way there, as hovering its pin does; clicking goes there, and
   right-clicking offers walking or the train. The list hides while the walk-or-train choice or a set's
   summary is up, and pins under it can't be clicked through it (drag the map to reach them).

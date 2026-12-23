@@ -1544,7 +1544,12 @@ namespace MusicWorld.UI
                 int close = v.ClosingHour(GameClock.Minutes);
                 string closes = close >= 24 ? "all day" : close == 0 ? "till midnight" : $"till {GameClock.FormatHour(close)}";
                 string away = i == Career.Location ? "you're here" : $"{_session.TravelTo(i)} min away";
-                GUI.Label(new Rect(row.x + 40f, row.y + 1f, row.width - 44f, 26f), $"<b>{v.Name}</b>", _small);
+                // Long names (the underpasses) step down a size so they fit on one line inside the panel.
+                string name = $"<b>{v.Name}</b>";
+                float room = row.width - 48f;
+                if (_small.CalcSize(new GUIContent(name)).x > room) name = $"<size=16><b>{v.Name}</b></size>";
+                if (_small.CalcSize(new GUIContent(name)).x > room) name = $"<size=14><b>{v.Name}</b></size>";
+                GUI.Label(new Rect(row.x + 40f, row.y + 1f, row.width - 44f, 26f), name, _small);
                 GUI.Label(new Rect(row.x + 40f, row.y + 23f, row.width - 44f, 24f), $"<size=16>{closes} · {away}</size>", _small);
                 if (Travelling || Passing || i == Career.Location) continue;
                 int venueIndex = i;
@@ -1558,7 +1563,7 @@ namespace MusicWorld.UI
             }
             if (_openButLocked > 0)
                 GUI.Label(new Rect(_openList.x + 18f, _openList.yMax - 32f, _openList.width - 36f, 26f),
-                    $"<size=16>+{_openButLocked} open but locked (need more fans)</size>", _small);
+                    $"<size=16>+{_openButLocked} more open, locked for now</size>", _small);
         }
 
         /// <summary>The info card's place on the map this frame (map-local), for other popups to avoid.</summary>
