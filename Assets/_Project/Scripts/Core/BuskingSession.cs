@@ -859,6 +859,7 @@ namespace MusicWorld.Core
             _busker.ShowFineTicket(false);
             _busker.SetChairOut(true); // (only if you own one)
             if (venue.Indoors) SeatRegulars();
+            else PopulateStreet();
             _spawnTimer = 0.5f;
             CurrentPhase = Phase.Playing;
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(true);
@@ -956,6 +957,28 @@ namespace MusicWorld.Core
             }
         }
 
+        /// <summary>Most groups already out on the street at the start of a set.</summary>
+        public const int MaxGroupsAtStart = 6;
+
+        /// <summary>
+        /// At the start of an outdoor set the street is already going: groups part-way along it, walking, as many as
+        /// would be about at this venue and hour (the same rate new ones arrive at the start of a set, times how long
+        /// it takes to walk past), spread out evenly along the street with a little jitter so they don't overlap.
+        /// Nobody is listening or tipping yet; more follow as usual.
+        /// </summary>
+        void PopulateStreet()
+        {
+            var venue = CurrentVenue;
+            float busy = venue.SpawnMultiplier * venue.CrowdAt(GameClock.Hour) * (venue.IsOpenAt(GameClock.Minutes) ? 1f : ClosedCrowdFactor) * NewsCrowdFactor(venue);
+            float interval = 1.6f / (1f + 0.08f * Career.SetsPlayed) / Mathf.Max(0.05f, busy);
+            float meanGap = interval * 1.6f;                          // an average group is about two people
+            float walk = 2f * (ViewHalfWidth + 1.2f);                  // from one spawn point to the other side
+            float crossTime = walk / (1.8f * venue.SpeedMultiplier);
+            int groups = Mathf.Clamp(Mathf.RoundToInt(crossTime / meanGap), 0, MaxGroupsAtStart);
+            for (int g = 0; g < groups; g++)
+                SpawnGroup(walk * (g + Random.Range(0.25f, 0.75f)) / groups);
+        }
+
         /// <summary>A newspaper story brings out people who like its style: up to this chance a group comes for it
         /// (the morning the paper's out, fading over the next days), x1.5 at the venue it was about.</summary>
         public const float NewsFanChanceMax = 0.4f, NewsCrowdBoostMax = 0.3f;
@@ -981,11 +1004,12 @@ namespace MusicWorld.Core
         /// one roll sets the group's style, and each member usually has it too.
         /// Returns the group size.
         /// </summary>
-        int SpawnGroup()
+        int SpawnGroup(float along = 0f)
         {
             var venue = CurrentVenue;
-            if (TrySpawnReturningFan(venue)) return 1;
-            if (venue.Indoors) return SpawnPatrons();
+            bool already = along > 0f; // already out on the street when the set starts
+            if (!already && TrySpawnReturningFan(venue)) return 1;
+            if (venue.Indoors) return already ? 0 : SpawnPatrons();
             // Mostly singles and pairs, sometimes threes and fours.
             float r = Random.value;
             int size = r < 0.4f ? 1 : r < 0.72f ? 2 : r < 0.9f ? 3 : 4;
@@ -999,13 +1023,17 @@ namespace MusicWorld.Core
             // (more so at the venue it was written about).
             if (Random.value < NewsFanChance(venue)) groupGenre = Career.NewsBuzz.article.Genre;
             var group = new PasserBy.Group();
+            // Already part-way along: never right on top of the busker (step on past them).
+            float leadX = SpawnX(dir) + dir * along;
+            if (already && Mathf.Abs(leadX - _busker.transform.position.x) < 1.6f) leadX += dir * 3.2f;
+            if (already) leadX = Mathf.Clamp(leadX, -StreetEdge + 0.5f, StreetEdge - 0.5f);
 
             for (int i = 0; i < size; i++)
             {
                 // Bunched up: side by side in two rows, a little apart along the street.
                 float back = (i / 2) * 0.75f + Random.Range(0f, 0.2f);
                 float side = (i % 2 == 0 ? -0.3f : 0.3f) * (size > 1 ? 1f : 0f) + Random.Range(-0.1f, 0.1f);
-                var pos = new Vector3(SpawnX(dir) - dir * back, Mathf.Clamp(laneY + side, laneMin + 0.2f, laneMax - 0.2f), 0f);
+                var pos = new Vector3(leadX - dir * back, Mathf.Clamp(laneY + side, laneMin + 0.2f, laneMax - 0.2f), 0f);
 
                 Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
                 int level = RollLevel(venue);
