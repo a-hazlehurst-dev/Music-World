@@ -633,15 +633,40 @@ namespace MusicWorld.Core
             _busker = busker;
             _globalLight = globalLight;
             _buskerPosition = buskerPosition;
-            LoadVenue(CurrentVenue);
-            SnapCamera();
-            if (Career.HasChosenStartingGenre) CurrentPhase = Phase.Map;
-            else PreviewStyle(Genre.Folk);
+            if (Career.HasChosenStartingGenre)
+            {
+                // The town map is the main screen: no venue is built until you go to one.
+                UnloadVenue();
+                CurrentPhase = Phase.Map;
+            }
+            else
+            {
+                // The start screen plays in front of a street.
+                LoadVenue(CurrentVenue);
+                SnapCamera();
+                PreviewStyle(Genre.Folk);
+            }
+        }
+
+        /// <summary>
+        /// Leave the venue: clear its street and take its scene down, so nothing runs behind the map or the
+        /// buildings' screens. The camera then shows only its plain background (the busker is hidden with the rest).
+        /// </summary>
+        void UnloadVenue()
+        {
+            ClearStreet();
+            if (_busker != null) _busker.ClearCoins();
+            if (_scene != null) Destroy(_scene.gameObject);
+            _scene = null;
+            var cam = Camera.main;
+            if (cam != null) cam.cullingMask = 0;
         }
 
         /// <summary>Builds the busking spot for a venue, replacing the previous one.</summary>
         void LoadVenue(Venue venue)
         {
+            var cam = Camera.main;
+            if (cam != null) cam.cullingMask = ~0; // show the world again
             if (_scene != null)
             {
                 if (_scene.Venue == venue)
@@ -674,6 +699,7 @@ namespace MusicWorld.Core
 
         public void ShowMap()
         {
+            if (!IsPlaying) UnloadVenue();
             CurrentPhase = Phase.Map;
             DropExpiredPermits();
             if (_scene != null) _scene.ApplyTimeOfDay(IsEvening);
@@ -699,6 +725,7 @@ namespace MusicWorld.Core
             if (Career.TestMode) Career.GrantTestModeEverything(); // (after: choosing a style resets the known styles)
             _busker.SetGenre(genre);
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
+            UnloadVenue();
             CurrentPhase = Phase.Map;
         }
 
@@ -733,10 +760,8 @@ namespace MusicWorld.Core
             _busker.SetGenre(genre.Value);
             PreviewGenre = genre.Value;
             if (Career.Location >= 0 && Career.Location < Venue.All.Length)
-            {
                 ActivePermit = UsablePermit(Career.Location);
-                LoadVenue(Venue.All[Career.Location]);
-            }
+            UnloadVenue(); // back to the map (or home): the venue is built when you go to it
             DropExpiredPermits();
             RefreshTimeOfDay();
             CurrentPhase = Career.Location == Career.Home ? Phase.Home : Phase.Map;
