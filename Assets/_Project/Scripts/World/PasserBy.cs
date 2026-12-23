@@ -339,7 +339,7 @@ namespace MusicWorld.World
         void UpdateGlow(float dt)
         {
             if (_glowOuter == null) return;
-            bool active = _tasteRevealed && !IsOfficer && _busker != null && _session != null && _session.IsPlaying && CurrentState != State.GoingInside;
+            bool active = _tasteRevealed && _busker != null && _session != null && _session.IsPlaying && CurrentState != State.GoingInside;
             bool loves = active && _busker.CurrentGenre == PreferredGenre;
             bool hates = active && _busker.CurrentGenre == LeastFavouriteGenre; // their least favourite: a red glow
             if (loves || hates) _glowColor = hates ? HateRed : Genres.ColorOf(PreferredGenre);
@@ -373,6 +373,7 @@ namespace MusicWorld.World
 
         void Update()
         {
+            UpdateMood();
             var before = transform.position;
             _hasGoal = false;
             UpdateMoving();
@@ -928,7 +929,25 @@ namespace MusicWorld.World
             return Mathf.Max(0.35f, 1f / (1f + 0.2f * nearby));
         }
 
-        public bool CanBeHit => IsReporter ? CurrentState == State.Reporting && !ReporterWon : !_wonOver && (CurrentState == State.Walking || CurrentState == State.Following || CurrentState == State.Visiting);
+        public bool CanBeHit => IsReporter ? CurrentState == State.Reporting && !ReporterWon
+            : IsOfficer ? CurrentState == State.Patrolling && !OfficerWon && !_officerVerdict
+            : !_wonOver && (CurrentState == State.Walking || CurrentState == State.Following || CurrentState == State.Visiting);
+
+        /// <summary>Angry: the busker is playing the style they like least, and they can hear it (or have been hit).
+        /// An angry person can still be won over, but never tips or becomes a fan.</summary>
+        public bool IsAngry => _busker != null && _session != null && _session.IsPlaying && CanBeHit
+            && _busker.CurrentGenre == LeastFavouriteGenre
+            && (_tasteRevealed || (transform.position - _busker.transform.position).sqrMagnitude <= _busker.Range * _busker.Range);
+        bool _wonWhileAngry;
+
+        /// <summary>The face shows the mood: angry (red cheeks, scowl, frown) while their least favourite style is
+        /// playing and they can hear it; a smile once won over (not if they were won over grudgingly, while angry).</summary>
+        void UpdateMood()
+        {
+            if (_rig == null) return;
+            bool happy = (OfficerWon || CurrentState == State.Listening || IsFan) && !_wonWhileAngry;
+            _rig.SetMood(IsAngry ? CharacterRig.Mood.Angry : happy ? CharacterRig.Mood.Happy : CharacterRig.Mood.Neutral);
+        }
 
         public void TakeHit(float damage, bool critical, Genre genre)
         {
@@ -960,12 +979,15 @@ namespace MusicWorld.World
             {
                 Resistance = 0f;
                 if (IsReporter) WinOverReporter();
-                else Defeat(critical, liked);
+                else if (IsOfficer) WinOverOfficer(genre);
+                else Defeat(critical, liked, genre == LeastFavouriteGenre);
             }
             UpdateBar();
         }
 
-        void Defeat(bool critical, bool liked)
+        static readonly string[] GrudgingLines = { "Hmph. Not bad, I suppose.", "Still not my thing...", "Fine. I'll listen. Briefly." };
+
+        void Defeat(bool critical, bool liked, bool hated = false)
         {
             EndVisitProps();
             CurrentState = State.Listening;
@@ -977,7 +999,9 @@ namespace MusicWorld.World
             int tipAmount = Random.value < tipChance
                 ? Mathf.Max(1, Mathf.RoundToInt(_tipBase * (liked ? 1.5f : 1f) * (critical ? 1.5f : 1f)))
                 : 0;
-            IsFan = critical;
+            IsFan = critical && !hated;
+            // Won over in the style they like least: they'll listen, grudgingly, but never tip or become a fan.
+            if (hated) { tipAmount = 0; _wonWhileAngry = true; }
 
             if (IsFan)
             {
@@ -994,7 +1018,7 @@ namespace MusicWorld.World
             }
             else
             {
-                FloatingText.Bubble(transform, Pick(InterestedLines), Palette.Ink, 2f, 16);
+                FloatingText.Bubble(transform, hated ? Pick(GrudgingLines) : Pick(InterestedLines), hated ? new Color(0.45f, 0.47f, 0.55f) : Palette.Ink, 2f, 16);
             }
             // A tip goes in the guitar case: they walk over and drop it in before settling down to listen.
             _tipToDrop = tipAmount;
@@ -1333,9 +1357,18 @@ namespace MusicWorld.World
 
         /// <summary>
         /// A police officer on patrol: rare. They stroll along the street at a steady beat, stop by the
-        /// busker to check the permit ("All in order, carry on", or a £10 fine if you're busking without one), then walk on. Your music doesn't work
-        /// on them (notes don't target them), and they don't tip or become fans.
+        /// busker to check the permit ("All in order, carry on", or a £10 fine if you're busking without one), then walk on.
+        /// You can play at them (click them: auto-aim leaves them alone, though drum blasts still catch them). They're
+        /// much harder to win than anyone else there (OfficerToughness), and if you win them before they give their
+        /// verdict, they enjoyed it so much they skip the check: no fine, and no end to the set for an overdue one.
+        /// They never tip or become fans.
         /// </summary>
+        public const float OfficerToughness = 2.5f;
+        /// <summary>Won over by the music: they skip the permit check.</summary>
+        public bool OfficerWon { get; private set; }
+        bool _officerVerdict; // the verdict is given: too late to win them over
+        float _officerDanceLeft;
+        static readonly string[] OfficerWonLines = { "Lovely tune, carry on!", "I didn't see any permit. Or not see one.", "Cracking set. As you were!" };
         public bool IsOfficer { get; private set; }
         /// <summary>How long they stand and check the permit, in seconds.</summary>
         public const float OfficerCheckTime = 4f;
@@ -1354,12 +1387,13 @@ namespace MusicWorld.World
         float _checkTimeLeft;
         Vector3 _patrolStop;
 
-        public static PasserBy SpawnOfficer(Busker busker, BuskingSession session, float direction, float laneY)
+        public static PasserBy SpawnOfficer(Busker busker, BuskingSession session, float direction, float laneY,
+            float resistance, Genre preferredGenre)
         {
             var pos = new Vector3(BuskingSession.SpawnX(direction), laneY, 0f);
             var group = new Group();
             _spawningOfficer = true;
-            var p = Spawn(busker, session, pos, direction, 1f, 1f, 0, Genre.Folk, group);
+            var p = Spawn(busker, session, pos, direction, resistance, 1f, 0, preferredGenre, group);
             _spawningOfficer = false;
             group.HasDoor = false; // on the beat: they walk the whole street
             group.HasVisit = false;
@@ -1387,8 +1421,32 @@ namespace MusicWorld.World
             _noteTimer = Random.Range(3f, 5f);
         }
 
+        void WinOverOfficer(Genre genre)
+        {
+            OfficerWon = true;
+            _barRoot.gameObject.SetActive(false);
+            _session.OnOfficerWonOver();
+            _rig.Body.localRotation = Quaternion.identity;
+            FloatingText.Bubble(transform, Pick(OfficerWonLines), new Color(0.2f, 0.55f, 0.38f), 2.4f, 18, true);
+            _officerDanceLeft = 3f;
+        }
+
         void UpdatePatrol(float dt)
         {
+            if (OfficerWon)
+            {
+                // A little dance on the spot, then on with the beat.
+                if (_officerDanceLeft > 0f)
+                {
+                    _officerDanceLeft -= dt;
+                    _rig.StandStill();
+                    _rig.Sway(Time.time * 1.5f);
+                    _rig.Body.localPosition = new Vector3(0f, Mathf.Abs(Mathf.Sin(Time.time * 9f)) * 0.06f, 0f);
+                    if (_officerDanceLeft <= 0f) { _rig.ResetSway(); Leave(); }
+                    return;
+                }
+                return;
+            }
             if (!_permitChecked)
             {
                 // Strolling along the beat, then over to the ticket by the case.
@@ -1422,6 +1480,8 @@ namespace MusicWorld.World
             _checkTimeLeft -= dt;
             if (before > OfficerCheckTime * 0.45f && _checkTimeLeft <= OfficerCheckTime * 0.45f)
             {
+                _officerVerdict = true;
+                if (_barRoot != null) _barRoot.gameObject.SetActive(false);
                 if (_session.SetStoppedByPolice)
                 {
                     FloatingText.Bubble(transform, Pick(OfficerOverdueLines), new Color(0.69f, 0.23f, 0.18f), 2.4f, 17, true);

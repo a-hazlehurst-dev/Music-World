@@ -941,7 +941,7 @@ namespace MusicWorld.Player
             float bestSqr = Range * Range;
             foreach (var p in PasserBy.All)
             {
-                if (!p.CanBeHit) continue;
+                if (!p.CanBeHit || p.IsOfficer) continue; // the police only if you click them
                 float sqr = (p.transform.position - transform.position).sqrMagnitude;
                 if (sqr <= bestSqr)
                 {

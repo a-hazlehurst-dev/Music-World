@@ -23,6 +23,23 @@ namespace MusicWorld.World
 
         float _walkPhase;
 
+        /// <summary>The face: eyes only when neutral; angry adds red cheeks, lowered brows and a frown; happy a smile.
+        /// All parts hang off the body, like the head, so they move with it.</summary>
+        public enum Mood { Neutral, Angry, Happy }
+        public Mood CurrentMood { get; private set; }
+        SpriteRenderer _cheekL, _cheekR, _browL, _browR, _frown, _smile;
+        static readonly Color CheekRed = new Color(0.93f, 0.2f, 0.17f, 0.72f);
+        static readonly Color MouthRed = new Color(0.55f, 0.12f, 0.15f); // shows on any skin, and on a beard
+
+        public void SetMood(Mood mood)
+        {
+            if (mood == CurrentMood || _frown == null) return;
+            CurrentMood = mood;
+            bool angry = mood == Mood.Angry;
+            _cheekL.enabled = _cheekR.enabled = _browL.enabled = _browR.enabled = _frown.enabled = angry;
+            _smile.enabled = mood == Mood.Happy;
+        }
+
         const float LegY = 0.17f;
 
         static readonly Color[] GreyHair = { new Color(0.78f, 0.78f, 0.8f), new Color(0.92f, 0.91f, 0.9f), new Color(0.62f, 0.62f, 0.66f) };
@@ -109,6 +126,17 @@ namespace MusicWorld.World
                 new Vector3(-0.07f, 0.86f, 0f), Vector2.one * 0.045f, 5);
             PlaceholderArt.CreateShape("EyeR", PlaceholderArt.Circle, Palette.Ink, body,
                 new Vector3(0.07f, 0.86f, 0f), Vector2.one * 0.045f, 5);
+
+            // The face for moods (hidden until a mood shows; see SetMood).
+            rig._cheekL = PlaceholderArt.CreateShape("CheekL", PlaceholderArt.Circle, CheekRed, body, new Vector3(-0.125f, 0.8f, 0f), new Vector2(0.09f, 0.06f), 5);
+            rig._cheekR = PlaceholderArt.CreateShape("CheekR", PlaceholderArt.Circle, CheekRed, body, new Vector3(0.125f, 0.8f, 0f), new Vector2(0.09f, 0.06f), 5);
+            rig._browL = PlaceholderArt.CreateRounded("BrowL", 0.012f, Palette.Ink, body, new Vector3(-0.07f, 0.905f, 0f), new Vector2(0.1f, 0.028f), 6);
+            rig._browR = PlaceholderArt.CreateRounded("BrowR", 0.012f, Palette.Ink, body, new Vector3(0.07f, 0.905f, 0f), new Vector2(0.1f, 0.028f), 6);
+            rig._browL.transform.localRotation = Quaternion.Euler(0f, 0f, -24f); // inner ends down: a scowl
+            rig._browR.transform.localRotation = Quaternion.Euler(0f, 0f, 24f);
+            rig._frown = PlaceholderArt.CreateShape("Frown", PlaceholderArt.HalfCircle, MouthRed, body, new Vector3(0f, 0.755f, 0f), new Vector2(0.13f, 0.07f), 6);
+            rig._smile = PlaceholderArt.CreateShape("Smile", PlaceholderArt.HalfCircle, MouthRed, body, new Vector3(0f, 0.8f, 0f), new Vector2(0.13f, -0.09f), 6);
+            rig._cheekL.enabled = rig._cheekR.enabled = rig._browL.enabled = rig._browR.enabled = rig._frown.enabled = rig._smile.enabled = false;
 
             if (walkingStick)
             {

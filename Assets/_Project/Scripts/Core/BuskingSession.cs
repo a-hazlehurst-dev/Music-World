@@ -198,6 +198,14 @@ namespace MusicWorld.Core
         /// <summary>Chance a police officer on patrol comes by during a set (rare).</summary>
         public static float OfficerChance => Career.TestMode ? 0.6f : 0.25f;
         float _officerAt = -1f; // seconds left on the set when the officer arrives; below 0 = none this set
+        /// <summary>A police officer was won over by the music this set: they skip the permit check.</summary>
+        public bool SetOfficerWon { get; private set; }
+        public void OnOfficerWonOver()
+        {
+            SetOfficerWon = true;
+            SetOfficerChecked = true;
+            SetFine = 0;
+        }
         /// <summary>Did a police officer check your permit this set?</summary>
         public bool SetOfficerChecked { get; private set; }
         /// <summary>A police officer checks the permit: no permit means a fine ticket (left on the ground by the case),
@@ -205,6 +213,7 @@ namespace MusicWorld.Core
         public int OnOfficerCheck()
         {
             SetOfficerChecked = true;
+            if (SetOfficerWon) return 0;
             if (CurrentPhase != Phase.Playing) return 0;
             // An overdue fine on file: the officer stops the set (see StopSetByPolice).
             if (Career.HasOverdueFine) SetStoppedByPolice = true;
@@ -868,6 +877,7 @@ namespace MusicWorld.Core
             bool reporterDone = Career.ReporterWonDay == GameClock.DayIndex; // one story a day
             _reporterAt = _setMinutes >= 40 && !reporterDone && Random.value < ReporterChance ? SetLength * Random.Range(0.45f, 0.75f) : -1f;
             SetOfficerChecked = false;
+            SetOfficerWon = false;
             _officerAt = venue.NeedsPermit && Random.value < OfficerChance ? SetLength * Random.Range(0.3f, 0.9f) : -1f;
             _playingStartMinute = GameClock.MinuteOfDay;
             _busker.ClearCoins();
@@ -960,7 +970,10 @@ namespace MusicWorld.Core
             {
                 _officerAt = -1f;
                 float lane = PickLane().lane;
-                PasserBy.SpawnOfficer(_busker, this, Random.value < 0.5f ? 1f : -1f, lane);
+                // Harder to win than anyone else here: a person of this venue's level, times the venue's toughness, times 2.5.
+                int level = RollLevel(CurrentVenue);
+                float resistance = HitPointsFor(level) * CurrentVenue.ResistanceMultiplier * PasserBy.OfficerToughness;
+                PasserBy.SpawnOfficer(_busker, this, Random.value < 0.5f ? 1f : -1f, lane, resistance, CurrentVenue.RollPreferredGenre()).SetLevel(level);
             }
 
             _spawnTimer -= Time.deltaTime;
