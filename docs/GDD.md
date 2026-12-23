@@ -800,6 +800,14 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Underpass 15 min, Home to Market Square 25 min, Home to Old Quarter Underpass 60 min. **[Prototype]**
 - The hero walks along the route on the map (longer walks take longer to watch); hovering a place shows the
   route as a dotted line, and pins show how many minutes away they are. **[Prototype]**
+- **Arriving stops you outside.** Walking or riding somewhere leaves the hero standing at that place on the
+  map; nothing opens by itself. A coral **"Visit <place>"** button appears at the bottom centre of the map
+  (clear of the pins' labels, the Open now list and the drag hint) and stays while you're there, including
+  after you come back out to the map; it goes once you travel elsewhere. Clicking it, or the pin of the place
+  you're already at, goes in: a venue's briefing (with the usual no-permit warning before a set), the Town
+  Hall, Job Centre, music store, home or your workplace. Closed buildings show "Town Hall: closed" (greyed,
+  can't be clicked), a locked venue says how many fans it needs, and a pitch outside its hours says
+  "(closed now)" but can still be looked round. **[Prototype]**
 - Walking costs energy (15 per hour of walking) and extra hunger (4 per hour, on top of the usual 4 per hour
   as time passes). E.g. Home to the Job Centre and back (70 min) uses about 18 energy and 9 food. **[Prototype]**
 - The cost is shown before you go: hovering a place shows a card on the route with the walk time, arrival

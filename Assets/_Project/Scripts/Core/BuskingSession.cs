@@ -357,6 +357,19 @@ namespace MusicWorld.Core
             Career.GetHungry(Career.WalkHunger(minutes));
         }
 
+        /// <summary>
+        /// Travel there and stop outside, on the map: the time passes and Location changes, but nothing opens
+        /// until the player chooses to go in (the map's "Visit" button).
+        /// </summary>
+        public void ArriveAt(int location)
+        {
+            Walk(location);
+            Career.Location = location;
+            if (location >= 0 && location < Venue.All.Length) Career.VenueIndex = location;
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+        }
+
         /// <summary>Minutes to walk there from where we are, along the roads (further takes longer).</summary>
         public int TravelTo(int location) => location == Career.Location ? 0 : TownMap.TravelMinutes(Career.Location, location);
 

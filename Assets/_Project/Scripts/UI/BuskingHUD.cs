@@ -1867,6 +1867,7 @@ namespace MusicWorld.UI
 
             // Cards on the map keep inside this: below the strip, clear of the hint along the bottom.
             _mapContent = Rect.MinMaxRect(MapLeft, strip.yMax + 12f, _w - 16f, _h - 60f);
+            _visitRect = VisitButtonRect();
             _mapOrigin = new Vector2(map.x, map.y); // the hero's badge is in the map group's coordinates
             if (_showCalendar)
             {
@@ -2036,6 +2037,7 @@ namespace MusicWorld.UI
             var hintRect = new Rect(map.xMax - 456, map.yMax - 44, 440, 32);
             Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.85f));
             GUI.Label(hintRect, "Left-click and drag (or scroll) to explore the town", Centred(_small));
+            if (!_session.ShowLastSetSummary) DrawVisitButton();
 
             // How the last set went, until dismissed.
             if (_session.ShowLastSetSummary)
@@ -2197,6 +2199,70 @@ namespace MusicWorld.UI
         /// <summary>The last map click: 1 left (walk there), 2 right (choose how to get there).</summary>
         int _mapClick;
 
+        // ---- Visit: arriving somewhere leaves you outside it on the map; this button takes you in ----
+
+        System.Action _visitAction; // what the trip that got you here was for (e.g. a style to open the shop on)
+        int _visitFor = int.MinValue; // ...and where that was
+        Rect _visitRect;            // where the button is this frame (Rect.zero when hidden)
+        const float VisitButtonH = 64f;
+
+        /// <summary>The place you're standing at, how to go in, and why you can't (null if you can).</summary>
+        (string name, System.Action enter, string shut) PlaceHere()
+        {
+            int at = Career.Location;
+            if (at == Career.Home) return ("home", _session.GoHome, null);
+            if (at == Career.AtTownHall) return (TownHall.Name, _session.VisitTownHall, _session.CanVisitTownHall() ? null : "closed");
+            if (at == Career.AtJobCentre) return (JobCentre.Name, _session.VisitJobCentre, _session.CanVisitJobCentre() ? null : "closed");
+            if (at == Career.AtMusicStore) return (World.MusicStore.Name, _session.VisitMusicStore, _session.CanVisitMusicStore() ? null : "closed");
+            if (Career.IsWorkplace(at))
+            {
+                var job = JobCentre.ByLocation(at);
+                if (job == null || !Career.HasJob(job.Id)) return (null, null, null);
+                return (job.Workplace, () => _session.GoToWork(job), null);
+            }
+            if (at >= 0 && at < Venue.All.Length)
+            {
+                var v = Venue.All[at];
+                int index = at;
+                if (!v.IsOpen(Career.Fans)) return (v.Name, null, $"locked, needs {v.FansNeeded} fans");
+                // A closed pitch can still be looked round (as before); the button just says it's shut.
+                return (v.IsOpenAt(GameClock.Minutes) ? v.Name : v.Name + " (closed now)", () => _session.SelectVenue(index), null);
+            }
+            return (null, null, null);
+        }
+
+        string VisitLabel(string name, string shut) =>
+            shut != null ? $"{char.ToUpper(name[0])}{name.Substring(1)}: {shut}" : $"Visit {name}";
+
+        /// <summary>Bottom centre of the map, clear of the pins' labels, the Open now list and the drag hint.</summary>
+        Rect VisitButtonRect()
+        {
+            if (Travelling || _choice != null || _showCalendar || _mapInert || _session.ShowLastSetSummary) return Rect.zero;
+            var (name, enter, shut) = PlaceHere();
+            if (name == null) return Rect.zero;
+            float w = Mathf.Max(260f, _text.CalcSize(new GUIContent(VisitLabel(name, shut))).x + 64f);
+            float left = MapLeft, right = _w - OpenListW - 40f;
+            float x = Mathf.Clamp((_w - w) / 2f, left, Mathf.Max(left, right - w));
+            return new Rect(x, _h - 44f - 20f - VisitButtonH, w, VisitButtonH);
+        }
+
+        void DrawVisitButton()
+        {
+            if (_visitRect.width <= 0f) return;
+            var (name, enter, shut) = PlaceHere();
+            if (name == null) return;
+            // A soft shadow lifts it off the map.
+            Pill(new Rect(_visitRect.x + 3f, _visitRect.y + 5f, _visitRect.width, _visitRect.height), new Color(0.24f, 0.26f, 0.34f, 0.18f));
+            if (Button(_visitRect, VisitLabel(name, shut), shut == null ? Palette.Coral : Disabled, shut == null))
+            {
+                // The trip's own errand (say, opening the shop on a style) if it was for this place; otherwise just go in.
+                var go = _visitFor == Career.Location && _visitAction != null ? _visitAction : enter;
+                _visitAction = null;
+                _visitFor = int.MinValue;
+                go();
+            }
+        }
+
         /// <summary>A click on a place on the map: 0 none, 1 left click (walk), 2 right click (transport options).</summary>
         int MapClick(Rect hit)
         {
@@ -2207,14 +2273,14 @@ namespace MusicWorld.UI
                 return 2;
             }
             if (e.button != 0) return 0;
-            if (_openListLocal.Contains(e.mousePosition) || _mapStrip.Contains(e.mousePosition)) return 0; // the open-now list or the controls are on top here
+            if (_openListLocal.Contains(e.mousePosition) || _mapStrip.Contains(e.mousePosition) || _visitRect.Contains(e.mousePosition)) return 0; // the open-now list or the controls are on top here
             return GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk ? 1 : 0;
         }
 
         void HandleMapPanning(Rect map)
         {
             var e = Event.current;
-            _mouseInMap = !_mapInert && map.Contains(e.mousePosition) && !_openList.Contains(e.mousePosition) && !_mapStrip.Contains(e.mousePosition);
+            _mouseInMap = !_mapInert && map.Contains(e.mousePosition) && !_openList.Contains(e.mousePosition) && !_mapStrip.Contains(e.mousePosition) && !_visitRect.Contains(e.mousePosition);
             if (_mapInert) return; // behind a popup: no dragging or scrolling
             if (e.type == EventType.MouseDown && e.button == 0 && _mouseInMap)
             {
@@ -3594,10 +3660,13 @@ namespace MusicWorld.UI
             // Slow enough to follow the route: about a second per 10 minutes walked, and train time counts
             // three times over so the ride (and the train pulling in) can be seen. 2-8 seconds in all.
             _travelDuration = Mathf.Clamp(1f + TotalWeight() / 10f, 2f, 8f);
+            // Arriving stops you outside the place, on the map: the "Visit" button takes you in.
             _travelArrive = () =>
             {
                 _session.PlannedTrain = trip;
-                arrive();
+                _session.ArriveAt(location);
+                _visitAction = arrive;
+                _visitFor = location;
             };
         }
 
