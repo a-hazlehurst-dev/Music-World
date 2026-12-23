@@ -151,7 +151,7 @@ namespace MusicWorld.Core
         {
             float viewMin = CameraY - ViewHalfHeight, viewMax = CameraY + ViewHalfHeight;
             float upper = Mathf.Max(0f, Mathf.Min(viewMax, StreetMaxY) - Mathf.Max(viewMin, StreetMinY));
-            float lower = Mathf.Max(0f, Mathf.Min(viewMax, VenueScene.LowerPathMaxY) - Mathf.Max(viewMin, VenueScene.LowerPathMinY));
+            float lower = !VenueScene.HasLowerPath ? 0f : Mathf.Max(0f, Mathf.Min(viewMax, VenueScene.LowerPathMaxY) - Mathf.Max(viewMin, VenueScene.LowerPathMinY));
             bool useLower = upper + lower > 0f ? Random.value * (upper + lower) < lower : false;
             return useLower
                 ? (Random.Range(VenueScene.LowerPathMinY + 0.6f, VenueScene.LowerPathMaxY - 0.6f), VenueScene.LowerPathMinY, VenueScene.LowerPathMaxY)

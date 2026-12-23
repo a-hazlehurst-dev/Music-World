@@ -988,6 +988,7 @@ namespace MusicWorld.World
                 group.Spot = _busker.transform.position + new Vector3(Mathf.Cos(angle) * radius * 1.4f, Mathf.Sin(angle) * radius * 0.8f, 0f);
                 // Don't let the crowd wander too far in front (e.g. into the river at Riverside).
                 group.Spot.y = Mathf.Max(group.Spot.y, _busker.transform.position.y - 1.4f);
+                group.Spot.y = Mathf.Max(group.Spot.y, VenueScene.RoomBottom + 1f); // and not off the edge (the footbridge)
                 group.HasSpot = true;
             }
             _listenSpot = SpotInGroup();
@@ -1097,7 +1098,8 @@ namespace MusicWorld.World
                 group.Spot = busker + d * (CrowdMaxRadius / r);
                 moved = true;
             }
-            if (group.Spot.y < busker.y - 1.4f) { group.Spot.y = busker.y - 1.4f; moved = true; }
+            float floor = Mathf.Max(busker.y - 1.4f, VenueScene.RoomBottom + 1f);
+            if (group.Spot.y < floor) { group.Spot.y = floor; moved = true; }
             if (moved || (_listenSpot - SpotInGroup()).sqrMagnitude > 0.0001f) _listenSpot = SpotInGroup();
         }
 

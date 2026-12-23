@@ -23,6 +23,10 @@ namespace MusicWorld.World
         /// </summary>
         public static float RoomHalfWidth { get; private set; } = HalfWidth;
         public static float RoomBottom { get; private set; } = Bottom;
+        /// <summary>Whether the scene has the lower walkway for passers-by (not indoors, not on the narrow footbridge).</summary>
+        public static bool HasLowerPath { get; private set; } = true;
+        /// <summary>The footbridge's deck: from the top railing (at the kerb) down to here, with the river below.</summary>
+        const float BridgeBottom = -4.2f;
         /// <summary>Playing indoors (the pub): the music fills the whole room.</summary>
         public static bool Indoors { get; private set; }
         /// <summary>The props around the pitch repeat this far to each side.</summary>
@@ -158,8 +162,10 @@ namespace MusicWorld.World
             _globalLight = globalLight;
             _rng = new System.Random(7 + (int)venue.Theme);
             RoomHalfWidth = venue.Indoors ? PubHalfWidth : HalfWidth;
-            RoomBottom = venue.Indoors ? PubBottom : Bottom;
+            bool bridge = venue.Theme == VenueTheme.Footbridge;
+            RoomBottom = venue.Indoors ? PubBottom : bridge ? BridgeBottom - 0.8f : Bottom;
             Indoors = venue.Indoors;
+            HasLowerPath = !venue.Indoors && !bridge;
             Obstacles.Clear();
 
             switch (venue.Theme)
@@ -174,7 +180,7 @@ namespace MusicWorld.World
                 case VenueTheme.StudentUnion: BuildPubInterior(busker, true); break;
                 default: BuildMarketSquare(busker); break;
             }
-            if (!venue.Indoors) LowerPath();
+            if (HasLowerPath) LowerPath();
             ApplyTimeOfDay(false);
         }
 
@@ -1250,16 +1256,27 @@ namespace MusicWorld.World
         /// (its trees and houses) beyond the top railing, the river below the bottom one, lamps and benches.</summary>
         void BuildFootbridge(Vector3 busker)
         {
+            // The river fills the whole scene; the deck is a narrow band across it.
+            Shape(transform, PlaceholderArt.Square, Hex("#86C9DB"), new Vector3(0f, (KerbY + 6f + Bottom) / 2f, 0f), new Vector2(HalfWidth * 2f, KerbY + 6f - Bottom), GroundOrder);
+            for (int i = 0; i < Scaled(40); i++)
+            {
+                float y = Rand(Bottom + 0.3f, BridgeBottom - 0.6f);
+                PlaceholderArt.CreateRounded("Ripple", 0.03f, Hex("#B4E0EA"), transform, new Vector3(Rand(-HalfWidth, HalfWidth), y, 0f), new Vector2(Rand(0.5f, 1.2f), 0.06f), GroundOrder + 1);
+            }
+            // The deck's shadow on the water, then the planks (running across the bridge).
+            Shape(transform, PlaceholderArt.Square, new Color(0.15f, 0.3f, 0.4f, 0.25f), new Vector3(0f, BridgeBottom - 0.35f, 0f), new Vector2(HalfWidth * 2f, 0.5f), GroundOrder + 2);
             var plank = Hex("#D9B98F");
-            Shape(transform, PlaceholderArt.Square, plank, new Vector3(0f, (KerbY + Bottom) / 2f, 0f), new Vector2(HalfWidth * 2f, KerbY - Bottom), GroundOrder);
-            for (float x = -HalfWidth; x < HalfWidth; x += 0.45f) // planks run across the bridge
-                Shape(transform, PlaceholderArt.Square, Hex("#C4A177"), new Vector3(x, (KerbY + Bottom) / 2f, 0f), new Vector2(0.05f, KerbY - Bottom), GroundOrder + 1);
+            float deckMid = (KerbY + BridgeBottom) / 2f, deckH = KerbY - BridgeBottom;
+            Shape(transform, PlaceholderArt.Square, plank, new Vector3(0f, deckMid, 0f), new Vector2(HalfWidth * 2f, deckH), GroundOrder + 3);
+            for (float x = -HalfWidth; x < HalfWidth; x += 0.45f)
+                Shape(transform, PlaceholderArt.Square, Hex("#C4A177"), new Vector3(x, deckMid, 0f), new Vector2(0.05f, deckH), GroundOrder + 4);
+            Shape(transform, PlaceholderArt.Square, Hex("#A9845A"), new Vector3(0f, BridgeBottom - 0.06f, 0f), new Vector2(HalfWidth * 2f, 0.14f), GroundOrder + 4); // the deck's edge
 
             // Beyond the top railing: the river, then the far bank with trees and a few houses.
             Shape(transform, PlaceholderArt.Square, Hex("#86C9DB"), new Vector3(0f, KerbY + 1.4f, 0f), new Vector2(HalfWidth * 2f, 2.8f), BackdropOrder - 3);
             for (int i = 0; i < Scaled(10); i++)
                 PlaceholderArt.CreateRounded("Ripple", 0.03f, Hex("#B4E0EA"), transform, new Vector3(Rand(-HalfWidth, HalfWidth), KerbY + Rand(0.4f, 2.4f), 0f), new Vector2(Rand(0.5f, 1.2f), 0.06f), BackdropOrder - 2);
-            Shape(transform, PlaceholderArt.Square, Hex("#A8D59A"), new Vector3(0f, KerbY + 3.6f, 0f), new Vector2(HalfWidth * 2f, 1.6f), BackdropOrder - 3);
+            Shape(transform, PlaceholderArt.Square, Hex("#A8D59A"), new Vector3(0f, KerbY + 5.8f, 0f), new Vector2(HalfWidth * 2f, 6f), BackdropOrder - 3);
             Color[] houses = { Hex("#F2B48A"), Hex("#F7D48A"), Hex("#A9C7D9"), Hex("#E9A08F") };
             for (float x = -HalfWidth + 1f; x < HalfWidth; x += Rand(2.2f, 3.4f))
             {
@@ -1272,24 +1289,22 @@ namespace MusicWorld.World
                 else Shape(transform, PlaceholderArt.Circle, Color.Lerp(Palette.Leaf, Hex("#4FA873"), Rand(0f, 1f)), new Vector3(x, KerbY + 3.9f, 0f), Vector2.one * Rand(1f, 1.5f), BackdropOrder - 2);
             }
             BridgeRailing(KerbY + 0.05f, BackdropOrder);
-
-            // Below the bottom railing: the river.
-            const float waterTop = Bottom + 2.85f;
-            Shape(transform, PlaceholderArt.Square, Hex("#86C9DB"), new Vector3(0f, (waterTop + Bottom) / 2f, 0f), new Vector2(HalfWidth * 2f, waterTop - Bottom), GroundOrder + 3);
-            for (int i = 0; i < Scaled(26); i++)
-                PlaceholderArt.CreateRounded("Ripple", 0.03f, Hex("#B4E0EA"), transform, new Vector3(Rand(-HalfWidth, HalfWidth), Rand(Bottom + 0.3f, waterTop - 0.25f), 0f), new Vector2(Rand(0.5f, 1.2f), 0.06f), GroundOrder + 4);
-            BridgeRailing(waterTop + 0.1f, GroundOrder + 6);
+            // The bottom railing, along the deck's lower edge (in front of everyone on the bridge).
+            BridgeRailing(BridgeBottom - 0.1f, GroundOrder + 6);
 
             PitchRing(busker, Hex("#C4A177"));
-            Spread(() =>
+            // Benches and lamps along the top railing, repeated across the bridge (no lower row: that's the river).
+            for (float dx = -2f * PropRepeat; dx <= 2f * PropRepeat; dx += PropRepeat)
             {
+                _propOffset = dx;
                 BuildBench(At(-6.4f, 2.4f));
                 BuildBench(At(6.6f, 2.4f));
                 BuildLamp(At(-3.6f, 2.6f));
                 BuildLamp(At(3.6f, 2.6f));
                 BuildLamp(At(-9.8f, 2.6f));
                 BuildLamp(At(9.8f, 2.6f));
-            });
+            }
+            _propOffset = 0f;
         }
 
         /// <summary>A wooden railing the width of the scene: a top rail on posts, with a lower rail between.</summary>
