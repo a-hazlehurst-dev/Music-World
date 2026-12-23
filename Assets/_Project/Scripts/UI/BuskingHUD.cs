@@ -1991,8 +1991,26 @@ namespace MusicWorld.UI
         /// The town map fills the whole screen when you're not playing. The top bar, the clock and the icons float over it; the map's own controls sit in a strip under the top bar,
         /// the venue card below that on the left and the Open now list on the right.
         /// </summary>
+        /// <summary>Windows to light up over the dark, gathered while the buildings are drawn this frame.</summary>
+        readonly List<Rect> _litWindows = new List<Rect>();
+        static readonly Color MapNightShade = new Color(0.1f, 0.08f, 0.26f, 0.5f); // dusky blue-purple, like the scenes' evening light
+        static readonly Color MapLitWindow = new Color(1f, 0.85f, 0.45f);
+
+        /// <summary>From 6pm to 6am (when the outdoor scenes switch to their evening light) the map darkens and
+        /// most windows glow.</summary>
+        void DrawMapNight()
+        {
+            if (GameClock.IsEvening)
+            {
+                Line(new Rect(-10f, -10f, _w + 20f, _h + 20f), MapNightShade);
+                foreach (var pane in _litWindows) Line(pane, MapLitWindow);
+            }
+            _litWindows.Clear();
+        }
+
         void DrawMap()
         {
+            _litWindows.Clear();
             var map = new Rect(0f, 0f, _w, _h);
             Line(map, MapGrass);
 
@@ -2119,6 +2137,7 @@ namespace MusicWorld.UI
 
             DrawMapWalkers(town, WalkersInFront); // everyone else on the streets, over the buildings behind them
             DrawVenueCrowds(town);
+            DrawMapNight(); // evening and night: the town goes dark like the outdoor scenes (pins and labels stay bright)
 
             // Venue pins.
             Venue hovered = null;
@@ -3582,7 +3601,12 @@ namespace MusicWorld.UI
                     float shift = side * (fy - roof.yMax) / height;
                     var (first, count) = SpreadWindows(Mathf.Min(6f, roof.width * 0.3f), roof.width, 5f, 9f);
                     for (int k = 0; k < count; k++)
-                        Line(new Rect(plot.x + shift + first + k * 9f, fy, 5f, Mathf.Min(4f, height / floors - 3f)), glass);
+                    {
+                        var pane = new Rect(plot.x + shift + first + k * 9f, fy, 5f, Mathf.Min(4f, height / floors - 3f));
+                        Line(pane, glass);
+                        // At night most windows are lit: drawn again over the dark (see DrawMapNight).
+                        if (GameClock.IsEvening && ((seed * 7 + f * 13 + k * 5) & 7) < 5) _litWindows.Add(pane);
+                    }
                 }
             }
             // The roof.
