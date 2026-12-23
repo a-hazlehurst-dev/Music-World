@@ -469,8 +469,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   A venue with fans has a cream badge at the bottom right of its pin: a heart and how many fans are from there.
   The hover card says it too ("3 fans from here", or "no fans here yet"). (Fans made before fans were tied to
   a venue aren't counted on any pin.)
-  Buildings on the map are drawn from above with outlines and soft shadows: blocks are split into two or three
-  buildings of different shades. Houses and terraces have pitched roofs (shaded on one side of the ridge, with
+  The town is built up: every space between the roads (apart from the park, the woods, the river and the
+  harbour) is paved and packed with rows of buildings with narrow walkways between, plus the odd paved courtyard
+  with trees or a car park (at most one per row). The suburbs and the edges of Southbank are rows of houses with
+  small back gardens; a tree-lined riverside walk runs below the river road. District names sit on pale plates.
+  Buildings are drawn from above with outlines and soft shadows. Houses and terraces have pitched roofs (shaded on one side of the ridge, with
   chimneys, solar panels or skylights); big town-centre and University buildings often have flat roofs with a
   parapet and rooftop air-con units, skylights, water tanks or small roof gardens. Details are fixed per building.
   Roads look modern: dark tarmac with pale kerbs and a dashed white centre line that stops at junctions; the

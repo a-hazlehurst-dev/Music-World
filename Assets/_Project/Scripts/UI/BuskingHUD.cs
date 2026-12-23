@@ -1326,17 +1326,8 @@ namespace MusicWorld.UI
             for (int i = 0; i < 7; i++)
                 Dot(Sub(town, 0.06f + (i % 4) * 0.065f, 0.58f + (i / 4) * 0.12f, 0.05f, 0.08f), Palette.Leaf);
             DrawBridges(town);
-            Color[] blocks = { Palette.Coral, Palette.Butter, Palette.Teal, Palette.Lavender, Palette.Peach };
-            Rect[] blockRects =
-            {
-                Sub(town, 0.05f, 0.06f, 0.14f, 0.12f), Sub(town, 0.22f, 0.06f, 0.15f, 0.12f), Sub(town, 0.05f, 0.22f, 0.32f, 0.13f),
-                Sub(town, 0.47f, 0.06f, 0.25f, 0.13f), Sub(town, 0.47f, 0.24f, 0.11f, 0.11f), Sub(town, 0.61f, 0.24f, 0.11f, 0.11f),
-                Sub(town, 0.84f, 0.48f, 0.13f, 0.22f), Sub(town, 0.47f, 0.5f, 0.25f, 0.2f), Sub(town, 0.83f, 0.06f, 0.14f, 0.1f),
-            };
-            int[] blockParts = { 2, 2, 3, 3, 1, 1, 2, 2, 2 };
-            for (int i = 0; i < blockRects.Length; i++)
-                Block(blockRects[i], Color.Lerp(blocks[i % blocks.Length], Palette.Cream, 0.35f), 100 + i, blockParts[i], true);
-            MapLabel(town, new Vector2(0.2f, 0.02f), "Town Centre");
+            DrawDistricts(town);
+            DrawDistrictLabels(town);
 
             DrawRailway(town);
 
@@ -1658,35 +1649,10 @@ namespace MusicWorld.UI
 
             DrawRoads();
 
-            // Suburbs: rows of little houses along the top.
-            Color[] roofs = { Palette.Coral, Palette.Teal, Palette.Lavender, Palette.Butter, Palette.Peach };
-            int n = 0;
-            for (float hx = -0.36f; hx < 1.36f; hx += 0.075f)
-            {
-                if (Mathf.Abs(hx - 0.42f) < 0.05f || Mathf.Abs(hx - 0.78f) < 0.05f || Mathf.Abs(hx + 0.24f) < 0.05f || Mathf.Abs(hx - 1.24f) < 0.05f) continue;
-                for (int row = 0; row < 2; row++)
-                {
-                    Building(Sub(town, hx, -0.33f + row * 0.065f, 0.055f, 0.05f), Color.Lerp(roofs[n % roofs.Length], Palette.Cream, 0.45f), 300 + n, false);
-                    n++;
-                }
-            }
-            MapLabel(town, new Vector2(0.6f, -0.12f), "Suburbs");
-
             // Woods to the west.
             Pill(Sub(town, -0.38f, 0.48f, 0.1f, 0.38f), MapPark);
             for (int i = 0; i < 12; i++)
                 Dot(Sub(town, -0.375f + (i % 2) * 0.045f, 0.5f + (i / 2) * 0.06f, 0.04f, 0.055f), Palette.Leaf);
-            MapLabel(town, new Vector2(-0.33f, 0.44f), "Woods");
-
-            // Old Quarter to the west of the centre.
-            Block(Sub(town, -0.2f, 0.06f, 0.16f, 0.14f), Color.Lerp(Palette.Peach, Palette.Cream, 0.35f), 200, 3, false);
-            Block(Sub(town, -0.2f, 0.24f, 0.16f, 0.12f), Color.Lerp(Palette.Coral, Palette.Cream, 0.4f), 201, 3, false);
-            MapLabel(town, new Vector2(-0.12f, 0.02f), "Old Quarter");
-
-            // University in the north-east.
-            Block(Sub(town, 1.03f, 0.04f, 0.16f, 0.28f), Color.Lerp(Palette.Lavender, Palette.Cream, 0.3f), 210, 2, true);
-            Block(Sub(town, 1.28f, 0.04f, 0.1f, 0.14f), Color.Lerp(Palette.Lavender, Palette.Cream, 0.45f), 211, 1, true);
-            MapLabel(town, new Vector2(1.18f, 0.0f), "University");
 
             // Harbour where the river meets the sea in the east.
             Pill(Sub(town, 1.02f, 0.5f, 0.38f, 0.48f), MapRiver);
@@ -1697,39 +1663,148 @@ namespace MusicWorld.UI
                 Pill(Sub(town, bx + 0.01f, 0.585f + (i % 2) * 0.12f, 0.025f, 0.02f), Palette.Cream);
             }
             Pill(Sub(town, 1.0f, 0.46f, 0.02f, 0.4f), Palette.Wood); // quay
-            MapLabel(town, new Vector2(1.2f, 0.46f), "Harbour");
-
-            // Southbank across the river: two rows of blocks, each trimmed back from the roads running down
-            // through it (the ring roads, the west bridge and the old bridge) so none sits on a road.
-            for (int i = 0; i < 9; i++)
-            {
-                var (hx, hw) = ClearOfRoads(-0.36f + i * 0.15f, 0.11f);
-                if (hw > 0f) Block(Sub(town, hx, 1.02f, hw, 0.1f), Color.Lerp(roofs[(i + 2) % roofs.Length], Palette.Cream, 0.4f), 400 + i, hw > 0.08f ? 3 : 2, false);
-            }
-            for (int i = 0; i < 9; i++)
-            {
-                var (hx, hw) = ClearOfRoads(-0.36f + i * 0.15f, 0.11f);
-                if (hw > 0f) Block(Sub(town, hx, 1.23f, hw, 0.09f), Color.Lerp(roofs[(i + 4) % roofs.Length], Palette.Cream, 0.45f), 420 + i, hw > 0.08f ? 3 : 2, false);
-            }
-            MapLabel(town, new Vector2(1.1f, 1.07f), "Southbank");
         }
 
-        /// <summary>The roads running north-south through Southbank, as (left, right) in town fractions.</summary>
-        static readonly (float left, float right)[] SouthbankRoads = { (-0.26f, -0.22f), (-0.1f, -0.05f), (0.55f, 0.6f), (1.22f, 1.26f) };
+        static readonly Color MapPavement = new Color(0.89f, 0.88f, 0.85f);
+        static readonly Color MapCarPark = new Color(0.58f, 0.6f, 0.65f);
+        static readonly Color MapGarden = new Color(0.72f, 0.86f, 0.62f);
 
-        /// <summary>Trim a block (x, width) so it keeps a little grass between it and every Southbank road,
-        /// keeping the bigger side; width 0 if too little is left to be worth drawing.</summary>
-        static (float x, float w) ClearOfRoads(float x, float w)
+        /// <summary>
+        /// The built-up areas, one per space between the roads (in town fractions, kept a little back from the
+        /// kerbs), each packed with buildings: a pavement base, then rows of buildings with narrow walkways,
+        /// and the odd courtyard or car park. Residential areas are houses with small back gardens.
+        /// The park, the woods, the river and the harbour are left as they are.
+        /// </summary>
+        void DrawDistricts(Rect town)
         {
-            const float gap = 0.015f;
-            float a = x, b = x + w;
-            foreach (var (left, right) in SouthbankRoads)
+            Color[] mixed = { Palette.Coral, Palette.Butter, Palette.Teal, Palette.Lavender, Palette.Peach };
+            Color[] warm = { Palette.Peach, Palette.Coral, Palette.Butter };
+            Color[] uni = { Palette.Lavender, Palette.Lavender, Palette.Teal };
+            // Suburbs, above the north ring.
+            District(town, -0.4f, -0.35f, -0.275f, -0.215f, 1, mixed, true);
+            District(town, -0.205f, -0.35f, 0.385f, -0.215f, 2, mixed, true);
+            District(town, 0.455f, -0.35f, 0.745f, -0.215f, 3, mixed, true);
+            District(town, 0.815f, -0.35f, 1.205f, -0.215f, 4, mixed, true);
+            District(town, 1.275f, -0.35f, 1.4f, -0.215f, 5, mixed, true);
+            // Between the north ring and the high street.
+            District(town, -0.4f, -0.145f, -0.275f, 0.385f, 10, warm, false);
+            District(town, -0.205f, -0.145f, -0.012f, 0.385f, 11, warm, false);   // Old Quarter
+            District(town, 0.012f, -0.145f, 0.385f, 0.385f, 12, mixed, false);    // town centre
+            District(town, 0.455f, -0.145f, 0.745f, 0.385f, 13, mixed, false);
+            District(town, 0.815f, -0.145f, 1.205f, 0.385f, 14, uni, false);      // University
+            District(town, 1.275f, -0.145f, 1.4f, 0.385f, 15, uni, false);
+            // Between the high street and the river.
+            District(town, -0.205f, 0.465f, 0.02f, 0.805f, 20, warm, false);      // beside the park
+            District(town, 0.02f, 0.465f, 0.385f, 0.535f, 21, mixed, false);      // above the park
+            District(town, 0.455f, 0.465f, 0.745f, 0.725f, 22, mixed, false);
+            District(town, 0.815f, 0.465f, 0.985f, 0.725f, 23, mixed, false);
+            // Southbank, between the river and the south ring, and below it.
+            District(town, -0.4f, 0.995f, -0.275f, 1.145f, 30, mixed, true);
+            District(town, -0.205f, 0.995f, -0.115f, 1.145f, 31, mixed, true);
+            District(town, -0.035f, 0.995f, 0.535f, 1.145f, 32, mixed, false);
+            District(town, 0.615f, 0.995f, 1.205f, 1.145f, 33, mixed, false);
+            District(town, 1.275f, 0.995f, 1.4f, 1.145f, 34, mixed, true);
+            District(town, -0.4f, 1.215f, -0.275f, 1.35f, 35, mixed, true);
+            District(town, -0.205f, 1.215f, 1.205f, 1.35f, 36, mixed, true);
+            District(town, 1.275f, 1.215f, 1.4f, 1.35f, 37, mixed, true);
+            // The riverside walk below the river road: paving and trees.
+            Tile(Sub(town, 0.455f, 0.795f, 0.545f, 0.075f), MapPavement);
+            for (float tx = 0.47f; tx < 0.99f; tx += 0.06f)
+                Dot(Sub(town, tx, 0.82f, 0.018f, 0.032f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.1f));
+        }
+
+        void District(Rect town, float x0, float y0, float x1, float y1, int seed, Color[] palette, bool residential)
+        {
+            var area = Sub(town, x0, y0, x1 - x0, y1 - y0);
+            Tile(area, MapPavement);
+            const float pad = 5f, gap = 6f;
+            float minRow = residential ? 34f : 44f, minW = residential ? 38f : 46f;
+            float y = area.y + pad;
+            int row = 0;
+            while (area.yMax - pad - y >= minRow * 0.8f)
             {
-                float l = left - gap, r = right + gap;
-                if (b <= l || a >= r) continue;
-                if (l - a >= b - r) b = Mathf.Min(b, l); else a = Mathf.Max(a, r);
+                float rowH = (residential ? 40f : 52f) + (residential ? 14f : 34f) * Rand(seed, 1000 + row);
+                if (area.yMax - pad - (y + rowH + gap) < minRow) rowH = area.yMax - pad - y; // last row takes the rest
+                float x = area.x + pad;
+                int col = 0;
+                bool rowHasCarPark = false;
+                while (area.xMax - pad - x >= minW * 0.8f)
+                {
+                    int k = row * 37 + col;
+                    float w = (residential ? 44f : 56f) + (residential ? 22f : 70f) * Rand(seed, 2000 + k);
+                    if (area.xMax - pad - (x + w + gap) < minW) w = area.xMax - pad - x; // last one takes the rest
+                    var cell = new Rect(x, y, w, rowH);
+                    float pick = Rand(seed, 3000 + k);
+                    var colour = Color.Lerp(palette[(int)(Rand(seed, 4000 + k) * palette.Length) % palette.Length], Palette.Cream, 0.35f + 0.15f * Rand(seed, 5000 + k));
+                    if (residential)
+                    {
+                        // A house at the front of its plot, a little garden behind.
+                        float houseH = rowH * 0.62f;
+                        bool front = row % 2 == 0;
+                        Tile(new Rect(cell.x, front ? cell.y + houseH : cell.y, cell.width, rowH - houseH), MapGarden);
+                        if (Rand(seed, 6000 + k) > 0.5f)
+                            Dot(new Rect(cell.center.x - 5, (front ? cell.yMax - 5 : cell.y + 5) - 5, 10, 10), Color.Lerp(Palette.Leaf, Palette.Ink, 0.1f));
+                        Building(new Rect(cell.x + 2, front ? cell.y : cell.yMax - houseH, cell.width - 4, houseH), colour, seed * 1000 + k, false);
+                    }
+                    else if (pick < 0.04f && w > 50f && w < 90f && rowH > 40f)
+                    {
+                        // A paved courtyard with a tree or two.
+                        Dot(new Rect(cell.center.x - 9, cell.center.y - 9, 18, 18), Color.Lerp(Palette.Leaf, Palette.Cream, 0.1f));
+                        if (w > 80f) Dot(new Rect(cell.x + 8, cell.y + 8, 14, 14), Color.Lerp(Palette.Leaf, Palette.Cream, 0.2f));
+                    }
+                    else if (pick < 0.1f && w > 50f && rowH > 40f && !rowHasCarPark)
+                    {
+                        rowHasCarPark = true;
+                        // A car park: tarmac with white bays, and a car or two.
+                        Tile(cell, MapCarPark);
+                        for (float bx = cell.x + 6; bx < cell.xMax - 6; bx += 12f)
+                        {
+                            Line(new Rect(bx, cell.y + 3, 1.5f, cell.height * 0.32f), Palette.Cream);
+                            Line(new Rect(bx, cell.yMax - 3 - cell.height * 0.32f, 1.5f, cell.height * 0.32f), Palette.Cream);
+                        }
+                        int cars = 1 + (int)(Rand(seed, 7000 + k) * 3f);
+                        for (int c = 0; c < cars; c++)
+                        {
+                            float cx = cell.x + 8 + (cell.width - 22) * Rand(seed, 7100 + k * 5 + c);
+                            cx = cell.x + 7.5f + Mathf.Round((cx - cell.x - 7.5f) / 12f) * 12f;
+                            bool top = Rand(seed, 7200 + k * 5 + c) > 0.5f;
+                            Tile(new Rect(cx, top ? cell.y + 4 : cell.yMax - 4 - cell.height * 0.3f, 9, cell.height * 0.3f), CarColour(c + k));
+                        }
+                    }
+                    else
+                        Building(cell, colour, seed * 1000 + k, Mathf.Min(w, rowH) > 42f && Rand(seed, 8000 + k) > 0.35f);
+                    x += w + gap;
+                    col++;
+                }
+                y += rowH + gap;
+                row++;
             }
-            return b - a >= 0.05f ? (a, b - a) : (a, 0f);
+        }
+
+        static Color CarColour(int i)
+        {
+            Color[] cars = { Palette.Coral, Palette.Teal, Palette.Butter, Palette.Cream, Palette.Lavender };
+            return cars[((i % cars.Length) + cars.Length) % cars.Length];
+        }
+
+        /// <summary>District names, on a pale plate so they read over buildings and roads.</summary>
+        void DrawDistrictLabels(Rect town)
+        {
+            PlateLabel(town, new Vector2(0.6f, -0.28f), "Suburbs");
+            PlateLabel(town, new Vector2(0.2f, -0.08f), "Town Centre");
+            PlateLabel(town, new Vector2(-0.11f, -0.08f), "Old Quarter");
+            PlateLabel(town, new Vector2(1.01f, -0.08f), "University");
+            PlateLabel(town, new Vector2(-0.33f, 0.44f), "Woods");
+            PlateLabel(town, new Vector2(1.2f, 0.46f), "Harbour");
+            PlateLabel(town, new Vector2(1.0f, 1.07f), "Southbank");
+        }
+
+        void PlateLabel(Rect town, Vector2 at, string text)
+        {
+            var size = _mapLabel.CalcSize(new GUIContent($"<b>{text}</b>"));
+            var c = new Vector2(town.x + at.x * town.width, town.y + at.y * town.height);
+            Tile(new Rect(c.x - size.x / 2f - 8, c.y - 13, size.x + 16, 26), new Color(0.98f, 0.96f, 0.92f, 0.85f));
+            MapLabel(town, at, text);
         }
 
         // ---------- Buildings on the map ----------
