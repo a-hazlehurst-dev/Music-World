@@ -472,7 +472,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   The town is built up: every space between the roads (apart from the park, the woods, the river and the
   harbour) is paved and packed with rows of buildings, with footpaths between the rows that run out to the road and, in
   wider areas, a footpath right through the middle, so every building can be reached on foot; plus the odd paved courtyard
-  with trees or a car park (at most one per row). The suburbs and the edges of Southbank are rows of houses with
+  with trees or a car park. Car parks are only in the row along a road, with a driveway across the verge onto
+  it; every bay is the same size (two rows facing a middle aisle), with a few cars parked. The suburbs and the edges of Southbank are rows of houses with
   small back gardens; a tree-lined riverside walk runs below the river road. District names sit on pale plates.
   Buildings are drawn in a three-quarter, isometric-style view: each has a height, so you see its roof raised
   up with the front wall (with rows of windows) below it and the right-hand wall beside it, each a shade darker,

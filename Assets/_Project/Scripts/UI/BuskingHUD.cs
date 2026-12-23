@@ -1687,22 +1687,22 @@ namespace MusicWorld.UI
             District(town, 0.815f, -0.35f, 1.205f, -0.215f, 4, mixed, true);
             District(town, 1.275f, -0.35f, 1.4f, -0.215f, 5, mixed, true);
             // Between the north ring and the high street.
-            District(town, -0.4f, -0.145f, -0.275f, 0.385f, 10, warm, false);
-            District(town, -0.205f, -0.145f, -0.012f, 0.385f, 11, warm, false);   // Old Quarter
-            District(town, 0.012f, -0.145f, 0.385f, 0.385f, 12, mixed, false);    // town centre
-            District(town, 0.455f, -0.145f, 0.745f, 0.385f, 13, mixed, false);
-            District(town, 0.815f, -0.145f, 1.205f, 0.385f, 14, uni, false);      // University
-            District(town, 1.275f, -0.145f, 1.4f, 0.385f, 15, uni, false);
+            District(town, -0.4f, -0.145f, -0.275f, 0.385f, 10, warm, false, 1);
+            District(town, -0.205f, -0.145f, -0.012f, 0.385f, 11, warm, false, 1);   // Old Quarter
+            District(town, 0.012f, -0.145f, 0.385f, 0.385f, 12, mixed, false, 1);    // town centre
+            District(town, 0.455f, -0.145f, 0.745f, 0.385f, 13, mixed, false, 1);
+            District(town, 0.815f, -0.145f, 1.205f, 0.385f, 14, uni, false, 1);      // University
+            District(town, 1.275f, -0.145f, 1.4f, 0.385f, 15, uni, false, 1);
             // Between the high street and the river.
-            District(town, -0.205f, 0.465f, 0.02f, 0.805f, 20, warm, false);      // beside the park
-            District(town, 0.02f, 0.465f, 0.385f, 0.535f, 21, mixed, false);      // above the park
-            District(town, 0.455f, 0.465f, 0.745f, 0.725f, 22, mixed, false);
-            District(town, 0.815f, 0.465f, 0.985f, 0.725f, 23, mixed, false);
+            District(town, -0.205f, 0.465f, 0.02f, 0.805f, 20, warm, false, 1);      // beside the park
+            District(town, 0.02f, 0.465f, 0.385f, 0.535f, 21, mixed, false, 1);      // above the park
+            District(town, 0.455f, 0.465f, 0.745f, 0.725f, 22, mixed, false, 1);
+            District(town, 0.815f, 0.465f, 0.985f, 0.725f, 23, mixed, false, 1);
             // Southbank, between the river and the south ring, and below it.
             District(town, -0.4f, 0.995f, -0.275f, 1.145f, 30, mixed, true);
             District(town, -0.205f, 0.995f, -0.115f, 1.145f, 31, mixed, true);
-            District(town, -0.035f, 0.995f, 0.535f, 1.145f, 32, mixed, false);
-            District(town, 0.615f, 0.995f, 1.205f, 1.145f, 33, mixed, false);
+            District(town, -0.035f, 0.995f, 0.535f, 1.145f, 32, mixed, false, 2);
+            District(town, 0.615f, 0.995f, 1.205f, 1.145f, 33, mixed, false, 2);
             District(town, 1.275f, 0.995f, 1.4f, 1.145f, 34, mixed, true);
             District(town, -0.4f, 1.215f, -0.275f, 1.35f, 35, mixed, true);
             District(town, -0.205f, 1.215f, 1.205f, 1.35f, 36, mixed, true);
@@ -1716,26 +1716,30 @@ namespace MusicWorld.UI
                     Dot(Sub(town, tx, 0.82f, 0.018f, 0.032f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.1f));
         }
 
-        void District(Rect town, float x0, float y0, float x1, float y1, int seed, Color[] palette, bool residential)
+        /// <summary>roadSide: which edge of the area faces a road, for car park entrances (0 none, 1 top, 2 bottom).</summary>
+        void District(Rect town, float x0, float y0, float x1, float y1, int seed, Color[] palette, bool residential, int roadSide = 0)
         {
             var area = Sub(town, x0, y0, x1 - x0, y1 - y0);
             Tile(area, MapPavement);
-            DistrictArea(area, seed, palette, residential);
+            _roadGap = 0.015f * town.height;
+            DistrictArea(area, seed, palette, residential, roadSide);
         }
+
+        float _roadGap; // grass and kerb between a district's edge and the road beside it, in pixels
 
         /// <summary>
         /// Pack one paved area with buildings. Wide areas are first split by a footpath running right through
         /// (so the middle buildings can be reached), and the rows have footpaths between them that run out to
         /// the pavement by the road: every building has a walkway to its door.
         /// </summary>
-        void DistrictArea(Rect area, int seed, Color[] palette, bool residential)
+        void DistrictArea(Rect area, int seed, Color[] palette, bool residential, int roadSide)
         {
             const float alley = 12f;
             if (area.width > 300f)
             {
                 float split = area.width * (0.4f + 0.2f * Rand(seed, 900));
-                DistrictArea(new Rect(area.x, area.y, split - alley / 2f, area.height), seed * 3 + 1, palette, residential);
-                DistrictArea(new Rect(area.x + split + alley / 2f, area.y, area.width - split - alley / 2f, area.height), seed * 3 + 2, palette, residential);
+                DistrictArea(new Rect(area.x, area.y, split - alley / 2f, area.height), seed * 3 + 1, palette, residential, roadSide);
+                DistrictArea(new Rect(area.x + split + alley / 2f, area.y, area.width - split - alley / 2f, area.height), seed * 3 + 2, palette, residential, roadSide);
                 return;
             }
             const float pad = 5f, gap = 6f, rowGap = 11f;
@@ -1746,6 +1750,9 @@ namespace MusicWorld.UI
             {
                 float rowH = (residential ? 40f : 52f) + (residential ? 14f : 34f) * Rand(seed, 1000 + row);
                 if (area.yMax - pad - (y + rowH + rowGap) < minRow) rowH = area.yMax - pad - y; // last row takes the rest
+                bool lastRow = area.yMax - pad - (y + rowH + rowGap) < minRow * 0.8f;
+                // Car parks only in the row along a road, so they can have a driveway onto it.
+                bool parkingRow = (roadSide == 1 && row == 0) || (roadSide == 2 && lastRow);
                 float x = area.x + pad;
                 int col = 0;
                 bool rowHasCarPark = false;
@@ -1773,24 +1780,10 @@ namespace MusicWorld.UI
                         Dot(new Rect(cell.center.x - 9, cell.center.y - 9, 18, 18), Color.Lerp(Palette.Leaf, Palette.Cream, 0.1f));
                         if (w > 80f) Dot(new Rect(cell.x + 8, cell.y + 8, 14, 14), Color.Lerp(Palette.Leaf, Palette.Cream, 0.2f));
                     }
-                    else if (pick < 0.1f && w > 50f && rowH > 40f && !rowHasCarPark)
+                    else if (pick < 0.16f && parkingRow && w >= 4f + 4f * CarBay && rowH >= CarParkHeight && !rowHasCarPark)
                     {
                         rowHasCarPark = true;
-                        // A car park: tarmac with white bays, and a car or two.
-                        Tile(cell, MapCarPark);
-                        for (float bx = cell.x + 6; bx < cell.xMax - 6; bx += 12f)
-                        {
-                            Line(new Rect(bx, cell.y + 3, 1.5f, cell.height * 0.32f), Palette.Cream);
-                            Line(new Rect(bx, cell.yMax - 3 - cell.height * 0.32f, 1.5f, cell.height * 0.32f), Palette.Cream);
-                        }
-                        int cars = 1 + (int)(Rand(seed, 7000 + k) * 3f);
-                        for (int c = 0; c < cars; c++)
-                        {
-                            float cx = cell.x + 8 + (cell.width - 22) * Rand(seed, 7100 + k * 5 + c);
-                            cx = cell.x + 7.5f + Mathf.Round((cx - cell.x - 7.5f) / 12f) * 12f;
-                            bool top = Rand(seed, 7200 + k * 5 + c) > 0.5f;
-                            Tile(new Rect(cx, top ? cell.y + 4 : cell.yMax - 4 - cell.height * 0.3f, 9, cell.height * 0.3f), CarColour(c + k));
-                        }
+                        CarPark(cell, area, roadSide == 1, seed * 1000 + k);
                     }
                     else
                         Building(cell, colour, seed * 1000 + k, Mathf.Min(w, rowH) > 42f && Rand(seed, 8000 + k) > 0.35f);
@@ -1799,6 +1792,40 @@ namespace MusicWorld.UI
                 }
                 y += rowH + rowGap;
                 row++;
+            }
+        }
+
+        const float CarBay = 12f, CarBayDepth = 15f, CarAisle = 14f;
+        const float CarParkHeight = 2f * CarBayDepth + CarAisle;
+
+        /// <summary>
+        /// A car park on the road side of its plot: every bay the same size (two rows facing a middle aisle), a
+        /// driveway out to the road through the bay nearest the middle on the road side, and a few parked cars.
+        /// </summary>
+        void CarPark(Rect cell, Rect area, bool roadAbove, int seed)
+        {
+            int bays = Mathf.FloorToInt((cell.width - 4f) / CarBay);
+            var lot = new Rect(cell.x, roadAbove ? cell.y : cell.yMax - CarParkHeight, bays * CarBay + 4f, CarParkHeight);
+            int entrance = bays / 2;
+            float driveX = lot.x + 2f + entrance * CarBay;
+            // Driveway: from the lot, across the pavement and verge, onto the road.
+            var drive = roadAbove
+                ? Rect.MinMaxRect(driveX, area.y - _roadGap - 2f, driveX + CarBay, lot.y + 1f)
+                : Rect.MinMaxRect(driveX, lot.yMax - 1f, driveX + CarBay, area.yMax + _roadGap + 2f);
+            Line(drive, MapCarPark);
+            Tile(lot, MapCarPark);
+            for (int side = 0; side < 2; side++)
+            {
+                bool roadSideRow = (side == 0) == roadAbove;
+                float by = side == 0 ? lot.y : lot.yMax - CarBayDepth;
+                // White lines between the bays (none across the driveway opening).
+                for (int i = 0; i <= bays; i++)
+                    if (!(roadSideRow && (i == entrance || i == entrance + 1)))
+                        Line(new Rect(lot.x + 2f + i * CarBay - 0.75f, side == 0 ? by + 2f : by + 1f, 1.5f, CarBayDepth - 3f), Palette.Cream);
+                // Parked cars, about one bay in three.
+                for (int i = 0; i < bays; i++)
+                    if (!(roadSideRow && i == entrance) && Rand(seed, 100 + side * 50 + i) < 0.35f)
+                        Tile(new Rect(lot.x + 2f + i * CarBay + 2f, by + 3f, CarBay - 4f, CarBayDepth - 5f), CarColour(i * 3 + side + seed));
             }
         }
 
