@@ -564,7 +564,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   A coral "P" ticket means you hold a permit that is running now; a grey ticket means a permit there for later.
   The label shows the permit time (or the venue's hours) and minutes away. **[Prototype]**
 - The town map is bigger than the screen: it opens on the Town Centre (where today's venues are)
-  and can be dragged or scrolled to explore the outskirts: Suburbs, Woods, Old Quarter, University,
+  and can be dragged (hold the left mouse button anywhere on the map, even on a pin or building; letting go after a drag is never a click) or scrolled to explore the outskirts: Suburbs, Woods, Old Quarter, University,
   Harbour and Southbank, with ring roads and bridges. Southbank's blocks are trimmed back to leave grass beside every road, and the ring roads stop at the south ring. These are room for more venues later
   (a venue's MapPosition can be outside 0..1 to sit in the outskirts). **[Prototype]**
 - A little figure of the busker (ginger mop, yellow top, dark legs, holding their guitar with the neck angled

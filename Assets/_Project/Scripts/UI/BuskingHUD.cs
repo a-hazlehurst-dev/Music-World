@@ -1519,9 +1519,9 @@ namespace MusicWorld.UI
             if (Event.current.type == EventType.MouseUp) _mapDragging = false;
             if (!_session.ShowLastSetSummary && _choice == null) DrawOpenList();
 
-            var hintRect = new Rect(map.xMax - 330, map.yMax - 44, 314, 32);
+            var hintRect = new Rect(map.xMax - 456, map.yMax - 44, 440, 32);
             Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.85f));
-            GUI.Label(hintRect, "Drag or scroll to explore the town", Centred(_small));
+            GUI.Label(hintRect, "Left-click and drag (or scroll) to explore the town", Centred(_small));
 
             // How the last set went, until dismissed.
             if (_session.ShowLastSetSummary)
@@ -1708,13 +1708,21 @@ namespace MusicWorld.UI
                 _mapDragDistance = 0f;
                 _lastMouse = e.mousePosition;
             }
-            else if (e.type == EventType.MouseDrag && _mapDragging)
+            else if (_mapDragging)
             {
-                var delta = e.mousePosition - _lastMouse;
-                _lastMouse = e.mousePosition;
-                _mapDragDistance += delta.magnitude;
-                _mapPan.x -= delta.x / TownW;
-                _mapPan.y -= delta.y / TownH;
+                // Follow the mouse while the left button is held, read from the mouse itself: the map's buttons
+                // (pins, buildings) take the click's own events, so drag and release events can't be relied on.
+                var mouse = UnityEngine.InputSystem.Mouse.current;
+                bool held = mouse != null ? mouse.leftButton.isPressed : e.type != EventType.MouseUp;
+                if (!held) _mapDragging = false;
+                else if (e.type == EventType.MouseDrag || e.type == EventType.Repaint)
+                {
+                    var delta = e.mousePosition - _lastMouse;
+                    _lastMouse = e.mousePosition;
+                    _mapDragDistance += delta.magnitude;
+                    _mapPan.x -= delta.x / TownW;
+                    _mapPan.y -= delta.y / TownH;
+                }
             }
             else if (e.type == EventType.ScrollWheel && _mouseInMap)
             {
