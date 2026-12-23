@@ -511,7 +511,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   here, and what to do now) sit in a strip under the top bar; the venue card and the last set's summary go
   below that strip on the left, and popups on the map keep inside the free space, clear of the bars.
   An "Open now" list sits at the top right of the map: every venue you can play at this minute, each with
-  its colour, when it closes and how far away it is (or "you're here"), updating as the clock moves. Venues
+  a small copy of its pin (colour and icon), when it closes and how far away it is (or "you're here"), updating as the clock moves. Venues
   that are open but still locked are left out, with one line at the bottom saying how many. Long names step down a size to fit on one line. Hovering a row
   shows that venue's card and the way there, as hovering its pin does; clicking goes there, and
   right-clicking offers walking or the train. The list hides while the walk-or-train choice or a set's
