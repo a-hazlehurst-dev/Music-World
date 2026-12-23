@@ -479,7 +479,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   up with the front wall (with rows of windows) below it and the right-hand wall beside it, each a shade darker,
   outlined, with a shadow on the ground. Flat-roofed buildings stand taller than houses. The Old Quarter (either side of the west ring road) is older and lower:
   steep tiled or slate roofs in rows, brick chimneys with pots, the odd patch of moss, and walls of timber framing,
-  red brick or old stone with small dark leaded windows. Everything stays inside
+  red brick or old stone with small dark leaded windows. A few newer buildings mix in towards the edges that meet
+  the town centre and the high street, so it blends into the newer town. Everything stays inside
   its plot, so buildings never spill onto the roads. Houses and terraces have pitched roofs (shaded on one side of the ridge, with
   chimneys, solar panels or skylights); big town-centre and University buildings often have flat roofs with a
   parapet and rooftop air-con units, skylights, water tanks or small roof gardens. Details are fixed per building.

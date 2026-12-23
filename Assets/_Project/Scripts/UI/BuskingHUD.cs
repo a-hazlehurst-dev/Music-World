@@ -1688,7 +1688,9 @@ namespace MusicWorld.UI
             District(town, 1.275f, -0.35f, 1.4f, -0.215f, 5, mixed, true);
             // Between the north ring and the high street.
             _oldTown = true; // the Old Quarter, either side of the west ring
+            _oldBlendEast = false;
             District(town, -0.4f, -0.145f, -0.275f, 0.385f, 10, warm, false, 1);
+            _oldBlendEast = true; // its east side meets the town centre
             District(town, -0.205f, -0.145f, -0.012f, 0.385f, 11, warm, false, 1);   // Old Quarter
             _oldTown = false;
             District(town, 0.012f, -0.145f, 0.385f, 0.385f, 12, mixed, false, 1);    // town centre
@@ -1724,6 +1726,7 @@ namespace MusicWorld.UI
             var area = Sub(town, x0, y0, x1 - x0, y1 - y0);
             Tile(area, MapPavement);
             _roadGap = 0.015f * town.height;
+            _oldArea = area;
             DistrictArea(area, seed, palette, residential, roadSide);
         }
 
@@ -1788,7 +1791,13 @@ namespace MusicWorld.UI
                         CarPark(cell, area, roadSide == 1, seed * 1000 + k);
                     }
                     else
+                    {
+                        // In the Old Quarter, the odd newer building, mostly along the edges that meet the newer town.
+                        bool wasOld = _oldTown;
+                        if (_oldTown && Rand(seed, 8500 + k) < ModernChance(cell)) _oldTown = false;
                         Building(cell, colour, seed * 1000 + k, Mathf.Min(w, rowH) > 42f && Rand(seed, 8000 + k) > 0.35f);
+                        _oldTown = wasOld;
+                    }
                     x += w + gap;
                     col++;
                 }
@@ -1952,6 +1961,17 @@ namespace MusicWorld.UI
         }
 
         bool _oldTown; // set while drawing the Old Quarter
+        Rect _oldArea; bool _oldBlendEast; // the Old Quarter district being drawn, and whether its east side meets the town centre
+
+        /// <summary>How likely a building in the Old Quarter is to be a newer one: none in the heart of it, rising
+        /// towards the side that meets the town centre and the high street.</summary>
+        float ModernChance(Rect cell)
+        {
+            float east = (cell.center.x - _oldArea.x) / _oldArea.width, south = (cell.center.y - _oldArea.y) / _oldArea.height;
+            float chance = 0.6f * Mathf.Clamp01((south - 0.6f) / 0.4f);
+            if (_oldBlendEast) chance += 0.7f * Mathf.Clamp01((east - 0.5f) / 0.5f);
+            return chance;
+        }
 
         static readonly Color[] OldRoofs = { new Color(0.78f, 0.47f, 0.37f), new Color(0.5f, 0.53f, 0.6f), new Color(0.66f, 0.5f, 0.4f), new Color(0.74f, 0.4f, 0.33f) };
         static readonly Color OldPlaster = new Color(0.96f, 0.91f, 0.79f), OldBeam = new Color(0.36f, 0.26f, 0.2f),
