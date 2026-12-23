@@ -1665,7 +1665,7 @@ namespace MusicWorld.UI
             Pill(Sub(town, 1.0f, 0.46f, 0.02f, 0.4f), Palette.Wood); // quay
         }
 
-        static readonly Color MapPavement = new Color(0.89f, 0.88f, 0.85f);
+        static readonly Color MapPavement = new Color(0.93f, 0.92f, 0.88f);
         static readonly Color MapCarPark = new Color(0.58f, 0.6f, 0.65f);
         static readonly Color MapGarden = new Color(0.72f, 0.86f, 0.62f);
 
@@ -1720,14 +1720,32 @@ namespace MusicWorld.UI
         {
             var area = Sub(town, x0, y0, x1 - x0, y1 - y0);
             Tile(area, MapPavement);
-            const float pad = 5f, gap = 6f;
+            DistrictArea(area, seed, palette, residential);
+        }
+
+        /// <summary>
+        /// Pack one paved area with buildings. Wide areas are first split by a footpath running right through
+        /// (so the middle buildings can be reached), and the rows have footpaths between them that run out to
+        /// the pavement by the road: every building has a walkway to its door.
+        /// </summary>
+        void DistrictArea(Rect area, int seed, Color[] palette, bool residential)
+        {
+            const float alley = 12f;
+            if (area.width > 300f)
+            {
+                float split = area.width * (0.4f + 0.2f * Rand(seed, 900));
+                DistrictArea(new Rect(area.x, area.y, split - alley / 2f, area.height), seed * 3 + 1, palette, residential);
+                DistrictArea(new Rect(area.x + split + alley / 2f, area.y, area.width - split - alley / 2f, area.height), seed * 3 + 2, palette, residential);
+                return;
+            }
+            const float pad = 5f, gap = 6f, rowGap = 11f;
             float minRow = residential ? 34f : 44f, minW = residential ? 38f : 46f;
             float y = area.y + pad;
             int row = 0;
             while (area.yMax - pad - y >= minRow * 0.8f)
             {
                 float rowH = (residential ? 40f : 52f) + (residential ? 14f : 34f) * Rand(seed, 1000 + row);
-                if (area.yMax - pad - (y + rowH + gap) < minRow) rowH = area.yMax - pad - y; // last row takes the rest
+                if (area.yMax - pad - (y + rowH + rowGap) < minRow) rowH = area.yMax - pad - y; // last row takes the rest
                 float x = area.x + pad;
                 int col = 0;
                 bool rowHasCarPark = false;
@@ -1779,7 +1797,7 @@ namespace MusicWorld.UI
                     x += w + gap;
                     col++;
                 }
-                y += rowH + gap;
+                y += rowH + rowGap;
                 row++;
             }
         }

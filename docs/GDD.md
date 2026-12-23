@@ -470,7 +470,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   The hover card says it too ("3 fans from here", or "no fans here yet"). (Fans made before fans were tied to
   a venue aren't counted on any pin.)
   The town is built up: every space between the roads (apart from the park, the woods, the river and the
-  harbour) is paved and packed with rows of buildings with narrow walkways between, plus the odd paved courtyard
+  harbour) is paved and packed with rows of buildings, with footpaths between the rows that run out to the road and, in
+  wider areas, a footpath right through the middle, so every building can be reached on foot; plus the odd paved courtyard
   with trees or a car park (at most one per row). The suburbs and the edges of Southbank are rows of houses with
   small back gardens; a tree-lined riverside walk runs below the river road. District names sit on pale plates.
   Buildings are drawn from above with outlines and soft shadows. Houses and terraces have pitched roofs (shaded on one side of the ridge, with
