@@ -18,7 +18,10 @@ namespace MusicWorld.World
         public const float MinutesPerMapWidth = 45f;
         public const int MinTravelMinutes = 5;
 
-        public static readonly Vector2 HomePosition = new Vector2(0.36f, 1.12f);
+        public static readonly Vector2 HomePosition = new Vector2(0.36f, 1.065f); // its plot clear of the south ring's pavement
+
+        /// <summary>How far below a place a road can be for its path to go down to it (see Build).</summary>
+        const float DoorRoadReach = 0.12f;
 
         /// <summary>Road centrelines (start, end). They match the roads drawn on the map.</summary>
         public static readonly (Vector2 a, Vector2 b)[] Roads =
@@ -107,6 +110,15 @@ namespace MusicWorld.World
                     float d = Distance(p, at);
                     if (d < bestD) { bestD = d; best = i; bestP = p; }
                 }
+                // Buildings have their front door at the bottom: if the nearest road is behind a place (above it)
+                // but there's one close below, its path goes down to that one instead, to the door.
+                if (bestP.y < at.y - 0.001f)
+                    for (int i = 0; i < Roads.Length; i++)
+                    {
+                        var p = Closest(Roads[i], at);
+                        if (p.y > at.y + 0.001f && p.y - at.y <= DoorRoadReach && Mathf.Abs(p.x - at.x) < 0.001f)
+                        { best = i; bestP = p; break; }
+                    }
                 onRoad[best].Add(bestP);
                 joinRoad[place] = best;
                 _placeJoin[place] = bestP;

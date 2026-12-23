@@ -1371,8 +1371,27 @@ namespace MusicWorld.UI
         /// (so a roof in front hides them). They're only decoration: they take no clicks and nothing waits for them.
         /// Fewer are out late at night.
         /// </summary>
-        void DrawMapWalkers(Rect town, bool streets)
+        const int WalkersBehind = 0, WalkersInFront = 1, WalkersOnWalkways = 2;
+
+        /// <summary>
+        /// Is someone standing here (their feet) behind a building or tree, so it should hide them? Only if their
+        /// feet are on the building's plot, or above a tree's foot with the tree in front of them. Anyone whose feet
+        /// are below a building's base is in front of it. (From last frame's buildings, which don't move.)
+        /// </summary>
+        bool BehindSomething(float x, float y)
         {
+            foreach (var r in _blockedPrev)
+                if (x > r.x && x < r.xMax && y > r.y + 3f && y < r.yMax - 1f) return true;
+            foreach (var (r, foot) in _treesPrev)
+                if (x + 5f > r.x && x - 5f < r.xMax && y < foot - 1f && y > r.y + r.height * 0.3f) return true;
+            return false;
+        }
+
+        /// <summary>The street walkers in two draws (those behind something before the buildings, the rest after),
+        /// and the walkway walkers in a third. They move only in the first draw of each kind.</summary>
+        void DrawMapWalkers(Rect town, int which)
+        {
+            bool streets = which != WalkersOnWalkways;
             if (_mapWalkers == null)
             {
                 var rng = new System.Random(4242);
@@ -1394,7 +1413,7 @@ namespace MusicWorld.UI
             }
             int hour = GameClock.Hour;
             int count = hour >= 23 || hour < 6 ? MapWalkersAtNight : MapWalkerCount;
-            bool tick = Event.current.type == EventType.Repaint;
+            bool tick = Event.current.type == EventType.Repaint && which != WalkersInFront;
             float dt = tick ? Mathf.Min(Time.unscaledDeltaTime, 0.1f) : 0f;
             for (int i = 0; i < count; i++)
             {
@@ -1421,9 +1440,10 @@ namespace MusicWorld.UI
                 bool across = Mathf.Abs(b.x - a.x) > Mathf.Abs(b.y - a.y);
                 float x = town.x + p.x * town.width + (across ? 0f : w.Side * side);
                 // On the far (lower) side of a street, the person stands a bit further down so their body (drawn
-                // upwards from their feet) clears the road.
-                float y = town.y + p.y * town.height + (across ? w.Side * side + (w.Side > 0 && side > 10f ? 14f : 0f) : 0f);
+                // upwards from their feet) clears the road, but not so far that they'd be standing on the plots.
+                float y = town.y + p.y * town.height + (across ? w.Side * side + (w.Side > 0 && side > 10f ? 10f : 0f) : 0f);
                 if (x < -20f || y < -30f || x > _mapGroupSize.x + 20f || y > _mapGroupSize.y + 20f) continue; // off screen
+                if (streets && BehindSomething(x, y) != (which == WalkersBehind)) continue;
                 MapPerson(x, y, w);
             }
         }
@@ -1537,11 +1557,11 @@ namespace MusicWorld.UI
             {
                 ref var car = ref _mapCars[i];
                 float length = CarLinkLength(car.From, car.To);
-                float r = TurnRadius(car.From, car.To, car.Next);
+                float r = CarR(car);
                 if (dt > 0f)
                 {
                     // Ease towards the speed it wants: slower through a turn (and just before it).
-                    bool turning = car.Next != -1 && !Straight(car.From, car.To, car.Next);
+                    bool turning = car.Next >= 0 && !Straight(car.From, car.To, car.Next);
                     float want = turning && car.At > length - r - 18f ? CarSpeed * CarTurnSpeed : CarSpeed;
                     car.Speed = Mathf.MoveTowards(car.Speed, want, CarSpeed * 1.5f * dt);
                     float step = car.Speed * dt;
@@ -1556,7 +1576,7 @@ namespace MusicWorld.UI
                         bool aboutToTurn = car.At <= length - r && car.At + step > length - r - 2f;
                         if (!aboutToTurn) continue;
                         bool blocked = (o.From == car.To && o.To == car.Next && o.At < r + CarLength)
-                            || (o.To == car.To && o.Next == car.Next && o.At > CarLinkLength(o.From, o.To) - TurnRadius(o.From, o.To, o.Next));
+                            || (o.To == car.To && o.Next == car.Next && o.At > CarLinkLength(o.From, o.To) - CarR(o));
                         if (blocked) step = Mathf.Min(step, Mathf.Max(0f, length - r - 2f - car.At));
                     }
                     // The drawbridge: stop short of it while it's up.
@@ -1564,18 +1584,32 @@ namespace MusicWorld.UI
                     if (stopAt >= 0f && TownMap.DrawbridgeUp && car.At <= stopAt) step = Mathf.Min(step, stopAt - car.At);
                     if (step <= 0f) car.Speed = 0f;
                     car.At += step;
+                    // Off the edge of the map: a new car comes in along another road from the edge (the same
+                    // number on the map), starting out of sight.
+                    if (car.Next == OffTheMap && car.At >= length + 50f)
+                    {
+                        var entries = EdgeNodes();
+                        int e = entries[UnityEngine.Random.Range(0, entries.Count)];
+                        var link = _carLinks[e][0];
+                        car.From = e; car.To = link.to; car.Road = link.road; car.At = -50f;
+                        PickNextTurn(ref car);
+                        length = CarLinkLength(car.From, car.To);
+                        r = CarR(car);
+                    }
                     // Out of the turn: onto the new stretch, and choose the turn after that.
-                    if (car.At >= length + r)
+                    else if (car.Next >= 0 && car.At >= length + r)
                     {
                         float over = car.At - length;
                         car.From = car.To; car.To = car.Next; car.Road = car.NextRoad; car.At = over;
                         PickNextTurn(ref car);
                         length = CarLinkLength(car.From, car.To);
-                        r = TurnRadius(car.From, car.To, car.Next);
+                        r = CarR(car);
                     }
                 }
                 Vector2 pos, facing;
-                if (car.At > length - r)
+                if (car.Next == OffTheMap || car.At < 0f)
+                    pos = LanePoint(town, car.From, car.To, car.Road, car.At, out facing); // straight on, in or out of town
+                else if (car.At > length - r)
                 {
                     // In the turn: a smooth curve from its lane on this stretch into its lane on the next.
                     float u = Mathf.Clamp01((car.At - (length - r)) / (2f * r));
@@ -1598,8 +1632,30 @@ namespace MusicWorld.UI
 
         /// <summary>At the end of its stretch, where the car goes next: another road at random (or straight on), never
         /// straight back unless it's a dead end.</summary>
+        /// <summary>Car.Next for a car driving off the edge of the map.</summary>
+        const int OffTheMap = -2;
+
+        float CarR(MapCar car) => car.Next < 0 ? 0f : TurnRadius(car.From, car.To, car.Next);
+
+        /// <summary>Is this node where a road runs off the map (as opposed to a dead end in town)?</summary>
+        bool IsEdgeNode(int node)
+        {
+            var p = _carNodes[node];
+            return p.x <= -MapMarginX + 0.001f || p.x >= 1f + MapMarginX - 0.001f || p.y <= -MapMarginY + 0.001f || p.y >= 1f + MapMarginY - 0.001f;
+        }
+
+        List<int> _edgeNodes;
+        List<int> EdgeNodes()
+        {
+            if (_edgeNodes != null) return _edgeNodes;
+            _edgeNodes = new List<int>();
+            for (int i = 0; i < _carNodes.Count; i++) if (IsEdgeNode(i) && _carLinks[i].Count > 0) _edgeNodes.Add(i);
+            return _edgeNodes;
+        }
+
         void PickNextTurn(ref MapCar car)
         {
+            if (IsEdgeNode(car.To)) { car.Next = OffTheMap; return; } // drive on out of town
             var links = _carLinks[car.To];
             int pick = links.Count <= 1 ? 0 : UnityEngine.Random.Range(0, links.Count);
             if (links.Count > 1 && links[pick].to == car.From) pick = (pick + 1) % links.Count;
@@ -1972,6 +2028,7 @@ namespace MusicWorld.UI
             _openListLocal = new Rect(_openList.x - map.x, _openList.y - map.y, _openList.width, _openList.height);
             _mapGroupSize = new Vector2(map.width, map.height);
             var town = new Rect((MapMarginX - _mapPan.x) * TownW, (MapMarginY - _mapPan.y) * TownH, TownW, TownH);
+            _town = town;
             // Roads first (the river and the bridges go over them), so the junctions join up cleanly.
             Road(Sub(town, -MapMarginX, 0.4f, 1f + 2f * MapMarginX, 0.05f));
             Road(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.78f + MapMarginY));  // ends at the river road
@@ -1981,7 +2038,7 @@ namespace MusicWorld.UI
             DrawOutskirts(town);
 
             // Town centre scenery: river, park, roads and blocks of buildings.
-            Pill(Sub(town, -MapMarginX, 0.88f, 1f + 2f * MapMarginX, 0.1f), MapRiver);
+            Pill(Sub(town, -MapMarginX - 0.06f, 0.88f, 1f + 2f * MapMarginX + 0.12f, 0.1f), MapRiver); // on past both edges
             Pill(Sub(town, 0.04f, 0.55f, 0.3f, 0.3f), MapPark);
             for (int i = 0; i < 7; i++)
             {
@@ -1995,6 +2052,10 @@ namespace MusicWorld.UI
             DrawMapCars(town);
             // Keep the way in to each place clear of buildings.
             _keepClear.Clear();
+            // Last frame's buildings and trees, for working out who's behind them before they're drawn this frame.
+            _blockedPrev.Clear(); _blockedPrev.AddRange(_crowdBlocked);
+            _treesPrev.Clear(); _treesPrev.AddRange(_treesNow);
+            _treesNow.Clear();
             _crowdBlocked.Clear();
             _crowdBlocked.Add(ChurchYard(town));
             foreach (int place in TownMap.Places())
@@ -2009,11 +2070,11 @@ namespace MusicWorld.UI
             // a building in front of someone hides them, and they show in front of one behind them.
             _districtPass = 1;
             DrawDistricts(town);
-            DrawMapWalkers(town, true);
+            DrawMapWalkers(town, WalkersBehind); // only those truly behind a building or tree: it hides them
             _districtPass = 2;
             DrawDistricts(town);
             _districtPass = 0;
-            DrawMapWalkers(town, false); // on the promenades and the footbridge, over their paving
+            DrawMapWalkers(town, WalkersOnWalkways); // on the promenades and the footbridge, over their paving
             DrawDistrictLabels(town);
 
             DrawRailway(town);
@@ -2035,6 +2096,7 @@ namespace MusicWorld.UI
             }
             _hoverPlace = int.MinValue;
 
+            DrawMapWalkers(town, WalkersInFront); // everyone else on the streets, over the buildings behind them
             DrawVenueCrowds(town);
 
             // Venue pins.
@@ -2544,9 +2606,18 @@ namespace MusicWorld.UI
         /// and lamps, benches and trees in turn. It stops at every bridge.</summary>
         void DrawPromenades(Rect town)
         {
-            Promenade(town, -0.4f, 1.0f, 0.856f, 0.882f, true, NorthBankGaps);
+            Promenade(town, -0.4f, 1.0f, NorthPromenadeTop, 0.882f, true, NorthBankGaps);
             Promenade(town, -0.4f, 1.4f, 0.978f, 1.006f, false, SouthBankGaps);
         }
+
+        const float NorthPromenadeTop = 0.856f;
+
+        /// <summary>The two promenades' paving, for paths to stop at its edge.</summary>
+        static Rect[] Promenades(Rect town) => new[]
+        {
+            Sub(town, -0.4f, NorthPromenadeTop, 1.4f, 0.882f - NorthPromenadeTop),
+            Sub(town, -0.4f, 0.978f, 1.8f, 0.028f),
+        };
 
         void Promenade(Rect town, float x0, float x1, float y0, float y1, bool waterBelow, (float a, float b)[] gaps)
         {
@@ -2557,6 +2628,21 @@ namespace MusicWorld.UI
                 if (to - from > 0.02f) PromenadeStretch(Sub(town, from, y0, to - from, y1 - y0), waterBelow, g, Sub(town, FootbridgeX, y0, FootbridgeW, 0f));
                 if (g < gaps.Length) from = gaps[g].b;
             }
+        }
+
+        Rect _town; // this frame's town rectangle (for helpers drawn deep inside the districts)
+
+        /// <summary>Does a place's path (the bandstand's, Riverside's, The Local's) come onto this promenade
+        /// stretch near x? Then nothing stands there: no lamp, bench or tree in the opening.</summary>
+        bool PathMeetsPromenade(float x, Rect r)
+        {
+            foreach (int place in TownMap.Places())
+            {
+                var j = TownMap.PathJoin(place);
+                float jx = _town.x + j.x * _town.width, jy = _town.y + j.y * _town.height;
+                if (jy >= r.y - 6f && jy <= r.yMax + 6f && Mathf.Abs(x - jx) < 22f) return true;
+            }
+            return false;
         }
 
         void PromenadeStretch(Rect r, bool waterBelow, int seed, Rect opening)
@@ -2594,6 +2680,7 @@ namespace MusicWorld.UI
             for (float fx = r.x + 16f; fx < r.xMax - 12f; fx += 34f, k++)
             {
                 if (fx > gapA - 10f && fx < gapB + 10f) continue; // keep the way onto the bridge clear
+                if (PathMeetsPromenade(fx, r)) continue;            // and where a place's path comes onto it
                 switch (k % 3)
                 {
                     case 0: // lamp post: a pole with a glowing head
@@ -2710,7 +2797,94 @@ namespace MusicWorld.UI
                 var spot = Sub(town, bx, by, 0.05f, 0.03f); // clear of the docks wharf
                 MapBoat(new Vector2(spot.center.x, spot.center.y), 110f, i == 0 ? BoatKind.Fishing : i == 1 ? BoatKind.Cruiser : BoatKind.Sail, false);
             }
-            Pill(Sub(town, 1.0f, 0.46f, 0.02f, 0.4f), Palette.Wood); // quay
+            DrawQuay(town, shipIn);
+        }
+
+        /// <summary>
+        /// The timber quay down the harbour's west side, in the same three-quarter view as the buildings: a planked
+        /// deck with its side showing over the water (and its end over the promenade), piles and a shadow on the
+        /// water, bollards along the edge, a ladder down, and a few crates and barrels clear of the pin. It runs from
+        /// the high street's pavement down to the promenade's end. While a cargo ship is in, it's tied to the bollards.
+        /// </summary>
+        void DrawQuay(Rect town, bool shipIn)
+        {
+            var q = Sub(town, 1.0f, 0.452f, 0.02f, NorthPromenadeTop - 0.452f + 0.026f);
+            const float side = 5f, drop = 6f;
+            var deck = Color.Lerp(Palette.Wood, Palette.Cream, 0.3f);
+            var plank = Color.Lerp(Palette.Wood, Palette.Ink, 0.15f);
+            var face = Color.Lerp(Palette.Wood, Palette.Ink, 0.35f);
+            var ink = Color.Lerp(Palette.Wood, Palette.Ink, 0.6f);
+            // Shadow on the water, then the piles standing in it.
+            Tile(new Rect(q.xMax + side, q.y + drop + 2f, 7f, q.height), new Color(0.15f, 0.3f, 0.4f, 0.22f));
+            for (float py = q.y + 14f; py < q.yMax - 4f; py += 26f)
+            {
+                Line(new Rect(q.xMax + side - 1f, py + 3f, 4f, 9f), new Color(0.15f, 0.3f, 0.4f, 0.25f));
+                Line(new Rect(q.xMax + 1f, py, 4.5f, 10f), ink);
+                Line(new Rect(q.xMax + 1.5f, py, 3.5f, 9f), face);
+            }
+            // The side over the water and the end over the promenade, outlined, then the deck.
+            WallsOutline(q.x, q.y, q.width, q.height, drop, side, ink);
+            RightWall(q.xMax, q.y, side, q.height, drop, face);
+            FrontWall(q.x, q.yMax, q.width, drop, side, Color.Lerp(Palette.Wood, Palette.Ink, 0.22f));
+            Line(new Rect(q.x - 1.5f, q.y - 1.5f, q.width + 3f, q.height + 3f), ink);
+            Line(q, deck);
+            // Planks across the deck, their joints staggered, and a timber edge along the water side.
+            int row = 0;
+            for (float py = q.y + 4f; py < q.yMax - 1f; py += 4f, row++)
+            {
+                Line(new Rect(q.x, py, q.width, 0.75f), plank);
+                float jx = q.x + (row % 2 == 0 ? q.width * 0.35f : q.width * 0.7f);
+                Line(new Rect(jx, py - 4f, 0.75f, 4f), plank);
+            }
+            Line(new Rect(q.xMax - 2.5f, q.y, 2.5f, q.height), face);
+            // A ladder down the side, about two-thirds of the way along.
+            float ly = q.y + q.height * 0.78f;
+            for (int k = 0; k < 2; k++)
+                Sheared(new Rect(q.xMax + 1f + k * 2.5f, ly + k * 1f, 1f, 9f), 0f, drop / side, Palette.Ink);
+            for (float r = 1.5f; r < 9f; r += 2.5f)
+                Line(new Rect(q.xMax + 1f, ly + r + 1f, 3.5f, 0.75f), Color.Lerp(Palette.Cream, Palette.Ink, 0.4f));
+            // Bollards along the water edge: dark iron with a pale cap.
+            var bollards = new List<float>();
+            for (float by = q.y + 22f; by < q.yMax - 10f; by += 46f)
+            {
+                bollards.Add(by);
+                Dot(new Rect(q.xMax - 8.5f, by - 1f, 7f, 5f), new Color(0.2f, 0.22f, 0.3f, 0.3f));
+                Dot(new Rect(q.xMax - 9f, by - 4f, 6f, 6f), Palette.Ink);
+                Dot(new Rect(q.xMax - 8f, by - 3.5f, 3f, 2.5f), Color.Lerp(Palette.Ink, Palette.Cream, 0.45f));
+            }
+            // Crates and barrels near the ends, clear of the pin and the way along the middle.
+            var pin = Sub(town, Venue.All[System.Array.FindIndex(Venue.All, v => v.Theme == VenueTheme.Docks)].MapPosition.x, Venue.All[System.Array.FindIndex(Venue.All, v => v.Theme == VenueTheme.Docks)].MapPosition.y, 0f, 0f);
+            foreach (float t in new[] { 0.06f, 0.12f, 0.9f })
+            {
+                float cy = q.y + q.height * t;
+                if (Mathf.Abs(cy - pin.y) < 60f) continue;
+                var crate = new Rect(q.x + 3f, cy, 9f, 8f);
+                Line(new Rect(crate.x + 2f, crate.y + 2f, crate.width, crate.height), new Color(0.2f, 0.22f, 0.3f, 0.25f));
+                Line(new Rect(crate.x - 1f, crate.y - 1f, crate.width + 2f, crate.height + 2f), ink);
+                Line(crate, new Color(0.78f, 0.6f, 0.38f));
+                Line(new Rect(crate.x, crate.y + 3.5f, crate.width, 1f), plank);
+                Dot(new Rect(q.x + 14f, cy + 1f, 7f, 7f), ink);
+                Dot(new Rect(q.x + 14.75f, cy + 1.75f, 5.5f, 5.5f), new Color(0.55f, 0.36f, 0.24f));
+                Line(new Rect(q.x + 14.75f, cy + 4f, 5.5f, 0.75f), ink);
+            }
+            // Mooring lines from the two nearest bollards to the cargo ship's stern, sagging a little.
+            if (shipIn)
+            {
+                var berth = Sub(town, 1.1f, 0.645f, 0f, 0f);
+                var stern = new Vector2(berth.x - 88f, berth.y);
+                foreach (float by in bollards)
+                {
+                    if (Mathf.Abs(by - stern.y) > 60f) continue;
+                    var a = new Vector2(q.xMax - 6f, by - 1f);
+                    var b = new Vector2(stern.x, stern.y + (by < stern.y ? -6f : 6f));
+                    for (float t = 0f; t <= 1f; t += 0.06f)
+                    {
+                        var p = Vector2.Lerp(a, b, t);
+                        p.y += Mathf.Sin(t * Mathf.PI) * 4f;
+                        Line(new Rect(p.x - 0.6f, p.y - 0.6f, 1.6f, 1.2f), new Color(0.85f, 0.78f, 0.6f));
+                    }
+                }
+            }
         }
 
         /// <summary>A boat on the water, centred at `at`, `length` pixels long, bow to the right: its shadow and a
@@ -2828,6 +3002,7 @@ namespace MusicWorld.UI
             float s = size / TreeArt.Width;
             Dot(new Rect(foot.x - size * 0.22f, foot.y - size * 0.1f, size * 0.75f, size * 0.32f), new Color(0.2f, 0.24f, 0.3f, 0.2f));
             var r = new Rect(foot.x - TreeArt.Foot.x * s, foot.y - TreeArt.Foot.y * s, TreeArt.Width * s, TreeArt.Height * s);
+            if (_districtPass == 2) _treesNow.Add((r, foot.y));
             var old = GUI.color;
             GUI.color = tint;
             GUI.DrawTexture(r, TreeArt.Get(kind));
@@ -3005,7 +3180,7 @@ namespace MusicWorld.UI
                         col++;
                         continue; // kept clear
                     }
-                    if (_districtPass != 2) _crowdBlocked.Add(cell); // somewhere nobody stands about on the map
+                    _crowdBlocked.Add(cell); // somewhere nobody stands about on the map (this runs once a frame, in pass 2)
                     float pick = Rand(seed, 3000 + k);
                     var colour = Color.Lerp(palette[(int)(Rand(seed, 4000 + k) * palette.Length) % palette.Length], Palette.Cream, 0.35f + 0.15f * Rand(seed, 5000 + k));
                     if (residential)
@@ -3199,8 +3374,7 @@ namespace MusicWorld.UI
             Tile(new Rect(plot.x + side + 3, plot.y + height + 4, roof.width, roof.height), new Color(0.24f, 0.26f, 0.34f, 0.16f));
             // The walls, outlined: each is a slanted band (a rectangle with a wedge at each end).
             float rw = roof.width, rh = roof.height;
-            FrontWall(roof.x - 1.5f, roof.yMax - 1.5f, rw + 3f, height + 3f, side, ink);
-            RightWall(roof.xMax - 1.5f, roof.y - 1.5f, side + 3f, rh + 3f, height, ink);
+            WallsOutline(roof.x, roof.y, rw, rh, height, side, ink);
             RightWall(roof.xMax, roof.y, side, rh, height, right);
             FrontWall(roof.x, roof.yMax, rw, height, side, front);
             // Windows along the front wall.
@@ -3465,20 +3639,23 @@ namespace MusicWorld.UI
             var right = Color.Lerp(wall, Palette.Ink, 0.32f);
             Tile(new Rect(plot.x + side + 3, plot.y + height + 4, roof.width, roof.height), new Color(0.24f, 0.26f, 0.34f, 0.18f));
             float rw = roof.width, rh = roof.height;
-            FrontWall(roof.x - 1.5f, roof.yMax - 1.5f, rw + 3f, height + 3f, side, ink);
-            RightWall(roof.xMax - 1.5f, roof.y - 1.5f, side + 3f, rh + 3f, height, ink);
+            WallsOutline(roof.x, roof.y, rw, rh, height, side, ink);
             RightWall(roof.xMax, roof.y, side, rh, height, right);
             FrontWall(roof.x, roof.yMax, rw, height, side, front);
             // Front wall details, following the slant (shift = how far right the wall has moved at that depth).
+            // Anything upright on the wall (posts, windows) is drawn under the same shear as the wall, so its edges
+            // are smooth and parallel to the wall's ends.
             float Shift(float y) => side * (y - roof.yMax) / height;
+            float slant = side / height;
+            const float windowStep = 12f, windowW = 4f, firstWindow = 8f;
             if (style == 0)
             {
-                // Timber framing: a beam along the top and bottom, posts, and a cross brace here and there.
-                Line(new Rect(roof.x + Shift(roof.yMax + 1f), roof.yMax + 1f, rw, 1.5f), OldBeam);
-                Line(new Rect(roof.x + Shift(roof.yMax + height - 2f), roof.yMax + height - 2.5f, rw, 1.5f), OldBeam);
-                for (float px = 3f; px < rw - 2f; px += 9f)
-                    for (float py = 0f; py < height; py += 1f)
-                        Line(new Rect(roof.x + Shift(roof.yMax + py) + px, roof.yMax + py, 1.5f, 1f), OldBeam);
+                // Timber framing: a beam along the top and bottom, and posts between the windows, from beam to beam.
+                float top = roof.yMax + 1f, bottom = roof.yMax + height - 2.5f;
+                Line(new Rect(roof.x + Shift(top), top, rw, 1.5f), OldBeam);
+                Line(new Rect(roof.x + Shift(bottom), bottom, rw, 1.5f), OldBeam);
+                for (float px = firstWindow - 4f; px < rw - 2f; px += windowStep)
+                    Sheared(new Rect(roof.x + Shift(top + 1.5f) + px, top + 1.5f, 1.5f, bottom - top - 1.5f), slant, 0f, OldBeam);
             }
             else
             {
@@ -3493,15 +3670,16 @@ namespace MusicWorld.UI
                 for (float wx = 7f; wx + 4f < rw - 4f; wx += 11f)
                 {
                     float x0 = roof.x + Shift(wy) + wx, wh = height * 0.6f;
-                    Line(new Rect(x0, wy + 2f, 4f, wh - 2f), new Color(0.3f, 0.34f, 0.5f));
+                    Sheared(new Rect(x0 + 2f * slant, wy + 2f, 4f, wh - 2f), slant, 0f, new Color(0.3f, 0.34f, 0.5f));
                     Dot(new Rect(x0, wy, 4f, 4f), new Color(0.3f, 0.34f, 0.5f));
                 }
             else
-            for (float wx = 6f; wx + 4f < rw - 4f; wx += 12f)
+            for (float wx = firstWindow; wx + windowW < rw - 4f; wx += windowStep)
             {
-                float x0 = roof.x + Shift(wy) + wx + (style == 0 ? 2f : 0f);
-                Line(new Rect(x0, wy, 4f, Mathf.Max(3f, height * 0.4f)), new Color(0.24f, 0.26f, 0.32f));
-                Line(new Rect(x0 - 0.5f, wy + Mathf.Max(3f, height * 0.4f), 5f, 1f), Palette.Cream);
+                // Each window sits in its own bay, between two posts.
+                float x0 = roof.x + Shift(wy) + wx, wh = Mathf.Max(3f, height * 0.4f);
+                Sheared(new Rect(x0, wy, windowW, wh), slant, 0f, new Color(0.24f, 0.26f, 0.32f));
+                Line(new Rect(x0 + wh * slant - 0.5f, wy + wh, windowW + 1f, 1f), Palette.Cream); // the sill
             }
             // The roof: tiles in rows either side of the ridge.
             Tile(new Rect(roof.x - 2, roof.y - 2, roof.width + 4, roof.height + 4), ink);
@@ -3533,6 +3711,22 @@ namespace MusicWorld.UI
 
         /// <summary>A wall below a roof edge from (x, y) of width w, dropping `height` and slanting right by `side`:
         /// one parallelogram, drawn as a single rectangle under a shear, so there are no seams at its ends.</summary>
+        /// <summary>
+        /// The outline round a building's two walls (under a roof at rx, ry, rw x rh): the same two slanted shapes,
+        /// in ink, nudged 1.5 px each way, so the outline is even all round and never runs past the walls' ends
+        /// (stretching the slanted shapes instead made the steep right wall's outline overshoot at the bottom).
+        /// </summary>
+        void WallsOutline(float rx, float ry, float rw, float rh, float height, float side, Color ink)
+        {
+            const float t = 1.5f;
+            for (int k = 0; k < 4; k++)
+            {
+                float ox = k == 0 ? -t : k == 1 ? t : 0f, oy = k == 2 ? -t : k == 3 ? t : 0f;
+                FrontWall(rx + ox, ry + rh + oy, rw, height, side, ink);
+                RightWall(rx + rw + ox, ry + oy, side, rh, height, ink);
+            }
+        }
+
         void FrontWall(float x, float y, float w, float height, float side, Color color)
         {
             if (w <= 0f || height <= 0f) return;
@@ -4049,6 +4243,9 @@ namespace MusicWorld.UI
                 if (vertical) b.y = a.y < b.y ? Mathf.Max(a.y, road.yMin - kerb) : Mathf.Min(a.y, road.yMax + kerb);
                 else b.x = a.x < b.x ? Mathf.Max(a.x, road.xMin - kerb) : Mathf.Min(a.x, road.xMax + kerb);
             }
+            // A path onto a promenade stops exactly at the paving's edge (no overlap onto the stone).
+            foreach (var prom in Promenades(town))
+                if (vertical && prom.Contains(b)) b.y = a.y < b.y ? Mathf.Max(a.y, prom.yMin) : Mathf.Min(a.y, prom.yMax);
             if (vertical) b.x = a.x; else b.y = a.y;
             path = Rect.MinMaxRect(Mathf.Min(a.x, b.x) - w / 2, Mathf.Min(a.y, b.y) - w / 2, Mathf.Max(a.x, b.x) + w / 2, Mathf.Max(a.y, b.y) + w / 2);
             return true;
@@ -4068,8 +4265,9 @@ namespace MusicWorld.UI
             var at = TownMap.PositionOf(place);
             var a = new Vector2(town.x + at.x * town.width, town.y + at.y * town.height);
             var plot = new Rect(a.x - 50f, a.y - 40f, 104f, 96f);
-            // Stand back from any road it would run onto (kerb and a strip of pavement clear), and off the churchyard.
-            const float clear = 7f;
+            // Stand back from any road it would run onto (the kerb, the verge and a strip of pavement clear, the same
+            // gap as the ordinary buildings), and off the churchyard. Places are positioned so this rarely moves them.
+            const float clear = 17f;
             var yard = ChurchYard(town);
             if (Near(plot, yard, clear))
             {
@@ -4200,17 +4398,18 @@ namespace MusicWorld.UI
             var edge = new Color(0.55f, 0.72f, 0.48f, 0.45f);   // worn grass at the sides
             var gravel = new Color(0.86f, 0.79f, 0.62f);
             var speck = new Color(0.74f, 0.66f, 0.5f);
-            float promenadeTop = town.y + 0.857f * town.height; // the gravel runs just onto the paving, no seam
+            float promenadeTop = town.y + NorthPromenadeTop * town.height; // the path ends exactly at the paving
             const int steps = 44;
-            // The worn edge first, all the way along, then the gravel over it.
+            var end = P(BandstandCurve(1f));
+            // The worn edge first, all the way along, then the gravel over it; neither goes onto the stone.
             for (int pass = 0; pass < 2; pass++)
             {
                 for (int i = 0; i <= steps; i++)
                 {
                     var p = P(BandstandCurve(i / (float)steps));
-                    if (p.y > promenadeTop + 1f) break;
                     float wobble = (Rand(911, i) - 0.5f) * 2.5f;
                     float r = pass == 0 ? 9f + Rand(912, i) * 2f : 6.5f;
+                    if (p.y + r * 0.8f > promenadeTop - (pass == 0 ? 8f : 4f)) break;
                     Dot(new Rect(p.x - r + wobble, p.y - r * 0.8f, r * 2f, r * 1.6f), pass == 0 ? edge : gravel);
                 }
                 // The round patch under the bandstand, a little ragged at its rim.
@@ -4225,11 +4424,21 @@ namespace MusicWorld.UI
                         Dot(new Rect(pin.x + Mathf.Cos(ang) * 47f - 6f, pin.y + Mathf.Sin(ang) * 41f - 5f, 12f, 10f), edge);
                     }
             }
+            // The park entrance: the last stretch runs straight down and flares a little, then a stone threshold
+            // the colour of the promenade's kerb, with a square end right on the paving's edge.
+            const float flare = 12f;
+            for (float y = promenadeTop - flare; y < promenadeTop; y += 1f)
+            {
+                float half = 6.5f + 3.5f * (y - (promenadeTop - flare)) / flare;
+                Line(new Rect(end.x - half, y, half * 2f, 1.01f), gravel);
+            }
+            Line(new Rect(end.x - 11f, promenadeTop - 3f, 22f, 3f), FootEdge);
+            Line(new Rect(end.x - 11f, promenadeTop - 3f, 22f, 0.75f), Color.Lerp(FootEdge, Palette.Cream, 0.4f));
             // A scatter of darker specks in the gravel.
             for (int i = 0; i < 60; i++)
             {
                 var p = P(BandstandCurve(Rand(913, i)));
-                if (p.y > promenadeTop - 2f) continue;
+                if (p.y > promenadeTop - 5f) continue;
                 Line(new Rect(p.x + (Rand(914, i) - 0.5f) * 9f, p.y + (Rand(915, i) - 0.5f) * 6f, 1.5f, 1.5f), speck);
             }
         }
@@ -4278,6 +4487,17 @@ namespace MusicWorld.UI
         void DrawRoads()
         {
             const float kerb = 2.5f;
+            // Roads that reach the edge of the map run on past it (their rounded ends out of sight), so they look
+            // like they carry on out of town.
+            float left = _town.x - MapMarginX * TownW, right = _town.xMax + MapMarginX * TownW;
+            float top = _town.y - MapMarginY * TownH, bottom = _town.yMax + MapMarginY * TownH;
+            const float beyond = 80f;
+            for (int i = 0; i < _roads.Count; i++)
+            {
+                var r = _roads[i];
+                _roads[i] = Rect.MinMaxRect(r.xMin <= left + 1f ? r.xMin - beyond : r.xMin, r.yMin <= top + 1f ? r.yMin - beyond : r.yMin,
+                    r.xMax >= right - 1f ? r.xMax + beyond : r.xMax, r.yMax >= bottom - 1f ? r.yMax + beyond : r.yMax);
+            }
             foreach (var r in _roads) Pill(new Rect(r.x - kerb, r.y - kerb, r.width + 2f * kerb, r.height + 2f * kerb), MapKerb);
             foreach (var r in _roads) Pill(r, MapRoad);
             const float dash = 16f, gap = 12f, thick = 3f;
@@ -4306,6 +4526,8 @@ namespace MusicWorld.UI
         readonly List<Rect> _drawnRoads = new List<Rect>(); // this frame's roads, for paths to meet their edge
         readonly List<Rect> _keepClear = new List<Rect>();   // paths and squares no building may stand on
         readonly List<Rect> _crowdBlocked = new List<Rect>(); // this frame's buildings, gardens and car parks (no crowds there)
+        readonly List<Rect> _blockedPrev = new List<Rect>();
+        readonly List<(Rect r, float foot)> _treesNow = new List<(Rect, float)>(), _treesPrev = new List<(Rect, float)>();
 
         /// <summary>Hovering a place shows the way there along the roads, as a dotted line.</summary>
         void DrawRoutePreview(Rect town)
