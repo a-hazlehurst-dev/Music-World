@@ -487,7 +487,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   lower wing (parts drawn back to front so nearer ones overlap). The Old Quarter (either side of the west ring road) is older and lower:
   steep tiled or slate roofs in rows, brick chimneys with pots, the odd patch of moss, and walls of timber framing,
   red brick or old stone with small dark leaded windows. A few newer buildings mix in towards the edges that meet
-  the town centre and the high street, so it blends into the newer town. The Old Quarter has a church, drawn as one detailed picture in the map's 3/4 view: old stone under
+  the town centre and the high street, so it blends into the newer town. The Old Quarter has a church, drawn as one detailed picture in exactly the same view as the other buildings (plan seen
+  from above, walls leaning up and to the left), at the map's own scale: old stone under
   slate roofs, a long nave with arched windows between buttresses, a transept with a rose window over the door,
   a lower chancel at the east end, and a west tower with battlements, a clock, belfry openings and a slate spire
   with a gold cross. It stands in a hedged churchyard with rows of gravestones and yews.

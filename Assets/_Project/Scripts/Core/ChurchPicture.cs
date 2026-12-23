@@ -5,13 +5,16 @@ namespace MusicWorld.Core
 {
     /// <summary>
     /// The Old Quarter church as one picture, drawn in the map's 3/4 view: the south front and the east side
-    /// show, roofs are seen from above, and the walls stay upright. Built from outlined, shaded shapes at
+    /// show and roofs are seen from above. Built from outlined, shaded shapes at
     /// startup (four samples a pixel each way, so edges are smooth), so no image file is needed.
-    /// The church's ground line sits near the bottom of the picture; it is 170 px square.
+    /// Walls lean up and to the left by 0.45 of their height and the plan is seen from straight above, exactly
+    /// as the map's other buildings are drawn. The picture is 176 x 140 px.
     /// </summary>
     public static class ChurchPicture
     {
-        public const int Size = 170;
+        public const int Width = 176, Height = 140;
+        /// <summary>Where the south front of the nave meets the ground, in picture pixels from the top-left.</summary>
+        public static readonly Vector2 Ground = new Vector2(56f, 122f);
         const int Sub = 4;
         const float Outline = 0.8f;
 
@@ -35,7 +38,7 @@ namespace MusicWorld.Core
         static List<Shape> _shapes;
 
         /// <summary>A point on the plan (x east, d north, h up) to picture pixels (y down).</summary>
-        static Vector2 P(float x, float d, float h) => new Vector2(34f + x + 0.5f * d, 150f - h - 0.5f * d);
+        static Vector2 P(float x, float d, float h) => new Vector2(56f + x - 0.45f * h, 122f - d - h);
 
         static void Poly(Color c, bool outlined, params Vector2[] pts) => _shapes.Add(new Shape { Colour = c, Points = pts, Outlined = outlined });
 
@@ -53,6 +56,13 @@ namespace MusicWorld.Core
             Poly(SlateDark, true, P(x0, d1, h), P(x1, d1, h), P(x1, m, h + rise), P(x0, m, h + rise));
             Poly(StoneSide, true, P(x1, d0, h), P(x1, d1, h), P(x1, m, h + rise));
             Poly(Slate, true, P(x0, d0, h), P(x1, d0, h), P(x1, m, h + rise), P(x0, m, h + rise));
+            // Courses of slates along the front slope.
+            float climb = 0.35f * rise / (m - d0);
+            for (float t = 0.2f; t < 0.9f; t += 0.2f)
+            {
+                float dd = d0 + (m - d0) * t, hh = h + rise * t;
+                Poly(SlateDark, false, P(x0 + 1f, dd, hh), P(x1 - 1f, dd, hh), P(x1 - 1f, dd + 0.35f, hh + climb), P(x0 + 1f, dd + 0.35f, hh + climb));
+            }
             Poly(SlateLight, false, P(x0, m, h + rise), P(x1, m, h + rise), P(x1, m - 1.6f, h + rise - 2f), P(x0, m - 1.6f, h + rise - 2f));
         }
 
@@ -62,6 +72,7 @@ namespace MusicWorld.Core
             float m = (x0 + x1) / 2f;
             Poly(Slate, true, P(x0, d0, h), P(x0, d1, h), P(m, d1, h + rise), P(m, d0, h + rise));
             Poly(SlateDark, true, P(x1, d0, h), P(x1, d1, h), P(m, d1, h + rise), P(m, d0, h + rise));
+            Poly(SlateLight, false, P(m, d0, h + rise), P(m, d1, h + rise), P(m + 1.2f, d1, h + rise - 1.5f), P(m + 1.2f, d0, h + rise - 1.5f));
             Poly(Stone, true, P(x0, d0, h), P(x1, d0, h), P(m, d0, h + rise));
         }
 
@@ -109,27 +120,27 @@ namespace MusicWorld.Core
         {
             _shapes = new List<Shape>();
             // North arm of the transept, behind the nave.
-            Block(62f, 84f, 26f, 40f, 24f);
-            RoofNorthSouth(62f, 84f, 26f, 40f, 24f, 14f);
+            Block(62f, 84f, 26f, 40f, 13f);
+            RoofNorthSouth(62f, 84f, 26f, 40f, 13f, 9f);
 
             // West tower with battlements, belfry openings, a clock and a slate spire.
-            const float tx0 = -26f, tx1 = 0f, td0 = 0f, td1 = 26f, th = 56f;
+            const float tx0 = -24f, tx1 = 0f, td0 = 1f, td1 = 25f, th = 30f;
             Block(tx0, tx1, td0, td1, th, true);
             for (int i = 0; i < 4; i++)
             {
-                float a = tx0 + 1f + i * 7f;
-                Poly(Stone, true, P(a, td0, th), P(a + 4f, td0, th), P(a + 4f, td0, th + 4f), P(a, td0, th + 4f));
-                float b = td0 + 1f + i * 7f;
-                Poly(StoneSide, true, P(tx1, b, th), P(tx1, b + 4f, th), P(tx1, b + 4f, th + 4f), P(tx1, b, th + 4f));
+                float a = tx0 + 1f + i * 6.5f;
+                Poly(Stone, true, P(a, td0, th), P(a + 4f, td0, th), P(a + 4f, td0, th + 3f), P(a, td0, th + 3f));
+                float b = td0 + 1f + i * 6.5f;
+                Poly(StoneSide, true, P(tx1, b, th), P(tx1, b + 4f, th), P(tx1, b + 4f, th + 3f), P(tx1, b, th + 3f));
             }
-            Arch(-13f, td0, 40f, 48f, 6f, Belfry);
-            SideArch(tx1, 13f, 40f, 48f, 6f, Belfry);
-            Disc(-13f, td0, 30f, 4.5f, Ink, false);
-            Disc(-13f, td0, 30f, 3.6f, ClockFace, false);
-            Poly(Ink, false, P(-13.4f, td0, 30f), P(-12.6f, td0, 30f), P(-12.6f, td0, 33f), P(-13.4f, td0, 33f));
-            Poly(Ink, false, P(-13f, td0, 29.6f), P(-10.5f, td0, 29.6f), P(-10.5f, td0, 30.4f), P(-13f, td0, 30.4f));
-            Arch(-13f, td0, 10f, 18f, 5f, Glass);
-            var apex = P(-13f, 13f, th + 46f);
+            Arch(-12f, td0, 21f, 25f, 5f, Belfry);
+            SideArch(tx1, 13f, 21f, 25f, 5f, Belfry);
+            Disc(-12f, td0, 14f, 4f, Ink, false);
+            Disc(-12f, td0, 14f, 3.2f, ClockFace, false);
+            Poly(Ink, false, P(-12.4f, td0, 14f), P(-11.6f, td0, 14f), P(-11.6f, td0, 16.6f), P(-12.4f, td0, 16.6f));
+            Poly(Ink, false, P(-12f, td0, 13.6f), P(-9.8f, td0, 13.6f), P(-9.8f, td0, 14.4f), P(-12f, td0, 14.4f));
+            Arch(-12f, td0, 3f, 7f, 4f, Glass);
+            var apex = P(-12f, 13f, th + 26f);
             Vector2 s0 = P(tx0 + 3f, td0 + 3f, th), s1 = P(tx1 - 3f, td0 + 3f, th), s2 = P(tx1 - 3f, td1 - 3f, th);
             Poly(SlateDark, true, s1, s2, apex);
             Poly(Slate, true, s0, s1, apex);
@@ -138,73 +149,73 @@ namespace MusicWorld.Core
             Bar(apex.x - 3.6f, apex.y - 8f, apex.x + 3.6f, apex.y - 6.4f, Gold, false);
 
             // Nave, with tall arched windows between buttresses.
-            Block(0f, 92f, 0f, 26f, 26f);
-            RoofEastWest(0f, 92f, 0f, 26f, 26f, 16f);
+            Block(0f, 92f, 0f, 26f, 14f);
+            RoofEastWest(0f, 92f, 0f, 26f, 14f, 10f);
             for (int i = 0; i < 7; i++)
             {
                 float cx = 7f + i * 12.5f;
                 if (cx > 58f && cx < 88f) continue;
-                Arch(cx, 0f, 8f, 18f, 5f, Glass);
+                Arch(cx, 0f, 3f, 8f, 4.5f, Glass);
             }
             for (int i = 0; i < 8; i++)
             {
                 float bx = 1f + i * 12.5f;
                 if (bx > 58f && bx < 88f) continue;
-                Poly(StoneSide, true, P(bx, -1.5f, 0f), P(bx + 2.5f, -1.5f, 0f), P(bx + 2.5f, -1.5f, 14f), P(bx, -1.5f, 17f));
+                Poly(StoneSide, true, P(bx, 0f, 0f), P(bx + 2.5f, 0f, 0f), P(bx + 2.5f, 0f, 8f), P(bx, 0f, 10f));
             }
 
             // Chancel at the east end, lower, with an east window.
-            Block(92f, 112f, 4f, 22f, 21f);
-            RoofEastWest(92f, 112f, 4f, 22f, 21f, 11f);
-            SideArch(112f, 13f, 6f, 15f, 6f, Glass);
+            Block(92f, 112f, 4f, 22f, 11f);
+            RoofEastWest(92f, 112f, 4f, 22f, 11f, 7f);
+            SideArch(112f, 13f, 2f, 6f, 5f, Glass);
 
             // South arm of the transept, in front: rose window, the door and two lancets.
-            Block(62f, 84f, -16f, 0f, 24f);
-            RoofNorthSouth(62f, 84f, -16f, 0f, 24f, 14f);
-            Disc(73f, -16f, 29f, 5.6f, Ink, false);
-            Disc(73f, -16f, 29f, 4.6f, Glass, false);
-            Disc(73f, -16f, 29f, 1.6f, Gold, false);
-            Arch(73f, -16f, 0f, 8f, 8f, Door);
-            Arch(64.5f, -16f, 8f, 17f, 3.6f, Glass);
-            Arch(81.5f, -16f, 8f, 17f, 3.6f, Glass);
+            Block(62f, 84f, -16f, 0f, 13f);
+            RoofNorthSouth(62f, 84f, -16f, 0f, 13f, 9f);
+            Disc(73f, -16f, 15.5f, 4.2f, Ink, false);
+            Disc(73f, -16f, 15.5f, 3.4f, Glass, false);
+            Disc(73f, -16f, 15.5f, 1.2f, Gold, false);
+            Arch(73f, -16f, 0f, 5f, 6f, Door);
+            Arch(65.5f, -16f, 4f, 8f, 3f, Glass);
+            Arch(80.5f, -16f, 4f, 8f, 3f, Glass);
         }
 
         static Texture2D Build()
         {
             Describe();
-            int n = Size * Sub;
-            var fine = new Color[n * n]; // row 0 at the top
+            int nw = Width * Sub, nh = Height * Sub;
+            var fine = new Color[nw * nh]; // row 0 at the top
             foreach (var s in _shapes)
             {
                 float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
                 foreach (var p in s.Points) { minX = Mathf.Min(minX, p.x); minY = Mathf.Min(minY, p.y); maxX = Mathf.Max(maxX, p.x); maxY = Mathf.Max(maxY, p.y); }
                 float pad = s.Outlined ? Outline + 0.5f : 0.5f;
-                int x0 = Mathf.Max(0, (int)((minX - pad) * Sub)), x1 = Mathf.Min(n - 1, (int)((maxX + pad) * Sub) + 1);
-                int y0 = Mathf.Max(0, (int)((minY - pad) * Sub)), y1 = Mathf.Min(n - 1, (int)((maxY + pad) * Sub) + 1);
+                int x0 = Mathf.Max(0, (int)((minX - pad) * Sub)), x1 = Mathf.Min(nw - 1, (int)((maxX + pad) * Sub) + 1);
+                int y0 = Mathf.Max(0, (int)((minY - pad) * Sub)), y1 = Mathf.Min(nh - 1, (int)((maxY + pad) * Sub) + 1);
                 for (int y = y0; y <= y1; y++)
                     for (int x = x0; x <= x1; x++)
                     {
                         var q = new Vector2((x + 0.5f) / Sub, (y + 0.5f) / Sub);
-                        if (Inside(s.Points, q)) fine[y * n + x] = s.Colour;
-                        else if (s.Outlined && EdgeDistance(s.Points, q) < Outline) fine[y * n + x] = Ink;
+                        if (Inside(s.Points, q)) fine[y * nw + x] = s.Colour;
+                        else if (s.Outlined && EdgeDistance(s.Points, q) < Outline) fine[y * nw + x] = Ink;
                         else continue;
-                        fine[y * n + x].a = 1f;
+                        fine[y * nw + x].a = 1f;
                     }
             }
-            var pixels = new Color[Size * Size];
-            for (int y = 0; y < Size; y++)
-                for (int x = 0; x < Size; x++)
+            var pixels = new Color[Width * Height];
+            for (int y = 0; y < Height; y++)
+                for (int x = 0; x < Width; x++)
                 {
                     float r = 0f, g = 0f, b = 0f, a = 0f;
                     for (int sy = 0; sy < Sub; sy++)
                         for (int sx = 0; sx < Sub; sx++)
                         {
-                            var c = fine[(y * Sub + sy) * n + x * Sub + sx];
+                            var c = fine[(y * Sub + sy) * nw + x * Sub + sx];
                             r += c.r * c.a; g += c.g * c.a; b += c.b * c.a; a += c.a;
                         }
-                    pixels[(Size - 1 - y) * Size + x] = a > 0f ? new Color(r / a, g / a, b / a, a / (Sub * Sub)) : new Color(0f, 0f, 0f, 0f);
+                    pixels[(Height - 1 - y) * Width + x] = a > 0f ? new Color(r / a, g / a, b / a, a / (Sub * Sub)) : new Color(0f, 0f, 0f, 0f);
                 }
-            var tex = new Texture2D(Size, Size) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontUnloadUnusedAsset };
+            var tex = new Texture2D(Width, Height) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontUnloadUnusedAsset };
             tex.SetPixels(pixels);
             tex.Apply();
             _shapes = null;

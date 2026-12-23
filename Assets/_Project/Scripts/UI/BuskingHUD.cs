@@ -1938,9 +1938,10 @@ namespace MusicWorld.UI
             Line(new Rect(yard.x + yard.width * 0.5f, pathY, yard.width * 0.5f + 2f, 5f), new Color(0.82f, 0.76f, 0.68f));
 
             // The church itself: one picture in the map's 3/4 view (nave, transept, chancel, west tower and spire).
-            float size = Mathf.Min(yard.width * 1.02f, yard.height * 0.9f);
-            var pic = new Rect(yard.center.x - size * 0.5f, yard.y + yard.height * 0.6f - size * (150f / ChurchPicture.Size), size, size);
-            Dot(new Rect(pic.x + size * 0.12f, pic.y + size * 0.8f, size * 0.8f, size * 0.12f), new Color(0.2f, 0.22f, 0.3f, 0.18f));
+            // Drawn at the map's own scale, one picture pixel to one map pixel, so it matches the buildings around it.
+            float scale = Mathf.Min(1f, (yard.width - 6f) / ChurchPicture.Width);
+            var pic = new Rect(yard.center.x - ChurchPicture.Width * scale * 0.5f, yard.y + yard.height * 0.62f - ChurchPicture.Ground.y * scale,
+                ChurchPicture.Width * scale, ChurchPicture.Height * scale);
             GUI.DrawTexture(pic, ChurchPicture.Texture);
         }
 
