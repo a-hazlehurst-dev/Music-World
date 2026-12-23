@@ -865,3 +865,7 @@ People steer round props (see Obstacles). Three things make sure nobody is ever 
 - Wedged between two props (sliding along one walks into the other), they step straight out, along both props' outward directions added together.
 - Spots in the busker's crowd are moved off props and out of gaps between them.
 - A safety net: anyone who has tried to walk for 1.5 seconds and got less than a quarter of a unit slips past the props for 1.2 seconds.
+
+## People strolling on the map
+
+Just for show: 18 little people (6 late at night, 11pm-6am) stroll slowly along the street edges (inside the kerb, where no building stands), the riverside promenades and the footbridge, stopping now and then and turning back at the end of a street. They stay off the harbour drawbridge (the east ring road's walk stops either side of it). They're drawn under the buildings, so a roof in front hides them, and they take no clicks, so pins, dragging and labels work as before. Same outlined, shaded style as the buildings, about 22 px tall.

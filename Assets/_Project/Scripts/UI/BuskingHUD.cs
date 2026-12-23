@@ -1315,6 +1315,127 @@ namespace MusicWorld.UI
 
         /// <summary>The map's controls strip under the top bar: Calendar, Go home, Rest here, and what to do now.
         /// Drawn after the map so the map never shows over it.</summary>
+        // ---------- People strolling round the town (just for show) ----------
+
+        /// <summary>
+        /// The lines people stroll along, in town fractions, and how far either side of the line they walk (pixels):
+        /// both edges of each street (inside the kerb, where no building stands), the riverside promenades and the
+        /// footbridge. The east ring road stops short of the harbour drawbridge either side, so nobody walks over it.
+        /// </summary>
+        static readonly (Vector2 a, Vector2 b, float side)[] WalkLines =
+        {
+            (new Vector2(-0.4f, 0.425f), new Vector2(1.4f, 0.425f), 14f),   // the high street
+            (new Vector2(0.42f, -0.35f), new Vector2(0.42f, 0.74f), 20f),   // market street
+            (new Vector2(0.78f, -0.35f), new Vector2(0.78f, 0.74f), 20f),   // station road
+            (new Vector2(0.42f, 0.76f), new Vector2(1.0f, 0.76f), 10f),     // the river road
+            (new Vector2(0.575f, 0.78f), new Vector2(0.575f, 1.16f), 24f),  // over the old bridge
+            (new Vector2(-0.4f, -0.18f), new Vector2(1.4f, -0.18f), 10f),   // north ring
+            (new Vector2(-0.24f, -0.35f), new Vector2(-0.24f, 1.18f), 20f), // west ring
+            (new Vector2(1.24f, -0.35f), new Vector2(1.24f, 0.46f), 20f),   // east ring, down to the drawbridge
+            (new Vector2(1.24f, 1.02f), new Vector2(1.24f, 1.2f), 20f),     // east ring, south of the drawbridge
+            (new Vector2(-0.4f, 1.18f), new Vector2(1.4f, 1.18f), 10f),     // south ring
+            (new Vector2(-0.4f, 0.869f), new Vector2(1.0f, 0.869f), 5f),    // north bank promenade
+            (new Vector2(-0.4f, 0.992f), new Vector2(1.4f, 0.992f), 5f),    // south bank promenade
+            (new Vector2(-0.075f, 0.86f), new Vector2(-0.075f, 1.0f), 6f),  // the footbridge
+        };
+
+        /// <summary>How many people stroll round the town by day, and how many are still out late at night.</summary>
+        const int MapWalkerCount = 18, MapWalkersAtNight = 6;
+
+        struct MapWalker
+        {
+            public int Line, Side;      // which line, and which edge of it (-1 / +1)
+            public float At, Dir;       // how far along the line (0..1), and which way they're going
+            public float Speed, Pause;  // pixels a second; seconds left standing still
+            public float Phase;         // the stride, for the legs
+            public Color Shirt, Skin, Hair;
+        }
+
+        MapWalker[] _mapWalkers;
+
+        float WalkLineLength(int line)
+        {
+            var (a, b, _) = WalkLines[line];
+            return Mathf.Sqrt((b.x - a.x) * TownW * (b.x - a.x) * TownW + (b.y - a.y) * TownH * (b.y - a.y) * TownH);
+        }
+
+        /// <summary>
+        /// A few little people walking the streets, the promenades and the footbridge, drawn under the buildings
+        /// (so a roof in front hides them). They're only decoration: they take no clicks and nothing waits for them.
+        /// Fewer are out late at night.
+        /// </summary>
+        void DrawMapWalkers(Rect town)
+        {
+            if (_mapWalkers == null)
+            {
+                var rng = new System.Random(4242);
+                _mapWalkers = new MapWalker[MapWalkerCount];
+                for (int i = 0; i < MapWalkerCount; i++)
+                {
+                    // Spread them over the lines, more on the longer ones.
+                    int line = i % WalkLines.Length;
+                    _mapWalkers[i] = new MapWalker
+                    {
+                        Line = line, Side = rng.NextDouble() < 0.5 ? -1 : 1,
+                        At = (float)rng.NextDouble(), Dir = rng.NextDouble() < 0.5 ? -1f : 1f,
+                        Speed = 12f + 8f * (float)rng.NextDouble(), Phase = (float)rng.NextDouble() * 6f,
+                        Shirt = Palette.Shirts[rng.Next(Palette.Shirts.Length)],
+                        Skin = Palette.Skin[rng.Next(Palette.Skin.Length)],
+                        Hair = Palette.Hair[rng.Next(Palette.Hair.Length)],
+                    };
+                }
+            }
+            int hour = GameClock.Hour;
+            int count = hour >= 23 || hour < 6 ? MapWalkersAtNight : MapWalkerCount;
+            bool tick = Event.current.type == EventType.Repaint;
+            float dt = tick ? Mathf.Min(Time.unscaledDeltaTime, 0.1f) : 0f;
+            for (int i = 0; i < count; i++)
+            {
+                ref var w = ref _mapWalkers[i];
+                var (a, b, side) = WalkLines[w.Line];
+                if (tick)
+                {
+                    if (w.Pause > 0f) w.Pause -= dt;
+                    else
+                    {
+                        w.At += w.Dir * w.Speed * dt / WalkLineLength(w.Line);
+                        w.Phase += dt * w.Speed * 0.35f;
+                        // At the end of the line (or now and then on the way), stop a moment and turn back.
+                        if (w.At <= 0f || w.At >= 1f || Random.value < dt * 0.01f)
+                        {
+                            w.At = Mathf.Clamp01(w.At);
+                            w.Dir = -w.Dir;
+                            w.Pause = 1f + 2f * Random.value;
+                        }
+                    }
+                }
+                var p = Vector2.Lerp(a, b, w.At);
+                bool across = Mathf.Abs(b.x - a.x) > Mathf.Abs(b.y - a.y);
+                float x = town.x + p.x * town.width + (across ? 0f : w.Side * side);
+                float y = town.y + p.y * town.height + (across ? w.Side * side : 0f);
+                if (x < -20f || y < -30f || x > _mapGroupSize.x + 20f || y > _mapGroupSize.y + 20f) continue; // off screen
+                MapPerson(x, y, w);
+            }
+        }
+
+        /// <summary>A little person on the map, standing at (x, y) (their feet): about 22 px tall, outlined.</summary>
+        void MapPerson(float x, float y, MapWalker w)
+        {
+            bool walking = w.Pause <= 0f;
+            float swing = walking ? Mathf.Sin(w.Phase) * 1.6f : 0f;
+            float bob = walking ? Mathf.Abs(Mathf.Sin(w.Phase)) * 0.8f : 0f;
+            var ink = new Color(0.24f, 0.26f, 0.34f);
+            Dot(new Rect(x - 6f, y - 2f, 12f, 4f), new Color(0f, 0f, 0f, 0.18f)); // shadow
+            Line(new Rect(x - 3.2f + swing, y - 7.5f, 2.6f, 7.5f), ink);           // legs
+            Line(new Rect(x + 0.6f - swing, y - 7.5f, 2.6f, 7.5f), ink);
+            y -= bob;
+            Pill(new Rect(x - 4.6f, y - 16f, 9.2f, 10.5f), ink);                    // body, outlined
+            Pill(new Rect(x - 3.6f, y - 15f, 7.2f, 8.5f), w.Shirt);
+            Dot(new Rect(x - 3.9f, y - 23f, 7.8f, 7.8f), ink);                       // head, outlined
+            Dot(new Rect(x - 3f, y - 22.1f, 6f, 6f), w.Skin);
+            Line(new Rect(x - 2.6f, y - 22.1f, 5.2f, 2f), w.Hair);                   // hair
+        }
+
         void DrawMapControls()
         {
             var strip = _mapStrip;
@@ -1416,6 +1537,7 @@ namespace MusicWorld.UI
                 else if (shown) _keepClear.Add(plaza);
             }
             DrawDistricts(town);
+            DrawMapWalkers(town);
             DrawDistrictLabels(town);
 
             DrawRailway(town);
