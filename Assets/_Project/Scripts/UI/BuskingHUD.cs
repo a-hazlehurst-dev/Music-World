@@ -1291,6 +1291,7 @@ namespace MusicWorld.UI
             // `town` is the old town centre's rectangle in the group: positions are fractions of it,
             // and fractions outside 0..1 are the outskirts (-0.4..1.4 across, -0.35..1.35 down).
             GUI.BeginGroup(map);
+            _mapGroupSize = new Vector2(map.width, map.height);
             var town = new Rect(-_mapPan.x * map.width + MapMarginX * map.width, -_mapPan.y * map.height + MapMarginY * map.height, map.width, map.height);
             DrawOutskirts(town);
 
@@ -1797,30 +1798,43 @@ namespace MusicWorld.UI
         }
 
         /// <summary>The walk-or-train card, by the place that was clicked.</summary>
+        /// <summary>The map's visible box (inside its scrolling group): popups are kept inside it.</summary>
+        Vector2 _mapGroupSize;
+
+        /// <summary>A popup over a point on the map: above it if there's room, else below; never off the map's edges.</summary>
+        Rect MapPopup(Vector2 at, float width, float height, float above = 30f, float below = 60f)
+        {
+            const float margin = 10f;
+            float y = at.y - above - height;
+            if (y < margin) y = at.y + below;
+            float x = at.x - width / 2f;
+            x = Mathf.Clamp(x, margin, Mathf.Max(margin, _mapGroupSize.x - width - margin));
+            y = Mathf.Clamp(y, margin, Mathf.Max(margin, _mapGroupSize.y - height - margin));
+            return new Rect(x, y, width, height);
+        }
+
         void DrawTravelChoice(Rect town)
         {
             if (_choice == null) return;
             var (location, arrive, trip) = _choice.Value;
             var p = TownMap.PositionOf(location);
             var at = new Vector2(town.x + p.x * town.width, town.y + p.y * town.height);
-            var card = new Rect(at.x - 230, at.y - 250, 460, 196);
+            var card = MapPopup(at, 420, 140, 54, 70);
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
-            GUI.Label(new Rect(card.x + 20, card.y + 8, card.width - 40, 36), "<b>How do you want to get there?</b>", _textCentre);
+            GUI.Label(new Rect(card.x + 20, card.y + 8, card.width - 40, 34), "<b>Walk or take the train?</b>", _textCentre);
 
+            // Two simple choices: how long, and what it costs.
+            float bw = (card.width - 40 - 12) / 2f;
             int walk = _session.TravelTo(location);
-            float walkFood = Career.WalkHunger(walk) + Career.HungerPerHour * walk / 60f;
-            if (Button(new Rect(card.x + 20, card.y + 50, card.width - 40, 60),
-                    $"<size=20>Walk  {walk} min  ·  free  ·  -{Mathf.CeilToInt(Career.WalkEnergyCost(walk))} energy, -{Mathf.CeilToInt(walkFood)} food</size>", Card, true))
+            if (Button(new Rect(card.x + 20, card.y + 50, bw, 72), $"Walk  {walk} min\n<size=16>free</size>", Card, true))
             {
                 StartTravel(location, arrive, null);
                 return;
             }
             bool afford = Career.Cash >= trip.Fare;
-            float trainFood = Career.WalkHunger(trip.WalkMinutes) + Career.HungerPerHour * trip.Minutes / 60f;
-            if (Button(new Rect(card.x + 20, card.y + 120, card.width - 40, 60),
-                    afford ? $"<size=20>Train  {trip.Minutes} min  ·  ${trip.Fare}  ·  -{Mathf.CeilToInt(Career.WalkEnergyCost(trip.WalkMinutes))} energy, -{Mathf.CeilToInt(trainFood)} food</size>"
-                           : $"<size=20>Train  {trip.Minutes} min  ·  ${trip.Fare} (not enough cash)</size>",
+            if (Button(new Rect(card.x + 20 + bw + 12, card.y + 50, bw, 72),
+                    $"Train  {trip.Minutes} min\n<size=16>{(afford ? $"${trip.Fare}" : $"${trip.Fare}, not enough cash")}</size>",
                     afford ? Palette.Teal : Disabled, afford))
             {
                 StartTravel(location, arrive, trip);
@@ -1905,7 +1919,7 @@ namespace MusicWorld.UI
             var at = new Vector2(town.x + mid.x * town.width, town.y + mid.y * town.height);
             float tw = Mathf.Max(_text.CalcSize(new GUIContent($"{minutes} min walk · arrive {GameClock.Format(GameClock.MinuteOfDay + minutes)}")).x, 240) + 36;
             float ch = train != null ? 88 : 62;
-            var card = new Rect(at.x - tw / 2, at.y - 16 - ch, tw, ch);
+            var card = MapPopup(at, tw, ch, 16f, 24f);
             Pill(new Rect(card.x + 3, card.y + 5, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(card, text, _textCentre);

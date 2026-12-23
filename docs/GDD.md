@@ -718,9 +718,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Train time = 5 min wait + track length x 12 min per map-width (walking is 45). Fare $2 + $1 per stop. **[Prototype]**
   - A journey can walk to a station, ride, and walk on from the station at the other end. Only the walking
     legs cost energy and extra food; the ride just takes time. **[Prototype]**
-  - When a train route saves at least 5 minutes, clicking a place asks "Walk or Train?" with the time, cost,
-    energy and food for each (Train is greyed out without the fare). Hovering a place also mentions the train
-    option. E.g. Home to the Town Hall: walk 50 min free, or train 31 min for $3. **[Prototype]**
+  - When a train route saves at least 5 minutes, clicking a place asks "Walk or take the train?" with two simple
+    side-by-side buttons: "Walk 50 min / free" and "Train 31 min / $3" (greyed out without the fare). The walk's
+    energy and food show on the hover card before you click, which also mentions the train option. Map popups
+    (this one and the hover route card) sit above the place if there's room, else below, and are kept inside the
+    map's edges. E.g. Home to the Town Hall: walk 50 min free, or train 31 min for $3. **[Prototype]**
   - **Town layout built around the stations** (so the train is worth taking): each district has its station
     with its places clustered nearby. **Home** is in Southbank, across the river (15 min walk to the Southbank
     Underpass; the Ferry Inn is nearby too). **Central** (by Central Station): Town Hall, Job Centre, Corner Café,
