@@ -16,23 +16,30 @@ namespace MusicWorld.Core
         /// <summary>Where the south front of the nave meets the ground, in picture pixels from the top-left.</summary>
         public static readonly Vector2 Ground = new Vector2(56f, 122f);
         const int Sub = 4;
-        const float Outline = 0.8f;
+        const float Outline = 1.1f;
 
         static Texture2D _texture;
         public static Texture2D Texture => _texture != null ? _texture : (_texture = Build());
 
-        static readonly Color Ink = new Color(0.25f, 0.22f, 0.26f);
-        static readonly Color Stone = new Color(0.88f, 0.82f, 0.7f);
-        static readonly Color StoneSide = new Color(0.74f, 0.67f, 0.56f);
-        static readonly Color StoneTop = new Color(0.8f, 0.74f, 0.62f);
-        static readonly Color Slate = new Color(0.47f, 0.51f, 0.61f);
-        static readonly Color SlateDark = new Color(0.37f, 0.4f, 0.49f);
-        static readonly Color SlateLight = new Color(0.6f, 0.64f, 0.73f);
-        static readonly Color Glass = new Color(0.3f, 0.38f, 0.6f);
+        // The Old Quarter's own colours: old stone walls shaded like its houses, terracotta tiled roofs with a
+        // darker ridge, warm brown outlines, small dark leaded windows with pale sills, and a slate spire.
+        static readonly Color Ink = new Color(0.54f, 0.374f, 0.301f);
+        static readonly Color Stone = new Color(0.78f, 0.728f, 0.628f);
+        static readonly Color StoneSide = new Color(0.648f, 0.614f, 0.558f);
+        static readonly Color StoneTop = new Color(0.72f, 0.677f, 0.596f);
+        static readonly Color RoofTile = new Color(0.811f, 0.544f, 0.452f);
+        static readonly Color TileDark = new Color(0.743f, 0.502f, 0.414f);
+        static readonly Color Ridge = new Color(0.608f, 0.416f, 0.339f);
+        static readonly Color Spire = new Color(0.558f, 0.582f, 0.638f);
+        static readonly Color SpireDark = new Color(0.522f, 0.524f, 0.559f);
+        static readonly Color SpireLight = new Color(0.665f, 0.677f, 0.708f);
+        static readonly Color Glass = new Color(0.24f, 0.26f, 0.32f);
+        static readonly Color Sill = new Color(0.984f, 0.961f, 0.918f);
         static readonly Color Belfry = new Color(0.25f, 0.24f, 0.3f);
-        static readonly Color Door = new Color(0.45f, 0.29f, 0.2f);
+        static readonly Color Door = new Color(0.42f, 0.27f, 0.19f);
         static readonly Color Gold = new Color(0.96f, 0.8f, 0.36f);
         static readonly Color ClockFace = new Color(0.97f, 0.95f, 0.87f);
+        static readonly Color Shade = new Color(0.24f, 0.26f, 0.34f);
 
         struct Shape { public Color Colour; public Vector2[] Points; public bool Outlined; }
         static List<Shape> _shapes;
@@ -47,32 +54,39 @@ namespace MusicWorld.Core
             if (top) Poly(StoneTop, true, P(x0, d0, h), P(x1, d0, h), P(x1, d1, h), P(x0, d1, h));
             Poly(StoneSide, true, P(x1, d0, 0f), P(x1, d1, 0f), P(x1, d1, h), P(x1, d0, h));
             Poly(Stone, true, P(x0, d0, 0f), P(x1, d0, 0f), P(x1, d0, h), P(x0, d0, h));
+            // Courses of stone, as on the Old Quarter's stone houses.
+            Color front = Color.Lerp(Stone, Shade, 0.15f), side = Color.Lerp(StoneSide, Shade, 0.15f);
+            for (float c = 3.5f; c < h - 1f; c += 3.5f)
+            {
+                Poly(front, false, P(x0 + 0.8f, d0, c), P(x1 - 0.8f, d0, c), P(x1 - 0.8f, d0, c + 0.6f), P(x0 + 0.8f, d0, c + 0.6f));
+                Poly(side, false, P(x1, d0 + 0.8f, c), P(x1, d1 - 0.8f, c), P(x1, d1 - 0.8f, c + 0.6f), P(x1, d0 + 0.8f, c + 0.6f));
+            }
         }
 
-        /// <summary>Slate roof with its ridge running east-west; the east gable shows.</summary>
+        /// <summary>RoofTile roof with its ridge running east-west; the east gable shows.</summary>
         static void RoofEastWest(float x0, float x1, float d0, float d1, float h, float rise)
         {
             float m = (d0 + d1) / 2f;
-            Poly(SlateDark, true, P(x0, d1, h), P(x1, d1, h), P(x1, m, h + rise), P(x0, m, h + rise));
+            Poly(TileDark, true, P(x0, d1, h), P(x1, d1, h), P(x1, m, h + rise), P(x0, m, h + rise));
             Poly(StoneSide, true, P(x1, d0, h), P(x1, d1, h), P(x1, m, h + rise));
-            Poly(Slate, true, P(x0, d0, h), P(x1, d0, h), P(x1, m, h + rise), P(x0, m, h + rise));
-            // Courses of slates along the front slope.
+            Poly(RoofTile, true, P(x0, d0, h), P(x1, d0, h), P(x1, m, h + rise), P(x0, m, h + rise));
+            // Rows of tiles along the front slope.
             float climb = 0.35f * rise / (m - d0);
             for (float t = 0.2f; t < 0.9f; t += 0.2f)
             {
                 float dd = d0 + (m - d0) * t, hh = h + rise * t;
-                Poly(SlateDark, false, P(x0 + 1f, dd, hh), P(x1 - 1f, dd, hh), P(x1 - 1f, dd + 0.35f, hh + climb), P(x0 + 1f, dd + 0.35f, hh + climb));
+                Poly(TileDark, false, P(x0 + 1f, dd, hh), P(x1 - 1f, dd, hh), P(x1 - 1f, dd + 0.35f, hh + climb), P(x0 + 1f, dd + 0.35f, hh + climb));
             }
-            Poly(SlateLight, false, P(x0, m, h + rise), P(x1, m, h + rise), P(x1, m - 1.6f, h + rise - 2f), P(x0, m - 1.6f, h + rise - 2f));
+            Poly(Ridge, false, P(x0, m + 0.8f, h + rise), P(x1, m + 0.8f, h + rise), P(x1, m - 1.2f, h + rise - 1.5f), P(x0, m - 1.2f, h + rise - 1.5f));
         }
 
-        /// <summary>Slate roof with its ridge running north-south; the south gable shows.</summary>
+        /// <summary>RoofTile roof with its ridge running north-south; the south gable shows.</summary>
         static void RoofNorthSouth(float x0, float x1, float d0, float d1, float h, float rise)
         {
             float m = (x0 + x1) / 2f;
-            Poly(Slate, true, P(x0, d0, h), P(x0, d1, h), P(m, d1, h + rise), P(m, d0, h + rise));
-            Poly(SlateDark, true, P(x1, d0, h), P(x1, d1, h), P(m, d1, h + rise), P(m, d0, h + rise));
-            Poly(SlateLight, false, P(m, d0, h + rise), P(m, d1, h + rise), P(m + 1.2f, d1, h + rise - 1.5f), P(m + 1.2f, d0, h + rise - 1.5f));
+            Poly(RoofTile, true, P(x0, d0, h), P(x0, d1, h), P(m, d1, h + rise), P(m, d0, h + rise));
+            Poly(TileDark, true, P(x1, d0, h), P(x1, d1, h), P(m, d1, h + rise), P(m, d0, h + rise));
+            Poly(Ridge, false, P(m - 0.8f, d0, h + rise), P(m - 0.8f, d1, h + rise), P(m + 1.2f, d1, h + rise - 1.5f), P(m + 1.2f, d0, h + rise - 1.5f));
             Poly(Stone, true, P(x0, d0, h), P(x1, d0, h), P(m, d0, h + rise));
         }
 
@@ -142,9 +156,9 @@ namespace MusicWorld.Core
             Arch(-12f, td0, 3f, 7f, 4f, Glass);
             var apex = P(-12f, 13f, th + 26f);
             Vector2 s0 = P(tx0 + 3f, td0 + 3f, th), s1 = P(tx1 - 3f, td0 + 3f, th), s2 = P(tx1 - 3f, td1 - 3f, th);
-            Poly(SlateDark, true, s1, s2, apex);
-            Poly(Slate, true, s0, s1, apex);
-            Poly(SlateLight, false, s0, new Vector2((s0.x + s1.x) / 2f - 3f, (s0.y + s1.y) / 2f), apex);
+            Poly(SpireDark, true, s1, s2, apex);
+            Poly(Spire, true, s0, s1, apex);
+            Poly(SpireLight, false, s0, new Vector2((s0.x + s1.x) / 2f - 3f, (s0.y + s1.y) / 2f), apex);
             Bar(apex.x - 0.9f, apex.y - 11f, apex.x + 0.9f, apex.y + 1f, Gold, true);
             Bar(apex.x - 3.6f, apex.y - 8f, apex.x + 3.6f, apex.y - 6.4f, Gold, false);
 
@@ -156,6 +170,7 @@ namespace MusicWorld.Core
                 float cx = 7f + i * 12.5f;
                 if (cx > 58f && cx < 88f) continue;
                 Arch(cx, 0f, 3f, 8f, 4.5f, Glass);
+                Poly(Sill, false, P(cx - 3f, 0f, 2f), P(cx + 3f, 0f, 2f), P(cx + 3f, 0f, 3f), P(cx - 3f, 0f, 3f));
             }
             for (int i = 0; i < 8; i++)
             {

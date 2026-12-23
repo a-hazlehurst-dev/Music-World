@@ -3032,7 +3032,10 @@ namespace MusicWorld.UI
             bool pub = place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.Pub
                 || Career.IsWorkplace(place) && JobCentre.All[Career.WorkplaceJob(place)].Workplace.Contains("Inn");
             bool docks = Career.IsWorkplace(place) && JobCentre.All[Career.WorkplaceJob(place)].Workplace.Contains("Dock");
+            var at = TownMap.PositionOf(place);
+            bool oldQuarter = at.x < -0.012f && at.y > -0.145f && at.y < 0.385f;
             if (pub) OldBuilding(plot, seed, 1, height);
+            else if (oldQuarter) OldBuilding(plot, seed, place == Career.AtMusicStore ? 0 : 2, height); // fits in with its neighbours
             else if (docks) { _industrial = true; Building(plot, new Color(0.64f, 0.68f, 0.74f), seed, true, height); }
             else if (place == Career.Home) Building(plot, Palette.Peach, seed, false, 14f);
             else Building(plot, PlaceBuildingColour(place), seed, true, height);

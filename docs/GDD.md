@@ -488,17 +488,18 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   steep tiled or slate roofs in rows, brick chimneys with pots, the odd patch of moss, and walls of timber framing,
   red brick or old stone with small dark leaded windows. A few newer buildings mix in towards the edges that meet
   the town centre and the high street, so it blends into the newer town. The Old Quarter has a church, drawn as one detailed picture in exactly the same view as the other buildings (plan seen
-  from above, walls leaning up and to the left), at the map's own scale: old stone under
-  slate roofs, a long nave with arched windows between buttresses, a transept with a rose window over the door,
-  a lower chancel at the east end, and a west tower with battlements, a clock, belfry openings and a slate spire
-  with a gold cross. It stands in a hedged churchyard with rows of gravestones and yews.
+  from above, walls leaning up and to the left), at the map's own scale, and in the Old Quarter's own colours and finish (old stone walls with courses,
+  terracotta tiled roofs with a darker ridge, warm brown outlines, small dark leaded windows with pale sills):
+  a long nave between buttresses, a transept with a rose window over the door, a lower chancel at the east end,
+  and a west tower with battlements, a clock, belfry openings and a slate spire with a gold cross. It stands in a hedged churchyard with rows of gravestones and yews.
   The way in to each place is a narrow path in the local material (gravel in the park, cobbles in the Old
   Quarter, concrete in Southbank's industry, paving elsewhere) from the edge of the road, not its middle, to a
   small square under the place's pin (outdoor spots only). No building stands on a path or square.
   Every place that is indoors is a building of its own, in the same view as the rest of the town, with the
   pin on its roof and a front door (with a step) below it: home is a house, the pubs (The Local, the Ferry
   Inn) are old brick, the docks a warehouse, and the Town Hall, Job Centre, Music Store, Student Union and
-  workplaces modern buildings in their own colours. Workplace buildings are there even before the job is
+  workplaces modern buildings in their own colours (old stone or timber, like their neighbours,
+  in the Old Quarter). Workplace buildings are there even before the job is
   taken; only their path waits. The obvious outdoor spots (Market Square, the underpasses, the bandstand,
   the riverside and Neon Row) keep their open square.
   Round towers lean like every other building (their top is up and to the left of their base), so their roof
