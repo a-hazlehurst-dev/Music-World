@@ -740,9 +740,9 @@ namespace MusicWorld.World
             float w = PubHalfWidth * 2f;
             if (skyTower)
             {
-                // The Sky Tower's roof terrace: pale stone paving, the night sky behind a glass railing, slate and
+                // The Sky Tower's roof terrace: warm dark paving, the night sky behind a glass railing, slate and
                 // warm string lights.
-                PubFloor = Hex("#A9B0B8"); PubPlank = Hex("#979FA8"); PubWall = Hex("#1F2B4D");
+                PubFloor = Hex("#6F6660"); PubPlank = Hex("#625A54"); PubWall = Hex("#1F2B4D");
                 PubPanel = Hex("#3B4660"); PubPanelLine = Hex("#2B3449"); PubWood = Hex("#4A4F5E"); PubBrass = Hex("#FFD27A");
             }
             if (studentUnion)
@@ -887,13 +887,17 @@ namespace MusicWorld.World
                 x += bw + Rand(0.05f, 0.3f);
             }
             // The glass railing along the roof's edge: tinted panes between slim posts, with a handrail on top.
-            Shape(wall, PlaceholderArt.Square, new Color(0.75f, 0.88f, 0.95f, 0.28f), new Vector3(0f, 0.45f, 0f), new Vector2(w, 0.9f), BackdropOrder + 4);
+            Shape(wall, PlaceholderArt.Square, new Color(0.12f, 0.18f, 0.3f, 0.35f), new Vector3(0f, 0.45f, 0f), new Vector2(w, 0.9f), BackdropOrder + 4); // dark, see-through glass
             for (float x = -PubHalfWidth; x <= PubHalfWidth; x += 1.4f)
                 Shape(wall, PlaceholderArt.Square, Hex("#C9D3DC"), new Vector3(x, 0.45f, 0f), new Vector2(0.06f, 0.9f), BackdropOrder + 5);
             Shape(wall, PlaceholderArt.Square, Hex("#DDE4EA"), new Vector3(0f, 0.92f, 0f), new Vector2(w, 0.08f), BackdropOrder + 5);
 
             // The lift (the way in and out), the bar along the right, and planters along the railing.
             BuildPubDoor(wall, -8.6f);
+            // The bar's back: a slate wall under a little canopy, holding the mirror and the shelves of bottles.
+            PlaceholderArt.CreateRounded("BarBackWall", 0.08f, Hex("#3A3F4E"), wall, new Vector3(6.2f, 1.45f, 0f), new Vector2(6.6f, 2.9f), BackdropOrder + 2);
+            PlaceholderArt.CreateRounded("BarCanopy", 0.06f, Hex("#2A2E3A"), wall, new Vector3(6.2f, 2.95f, 0f), new Vector2(7.2f, 0.3f), BackdropOrder + 3);
+            PlaceholderArt.CreateRounded("BarCanopyTrim", 0.02f, PubBrass, wall, new Vector3(6.2f, 2.8f, 0f), new Vector2(7.0f, 0.05f), BackdropOrder + 3);
             BuildPubBar(new Vector3(6.2f, KerbY - 0.55f, 0f), 6.2f, wall);
             foreach (float px in new[] { -5.6f, -2.6f, 2.4f })
             {
@@ -901,13 +905,21 @@ namespace MusicWorld.World
                 PlaceholderArt.CreateShape("Shrub", PlaceholderArt.Circle, Hex("#5E9C6A"), wall, new Vector3(px - 0.15f, 0.55f, 0f), new Vector2(0.55f, 0.45f), BackdropOrder + 6);
                 PlaceholderArt.CreateShape("Shrub", PlaceholderArt.Circle, Hex("#6FB07A"), wall, new Vector3(px + 0.2f, 0.6f, 0f), new Vector2(0.45f, 0.4f), BackdropOrder + 6);
             }
-            // Warm string lights swagged across the terrace, glowing.
-            for (float x = -PubHalfWidth + 0.6f; x < PubHalfWidth; x += 0.7f)
+            // Warm string lights swagged on a thin wire between slim posts, glowing.
+            float Sag(float x) => 2.55f - 0.25f * Mathf.Abs(Mathf.Sin((x + PubHalfWidth) / 3.5f * Mathf.PI));
+            for (float px = -PubHalfWidth + 0.2f; px <= PubHalfWidth; px += 3.5f)
+                if (px < 2.6f || px > 9.8f) // (over the bar, the wire hangs from its canopy)
+                PlaceholderArt.CreateRounded("LightPost", 0.02f, Hex("#2A2E3A"), wall, new Vector3(px, 1.3f, 0f), new Vector2(0.07f, 2.6f), BackdropOrder + 6);
+            for (float x = -PubHalfWidth + 0.2f; x < PubHalfWidth; x += 0.1f)
+                Shape(wall, PlaceholderArt.Square, Hex("#2A2E3A"), new Vector3(x + 0.05f, Sag(x + 0.05f), 0f), new Vector2(0.11f, 0.025f), BackdropOrder + 6);
+            for (float x = -PubHalfWidth + 0.55f; x < PubHalfWidth; x += 0.7f)
             {
-                float sag = 2.55f - 0.18f * Mathf.Sin((x + PubHalfWidth) / 3.5f * Mathf.PI) * Mathf.Sign(Mathf.Sin((x + PubHalfWidth) / 3.5f * Mathf.PI));
-                var bulb = PlaceholderArt.CreateShape("Bulb", PlaceholderArt.Circle, PubBrass, wall, new Vector3(x, sag, 0f), Vector2.one * 0.13f, BackdropOrder + 7);
+                var bulb = PlaceholderArt.CreateShape("Bulb", PlaceholderArt.Circle, PubBrass, wall, new Vector3(x, Sag(x) - 0.08f, 0f), Vector2.one * 0.13f, BackdropOrder + 7);
                 PlaceholderArt.MakeUnlit(bulb);
             }
+            // Soft pools of warm light on the paving by the bar and round the stage.
+            foreach (var (pos, size) in new[] { (new Vector3(6.2f, KerbY - 1.3f, 0f), new Vector2(7.5f, 2.2f)), (busker + new Vector3(0f, -0.3f, 0f), new Vector2(7f, 4.2f)) })
+                Shape(transform, PlaceholderArt.Circle, new Color(1f, 0.82f, 0.5f, 0.14f), pos, size, GroundOrder + 3);
             for (float x = -PubHalfWidth + 1.5f; x < PubHalfWidth; x += 3.5f) AddPointLight(wall, new Vector3(x, 1.8f, 0f), 4.5f);
 
             // The stage, a mic and an amp, as in The Local, on a slate platform.

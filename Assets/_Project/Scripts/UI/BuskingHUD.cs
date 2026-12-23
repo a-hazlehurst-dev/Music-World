@@ -4499,6 +4499,32 @@ namespace MusicWorld.UI
         /// is played on the pavement outside its club, so on the map it's the club.</summary>
         static bool IsBuildingPlace(int place) => TownMap.IsBuilding(place);
 
+        /// <summary>
+        /// The tower stands in a little plaza, so the ground cleared round it isn't bare: trees in round planters
+        /// and benches either side, wherever the ground is free (not on a building, a path or another place).
+        /// </summary>
+        void SkyTowerPlaza(Rect plot)
+        {
+            int n = 0;
+            foreach (var (dx, dy) in new[] { (-34f, 70f), (-34f, 20f), (-34f, -30f), (118f, 70f), (118f, 20f), (118f, -30f), (150f, 70f), (150f, 20f), (-66f, 70f), (-66f, 20f) })
+            {
+                var spot = new Rect(plot.x + dx - 14f, plot.y + dy - 14f, 28f, 28f);
+                bool free = true;
+                foreach (var b in _crowdBlocked) if (!b.Equals(plot) && Near(b, spot, 0f)) { free = false; break; }
+                if (free) foreach (var k in _keepClear) if (!k.Equals(plot) && Near(k, spot, 0f)) { free = false; break; }
+                if (free) foreach (var r in _drawnRoads) if (Near(r, spot, 8f)) { free = false; break; }
+                if (!free) continue;
+                var mid = spot.center;
+                Dot(new Rect(mid.x - 11f, mid.y - 7f, 22f, 16f), Color.Lerp(MapPavement, Palette.Ink, 0.22f));
+                Dot(new Rect(mid.x - 9.5f, mid.y - 6f, 19f, 13f), new Color(0.55f, 0.45f, 0.35f));
+                MapTree(new Vector2(mid.x, mid.y + 4f), 22f, 640 + n);
+                // A bench beside each planter.
+                Line(new Rect(mid.x - 7f, mid.y + 10f, 14f, 3f), new Color(0.6f, 0.44f, 0.3f));
+                Line(new Rect(mid.x - 7f, mid.y + 13f, 14f, 1f), new Color(0.36f, 0.26f, 0.2f));
+                n++;
+            }
+        }
+
         static bool IsSkyTower(int place) => place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.SkyTower;
         const float SkyTowerHeight = 84f;
 
@@ -4576,6 +4602,7 @@ namespace MusicWorld.UI
             {
                 // The glass office tower, four times its neighbours' height, its front wall (and door) at the plot's
                 // front, centred under the pin; the pin sits on its face, below the roof.
+                SkyTowerPlaza(plot);
                 var foot = new Rect(plot.x + 15f, plot.yMax - 34f, 70f, 34f);
                 Box(foot, SkyTowerHeight, new Color(0.56f, 0.72f, 0.84f), seed, true);
             }
