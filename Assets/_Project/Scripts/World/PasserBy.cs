@@ -218,6 +218,9 @@ namespace MusicWorld.World
             _maxResistance = resistance;
             Resistance = resistance;
             Profile = PersonProfile.Random();
+            // Some venues draw one age group (the Student Union: 18-25).
+            var here = session != null ? session.CurrentVenue : null;
+            if (here != null && here.MinAge > 0) Profile.Age = Random.Range(here.MinAge, here.MaxAge + 1);
             var fan = _spawningFan;
             if (fan != null)
             {

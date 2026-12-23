@@ -537,6 +537,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Riverside | 25 fans | busy-ish, relaxed | x1.5 | Blues, Rock |
 | Neon Row (west of the centre) | 20 fans | night-time bars and clubs: dead early, packed from 9pm; open 6pm-1am every night; $12 an hour | x1.4 | Rock, Pop |
 | The Local (pub, south-west by Home) | 25 fans (locked until then, even while other venues are unlocked for testing) | indoors, one small crowded room: packed at lunch (12-2pm) and dinner (5-8pm), even more on Saturdays, quiet otherwise; open 11am-11pm (Saturday till 1am); $10 to play, no permit; unlimited range, x1.8 resistance | x1.4 | Folk, Rock |
+| Student Union (on the University campus, north-east) | 15 fans (open now while venues are unlocked for testing) | indoors like The Local, a students' bar with cheap beer ($2 pints): blue walls, gig posters; only 18-25 year olds; packed from 7pm (busiest Wednesday, Friday and Saturday), a lunchtime crowd, quiet otherwise; open noon-midnight (Friday and Saturday till 2am, Sunday till 10pm); $10 to play, no permit; unlimited range, x1.3 resistance | x0.8 (students are skint) | Pop, Rock |
 
 - There are several **station underpasses** around the town (same rush hours, 7-10am and 4-6pm, x2.2 people vs x0.7 the rest of the day),
   each with its own crowd, hours and permit price ($6-9). **[Prototype]**
@@ -609,7 +610,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Riverside | closed | closed | 16-23 | 16-23 | 16-00 | 12-00 | 12-22 |
 | Neon Row | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 |
 | The Local | 11-23 | 11-23 | 11-23 | 11-23 | 11-23 | 11-01 | 11-23 |
+| Student Union | 12-24 | 12-24 | 12-24 | 12-24 | 12-02 | 12-02 | 12-22 |
 
+- **The Student Union** is the second indoor venue, on the University campus: the same room layout as The Local
+  (pay $10 at the bar, the whole room hears you, patrons come and go by the door) but painted its own way (blue
+  walls, a grey floor, gig posters, a "$2 PINTS" sign over the bar) and everyone there is 18-25. **[Prototype]**
 - **The Local** is the town's pub, and the first **indoor** venue. **[Prototype]**
   - **Paying to play:** an open mic, $10 to play a set, paid at the bar when the set starts (the briefing's
     button says "Pay $10 and play"; it's greyed out without the cash). There's no permit and no police

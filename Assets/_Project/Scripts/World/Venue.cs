@@ -10,7 +10,8 @@ namespace MusicWorld.World
         ParkBandstand,
         Riverside,
         NightStrip,
-        Pub
+        Pub,
+        StudentUnion
     }
 
     /// <summary>
@@ -25,6 +26,8 @@ namespace MusicWorld.World
         public int MaxPersonLevel = 20;
         /// <summary>Stays locked until you have FansNeeded fans, even while UnlockAll is on (the pub).</summary>
         public bool AlwaysNeedsFans;
+        /// <summary>Who comes here: everyone (0), or only people of these ages (the Student Union: 18-25).</summary>
+        public int MinAge, MaxAge;
         public string Blurb;
         public Vector2 MapPosition;     // 0..1 across the town map, (0,0) top-left
         public float TipMultiplier = 1f;
@@ -138,6 +141,20 @@ namespace MusicWorld.World
                 ResistanceMultiplier = 1.8f,
                 FavouredGenres = new[] { Genre.Folk, Genre.Rock }
             },
+            // The students' union bar on the university campus: indoors like The Local, $10 to play, a young crowd.
+            new Venue
+            {
+                Name = "Student Union", Theme = VenueTheme.StudentUnion, FansNeeded = 15, Indoors = true, EntryFee = 10,
+                MinAge = 18, MaxAge = 25,
+                Blurb = "The students' union bar on campus: cheap beer, open mic, $10 to play. A young crowd (18-25), packed in the evenings, quiet in the day. Students are skint, so tips are smaller. Likes Pop and Rock.",
+                MapPosition = new Vector2(1.08f, 0.26f),
+                // Noon till midnight; till 2am on Friday and Saturday nights; Sunday closes early.
+                Hours = new[] { (12, 24), (12, 24), (12, 24), (12, 24), (12, 26), (12, 26), (12, 22) },
+                SpawnMultiplier = 1.1f, SpeedMultiplier = 0.85f, TipMultiplier = 0.8f,
+                // The whole room hears you, but they're a friendlier crowd than the pub's regulars.
+                ResistanceMultiplier = 1.3f,
+                FavouredGenres = new[] { Genre.Pop, Genre.Rock }
+            },
         };
 
         /// <summary>Is it open at this moment (absolute game minutes)?</summary>
@@ -191,6 +208,12 @@ namespace MusicWorld.World
                     return hour >= 19 ? 1.3f : 1f;
                 case VenueTheme.NightStrip:
                     return hour >= 21 || hour < 2 ? 1.5f : 0.8f; // dead early on, packed late
+                case VenueTheme.StudentUnion:
+                {
+                    // Students: a lunchtime crowd, then packed from 7pm, busiest on Wednesday, Friday and Saturday nights.
+                    float crowd = hour >= 19 || hour < 2 ? 2.2f : hour >= 12 && hour < 14 ? 1.3f : 0.6f;
+                    return weekday == 2 || weekday == 4 || weekday == 5 ? crowd * 1.3f : crowd;
+                }
                 case VenueTheme.Pub:
                 {
                     // Packed at lunch (12-2pm) and dinner (5-8pm), quiet the rest of the time; Saturdays busier still.

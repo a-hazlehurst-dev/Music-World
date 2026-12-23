@@ -1087,6 +1087,7 @@ namespace MusicWorld.UI
                 case VenueTheme.Riverside: return Palette.Lavender;
                 case VenueTheme.NightStrip: return Palette.Heart;
                 case VenueTheme.Pub: return Palette.Wood;
+                case VenueTheme.StudentUnion: return new Color(0.4f, 0.58f, 0.86f);
                 default: return Palette.Coral;
             }
         }
@@ -1227,6 +1228,15 @@ namespace MusicWorld.UI
                     Dot(S(0.4f, 0.08f, 0.22f, 0.22f), cream);
                     Dot(S(0.54f, 0.12f, 0.2f, 0.18f), cream);
                     Line(S(0.28f, 0.22f, 0.42f, 0.12f), cream);
+                    break;
+                case "Student Union": // a mortarboard: a flat diamond top on a cap, with a tassel
+                    Line(S(0.3f, 0.46f, 0.4f, 0.2f), ink);           // the cap
+                    Tri(S(0.08f, 0.2f, 0.84f, 0.18f), ink, true);   // the board's back half
+                    Tri(S(0.08f, 0.38f, 0.84f, 0.18f), ink, false); // the board's front half
+                    Line(S(0.48f, 0.36f, 0.04f, 0.04f), Palette.Butter);
+                    Line(S(0.5f, 0.37f, 0.26f, 0.03f), Palette.Butter); // the tassel's cord
+                    Line(S(0.74f, 0.37f, 0.03f, 0.28f), Palette.Butter);
+                    Line(S(0.72f, 0.62f, 0.07f, 0.1f), Palette.Butter);
                     break;
                 default:
                     GUI.Label(r, v.Name.Substring(0, 1), _bigCentre);

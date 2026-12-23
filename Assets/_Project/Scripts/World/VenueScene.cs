@@ -169,6 +169,7 @@ namespace MusicWorld.World
                 case VenueTheme.Riverside: BuildRiverside(busker); break;
                 case VenueTheme.NightStrip: BuildNightStrip(busker); break;
                 case VenueTheme.Pub: BuildPubInterior(busker); break;
+                case VenueTheme.StudentUnion: BuildPubInterior(busker, true); break;
                 default: BuildMarketSquare(busker); break;
             }
             if (!venue.Indoors) LowerPath();
@@ -718,15 +719,22 @@ namespace MusicWorld.World
         /// <summary>The pub's ways in and out (where patrons arrive and leave), on the back wall.</summary>
         public readonly List<Vector3> Entrances = new List<Vector3>();
 
-        static readonly Color PubFloor = Hex("#B07A4F"), PubPlank = Hex("#9C6A43"), PubWall = Hex("#7A3B3B"),
+        // The room's colours: the pub's by default; the Student Union paints them its own (see BuildPubInterior).
+        Color PubFloor = Hex("#B07A4F"), PubPlank = Hex("#9C6A43"), PubWall = Hex("#7A3B3B"),
             PubPanel = Hex("#5E3A28"), PubPanelLine = Hex("#4A2D1F"), PubWood = Hex("#6B4128"), PubBrass = Hex("#E2B85A");
 
         /// <summary>The pub is one cosy room: about a screen across and a screen deep.</summary>
         const float PubHalfWidth = 10.5f, PubBottom = -7.2f;
 
-        void BuildPubInterior(Vector3 busker)
+        void BuildPubInterior(Vector3 busker, bool studentUnion = false)
         {
             float w = PubHalfWidth * 2f;
+            if (studentUnion)
+            {
+                // The Student Union bar: a scuffed blue-grey floor, bright blue walls, pale wood and neon yellow trim.
+                PubFloor = Hex("#5B6075"); PubPlank = Hex("#50546A"); PubWall = Hex("#3E6FB0");
+                PubPanel = Hex("#2E3550"); PubPanelLine = Hex("#232940"); PubWood = Hex("#8A6A4A"); PubBrass = Hex("#F4D35E");
+            }
             // Outside the room: dark.
             Shape(transform, PlaceholderArt.Square, Hex("#241915"), new Vector3(0f, (KerbY + 4f + Bottom) / 2f, 0f),
                 new Vector2(HalfWidth * 2f, KerbY + 4f - Bottom), GroundOrder - 5);
@@ -767,13 +775,28 @@ namespace MusicWorld.World
             // Along the wall: the front door, the fireplace, a window, the open mic chalkboard behind the stage,
             // and the bar (with its shelves of bottles) along the right, with a dartboard at the end.
             BuildPubDoor(wall, -8.6f);
-            BuildFireplace(wall, -5.4f);
-            PubWindow(wall, -2.8f);
-            BuildChalkboard(wall, 0.3f);
-            BuildPubBar(new Vector3(6.2f, KerbY - 0.55f, 0f), 6.2f, wall);
-            BuildDartboard(wall, 9.8f);
-            BuildPicture(wall, -7.0f, PubBrass);
-            BuildPicture(wall, 2.6f, Palette.Cream);
+            if (studentUnion)
+            {
+                // Gig posters plastered over the wall where the pub has its fireplace, and a cheap beer sign.
+                BuildPosterWall(wall, -5.4f);
+                PubWindow(wall, -2.8f);
+                BuildChalkboard(wall, 0.3f);
+                BuildPubBar(new Vector3(6.2f, KerbY - 0.55f, 0f), 6.2f, wall);
+                BuildBeerSign(wall, 6.2f);
+                BuildDartboard(wall, 9.8f);
+                BuildPoster(wall, -7.0f, 1.8f, Hex("#FF6B9A"), "GIG");
+                BuildPoster(wall, 2.6f, 1.75f, Hex("#59D98E"), "QUIZ");
+            }
+            else
+            {
+                BuildFireplace(wall, -5.4f);
+                PubWindow(wall, -2.8f);
+                BuildChalkboard(wall, 0.3f);
+                BuildPubBar(new Vector3(6.2f, KerbY - 0.55f, 0f), 6.2f, wall);
+                BuildDartboard(wall, 9.8f);
+                BuildPicture(wall, -7.0f, PubBrass);
+                BuildPicture(wall, 2.6f, Palette.Cream);
+            }
             // Hanging lamps from the beams, glowing.
             for (float x = -PubHalfWidth + 1.5f; x < PubHalfWidth; x += 3.5f)
             {
@@ -845,6 +868,35 @@ namespace MusicWorld.World
             PlaceholderArt.CreateShape("Hill", PlaceholderArt.HalfCircle, Hex("#6FA15A"), wall, new Vector3(x - 0.08f, y - 0.2f, 0f), new Vector2(0.5f, 0.3f), BackdropOrder + 5);
         }
 
+        /// <summary>A gig poster on the wall: a bright sheet with a word in big letters and a stripe.</summary>
+        void BuildPoster(Transform wall, float x, float y, Color color, string word)
+        {
+            PlaceholderArt.CreateRounded("Poster", 0.02f, color, wall, new Vector3(x, y, 0f), new Vector2(0.7f, 0.95f), BackdropOrder + 3);
+            PlaceholderArt.CreateRounded("PosterStripe", 0.01f, Palette.Cream, wall, new Vector3(x, y - 0.25f, 0f), new Vector2(0.55f, 0.1f), BackdropOrder + 4);
+            PixelText.Create("PosterText", word, Palette.Ink, wall, new Vector3(x, y + 0.12f, 0f), 0.18f, BackdropOrder + 4);
+        }
+
+        /// <summary>A patch of wall covered in overlapping posters and flyers.</summary>
+        void BuildPosterWall(Transform wall, float x)
+        {
+            Color[] colors = { Hex("#FF6B9A"), Hex("#F4D35E"), Hex("#59D98E"), Hex("#7FD1FF"), Hex("#C39BFF"), Palette.Cream };
+            string[] words = { "BAND", "FRESH", "PARTY", "", "LIVE", "" };
+            for (int i = 0; i < 6; i++)
+            {
+                float px = x - 0.95f + (i % 3) * 0.95f + Rand(-0.08f, 0.08f), py = (i < 3 ? 1.95f : 0.95f) + Rand(-0.08f, 0.08f);
+                if (words[i].Length > 0) BuildPoster(wall, px, py, colors[i], words[i]);
+                else PlaceholderArt.CreateRounded("Flyer", 0.02f, colors[i], wall, new Vector3(px, py, 0f), new Vector2(0.5f, 0.65f), BackdropOrder + 3);
+            }
+        }
+
+        /// <summary>A glowing sign over the bar: cheap beer.</summary>
+        void BuildBeerSign(Transform wall, float x)
+        {
+            var back = PlaceholderArt.CreateRounded("SignBack", 0.08f, Hex("#232940"), wall, new Vector3(x, 2.5f, 0f), new Vector2(2.4f, 0.42f), BackdropOrder + 6);
+            var text = PixelText.Create("SignText", "$2 PINTS", PubBrass, wall, new Vector3(x, 2.5f, 0f), 0.22f, BackdropOrder + 7);
+            PlaceholderArt.MakeUnlit(text);
+        }
+
         void BuildDartboard(Transform wall, float x)
         {
             PlaceholderArt.CreateShape("Board", PlaceholderArt.Circle, Palette.Ink, wall, new Vector3(x, 1.75f, 0f), Vector2.one * 0.72f, BackdropOrder + 3);
@@ -872,8 +924,8 @@ namespace MusicWorld.World
         {
             PlaceholderArt.CreateRounded("BoardFrame", 0.05f, PubWood, wall, new Vector3(x, 1.75f, 0f), new Vector2(3.4f, 1.3f), BackdropOrder + 3);
             PlaceholderArt.CreateRounded("Board", 0.04f, Hex("#26302B"), wall, new Vector3(x, 1.75f, 0f), new Vector2(3.2f, 1.1f), BackdropOrder + 4);
-            PixelText.Create("OpenMic", "OPEN MIC", Palette.Cream, wall, new Vector3(x - PixelText.Width("OPEN MIC", 0.3f) / 2f, 1.88f, 0f), 0.3f, BackdropOrder + 5);
-            PixelText.Create("Price", "$10 TO PLAY", Hex("#F5D76E"), wall, new Vector3(x - PixelText.Width("$10 TO PLAY", 0.18f) / 2f, 1.38f, 0f), 0.18f, BackdropOrder + 5);
+            PixelText.Create("OpenMic", "OPEN MIC", Palette.Cream, wall, new Vector3(x, 1.88f, 0f), 0.3f, BackdropOrder + 5);
+            PixelText.Create("Price", "$10 TO PLAY", Hex("#F5D76E"), wall, new Vector3(x, 1.38f, 0f), 0.18f, BackdropOrder + 5);
         }
 
         /// <summary>A bar counter in front of the back wall: shelves of bottles and a mirror behind, beer taps on
