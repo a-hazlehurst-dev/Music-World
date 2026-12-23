@@ -1595,15 +1595,16 @@ namespace MusicWorld.UI
         /// </summary>
         void DrawFootbridge(Rect town)
         {
-            const float x = -0.0875f, w = 0.025f;
+            const float x = FootbridgeX, w = FootbridgeW;
             const float pw = 0.014f, px = x + (w - pw) / 2f;
             float ph = pw * town.width / town.height; // the same width in pixels, laid across
             const float laneY = 0.84f;
             // Across from the west ring road, then down to the bridge, and on from it to the south ring. All the
             // edges go down first, then the paving, then the joints (none in the corner), so the turn is clean.
             var across = Sub(town, -0.22f, laneY - ph / 2f, px + pw - (-0.22f), ph);
-            var down = Sub(town, px, laneY - ph / 2f, pw, 0.88f - (laneY - ph / 2f));
-            var on = Sub(town, px, 0.98f, pw, 0.18f);
+            // (They stop at the promenades, which run on past the bridge ends.)
+            var down = Sub(town, px, laneY - ph / 2f, pw, 0.856f - (laneY - ph / 2f));
+            var on = Sub(town, px, 1.006f, pw, 1.16f - 1.006f);
             var corner = new Rect(down.x, across.y, down.width, across.height);
             Line(new Rect(across.x, across.y - 1.5f, across.width + 1.5f, across.height + 3f), FootEdge);
             Line(new Rect(down.x - 1.5f, down.y - 1.5f, down.width + 3f, down.height + 1.5f), FootEdge);
@@ -1651,8 +1652,10 @@ namespace MusicWorld.UI
             }
         }
 
-        static readonly (float a, float b)[] NorthBankGaps = { (-0.268f, -0.212f), (-0.094f, -0.056f), (0.542f, 0.608f) };
-        static readonly (float a, float b)[] SouthBankGaps = { (-0.268f, -0.212f), (-0.094f, -0.056f), (0.542f, 0.608f), (1.212f, 1.268f) };
+        static readonly (float a, float b)[] NorthBankGaps = { (-0.268f, -0.212f), (0.542f, 0.608f) };
+        static readonly (float a, float b)[] SouthBankGaps = { (-0.268f, -0.212f), (0.542f, 0.608f), (1.212f, 1.268f) };
+        // The footbridge (x, width): the promenade runs on past it, with an opening in the railing onto it.
+        const float FootbridgeX = -0.0875f, FootbridgeW = 0.025f;
 
         /// <summary>A promenade along each bank of the river: stone paving with a railing at the water's edge,
         /// and lamps, benches and trees in turn. It stops at every bridge.</summary>
@@ -1668,12 +1671,12 @@ namespace MusicWorld.UI
             for (int g = 0; g <= gaps.Length; g++)
             {
                 float to = g < gaps.Length ? gaps[g].a : x1;
-                if (to - from > 0.02f) PromenadeStretch(Sub(town, from, y0, to - from, y1 - y0), waterBelow, g);
+                if (to - from > 0.02f) PromenadeStretch(Sub(town, from, y0, to - from, y1 - y0), waterBelow, g, Sub(town, FootbridgeX, y0, FootbridgeW, 0f));
                 if (g < gaps.Length) from = gaps[g].b;
             }
         }
 
-        void PromenadeStretch(Rect r, bool waterBelow, int seed)
+        void PromenadeStretch(Rect r, bool waterBelow, int seed, Rect opening)
         {
             Line(r, FootPaving);
             for (float jx = r.x + 8f; jx < r.xMax; jx += 10f)
@@ -1691,15 +1694,23 @@ namespace MusicWorld.UI
             }
             float railY = waterBelow ? r.yMax - 4f : r.y + 2.5f;
             var postColour = Color.Lerp(Palette.Cream, Palette.Ink, 0.4f);
+            float gapA = opening.x - 4f, gapB = opening.xMax + 4f; // no railing or kerb where the footbridge joins
+            bool Clear(float px) => px < gapA || px > gapB;
+            if (opening.xMax > r.x && opening.x < r.xMax)
+                Line(new Rect(gapA, edgeY, gapB - gapA, 3f), FootPaving);
             for (float px = r.x + 4f; px < r.xMax - 2f; px += 12f)
-                Line(new Rect(px, railY - 4f, 1.5f, 5f), postColour);
-            Line(new Rect(r.x, railY - 4f, r.width, 1.5f), Palette.Cream);
+                if (Clear(px)) Line(new Rect(px, railY - 4f, 1.5f, 5f), postColour);
+            bool opens = gapB > r.x && gapA < r.xMax;
+            float railEnd = opens ? Mathf.Max(r.x, gapA) : r.xMax;
+            Line(new Rect(r.x, railY - 4f, railEnd - r.x, 1.5f), Palette.Cream);
+            if (opens && gapB < r.xMax) Line(new Rect(gapB, railY - 4f, r.xMax - gapB, 1.5f), Palette.Cream);
             // Along the land side: lamp, bench, tree, in turn, each standing up with a shadow.
             float footY = waterBelow ? r.y + r.height * 0.55f : r.y + r.height * 0.8f;
             var shadow = new Color(0.2f, 0.22f, 0.3f, 0.22f);
             int k = seed * 7;
             for (float fx = r.x + 16f; fx < r.xMax - 12f; fx += 34f, k++)
             {
+                if (fx > gapA - 10f && fx < gapB + 10f) continue; // keep the way onto the bridge clear
                 switch (k % 3)
                 {
                     case 0: // lamp post: a pole with a glowing head

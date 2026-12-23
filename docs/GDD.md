@@ -496,7 +496,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   south ring, lined with trees and lamps); walking routes use it as before. Both river banks have a promenade:
   stone paving with a white railing at the water, lamps, benches and trees standing up in the same
   three-quarter view as the buildings, and on the north bank the embankment wall showing above the water.
-  It stops at each bridge. The harbour bridge is also a bascule drawbridge (a seam with yellow warning lines where
+  It runs on past the footbridge's ends (with an opening in the railing onto it), and both promenades are
+  walkable: they're part of the road network, so walks can follow the river. It stops at the road bridges. The harbour bridge is also a bascule drawbridge (a seam with yellow warning lines where
   the two leaves meet mid-span, and a slate tower with a red light on each bank).
   The drawbridge opens to let boats through at 9am, noon, 3pm, 6pm and 9pm, for 20 minutes each time. While
   it's up, the map shows the two leaves raised (short stubs with shadows on the water), open water with a boat

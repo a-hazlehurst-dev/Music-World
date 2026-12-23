@@ -35,7 +35,10 @@ namespace MusicWorld.World
             (new Vector2(1.24f, -0.35f), new Vector2(1.24f, 1.21f)),   // east ring
             (new Vector2(-0.4f, 1.18f), new Vector2(1.4f, 1.18f)),     // south ring
             (new Vector2(-0.075f, 0.84f), new Vector2(-0.075f, 1.18f)),// west bridge
-            (new Vector2(-0.24f, 0.84f), new Vector2(-0.075f, 0.84f)), // lane from the west ring to the west bridge
+            (new Vector2(-0.24f, 0.84f), new Vector2(-0.075f, 0.84f)), // walkway from the west ring to the footbridge
+            // The riverside promenades (walkable; the south one runs just below the harbour drawbridge's end).
+            (new Vector2(-0.4f, 0.869f), new Vector2(1.0f, 0.869f)),   // north bank
+            (new Vector2(-0.4f, 0.997f), new Vector2(1.4f, 0.997f)),   // south bank
         };
 
         /// <summary>Every place you can travel to, by Career location id.</summary>
