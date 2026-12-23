@@ -113,7 +113,7 @@ namespace MusicWorld.World
             new Job { Id = 2, Title = "Shelf stacker", Workplace = "Supermarket", MapPosition = new Vector2(-0.1f, 0.1f),
                 Description = "Unpack the evening delivery and fill the shelves.",
                 Days = new[] { 0, 2, 4 }, StartHour = 19, EndHour = 22, Pay = 24, Energy = 30f, DoneText = "stacked shelves" },
-            new Job { Id = 3, Title = "Parcel sorter", Workplace = "Sorting Office", MapPosition = new Vector2(1.02f, -0.06f),
+            new Job { Id = 3, Title = "Parcel sorter", Workplace = "Sorting Office", MapPosition = new Vector2(1.06f, -0.06f), // its plot wholly on the campus block, clear of the green strip
                 Description = "Sort the morning post into sacks before the vans go out.",
                 Days = new[] { 1, 3, 5 }, StartHour = 7, EndHour = 10, Pay = 22, Energy = 25f, DoneText = "sorted parcels" },
             new Job { Id = 4, Title = "Library assistant", Workplace = "University Library", MapPosition = new Vector2(1.32f, 0.08f),

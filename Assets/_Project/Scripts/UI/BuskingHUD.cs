@@ -3299,6 +3299,8 @@ namespace MusicWorld.UI
                             MapTree(new Vector2(cell.center.x, front ? cell.yMax - 2f : cell.y + 11f), 14f, seed * 1000 + k);
                         Building(new Rect(cell.x + 2, front ? cell.y : cell.yMax - houseH, cell.width - 4, houseH), colour, seed * 1000 + k, false);
                     }
+                    else if (row == 1 && !_oldTown && !_industrial && TallAt(cell, out int tallKind))
+                        TallBuilding(cell, tallKind, seed * 1000 + k);
                     else if (pick < 0.04f && w > 50f && w < 90f && rowH > 40f)
                     {
                         // A small plaza: a border of darker stone, a tree in a round planter and benches either side.
@@ -3333,6 +3335,58 @@ namespace MusicWorld.UI
                     x += w + gap;
                     col++;
                 }
+            }
+        }
+
+        /// <summary>
+        /// The town centre's two tall buildings (town fractions of a point inside each one's plot): a glass office
+        /// tower and a slim stepped tower, each in the second row of its block so its height rises over the row
+        /// behind it, not over a road, lane or pin.
+        /// </summary>
+        static readonly Vector2[] TallSpots = { new Vector2(0.66f, 0.01f), new Vector2(0.15f, 0.01f) };
+
+        bool TallAt(Rect cell, out int kind)
+        {
+            for (kind = 0; kind < TallSpots.Length; kind++)
+            {
+                var p = new Vector2(_town.x + TallSpots[kind].x * _town.width, _town.y + TallSpots[kind].y * _town.height);
+                if (cell.Contains(p) && cell.width >= 60f && cell.height >= 50f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// A tall building, two to three times its neighbours' height, in the same lean, outline and shading:
+        /// kind 0 a blue-glass office tower (eight rows of windows, a plant room on its roof) on its own plot;
+        /// kind 1 a slim tower with a set-back crown storey, on a low podium with a door.
+        /// </summary>
+        void TallBuilding(Rect cell, int kind, int seed)
+        {
+            const float tall = 64f;
+            if (kind == 0)
+            {
+                float side = tall * 0.45f;
+                var foot = new Rect(cell.x + side + 4f, cell.y + cell.height * 0.3f, Mathf.Min(cell.width - side - 8f, 70f), cell.height * 0.7f - 2f);
+                var glass = new Color(0.56f, 0.72f, 0.84f);
+                Box(foot, tall, glass, seed, true);
+            }
+            else
+            {
+                var podium = new Rect(cell.x + 8f, cell.y + cell.height * 0.45f, cell.width - 12f, cell.height * 0.55f - 2f);
+                var stone = Color.Lerp(Palette.Butter, Palette.Cream, 0.45f);
+                Box(podium, 12f, stone, seed, true, true);
+                var door = new Rect(podium.x + podium.width * 0.5f - 3.5f, podium.yMax - 9f, 7f, 9f);
+                Line(new Rect(door.x - 1f, door.y - 1f, door.width + 2f, door.height + 1f), Color.Lerp(stone, Palette.Ink, 0.55f));
+                Line(door, Color.Lerp(Palette.Wood, Palette.Ink, 0.25f));
+                // A slim tower on the podium's roof (raised 12 and shifted left 5.4 with it), set back from its
+                // front and sides, with a smaller crown storey set back again on top.
+                float tw = Mathf.Min(podium.width * 0.45f, 46f), td = podium.height * 0.6f;
+                var on = new Rect(podium.x - 5.4f + (podium.width - tw) * 0.5f, podium.y - 12f + (podium.height - td) * 0.5f, tw, td);
+                var shaft = Color.Lerp(Palette.Coral, Palette.Cream, 0.4f);
+                Box(on, tall - 12f, shaft, seed + 1, true, true);
+                float th = tall - 12f, m = 5f;
+                var crown = new Rect(on.x - th * 0.45f + m, on.y - th + m, on.width - 2f * m, on.height - 2f * m);
+                if (crown.width > 10f && crown.height > 8f) Box(crown, 8f, Color.Lerp(shaft, Palette.Cream, 0.25f), seed + 2, true);
             }
         }
 
@@ -3410,7 +3464,7 @@ namespace MusicWorld.UI
             PlateLabel(town, new Vector2(0.6f, -0.28f), "Suburbs");
             PlateLabel(town, new Vector2(0.2f, -0.08f), "Town Centre");
             PlateLabel(town, new Vector2(-0.11f, -0.08f), "Old Quarter");
-            PlateLabel(town, new Vector2(1.12f, -0.08f), "University");
+            PlateLabel(town, new Vector2(1.16f, -0.08f), "University"); // clear of the Sorting Office pin
             PlateLabel(town, new Vector2(-0.33f, 0.44f), "Woods");
             PlateLabel(town, new Vector2(1.2f, 0.46f), "Harbour");
             PlateLabel(town, new Vector2(1.0f, 1.07f), "Southbank");
@@ -3480,7 +3534,7 @@ namespace MusicWorld.UI
         /// skylight) or flat (a parapet round a darker roof with air-con units, skylights, a water tank or a
         /// little roof garden). Flat-roofed buildings stand taller.
         /// </summary>
-        void Building(Rect plot, Color c, int seed, bool flat, float fixedHeight = -1f)
+        void Building(Rect plot, Color c, int seed, bool flat, float fixedHeight = -1f, bool plainRoof = false)
         {
             if (_oldTown) { OldBuilding(plot, seed); return; }
             var ink = Color.Lerp(c, Palette.Ink, 0.55f);
@@ -3499,7 +3553,7 @@ namespace MusicWorld.UI
             if (height >= 10f && roof.width > 20f)
             {
                 var glass = Color.Lerp(RoofGlass, front, 0.25f);
-                int floors = Mathf.Clamp(Mathf.FloorToInt(height / 9f), 1, 3);
+                int floors = Mathf.Clamp(Mathf.FloorToInt(height / 9f), 1, 8); // (only the tall towers get more than 3)
                 for (int f = 0; f < floors; f++)
                 {
                     float fy = roof.yMax + height * (f + 0.35f) / (floors + 0.2f);
@@ -3512,7 +3566,15 @@ namespace MusicWorld.UI
             // The roof.
             Tile(new Rect(roof.x - 2, roof.y - 2, roof.width + 4, roof.height + 4), ink);
             Tile(roof, c);
-            if (_industrial) IndustrialRoof(roof, c, ink, seed);
+            if (plainRoof)
+            {
+                // A roof terrace (something stands on it): just a lighter parapet round its edge, nothing to cover.
+                Line(new Rect(roof.x + 2f, roof.y + 2f, roof.width - 4f, 1.5f), Color.Lerp(c, Palette.Cream, 0.4f));
+                Line(new Rect(roof.x + 2f, roof.y + 2f, 1.5f, roof.height - 4f), Color.Lerp(c, Palette.Cream, 0.4f));
+                Line(new Rect(roof.x + 2f, roof.yMax - 3.5f, roof.width - 4f, 1.5f), Color.Lerp(c, ink, 0.25f));
+                Line(new Rect(roof.xMax - 3.5f, roof.y + 2f, 1.5f, roof.height - 4f), Color.Lerp(c, ink, 0.25f));
+            }
+            else if (_industrial) IndustrialRoof(roof, c, ink, seed);
             else if (flat) FlatRoof(roof, c, ink, seed); else PitchedRoof(roof, c, ink, seed);
         }
 
@@ -3613,10 +3675,10 @@ namespace MusicWorld.UI
         }
 
         /// <summary>A box of the given footprint (as it sits on the ground) and height, drawn as a Building.</summary>
-        void Box(Rect footprint, float height, Color c, int seed, bool flat)
+        void Box(Rect footprint, float height, Color c, int seed, bool flat, bool plainRoof = false)
         {
             float side = height * 0.45f;
-            Building(new Rect(footprint.x - side, footprint.y - height, footprint.width + side, footprint.height + height), c, seed, flat, height);
+            Building(new Rect(footprint.x - side, footprint.y - height, footprint.width + side, footprint.height + height), c, seed, flat, height, plainRoof);
         }
 
         /// <summary>
@@ -3649,15 +3711,25 @@ namespace MusicWorld.UI
             }
             else if (pick < 0.76f)
             {
-                // A block with a taller tower stepped up from its roof.
-                float baseH = H * 0.6f;
-                Box(ground, baseH, c, seed, true);
-                float tw = ground.width * (0.35f + 0.15f * Rand(seed, 8603)), th = ground.height * 0.5f;
-                float tx = ground.x + (ground.width - tw) * Rand(seed, 8604);
-                // Its footprint sits on the base's roof, which is raised by baseH (and shifted left with it).
-                var on = new Rect(tx - baseH * 0.45f, ground.y - baseH + ground.height * 0.15f, tw, th);
-                float towerH = Mathf.Min(H * 1.1f, on.y - plot.y);
-                if (towerH > 6f) Box(on, towerH, c2, seed + 2, flat);
+                // Stepped: a full-height lower block (windows and a door), its flat roof a terrace with a parapet,
+                // and an upper storey set back an even margin inside that roof. Both flat-roofed, same lean; only
+                // the upper roof gets the skylights and plant, so nothing sits half under the upper storey.
+                float baseH = Mathf.Max(12f, H * 0.7f);
+                var baseRoof = new Rect(ground.x - baseH * 0.45f, ground.y - baseH, ground.width, ground.height);
+                float m = Mathf.Clamp(Mathf.Min(ground.width, ground.height) * 0.16f, 5f, 10f);
+                // The whole upper storey as seen (its roof up and to the left of its footprint) sits inside the
+                // lower roof with the margin m all round, so the terrace shows evenly on every side.
+                float upperH = Mathf.Min(Mathf.Max(10f, H * 0.75f), baseRoof.height - 2f * m - 14f);
+                float us = upperH * 0.45f;
+                var on = new Rect(baseRoof.x + m + us, baseRoof.y + m + upperH, baseRoof.width - 2f * m - us, baseRoof.height - 2f * m - upperH);
+                if (on.width < 18f || on.height < 16f || upperH < 8f) { Building(plot, c, seed, true); return; }
+                Box(ground, baseH, c, seed, true, true);
+                // A door in the middle of the lower block's front.
+                var door = new Rect(ground.x + ground.width * 0.5f - 3.5f, ground.yMax - 9f, 7f, 9f);
+                Line(new Rect(door.x - 1f, door.y - 1f, door.width + 2f, door.height + 1f), Color.Lerp(c, Palette.Ink, 0.55f));
+                Line(door, Color.Lerp(Palette.Wood, Palette.Ink, 0.25f));
+                Line(new Rect(door.x + 1f, door.y + 1f, door.width - 2f, 2.5f), Color.Lerp(RoofGlass, Palette.Ink, 0.15f));
+                Box(on, upperH, c2, seed + 2, true);
             }
             else if (pick < 0.88f && ground.width > 60f && ground.height > 34f)
             {
@@ -3673,7 +3745,7 @@ namespace MusicWorld.UI
             {
                 // A round tower beside a lower wing.
                 float d = Mathf.Min(ground.height, ground.width * 0.45f);
-                bool towerLeft = Rand(seed, 8605) < 0.5f;
+                bool towerLeft = true; // (on the right, its lean would hide part of the wing's roof)
                 var wing = new Rect(towerLeft ? ground.x + d * 0.6f : ground.x, ground.y + ground.height * 0.25f, ground.width - d * 0.6f, ground.height * 0.75f);
                 var foot = new Rect(towerLeft ? ground.x : ground.xMax - d, ground.yMax - d, d, d);
                 float towerH = Mathf.Min(H * 1.3f, foot.y - plot.y);
