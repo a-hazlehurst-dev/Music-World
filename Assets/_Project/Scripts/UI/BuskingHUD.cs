@@ -3235,23 +3235,40 @@ namespace MusicWorld.UI
         /// </summary>
         void DistrictArea(Rect area, int seed, Color[] palette, bool residential, int roadSide)
         {
-            const float alley = 12f;
+            // A wide block is split in two by a lane running through from the road above to the road below.
             if (area.width > 300f)
             {
                 float split = area.width * (0.4f + 0.2f * Rand(seed, 900));
-                DistrictArea(new Rect(area.x, area.y, split - alley / 2f, area.height), seed * 3 + 1, palette, residential, roadSide);
-                DistrictArea(new Rect(area.x + split + alley / 2f, area.y, area.width - split - alley / 2f, area.height), seed * 3 + 2, palette, residential, roadSide);
+                DrawLane(new Rect(area.x + split - LaneWidth / 2f, area.y, LaneWidth, area.height), false);
+                DistrictArea(new Rect(area.x, area.y, split - LaneWidth / 2f, area.height), seed * 3 + 1, palette, residential, roadSide);
+                DistrictArea(new Rect(area.x + split + LaneWidth / 2f, area.y, area.width - split - LaneWidth / 2f, area.height), seed * 3 + 2, palette, residential, roadSide);
                 return;
             }
             const float pad = 5f, gap = 6f, rowGap = 11f;
             float minRow = residential ? 34f : 44f, minW = residential ? 38f : 46f;
-            float y = area.y + pad;
-            int row = 0;
-            while (area.yMax - pad - y >= minRow * 0.8f)
+            // The rows first. So no building is boxed in with buildings on every side, a block three or more rows
+            // deep has a lane across it below every second row (after rows 1, 3, ...): each middle row then fronts
+            // onto a lane that runs out to the roads (or the lane down the middle) at either end.
+            var rows = new List<(float y, float h)>();
             {
-                float rowH = (residential ? 40f : 52f) + (residential ? 14f : 34f) * Rand(seed, 1000 + row);
-                if (area.yMax - pad - (y + rowH + rowGap) < minRow) rowH = area.yMax - pad - y; // last row takes the rest
-                bool lastRow = area.yMax - pad - (y + rowH + rowGap) < minRow * 0.8f;
+                float ry = area.y + pad;
+                int r = 0;
+                while (area.yMax - pad - ry >= minRow * 0.8f)
+                {
+                    float after = r % 2 == 1 ? LaneWidth : rowGap;
+                    float rh = (residential ? 40f : 52f) + (residential ? 14f : 34f) * Rand(seed, 1000 + r);
+                    if (area.yMax - pad - (ry + rh + after) < minRow) rh = area.yMax - pad - ry; // last row takes the rest
+                    rows.Add((ry, rh));
+                    if (r % 2 == 1 && area.yMax - pad - (ry + rh + after) >= minRow * 0.8f)
+                        DrawLane(new Rect(area.x, ry + rh, area.width, LaneWidth), true);
+                    ry += rh + after;
+                    r++;
+                }
+            }
+            for (int row = 0; row < rows.Count; row++)
+            {
+                float y = rows[row].y, rowH = rows[row].h;
+                bool lastRow = row == rows.Count - 1;
                 // Car parks only in the row along a road, so they can have a driveway onto it.
                 bool parkingRow = (roadSide == 1 && row == 0) || (roadSide == 2 && lastRow);
                 float x = area.x + pad;
@@ -3316,9 +3333,23 @@ namespace MusicWorld.UI
                     x += w + gap;
                     col++;
                 }
-                y += rowH + rowGap;
-                row++;
             }
+        }
+
+        /// <summary>How wide the lanes through a block are (pixels): room to walk, not a squeeze between walls.</summary>
+        const float LaneWidth = 20f;
+
+        /// <summary>A paved lane through a block, a little lighter than the block's paving, with an edge either side.</summary>
+        void DrawLane(Rect lane, bool across)
+        {
+            var edge = Color.Lerp(MapPavement, Palette.Ink, 0.14f);
+            var fill = Color.Lerp(MapPavement, Palette.Cream, 0.55f);
+            Line(lane, edge);
+            var inner = across ? new Rect(lane.x, lane.y + 2f, lane.width, lane.height - 4f) : new Rect(lane.x + 2f, lane.y, lane.width - 4f, lane.height);
+            Line(inner, fill);
+            // Joints across it every so often.
+            if (across) for (float jx = lane.x + 12f; jx < lane.xMax - 2f; jx += 14f) Line(new Rect(jx, inner.y, 1f, inner.height), Color.Lerp(fill, edge, 0.35f));
+            else for (float jy = lane.y + 12f; jy < lane.yMax - 2f; jy += 14f) Line(new Rect(inner.x, jy, inner.width, 1f), Color.Lerp(fill, edge, 0.35f));
         }
 
         const float CarBay = 14f, CarBayDepth = 22f, CarAisle = 14f;
