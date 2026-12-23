@@ -2003,7 +2003,7 @@ namespace MusicWorld.UI
             for (int i = 0; i < 3; i++)
             {
                 float bx = i < 2 ? 1.06f + i * 0.08f : 1.3f; // moored clear of the harbour bridge
-                var spot = Sub(town, bx, 0.6f + (i % 2) * 0.12f, 0.05f, 0.03f);
+                var spot = Sub(town, bx, 0.65f + (i % 2) * 0.12f, 0.05f, 0.03f); // clear of the docks wharf
                 MapBoat(new Vector2(spot.center.x, spot.center.y), 110f, i == 0 ? BoatKind.Fishing : i == 1 ? BoatKind.Cruiser : BoatKind.Sail, false);
             }
             Pill(Sub(town, 1.0f, 0.46f, 0.02f, 0.4f), Palette.Wood); // quay
@@ -3373,13 +3373,27 @@ namespace MusicWorld.UI
             bool oldQuarter = at.x < -0.012f && at.y > -0.145f && at.y < 0.385f;
             if (pub) OldBuilding(plot, seed, 1, height);
             else if (oldQuarter) OldBuilding(plot, seed, place == Career.AtMusicStore ? 0 : 2, height); // fits in with its neighbours
-            else if (docks) { _industrial = true; Building(plot, new Color(0.64f, 0.68f, 0.74f), seed, true, height); }
+            else if (docks)
+            {
+                // The docks stand out over the harbour on a concrete wharf: a pale deck with a dark edge (its side
+                // showing above the water), timber fenders and bollards along the front.
+                var wharf = new Rect(plot.x - 10f, plot.y - 6f, plot.width + 20f, plot.height + 18f);
+                Tile(new Rect(wharf.x + 4f, wharf.y + 8f, wharf.width, wharf.height), new Color(0.15f, 0.3f, 0.4f, 0.2f));
+                Tile(new Rect(wharf.x, wharf.y + 5f, wharf.width, wharf.height), new Color(0.5f, 0.52f, 0.55f));
+                Tile(wharf, new Color(0.8f, 0.8f, 0.78f));
+                for (float fx = wharf.x + 8f; fx < wharf.xMax - 6f; fx += 14f)
+                    Line(new Rect(fx, wharf.yMax - 1f, 4f, 6f), Palette.Wood);
+                for (float bx = wharf.x + 14f; bx < wharf.xMax - 8f; bx += 28f)
+                    Dot(new Rect(bx, wharf.yMax - 8f, 5f, 5f), Palette.Ink);
+                _industrial = true;
+                Building(new Rect(plot.x, plot.y, plot.width, plot.height - 10f), new Color(0.64f, 0.68f, 0.74f), seed, true, height);
+            }
             else if (place == Career.Home) Building(plot, Palette.Peach, seed, false, 14f);
             else Building(plot, PlaceBuildingColour(place), seed, true, height);
             _oldTown = wasOld; _industrial = wasIndustrial;
             // The front door, centred under the pin, with a step out to the path.
             float doorH = place == Career.Home ? 9f : 11f;
-            var door = new Rect(plot.x + 44f, plot.yMax - doorH - 1f, 12f, doorH); // under the pin, where a path from the south arrives
+            var door = new Rect(plot.x + 44f, (docks ? plot.yMax - 10f : plot.yMax) - doorH - 1f, 12f, doorH); // under the pin, where a path from the south arrives
             var doorColour = pub ? new Color(0.45f, 0.29f, 0.2f) : new Color(0.36f, 0.44f, 0.6f);
             Line(new Rect(door.x - 2f, door.yMax, door.width + 4f, 2.5f), MapPavement);                          // the step
             Line(new Rect(door.x - 1.5f, door.y - 1.5f, door.width + 3f, door.height + 1.5f), Color.Lerp(doorColour, Palette.Ink, 0.5f));

@@ -530,7 +530,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   small square under the place's pin (outdoor spots only). No building stands on a path or square.
   Every place that is indoors is a building of its own, in the same view as the rest of the town, with the
   pin on its roof and a front door (with a step) below it: home is a house, the pubs (The Local, the Ferry
-  Inn) are old brick, the docks a warehouse, and the Town Hall, Job Centre, Music Store, Student Union and
+  Inn) are old brick, the docks a warehouse standing out over the harbour on a concrete wharf (fenders and bollards along its edge), and the Town Hall, Job Centre, Music Store, Student Union and
   workplaces modern buildings in their own colours (old stone or timber, like their neighbours,
   in the Old Quarter). Workplace buildings are there even before the job is
   taken; only their path waits. A building never runs onto a road or the churchyard: it stands back behind the pavement. The obvious outdoor spots (Market Square, the underpasses, the bandstand,
