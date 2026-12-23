@@ -402,6 +402,8 @@ namespace MusicWorld.Music
 
         void OnAudioFilterRead(float[] data, int channels)
         {
+            // After a script reload during Play mode, Awake's set-up is gone: stay silent rather than throw.
+            if (_drums == null || _voices == null || _voices[0] == null) { System.Array.Clear(data, 0, data.Length); return; }
             int frames = data.Length / channels;
             // Two separate mixes: the backing music and the attack effects, each with its own switch.
             // Master switch and volume, then each mix's own switch and volume.

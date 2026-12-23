@@ -107,6 +107,7 @@ namespace MusicWorld.World
 
         void Update()
         {
+            if (_through == null || _angle == null || _postY == null) return; // set-up lost to a script reload during Play mode
             float dt = Time.deltaTime;
             int lanes = _angle.Length;
             var busy = new bool[lanes];
