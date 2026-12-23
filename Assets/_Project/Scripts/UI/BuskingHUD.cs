@@ -76,7 +76,12 @@ namespace MusicWorld.UI
             if (levelUpIcon && !Passing && !Travelling && Event.current.type == EventType.MouseDown && LevelUpIconRect(paperWaiting).Contains(Event.current.mousePosition))
             {
                 var g = pointsFor.Value;
-                if (_session.CurrentPhase == BuskingSession.Phase.Home) _homeGenre = g;
+                // Powers are bought at the music store: open that style's tree there (going there from the map
+                // if it's open; otherwise the style's page at home shows the tree).
+                if (_session.CurrentPhase == BuskingSession.Phase.MusicStore) _storeGenre = g;
+                else if (_session.CurrentPhase == BuskingSession.Phase.Map && _session.CanVisitMusicStore())
+                    TravelThen(Career.AtMusicStore, () => { _session.VisitMusicStore(); _storeGenre = g; });
+                else if (_session.CurrentPhase == BuskingSession.Phase.Home) _homeGenre = g;
                 else if (_session.CurrentPhase == BuskingSession.Phase.Map)
                     TravelThen(Career.Home, () => { _session.GoHome(); _homeGenre = g; });
                 Event.current.Use();
@@ -1006,7 +1011,7 @@ namespace MusicWorld.UI
             }
             y += 62;
             GUI.Label(new Rect(x, y, w, 60),
-                "Pick the style your busker knows at the start. You can learn the others later with lessons. " +
+                "Pick the style your busker knows at the start. You can learn the others later with lessons at the music store. " +
                 "Click a style to hear it.", _text);
             y += 84;
 
@@ -2108,7 +2113,7 @@ namespace MusicWorld.UI
                 if (!Career.Knows(g))
                 {
                     GUI.Label(new Rect(x + 30, row.y, w * 0.15f, row.height), $"<b>{g}</b>", _text);
-                    GUI.Label(new Rect(x + cols[1] * w, row.y, w * 0.8f, row.height), $"Not learned yet: take {g} lessons at home.", _small);
+                    GUI.Label(new Rect(x + cols[1] * w, row.y, w * 0.8f, row.height), $"Not learned yet: take a {g} lesson at the music store.", _small);
                     y += row.height + 8;
                     continue;
                 }
@@ -2410,8 +2415,26 @@ namespace MusicWorld.UI
         }
 
         /// <summary>The music store: what's on the shelves (for sale once items are added).</summary>
+        /// <summary>At the music store: which style's powers are open (null: the shop itself).</summary>
+        Genre? _storeGenre;
+
         void DrawMusicStore()
         {
+            if (_storeGenre.HasValue && !Career.Knows(_storeGenre.Value)) _storeGenre = null;
+            if (_storeGenre.HasValue)
+            {
+                var tp = Panel(1100, 960);
+                float tx = tp.x + 44, tw = tp.width - 88, ty = tp.y + 30;
+                var g = _storeGenre.Value;
+                GUI.Label(new Rect(tx, ty, tw - 200, 56), $"{g} powers", _title);
+                if (Button(new Rect(tp.xMax - 44 - 180, ty + 4, 180, 52), "Back", Card, true))
+                    _storeGenre = null;
+                ty += 64;
+                GUI.Label(new Rect(tx, ty, tw, 30), $"Take a lesson to add a power or level one up: an hour with a teacher, paid, plus a skill point (one per level the style gains).   ·   {g} Lv {Career.GenreLevel(g)}   ·   cash ${Career.Cash}", _small);
+                ty += 40;
+                DrawPowerTree(g, tx, ty, tw, tp.yMax - 28, true);
+                return;
+            }
             var panel = Panel(1100, 960);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
             GUI.Label(new Rect(x, y, w, 56), $"{MusicStore.Name}: music store", _title);
@@ -2422,9 +2445,26 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 30), $"Opening hours: {week}", _small);
             y += 34;
             GUI.Label(new Rect(x, y, w, 30), $"Gear for your busking: what you buy goes in your equipment (see your profile). More stock arriving soon.   ·   Cash ${Career.Cash}", _small);
-            y += 48;
+            y += 40;
 
-            float gap = 12, cw = (w - gap) / 2f, ch = 84;
+            // Powers: skill points are spent here (one per style level), on each style's skill tree.
+            GUI.Label(new Rect(x, y, 150, 48), "<b>Powers</b>", _text);
+            {
+                int n = GenreLesson.All.Length;
+                float pw = (w - 150 - 10 * (n - 1)) / n;
+                for (int i = 0; i < n; i++)
+                {
+                    var g = GenreLesson.All[i].Genre;
+                    bool known = Career.Knows(g);
+                    int pts = known ? Career.SkillPoints(g) : 0;
+                    string lbl = !known ? $"{g}\n<size=15>not learned</size>" : $"{g}\n<size=15>{(pts > 0 ? $"{pts} point{(pts == 1 ? "" : "s")} to spend" : "powers")}</size>";
+                    if (Button(new Rect(x + 150 + i * (pw + 10), y, pw, 52), lbl, !known ? Disabled : pts > 0 ? Genres.ColorOf(g) : Color.Lerp(Genres.ColorOf(g), Palette.Cream, 0.6f), known))
+                        _storeGenre = g;
+                }
+            }
+            y += 64;
+
+            float gap = 10, cw = (w - gap) / 2f, ch = 76;
             for (int i = 0; i < MusicStore.Shelf.Length; i++)
             {
                 var (name, price, blurb, forSale) = MusicStore.Shelf[i];
@@ -3005,16 +3045,11 @@ namespace MusicWorld.UI
             }
             else
             {
-                var price = Career.NextLessonPrice();
-                int cost = price?.cost ?? 0, fans = price?.fans ?? 0;
-                bool enoughFans = Career.Fans >= fans;
-                bool ok = atHome && price != null && enoughFans && Career.Cash >= cost;
-                string label = price == null ? "Can't learn" : !enoughFans ? $"Need {fans} fans" : $"Learn for ${cost}";
-                if (Button(act, label, ok ? ButtonTeal : Disabled, ok))
-                    PassTime(60, "In a lesson", () => _session.TakeLesson(lesson));
+                // New styles are learned in a lesson at the music store, not at home.
+                Button(act, "Learn at the music store", Disabled, false);
             }
 
-            string sub = !known ? $"{(lesson != null ? lesson.Description : "")}   ·   a lesson teaches it in an hour   ·   cash ${Career.Cash}"
+            string sub = !known ? $"{(lesson != null ? lesson.Description : "")}   ·   take a lesson at {MusicStore.Name}, the music store, to learn it"
                 : (level >= Career.MaxGenreLevel ? "Mastered" : $"{have:0}/{need:0} xp to Lv {level + 1}") +
                   $"   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}% with {g}   ·   practice: 1 hour, -{Career.PracticeEnergy:0} energy";
             GUI.Label(new Rect(head.x + 24, head.y + 56, w - 48, 26), sub, _small);
@@ -3023,8 +3058,18 @@ namespace MusicWorld.UI
             if (known && need > 0) Pill(new Rect(bar.x, bar.y, bar.width * have / need, bar.height), Genres.ColorOf(g));
             y += 136;
 
+            DrawPowerTree(g, x, y, w, bottom, false);
+        }
+
+        /// <summary>
+        /// A style's powers as a grid of tiles. Skill points are only spent at the music store (canSpend);
+        /// elsewhere the tree is just shown, with a pointer to the store.
+        /// </summary>
+        void DrawPowerTree(Genre g, float x, float y, float w, float bottom, bool canSpend)
+        {
             int points = Career.SkillPoints(g);
-            GUI.Label(new Rect(x, y, w, 36), $"<b>{g} skill tree</b>   ·   <b>{points}</b> skill point{(points == 1 ? "" : "s")} to spend", _text);
+            GUI.Label(new Rect(x, y, w, 36), $"<b>{g} skill tree</b>   ·   <b>{points}</b> skill point{(points == 1 ? "" : "s")} to spend" +
+                (canSpend ? "" : $"   ·   <size=17>add and level up powers at {MusicStore.Name}, the music store</size>"), _text);
             y += 42;
 
             // The powers as a grid of tiles, two across, in a box that scrolls up and down (mouse wheel or the bar)
@@ -3066,11 +3111,15 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(tx, ty, tw, 48), def.DisplayDescription, _small);
                 ty += 50;
 
-                string label = maxed ? "Maxed" : !unlocked ? $"Needs Lv {needLvNext}" : points < 1 ? "No points" : "Unlock (1 pt)";
+                int price = Career.PowerLessonPrice(def, g);
+                string label = maxed ? "Maxed" : !unlocked ? $"Needs Lv {needLvNext}" : points < 1 ? "No points" : !canSpend ? "At the music store"
+                    : Career.Cash < price ? $"Lesson ${price}\n<size=15>not enough cash</size>" : $"Lesson ${price}\n<size=15>1 pt · 1 hour</size>";
+                if (!canSpend || Career.Cash < price) affordable = false;
                 var btn = new Rect(tile.xMax - 20 - 200, tile.yMax - 58, 200, 46);
                 bool canClick = affordable && mouseInView;
+                var lessonDef = def;
                 if (Button(btn, label, affordable ? Genres.ColorOf(g) : Disabled, canClick))
-                    Career.TryUnlock(def, g);
+                    PassTime(60, "In a lesson", () => _session.TakePowerLesson(lessonDef, g));
             }
             GUI.EndScrollView();
         }
@@ -3296,14 +3345,14 @@ namespace MusicWorld.UI
                 Pill(bar, Palette.Cream);
                 float frac = !known ? 0f : need > 0 ? Mathf.Clamp01(have / need) : 1f;
                 if (frac > 0f) Pill(new Rect(bar.x, bar.y, Mathf.Max(bar.height, bar.width * frac), bar.height), Genres.ColorOf(g));
-                GUI.Label(new Rect(cx, card.y + 94, cw, 24), !known ? "Click to learn" : need > 0 ? $"{have:0}/{need:0} xp" : "Max level", _small);
+                GUI.Label(new Rect(cx, card.y + 94, cw, 24), !known ? "Learn at the music store" : need > 0 ? $"{have:0}/{need:0} xp" : "Max level", _small);
 
                 if (canClick && GUI.Button(card, GUIContent.none, GUIStyle.none))
                     _homeGenre = g;
             }
             int rows = Mathf.CeilToInt(GenreLesson.All.Length / (float)columns);
             y += rows * (cardH + gap) + 2;
-            GUI.Label(new Rect(x, y, w, 30), "Click a style to practise it, learn it, or spend its skill points on powers.", _small);
+            GUI.Label(new Rect(x, y, w, 30), "Click a style to practise it, learn it, or see its powers (powers are added and levelled up at the music store).", _small);
             y += 34;
             return y;
         }

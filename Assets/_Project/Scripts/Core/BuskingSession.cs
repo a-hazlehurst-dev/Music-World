@@ -234,8 +234,8 @@ namespace MusicWorld.Core
         public bool TakeLesson(GenreLesson lesson)
         {
             if (!CanTakeLesson) return false;
-            bool ok = Career.Knows(lesson.Genre) ? Career.TryPractise(lesson.Genre) : Career.TryLearn(lesson);
-            if (!ok) return false;
+            // At home you can only practise: new styles are learned in a lesson at the music store.
+            if (!Career.Knows(lesson.Genre) || !Career.TryPractise(lesson.Genre)) return false;
             GameClock.Advance(60);
             RefreshTimeOfDay();
             return true;
@@ -250,6 +250,21 @@ namespace MusicWorld.Core
             if (CurrentPhase != Phase.MusicStore) return false;
             bool ok = Career.Knows(genre) ? Career.TryTakeLesson(genre) : Career.TryLearn(GenreLesson.For(genre));
             if (!ok) return false;
+            GameClock.Advance(60);
+            RefreshTimeOfDay();
+            return true;
+        }
+
+        /// <summary>
+        /// A power lesson at the music store: an hour with a teacher, paid, plus one of the style's skill points,
+        /// adds the power (or its next level).
+        /// </summary>
+        public bool TakePowerLesson(UpgradeDef def, Genre genre)
+        {
+            if (CurrentPhase != Phase.MusicStore) return false;
+            int price = Career.PowerLessonPrice(def, genre);
+            if (Career.Cash < price || !Career.TryUnlock(def, genre)) return false;
+            Career.Cash -= price;
             GameClock.Advance(60);
             RefreshTimeOfDay();
             return true;

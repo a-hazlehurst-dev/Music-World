@@ -90,7 +90,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - The busker starts out knowing only one style and learns others over time. **[Prototype]**
   - At the start of the game the player picks the style the busker knows (Folk, Pop, Rock or Blues),
     hearing each one before choosing.
-  - Music lessons teach the other styles: click the style's card in **Skills** at home, then "Learn for $X". Each new style costs more
+  - Music lessons teach the other styles, only at the music store (Lessons section, "Learn $X"). Each new style costs more
     than the last: 2nd style $100, 3rd $200 and 3 fans, 4th $350 and 6 fans. Learning takes an hour.
   - **Style skill levels (Lv 1-20):** each known style has experience. Playing a style earns
     xp from what happens, not from time: 1 xp each time a note, bomb or power hits a passer-by, 2 xp
@@ -109,8 +109,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     learning a new style. **[Prototype]**
   - **Each style has its own skill tree of powers.** Every power (Louder Amp, Faster Strumming, Stage
     Presence, Power Chord, Chain Chord) can be had in every style, but is unlocked separately for each style with
-    that style's **skill points** (no money): each level a style gains gives it 1 point, and each
-    power level costs 1 point and needs the style at a certain level. Louder Amp and Faster Strumming unlock at Lv 2 (+1 per
+    that style's **skill points**: each level a style gains gives it 1 point, and each
+    power level costs 1 point and needs the style at a certain level. **Powers are only added and levelled up at the
+    music store, by taking a lesson**: an hour with a teacher, costing a skill point and $20 for the power's first
+    level, $20 more for each level after ($20, $40, $60...). At home the tree is shown but its buttons say "At the music store". Louder Amp and Faster Strumming unlock at Lv 2 (+1 per
     power level), Stage Presence at Lv 3 (+1 per level), Power Chord at Lv 3 (then 5, 6, 8, 9), Chain Chord at Lv 4 (then 6, 7, 9, 10).
     E.g. Rock Lv 3 (2 points) lets you unlock Power Chord for Rock; it then fires only while playing
     Rock. Once Pop reaches Lv 3 you can unlock Power Chord for Pop too. With 19 points per style by
@@ -118,12 +120,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     later (equipment). **[Prototype]**
   - **Level-up icon:** while any style has skill points to spend, a gold badge with an up arrow (in the colour
     of the first style with points) and "+N" (all points to spend) bobs on the left of the screen, under the
-    morning paper if that's showing, labelled "Level up!". Clicking it opens that style's skills at home (from
-    the map it walks you home first; mid-set it just reminds you to spend them at home). **[Prototype]**
+    morning paper if that's showing, labelled "Level up!". Clicking it opens that style's powers at the music store (from
+    the map it walks you there first if it's open; if it's closed it opens the style's page at home instead). **[Prototype]**
   - **Skills** (home): a grid of four cards, one per style, with no buttons on them. Each card shows the
     style's name, its level (or "Not learned"), any unspent skill points, and an xp bar for how close it is to the
     next level. Click a card to open that style's page.
-  - At home, clicking a style's card opens its page (Practise or Learn button next to Back) with its skill tree: level, xp bar, damage bonus, practice
+  - At home, clicking a style's card opens its page (Practise button next to Back; an unlearned style says "Learn at the music store") with its skill tree: level, xp bar, damage bonus, practice
     xp, skill points to spend, and the powers as a **grid of tiles** (two across) in a box that scrolls up and
     down (mouse wheel or scroll bar) so nothing runs off screen. Each tile shows the power's name, a pip per level
     (filled once owned), what it does, and an Unlock button (which says "Needs Lv N" until the style is high enough). The full list of
@@ -388,7 +390,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Economy and upgrades
 
-- **Tips** (cash) pay for permits and lessons; powers use skill points, not money. Equipment later. **[Prototype]**
+- **Tips** (cash) pay for permits and lessons; powers use skill points plus a paid lesson at the music store. Equipment later. **[Prototype]**
 - **Jobs** top up cash. The **Job Centre** is a pin on the town map (Mon-Fri 9am-5pm, Sat 9am-1pm, Sun closed). **[Prototype]**
   - You get hired at the Job Centre. Each job has its own workplace somewhere in town and fixed shifts each week **[Prototype]**:
     | Job | Workplace | Shifts | Pay a shift | Energy |
@@ -491,7 +493,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - **In test mode everything for sale is free** (the button says "Free (testing; $30)").
   - **Lessons**: a card for each style. In a style you know, an hour's lesson with a teacher costs $50 + $25 per
     level and gives 60% of a level's experience (twice an hour's practice at home, and it uses no energy). In one
-    you don't know yet, it teaches you the style, for the same price and fans needed as learning at home. **[Prototype]**
+    you don't know yet, it teaches you the style (the only place to learn one). **[Prototype]**
+  - **Powers**: a button per style ("N points to spend") opens that style's skill tree here, where each power's
+    button is "Lesson $X (1 pt · 1 hour)". **[Prototype]**
   - **Folding chair** ($30), the first item for sale: buying it puts it in your **Equipment** (the profile's
     inventory section, renamed). From then on a wooden chair stands at the pitch (behind and left of the busker's
     spot) at every set. Press **C** beside it to sit down: the busker drops onto the seat (legs tucked), the range
