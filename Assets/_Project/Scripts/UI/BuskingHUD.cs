@@ -1959,8 +1959,8 @@ namespace MusicWorld.UI
             }
             // A boat going through the gap.
             float mid = top + len / 2f, drift = Mathf.Sin(Time.unscaledTime * 0.6f) * 0.012f;
-            Pill(Sub(town, x + w / 2f - 0.035f + drift, mid - 0.018f, 0.07f, 0.036f), Palette.Coral);
-            Pill(Sub(town, x + w / 2f - 0.012f + drift, mid - 0.012f, 0.028f, 0.024f), Palette.Cream);
+            var boat = Sub(town, x + w / 2f - 0.035f + drift, mid - 0.018f, 0.07f, 0.036f);
+            MapBoat(new Vector2(boat.center.x, boat.center.y), boat.width, BoatKind.Sail, true);
             DrawBridgeTowers(town, top, len, dx, dw, true);
             int down = TownMap.DrawbridgeDownAt(GameClock.MinuteOfDay);
             MapLabel(town, new Vector2(1.12f, 0.9f), $"Bridge up till {GameClock.Format(down % (24 * 60))}");
@@ -2003,10 +2003,23 @@ namespace MusicWorld.UI
             for (int i = 0; i < 3; i++)
             {
                 float bx = i < 2 ? 1.06f + i * 0.08f : 1.3f; // moored clear of the harbour bridge
-                Pill(Sub(town, bx, 0.6f + (i % 2) * 0.12f, 0.05f, 0.03f), Palette.Coral);
-                Pill(Sub(town, bx + 0.01f, 0.585f + (i % 2) * 0.12f, 0.025f, 0.02f), Palette.Cream);
+                var spot = Sub(town, bx, 0.6f + (i % 2) * 0.12f, 0.05f, 0.03f);
+                MapBoat(new Vector2(spot.center.x, spot.center.y), 110f, i == 0 ? BoatKind.Fishing : i == 1 ? BoatKind.Cruiser : BoatKind.Sail, false);
             }
             Pill(Sub(town, 1.0f, 0.46f, 0.02f, 0.4f), Palette.Wood); // quay
+        }
+
+        /// <summary>A boat on the water, centred at `at`, `length` pixels long, bow to the right: its shadow and a
+        /// gentle bob, and a wake trailing behind it if it's under way.</summary>
+        void MapBoat(Vector2 at, float length, BoatKind kind, bool moving)
+        {
+            float s = length / BoatArt.Width, bob = Mathf.Sin(Time.unscaledTime * 1.3f + at.x * 0.05f) * 1f;
+            var r = new Rect(at.x - length / 2f, at.y - BoatArt.Height * s / 2f + bob, length, BoatArt.Height * s);
+            if (moving)
+                for (int k = 1; k <= 3; k++)
+                    Dot(new Rect(r.x - k * 10f * s * 2f, r.center.y - (3f + k * 2f) * s + 2f, 18f * s * 2f, (6f + k * 4f) * s), new Color(1f, 1f, 1f, 0.35f - k * 0.09f));
+            Dot(new Rect(r.x + 6f * s, r.y + 22f * s, r.width * 0.9f, 20f * s), new Color(0.15f, 0.3f, 0.4f, 0.2f)); // shadow on the water
+            GUI.DrawTexture(r, BoatArt.Get(kind));
         }
 
         static readonly Color MapPavement = new Color(0.93f, 0.92f, 0.88f);

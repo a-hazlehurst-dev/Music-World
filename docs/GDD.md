@@ -501,6 +501,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   the top left, outlined in dark green) on a short trunk, with a shadow cast down and to the right. Three
   shapes (round, tall oval and conifer) in a range of sizes and shades: mostly conifers in the Woods, dark
   yews in the churchyard, broadleaves in the park, along the river and in gardens, plazas and courtyards.
+  Boats are shaded pictures in the same view: a hull whose side shows below the deck, a planked or moulded
+  deck, and a cabin, wheelhouse or mast with a furled sail, outlined, with a shadow on the water and a gentle
+  bob. A red fishing boat, a white motor cruiser and a blue sailing boat are moored in the harbour; a
+  sailing boat passes under the raised drawbridge, trailing a wake.
   Market Square is in the town centre now: a big paved plaza with a stone border on the road's north side,
   with rows of market stalls (striped awnings over counters of fruit and veg), a fountain in the middle
   under the pin, and trees and benches. Its path runs from the plaza's edge to the road.
