@@ -469,6 +469,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   A venue with fans has a cream badge at the bottom right of its pin: a heart and how many fans are from there.
   The hover card says it too ("3 fans from here", or "no fans here yet"). (Fans made before fans were tied to
   a venue aren't counted on any pin.)
+  The University takes up only the east side of its block (beside the east ring road and past it); the
+  rest of that block is ordinary town. Southbank's riverside (between the river and the south ring road) is
+  industrial: warehouses with corrugated or sawtooth glazed roofs and vents, yards stacked with shipping
+  containers, rows of storage tanks, and works with tall brick chimneys; the houses are beyond the south ring.
   The town is built up: every space between the roads (apart from the park, the woods, the river and the
   harbour) is paved and packed with rows of buildings, with footpaths between the rows that run out to the road and, in
   wider areas, a footpath right through the middle, so every building can be reached on foot; plus the odd paved courtyard

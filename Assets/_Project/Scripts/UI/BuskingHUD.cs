@@ -1844,7 +1844,8 @@ namespace MusicWorld.UI
             _oldTown = false;
             District(town, 0.012f, -0.145f, 0.385f, 0.385f, 12, mixed, false, 1);    // town centre
             District(town, 0.455f, -0.145f, 0.745f, 0.385f, 13, mixed, false, 1);
-            District(town, 0.815f, -0.145f, 1.205f, 0.385f, 14, uni, false, 1);      // University
+            District(town, 0.815f, -0.145f, 0.995f, 0.385f, 14, mixed, false, 1);
+            District(town, 1.015f, -0.145f, 1.205f, 0.385f, 16, uni, false, 1);      // University
             District(town, 1.275f, -0.145f, 1.4f, 0.385f, 15, uni, false, 1);
             // Between the high street and the river.
             District(town, -0.205f, 0.465f, 0.02f, 0.805f, 20, warm, false, 1);      // beside the park
@@ -1852,11 +1853,13 @@ namespace MusicWorld.UI
             District(town, 0.455f, 0.465f, 0.745f, 0.725f, 22, mixed, false, 1);
             District(town, 0.815f, 0.465f, 0.985f, 0.725f, 23, mixed, false, 1);
             // Southbank, between the river and the south ring, and below it.
-            District(town, -0.4f, 1.01f, -0.275f, 1.145f, 30, mixed, true);
-            District(town, -0.205f, 1.01f, -0.115f, 1.145f, 31, mixed, true);
+            _industrial = true; // Southbank's riverside: warehouses, yards and tanks
+            District(town, -0.4f, 1.01f, -0.275f, 1.145f, 30, mixed, false, 2);
+            District(town, -0.205f, 1.01f, -0.115f, 1.145f, 31, mixed, false, 2);
             District(town, -0.035f, 1.01f, 0.535f, 1.145f, 32, mixed, false, 2);
             District(town, 0.615f, 1.01f, 1.205f, 1.145f, 33, mixed, false, 2);
-            District(town, 1.275f, 1.01f, 1.4f, 1.145f, 34, mixed, true);
+            District(town, 1.275f, 1.01f, 1.4f, 1.145f, 34, mixed, false, 2);
+            _industrial = false;
             District(town, -0.4f, 1.215f, -0.275f, 1.35f, 35, mixed, true);
             District(town, -0.205f, 1.215f, 1.205f, 1.35f, 36, mixed, true);
             District(town, 1.275f, 1.215f, 1.4f, 1.35f, 37, mixed, true);
@@ -1947,7 +1950,8 @@ namespace MusicWorld.UI
                         bool wasOld = _oldTown;
                         if (_oldTown && Rand(seed, 8500 + k) < ModernChance(cell)) _oldTown = false;
                         bool flatRoof = Mathf.Min(w, rowH) > 42f && Rand(seed, 8000 + k) > 0.35f;
-                        if (_oldTown) Building(cell, colour, seed * 1000 + k, flatRoof);
+                        if (_industrial) IndustrialPlot(cell, seed * 1000 + k);
+                        else if (_oldTown) Building(cell, colour, seed * 1000 + k, flatRoof);
                         else ShapedBuilding(cell, colour, seed * 1000 + k, flatRoof);
                         _oldTown = wasOld;
                     }
@@ -2017,7 +2021,7 @@ namespace MusicWorld.UI
             PlateLabel(town, new Vector2(0.6f, -0.28f), "Suburbs");
             PlateLabel(town, new Vector2(0.2f, -0.08f), "Town Centre");
             PlateLabel(town, new Vector2(-0.11f, -0.08f), "Old Quarter");
-            PlateLabel(town, new Vector2(1.01f, -0.08f), "University");
+            PlateLabel(town, new Vector2(1.12f, -0.08f), "University");
             PlateLabel(town, new Vector2(-0.33f, 0.44f), "Woods");
             PlateLabel(town, new Vector2(1.2f, 0.46f), "Harbour");
             PlateLabel(town, new Vector2(1.0f, 1.07f), "Southbank");
@@ -2121,7 +2125,104 @@ namespace MusicWorld.UI
             // The roof.
             Tile(new Rect(roof.x - 2, roof.y - 2, roof.width + 4, roof.height + 4), ink);
             Tile(roof, c);
-            if (flat) FlatRoof(roof, c, ink, seed); else PitchedRoof(roof, c, ink, seed);
+            if (_industrial) IndustrialRoof(roof, c, ink, seed);
+            else if (flat) FlatRoof(roof, c, ink, seed); else PitchedRoof(roof, c, ink, seed);
+        }
+
+        bool _industrial; // set while drawing Southbank's industrial area
+
+        static readonly Color[] IndustrialColours =
+        {
+            new Color(0.64f, 0.68f, 0.74f), new Color(0.74f, 0.54f, 0.44f), new Color(0.62f, 0.7f, 0.64f), new Color(0.82f, 0.76f, 0.64f), new Color(0.7f, 0.72f, 0.76f),
+        };
+        static readonly Color[] ContainerColours =
+        {
+            new Color(0.8f, 0.36f, 0.3f), new Color(0.3f, 0.5f, 0.72f), new Color(0.36f, 0.6f, 0.44f), new Color(0.9f, 0.62f, 0.3f), new Color(0.6f, 0.62f, 0.66f),
+        };
+
+        /// <summary>A factory roof: corrugated sheeting, or a sawtooth of north-light glazing; the odd vent.</summary>
+        void IndustrialRoof(Rect r, Color c, Color ink, int seed)
+        {
+            bool wide = r.width >= r.height;
+            if (Rand(seed, 40) < 0.5f)
+            {
+                // Sawtooth: bands across the length, each lit then shaded, with a strip of glass.
+                float band = 12f;
+                for (float t = 0f; t + 4f < (wide ? r.width : r.height); t += band)
+                {
+                    float len = Mathf.Min(band, (wide ? r.width : r.height) - t);
+                    var lit = wide ? new Rect(r.x + t, r.y + 2, len * 0.6f, r.height - 4) : new Rect(r.x + 2, r.y + t, r.width - 4, len * 0.6f);
+                    var dark = wide ? new Rect(r.x + t + len * 0.6f, r.y + 2, len * 0.4f - 1f, r.height - 4) : new Rect(r.x + 2, r.y + t + len * 0.6f, r.width - 4, len * 0.4f - 1f);
+                    Line(lit, Color.Lerp(c, Palette.Cream, 0.2f));
+                    Line(dark, Color.Lerp(c, ink, 0.3f));
+                    Line(wide ? new Rect(dark.x, dark.y, 2f, dark.height) : new Rect(dark.x, dark.y, dark.width, 2f), Color.Lerp(RoofGlass, ink, 0.2f));
+                }
+            }
+            else
+            {
+                // Corrugated sheeting: fine ribs across the roof.
+                for (float t = 3f; t < (wide ? r.height : r.width) - 2f; t += 3f)
+                    Line(wide ? new Rect(r.x + 2, r.y + t, r.width - 4, 1f) : new Rect(r.x + t, r.y + 2, 1f, r.height - 4), Color.Lerp(c, ink, 0.18f));
+                // Roof vents.
+                int vents = Mathf.Clamp(Mathf.FloorToInt((wide ? r.width : r.height) / 30f), 1, 4);
+                for (int i = 0; i < vents; i++)
+                {
+                    float t = (i + 0.5f) / vents;
+                    var v = wide ? new Rect(r.x + r.width * t - 4f, r.center.y - 4f, 8f, 8f) : new Rect(r.center.x - 4f, r.y + r.height * t - 4f, 8f, 8f);
+                    Dot(new Rect(v.x + 1, v.y + 2, v.width, v.height), new Color(0f, 0f, 0f, 0.15f));
+                    Dot(v, RoofKit);
+                    Dot(new Rect(v.x + 2, v.y + 2, 4f, 4f), Color.Lerp(RoofKit, Palette.Ink, 0.4f));
+                }
+            }
+        }
+
+        /// <summary>Southbank's industry, one plot at a time: a warehouse, a yard of shipping containers,
+        /// a row of storage tanks, or a works with a tall chimney.</summary>
+        void IndustrialPlot(Rect plot, int seed)
+        {
+            float pick = Rand(seed, 41);
+            var c = IndustrialColours[(int)(Rand(seed, 42) * IndustrialColours.Length) % IndustrialColours.Length];
+            if (pick < 0.5f || plot.width < 40f || plot.height < 34f)
+            {
+                Building(plot, c, seed, true, Mathf.Min(12f + 8f * Rand(seed, 43), plot.height * 0.4f));
+            }
+            else if (pick < 0.72f)
+            {
+                // Container yard: concrete, with stacks of containers in rows.
+                Tile(plot, new Color(0.8f, 0.8f, 0.78f));
+                float cw = 18f, ch = 8f;
+                int k = 0;
+                for (float y = plot.y + 4f; y + ch + 4f < plot.yMax; y += ch + 7f)
+                    for (float x = plot.x + 4f; x + cw < plot.xMax - 3f; x += cw + 3f, k++)
+                    {
+                        if (Rand(seed, 200 + k) < 0.2f) continue;
+                        var col = ContainerColours[(int)(Rand(seed, 300 + k) * ContainerColours.Length) % ContainerColours.Length];
+                        bool stacked = Rand(seed, 400 + k) < 0.4f;
+                        float lift = stacked ? 4f : 0f;
+                        Line(new Rect(x + 2f, y + 2f, cw, ch), new Color(0f, 0f, 0f, 0.15f));
+                        Line(new Rect(x, y + ch - 3f - lift, cw, 3f + lift), Color.Lerp(col, Palette.Ink, 0.35f)); // side
+                        Line(new Rect(x, y - lift, cw, ch - 3f), col);                                              // top
+                        for (float rx = x + 3f; rx < x + cw - 1f; rx += 3f)
+                            Line(new Rect(rx, y - lift, 1f, ch - 3f), Color.Lerp(col, Palette.Ink, 0.15f));
+                    }
+            }
+            else if (pick < 0.88f)
+            {
+                // Storage tanks in a row.
+                float d = Mathf.Min(plot.height * 0.55f, 30f);
+                int n = Mathf.Max(1, Mathf.FloorToInt((plot.width - 6f) / (d + 5f)));
+                float h = Mathf.Min(16f, plot.height - d - 4f);
+                for (int i = 0; i < n; i++)
+                    RoundTower(new Rect(plot.x + 4f + i * (d + 5f), plot.yMax - d * 0.75f - 4f, d, d * 0.75f), h, new Color(0.82f, 0.84f, 0.86f));
+            }
+            else
+            {
+                // A works with a tall brick chimney.
+                var ground = new Rect(plot.x, plot.y, plot.width - 14f, plot.height);
+                Building(ground, c, seed, true, Mathf.Min(12f, plot.height * 0.35f));
+                float stackH = Mathf.Min(34f, plot.height - 12f);
+                RoundTower(new Rect(plot.xMax - 12f, plot.yMax - 10f, 10f, 7f), stackH, new Color(0.72f, 0.4f, 0.33f));
+            }
         }
 
         /// <summary>A box of the given footprint (as it sits on the ground) and height, drawn as a Building.</summary>
