@@ -4276,7 +4276,7 @@ namespace MusicWorld.UI
         void DrawCalendar(Rect area)
         {
             Pill(area, Card);
-            float labelW = 260f;
+            float labelW = 86f; // a column of icons (the place's map pin), named on hover
             float colW = (area.width - labelW - 40f) / 7f;
             float top = area.y + 24f;
             int today = GameClock.Weekday;
@@ -4310,9 +4310,8 @@ namespace MusicWorld.UI
                 int i = venueRows[r];
                 var v = Venue.All[i];
                 float y = top + 76 + r * rowH;
-                var name = new Rect(area.x + 20, y, labelW - 12, rowH - 12);
-                Pill(name, Color.Lerp(VenueColor(v.Theme), Palette.Cream, 0.3f));
-                GUI.Label(new Rect(name.x + 18, name.y, name.width - 24, name.height), $"<b>{v.Name}</b>", _text);
+                CalendarRowIcon(new Rect(area.x + 20, y, labelW - 12, rowH - 12), VenueColor(v.Theme), v, null,
+                    v.Theme == VenueTheme.StationUnderpass ? v.Name.Substring(0, 1) : null, $"<b>{v.Name}</b>\n<size=16>{v.HoursText(GameClock.Weekday)} today</size>");
 
                 for (int d = 0; d < 7; d++)
                 {
@@ -4342,9 +4341,8 @@ namespace MusicWorld.UI
             if (townHallRow)
             {
                 float y = top + 76 + venueRows.Count * rowH;
-                var name = new Rect(area.x + 20, y, labelW - 12, rowH - 12);
-                Pill(name, Color.Lerp(Palette.Butter, Palette.Cream, 0.3f));
-                GUI.Label(new Rect(name.x + 18, name.y, name.width - 24, name.height), $"<b>{TownHall.Name}</b>\n<size=16>permits</size>", _text);
+                CalendarRowIcon(new Rect(area.x + 20, y, labelW - 12, rowH - 12), Palette.Butter, null, PlaceholderArt.TownHall, null,
+                    $"<b>{TownHall.Name}</b>\n<size=16>where you buy permits</size>");
                 for (int d = 0; d < 7; d++)
                 {
                     int weekday = (today + d) % 7;
@@ -4358,10 +4356,8 @@ namespace MusicWorld.UI
             // Your work shifts, from the jobs you hold.
             {
                 float y = top + 76 + (rowCount - 1) * rowH;
-                var name = new Rect(area.x + 20, y, labelW - 12, rowH - 12);
-                Pill(name, Color.Lerp(Palette.Leaf, Palette.Cream, 0.45f));
-                GUI.Label(new Rect(name.x + 18, name.y, name.width - 24, name.height),
-                    $"<b>Your shifts</b>\n<size=16>{(Career.Jobs.Count == 0 ? "no job yet" : "work")}</size>", _text);
+                CalendarRowIcon(new Rect(area.x + 20, y, labelW - 12, rowH - 12), Palette.Teal, null, PlaceholderArt.Briefcase, null,
+                    $"<b>Your shifts</b>\n<size=16>{(Career.Jobs.Count == 0 ? "no job yet" : "your work")}</size>");
                 for (int d = 0; d < 7; d++)
                 {
                     int weekday = (today + d) % 7;
@@ -4388,6 +4384,45 @@ namespace MusicWorld.UI
             if (Button(new Rect(area.xMax - 24 - 310, footY + 4, 310, 50), _calendarMineOnly ? "Show everything" : "Only permits and jobs",
                     _calendarMineOnly ? Palette.Coral : Palette.Butter, true))
                 _calendarMineOnly = !_calendarMineOnly;
+
+            // The hovered row's name, beside its icon.
+            if (_calendarTip != null)
+            {
+                float tw = Mathf.Max(_text.CalcSize(new GUIContent(_calendarTip.Split('\n')[0])).x, 200f) + 36f;
+                var tip = new Rect(_calendarTipAt.x + 10f, _calendarTipAt.y - 4f, tw, 64f);
+                Pill(new Rect(tip.x + 3f, tip.y + 5f, tip.width, tip.height), new Color(0.24f, 0.26f, 0.34f, 0.16f));
+                Pill(tip, Palette.Cream);
+                GUI.Label(new Rect(tip.x + 18f, tip.y + 4f, tip.width - 24f, tip.height - 8f), _calendarTip, _text);
+                _calendarTip = null;
+            }
+        }
+
+        string _calendarTip;
+        Vector2 _calendarTipAt;
+
+        /// <summary>
+        /// A calendar row's label: a small copy of the place's map pin (a venue's icon on its colour, or a picture
+        /// for the Town Hall and your shifts), with a letter in the corner to tell the look-alike underpasses apart.
+        /// Hovering shows the full name and a second line.
+        /// </summary>
+        void CalendarRowIcon(Rect cell, Color colour, Venue venue, Texture2D picture, string letter, string tip)
+        {
+            float size = Mathf.Min(cell.width, cell.height);
+            var badge = new Rect(cell.x + (cell.width - size) / 2f, cell.y + (cell.height - size) / 2f, size, size);
+            bool hover = cell.Contains(Event.current.mousePosition);
+            if (hover) { _calendarTip = tip; _calendarTipAt = new Vector2(badge.xMax, badge.y); }
+            Dot(new Rect(badge.x + 2f, badge.y + 4f, size, size), new Color(0.24f, 0.26f, 0.34f, 0.18f));
+            Dot(new Rect(badge.x - 3f, badge.y - 3f, size + 6f, size + 6f), Palette.Cream);
+            Dot(badge, hover ? Color.Lerp(colour, Color.white, 0.25f) : colour);
+            var inner = new Rect(badge.x + size * 0.16f, badge.y + size * 0.16f, size * 0.68f, size * 0.68f);
+            if (venue != null) DrawVenueIcon(venue, inner);
+            else if (picture != null) GUI.DrawTexture(inner, picture);
+            if (letter != null)
+            {
+                var tag = new Rect(badge.xMax - 20f, badge.yMax - 20f, 24f, 24f);
+                Dot(tag, Palette.Ink);
+                GUI.Label(tag, $"<size=15><color=#FFF8EC><b>{letter}</b></color></size>", Centred(_small));
+            }
         }
 
         static Rect Sub(Rect r, float x, float y, float w, float h) =>
