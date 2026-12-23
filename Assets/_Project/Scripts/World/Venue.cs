@@ -157,12 +157,12 @@ namespace MusicWorld.World
                 ResistanceMultiplier = 1.3f,
                 FavouredGenres = new[] { Genre.Pop, Genre.Rock }
             },
-            // On the harbour quay by the docks: workers on their breaks and people watching the boats.
+            // On Southbank's quay, by the cranes: dock workers on their breaks and people watching the ships.
             new Venue
             {
                 Name = "The Docks", Theme = VenueTheme.Docks, FansNeeded = 10,
-                Blurb = "On the quay by the docks. Dead quiet until a cargo ship ties up, then busy with dock workers and people watching it unload. Ships come in through the drawbridge at 9am and 3pm (only 9am on Sunday) and stay till the next opening. A tough crowd, but they tip well once you win them over. Likes Folk and Blues.",
-                MapPosition = new Vector2(1.01f, 0.66f), PermitPrice = 8,
+                Blurb = "On the Southbank quay, among the cranes and containers. Dead quiet until a cargo ship ties up, then busy with dock workers and people watching it unload. Ships come in through the drawbridge at 9am and 3pm (only 9am on Sunday) and stay till the next opening. A tough crowd, but they tip well once you win them over. Likes Folk and Blues.",
+                MapPosition = new Vector2(1.0f, 0.997f), PermitPrice = 8, // on the south bank's quay (it joins the promenade)
                 // Early starts with the shifts; short hours on Sunday.
                 Hours = new[] { (6, 20), (6, 20), (6, 20), (6, 20), (6, 20), (6, 20), (8, 16) },
                 SpawnMultiplier = 0.9f, SpeedMultiplier = 0.9f, TipMultiplier = 1.3f, ResistanceMultiplier = 1.2f,

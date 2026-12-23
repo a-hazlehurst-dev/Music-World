@@ -104,7 +104,7 @@ namespace MusicWorld.World
         /// <summary>Every job going in town. Mon = 0 .. Sun = 6.</summary>
         public static readonly Job[] All =
         {
-            new Job { Id = 0, Title = "Dock worker", Workplace = "Harbour Docks", MapPosition = new Vector2(1.1f, 0.522f),
+            new Job { Id = 0, Title = "Dock worker", Workplace = "Harbour Docks", MapPosition = new Vector2(1.12f, 1.065f), // on Southbank, behind the quay
                 Description = "Load and unload the boats. Hard graft and an early start.",
                 Days = new[] { 0, 1, 3 }, StartHour = 6, EndHour = 12, Pay = 45, Energy = 45f, DoneText = "loaded boats at the docks" },
             new Job { Id = 1, Title = "Washer-up", Workplace = "Corner Café", MapPosition = new Vector2(0.62f, 0.3f),

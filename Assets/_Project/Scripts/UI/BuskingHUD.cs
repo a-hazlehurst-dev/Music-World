@@ -2610,14 +2610,18 @@ namespace MusicWorld.UI
             DrawSouthbankQuay(town); // east of the old bridge, Southbank's waterfront is a working harbour
         }
 
+        /// <summary>Where the cargo ship ties up (town x of its middle), off the Southbank quay by The Docks.</summary>
+        const float ShipBerthX = 1.1f;
+
         static readonly (float a, float b)[] SouthBankWestGaps = { (-0.268f, -0.212f) };
 
         /// <summary>
         /// Southbank's waterfront, from the old bridge east to the edge of the map (broken by the east ring's
         /// drawbridge): a concrete quay instead of the promenade, in the same view as the Docks quay. Its edge
         /// over the water has a yellow safety line and timber fenders; bollards along it; stacks of shipping
-        /// containers; two dockside cranes reaching out over the water; and a barge tied up in the river. Still
-        /// walkable (the south bank's walkers keep using it). Scenery only.
+        /// containers; two dockside cranes reaching out over the water; a barge tied up in the river; and, while
+        /// one is in, the cargo ship. Still walkable (the south bank's walkers keep using it). The Docks venue
+        /// stands on it, and the Harbour Docks (the dock worker's job) just behind it.
         /// </summary>
         void DrawSouthbankQuay(Rect town)
         {
@@ -2654,6 +2658,23 @@ namespace MusicWorld.UI
                 {
                     var p = Vector2.Lerp(a, b, t);
                     Line(new Rect(p.x - 0.6f, p.y - 0.6f, 1.4f, 1.4f), new Color(0.85f, 0.78f, 0.6f));
+                }
+            }
+            // While a cargo ship is in (see Harbour) it ties up here, by The Docks, west of the drawbridge with the
+            // east crane over its deck, its lines run out to the quay's bollards.
+            if (Harbour.ShipInNow)
+            {
+                var berth = Sub(town, ShipBerthX, 0.94f, 0f, 0f);
+                MapBoat(new Vector2(berth.x, berth.y), 190f, BoatKind.Cargo, false);
+                foreach (float off in new[] { -80f, 76f })
+                {
+                    var a = new Vector2(berth.x + off, berth.y + 8f);
+                    var b = new Vector2(berth.x + off * 1.25f, quayTop + 6f);
+                    for (float t = 0f; t <= 1f; t += 0.08f)
+                    {
+                        var p = Vector2.Lerp(a, b, t);
+                        Line(new Rect(p.x - 0.6f, p.y - 0.6f, 1.4f, 1.4f), new Color(0.85f, 0.78f, 0.6f));
+                    }
                 }
             }
             // Containers stacked on the quay, clear of the crane legs.
@@ -2875,30 +2896,25 @@ namespace MusicWorld.UI
 
             // Harbour where the river meets the sea in the east.
             Pill(Sub(town, 1.02f, 0.5f, 0.38f, 0.48f), MapRiver);
-            // A cargo ship tied up below the docks' wharf while one is in (see Harbour); the fishing boat moves along.
-            bool shipIn = Harbour.ShipInNow;
-            if (shipIn)
-            {
-                var berth = Sub(town, 1.1f, 0.645f, 0f, 0f);
-                MapBoat(new Vector2(berth.x, berth.y), 190f, BoatKind.Cargo, false);
-            }
+            // (The cargo ship ties up at the Southbank quay now: see DrawSouthbankQuay.)
             for (int i = 0; i < 3; i++)
             {
                 float bx = i < 2 ? 1.06f + i * 0.08f : 1.3f; // moored clear of the harbour bridge
-                float by = 0.65f + (i % 2) * 0.12f + (shipIn && i == 0 ? 0.09f : 0f);
+                float by = 0.65f + (i % 2) * 0.12f;
                 var spot = Sub(town, bx, by, 0.05f, 0.03f); // clear of the docks wharf
                 MapBoat(new Vector2(spot.center.x, spot.center.y), 110f, i == 0 ? BoatKind.Fishing : i == 1 ? BoatKind.Cruiser : BoatKind.Sail, false);
             }
-            DrawQuay(town, shipIn);
+            DrawQuay(town);
         }
 
         /// <summary>
         /// The timber quay down the harbour's west side, in the same three-quarter view as the buildings: a planked
         /// deck with its side showing over the water (and its end over the promenade), piles and a shadow on the
         /// water, bollards along the edge, a ladder down, and a few crates and barrels clear of the pin. It runs from
-        /// the high street's pavement down to the promenade's end. While a cargo ship is in, it's tied to the bollards.
+        /// the high street's pavement down to the promenade's end. (The Docks venue and its cargo ship are on the
+        /// Southbank quay; this one is the Harbour Docks' own wharf.)
         /// </summary>
-        void DrawQuay(Rect town, bool shipIn)
+        void DrawQuay(Rect town)
         {
             var q = Sub(town, 1.0f, 0.452f, 0.02f, NorthPromenadeTop - 0.452f + 0.026f);
             const float side = 5f, drop = 6f;
@@ -2945,12 +2961,10 @@ namespace MusicWorld.UI
                 Dot(new Rect(q.xMax - 9f, by - 4f, 6f, 6f), Palette.Ink);
                 Dot(new Rect(q.xMax - 8f, by - 3.5f, 3f, 2.5f), Color.Lerp(Palette.Ink, Palette.Cream, 0.45f));
             }
-            // Crates and barrels near the ends, clear of the pin and the way along the middle.
-            var pin = Sub(town, Venue.All[System.Array.FindIndex(Venue.All, v => v.Theme == VenueTheme.Docks)].MapPosition.x, Venue.All[System.Array.FindIndex(Venue.All, v => v.Theme == VenueTheme.Docks)].MapPosition.y, 0f, 0f);
-            foreach (float t in new[] { 0.06f, 0.12f, 0.9f })
+            // Crates and barrels here and there, leaving the way along the middle clear.
+            foreach (float t in new[] { 0.06f, 0.12f, 0.48f, 0.9f })
             {
                 float cy = q.y + q.height * t;
-                if (Mathf.Abs(cy - pin.y) < 60f) continue;
                 var crate = new Rect(q.x + 3f, cy, 9f, 8f);
                 Line(new Rect(crate.x + 2f, crate.y + 2f, crate.width, crate.height), new Color(0.2f, 0.22f, 0.3f, 0.25f));
                 Line(new Rect(crate.x - 1f, crate.y - 1f, crate.width + 2f, crate.height + 2f), ink);
@@ -2959,24 +2973,6 @@ namespace MusicWorld.UI
                 Dot(new Rect(q.x + 14f, cy + 1f, 7f, 7f), ink);
                 Dot(new Rect(q.x + 14.75f, cy + 1.75f, 5.5f, 5.5f), new Color(0.55f, 0.36f, 0.24f));
                 Line(new Rect(q.x + 14.75f, cy + 4f, 5.5f, 0.75f), ink);
-            }
-            // Mooring lines from the two nearest bollards to the cargo ship's stern, sagging a little.
-            if (shipIn)
-            {
-                var berth = Sub(town, 1.1f, 0.645f, 0f, 0f);
-                var stern = new Vector2(berth.x - 88f, berth.y);
-                foreach (float by in bollards)
-                {
-                    if (Mathf.Abs(by - stern.y) > 60f) continue;
-                    var a = new Vector2(q.xMax - 6f, by - 1f);
-                    var b = new Vector2(stern.x, stern.y + (by < stern.y ? -6f : 6f));
-                    for (float t = 0f; t <= 1f; t += 0.06f)
-                    {
-                        var p = Vector2.Lerp(a, b, t);
-                        p.y += Mathf.Sin(t * Mathf.PI) * 4f;
-                        Line(new Rect(p.x - 0.6f, p.y - 0.6f, 1.6f, 1.2f), new Color(0.85f, 0.78f, 0.6f));
-                    }
-                }
             }
         }
 
