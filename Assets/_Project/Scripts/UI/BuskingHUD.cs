@@ -1277,6 +1277,26 @@ namespace MusicWorld.UI
 
         // The town is always drawn at this size (pixels), however big the screen: a bigger screen shows more of it.
         const float TownW = 1420f, TownH = 802f;
+        Rect _mapStrip, _mapStripNoteRect;
+        string _mapStripNote;
+
+        /// <summary>The map's controls strip under the top bar: Calendar, Go home, Rest here, and what to do now.
+        /// Drawn after the map so the map never shows over it.</summary>
+        void DrawMapControls()
+        {
+            var strip = _mapStrip;
+            Pill(new Rect(strip.x + 3f, strip.y + 5f, strip.width, strip.height), new Color(0.24f, 0.26f, 0.34f, 0.14f));
+            Pill(strip, Palette.Cream);
+            float bx = strip.x + 12f, by = strip.y + 8f;
+            if (Button(new Rect(bx, by, 190, 52), _showCalendar ? "Map" : "Calendar", Card, true))
+                _showCalendar = !_showCalendar;
+            if (Button(new Rect(bx + 202, by, 200, 52), "Go home", Palette.Lavender, true))
+                TravelThen(Career.Home, _session.GoHome);
+            // Resting here is waiting with a bit of energy back (less than at home).
+            if (Button(new Rect(bx + 414, by, 220, 52), RestHereLabel, ButtonTeal, true))
+                PassTime(60, "Resting", _session.RestHere);
+            GUI.Label(_mapStripNoteRect, _mapStripNote, _small);
+        }
         const float MapLeft = 176f; // the left edge for the map's cards, clear of the clock, newspaper and level-up icons
         float _topBarBottom = 102f; // the lowest edge of the top bar this frame (its timeline drops under it on narrow screens)
         Rect _mapContent;           // the part of the screen the map's own cards keep inside, clear of the top and bottom bars
@@ -1305,18 +1325,9 @@ namespace MusicWorld.UI
             float noteH = _small.CalcHeight(new GUIContent(note), noteW);
             float stripH = noteBeside ? Mathf.Max(68f, noteH + 20f) : 68f + noteH + 8f;
             var strip = new Rect(MapLeft, y, stripW, stripH);
-            Pill(new Rect(strip.x + 3f, strip.y + 5f, strip.width, strip.height), new Color(0.24f, 0.26f, 0.34f, 0.14f));
-            Pill(strip, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.96f));
-            float bx = strip.x + 12f, by = strip.y + 8f;
-            if (Button(new Rect(bx, by, 190, 52), _showCalendar ? "Map" : "Calendar", Card, true))
-                _showCalendar = !_showCalendar;
-            if (Button(new Rect(bx + 202, by, 200, 52), "Go home", Palette.Lavender, true))
-                TravelThen(Career.Home, _session.GoHome);
-            // Resting here is waiting with a bit of energy back (less than at home).
-            if (Button(new Rect(bx + 414, by, 220, 52), RestHereLabel, ButtonTeal, true))
-                PassTime(60, "Resting", _session.RestHere);
-            var noteRect = noteBeside ? new Rect(bx + buttonsW + 20f, strip.y + (stripH - noteH) / 2f, noteW, noteH) : new Rect(strip.x + 20f, by + 60f, noteW, noteH);
-            GUI.Label(noteRect, note, _small);
+            _mapStrip = strip;
+            _mapStripNote = note;
+            _mapStripNoteRect = noteBeside ? new Rect(strip.x + 12f + buttonsW + 20f, strip.y + (stripH - noteH) / 2f, noteW, noteH) : new Rect(strip.x + 20f, strip.y + 68f, noteW, noteH);
 
             // Cards on the map keep inside this: below the strip, clear of the condition bar at the bottom.
             _mapContent = Rect.MinMaxRect(MapLeft, strip.yMax + 12f, _w - 16f, _h - 60f);
@@ -1324,6 +1335,7 @@ namespace MusicWorld.UI
             if (_showCalendar)
             {
                 _heroBadge = Rect.zero;
+                DrawMapControls();
                 DrawCalendar(new Rect(MapLeft, strip.yMax + 12f, _w - MapLeft - 24f, _h - 60f - strip.yMax - 12f));
                 return;
             }
@@ -1468,6 +1480,7 @@ namespace MusicWorld.UI
             DrawTravelChoice(town);
             GUI.EndGroup();
             _openListLocal = Rect.zero;
+            DrawMapControls(); // on top of the map
             if (Event.current.type == EventType.MouseUp) _mapDragging = false;
             if (!_session.ShowLastSetSummary && _choice == null) DrawOpenList();
 
@@ -1644,14 +1657,14 @@ namespace MusicWorld.UI
                 return 2;
             }
             if (e.button != 0) return 0;
-            if (_openListLocal.Contains(e.mousePosition)) return 0; // the open-now list is on top here
+            if (_openListLocal.Contains(e.mousePosition) || _mapStrip.Contains(e.mousePosition)) return 0; // the open-now list or the controls are on top here
             return GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk ? 1 : 0;
         }
 
         void HandleMapPanning(Rect map)
         {
             var e = Event.current;
-            _mouseInMap = map.Contains(e.mousePosition) && !_openList.Contains(e.mousePosition);
+            _mouseInMap = map.Contains(e.mousePosition) && !_openList.Contains(e.mousePosition) && !_mapStrip.Contains(e.mousePosition);
             if (e.type == EventType.MouseDown && e.button == 0 && _mouseInMap)
             {
                 _mapDragging = true;
