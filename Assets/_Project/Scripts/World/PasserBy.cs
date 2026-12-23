@@ -933,11 +933,11 @@ namespace MusicWorld.World
             : IsOfficer ? CurrentState == State.Patrolling && !OfficerWon && !_officerVerdict
             : !_wonOver && (CurrentState == State.Walking || CurrentState == State.Following || CurrentState == State.Visiting);
 
-        /// <summary>Angry: the busker is playing the style they like least, and they can hear it (or have been hit).
+        /// <summary>Angry: they've been hit this set with the style they like least, and it's still playing.
         /// An angry person can still be won over, but never tips or becomes a fan.</summary>
-        public bool IsAngry => _busker != null && _session != null && _session.IsPlaying && CanBeHit
-            && _busker.CurrentGenre == LeastFavouriteGenre
-            && (_tasteRevealed || (transform.position - _busker.transform.position).sqrMagnitude <= _busker.Range * _busker.Range);
+        public bool IsAngry => _hitByHated && _busker != null && _session != null && _session.IsPlaying && CanBeHit
+            && _busker.CurrentGenre == LeastFavouriteGenre;
+        bool _hitByHated;
         bool _wonWhileAngry;
 
         /// <summary>The face shows the mood: angry (red cheeks, scowl, frown) while their least favourite style is
@@ -957,6 +957,7 @@ namespace MusicWorld.World
             if (IsReporter && genre != PreferredGenre) damage *= ReporterOffStyleFactor;
             _lastHitTime = Time.time;
             _tasteRevealed = true; // the hit shows what they like
+            if (genre == LeastFavouriteGenre) _hitByHated = true; // now they look angry (while it keeps playing)
             Resistance -= damage;
             if (_session != null) _session.OnHit(genre);
             _barRoot.gameObject.SetActive(true);
