@@ -2643,7 +2643,7 @@ namespace MusicWorld.UI
                 }
             }
             // A barge tied up in the river, and its mooring lines.
-            var barge = Sub(town, 0.79f, 0.945f, 0f, 0f);
+            var barge = Sub(town, 0.73f, 0.945f, 0f, 0f); // (its cabin clear of the crane, which reaches over its containers)
             MapBoat(new Vector2(barge.x, barge.y), 120f, BoatKind.Cargo, false);
             float quayTop = town.y + 0.978f * town.height;
             foreach (float off in new[] { -48f, 48f })
