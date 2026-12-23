@@ -469,6 +469,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   A venue with fans has a cream badge at the bottom right of its pin: a heart and how many fans are from there.
   The hover card says it too ("3 fans from here", or "no fans here yet"). (Fans made before fans were tied to
   a venue aren't counted on any pin.)
+  Roads look modern: dark tarmac with pale kerbs and a dashed white centre line that stops at junctions; the
+  footpaths to each place are pale paving, and the hover route is drawn as red dots with a cream outline.
   Wherever a road meets water there's a bridge, each a modern bascule drawbridge seen from above (a dark deck
   with a dashed centre line and pale steel railings, a seam with yellow warning lines where the two leaves meet
   mid-span, and a slate tower with a red light on each bank): on the ring roads and the west

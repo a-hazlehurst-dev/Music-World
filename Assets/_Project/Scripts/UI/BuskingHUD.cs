@@ -1077,7 +1077,10 @@ namespace MusicWorld.UI
         // ---------- Town map ----------
 
         static readonly Color MapGrass = new Color(0.82f, 0.91f, 0.76f);
-        static readonly Color MapRoad = new Color(0.98f, 0.96f, 0.91f);
+        static readonly Color MapRoad = new Color(0.4f, 0.43f, 0.5f);       // tarmac
+        static readonly Color MapKerb = new Color(0.82f, 0.84f, 0.87f);     // the kerbs either side
+        static readonly Color MapLane = new Color(0.98f, 0.96f, 0.91f);     // dashed centre line
+        static readonly Color MapFootpath = new Color(0.86f, 0.87f, 0.89f); // paving from a place to the road
         static readonly Color MapRiver = new Color(0.62f, 0.83f, 0.89f);
         static readonly Color MapPark = new Color(0.66f, 0.85f, 0.6f);
 
@@ -1309,6 +1312,12 @@ namespace MusicWorld.UI
             GUI.BeginGroup(map);
             _mapGroupSize = new Vector2(map.width, map.height);
             var town = new Rect(-_mapPan.x * map.width + MapMarginX * map.width, -_mapPan.y * map.height + MapMarginY * map.height, map.width, map.height);
+            // Roads first (the river and the bridges go over them), so the junctions join up cleanly.
+            Road(Sub(town, -MapMarginX, 0.4f, 1f + 2f * MapMarginX, 0.05f));
+            Road(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.88f + MapMarginY));  // ends at the riverbank
+            Road(Sub(town, 0.76f, -MapMarginY, 0.04f, 0.88f + MapMarginY)); // ends at the riverbank
+            Road(Sub(town, 0.4f, 0.74f, 0.6f, 0.04f));
+            Road(Sub(town, 0.55f, 0.74f, 0.05f, 0.26f)); // the road down to the old bridge
             DrawOutskirts(town);
 
             // Town centre scenery: river, park, roads and blocks of buildings.
@@ -1316,11 +1325,6 @@ namespace MusicWorld.UI
             Pill(Sub(town, 0.04f, 0.55f, 0.3f, 0.3f), MapPark);
             for (int i = 0; i < 7; i++)
                 Dot(Sub(town, 0.06f + (i % 4) * 0.065f, 0.58f + (i / 4) * 0.12f, 0.05f, 0.08f), Palette.Leaf);
-            Pill(Sub(town, -MapMarginX, 0.4f, 1f + 2f * MapMarginX, 0.05f), MapRoad);
-            Pill(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.88f + MapMarginY), MapRoad);  // ends at the riverbank
-            Pill(Sub(town, 0.76f, -MapMarginY, 0.04f, 0.88f + MapMarginY), MapRoad); // ends at the riverbank
-            Pill(Sub(town, 0.4f, 0.74f, 0.6f, 0.04f), MapRoad);
-            Pill(Sub(town, 0.55f, 0.74f, 0.05f, 0.26f), MapRoad); // the road down to the old bridge
             DrawBridges(town);
             Color[] blocks = { Palette.Coral, Palette.Butter, Palette.Teal, Palette.Lavender, Palette.Peach };
             Rect[] blockRects =
@@ -1599,13 +1603,15 @@ namespace MusicWorld.UI
         void DrawOutskirts(Rect town)
         {
             // Ring roads and roads out of town.
-            Pill(Sub(town, -MapMarginX, -0.2f, 1f + 2f * MapMarginX, 0.04f), MapRoad);
-            Pill(Sub(town, -0.26f, -MapMarginY, 0.04f, 1.23f + MapMarginY), MapRoad);
-            Pill(Sub(town, 1.22f, -MapMarginY, 0.04f, 1.23f + MapMarginY), MapRoad);
-            Pill(Sub(town, -MapMarginX, 1.16f, 1f + 2f * MapMarginX, 0.04f), MapRoad);
-            Pill(Sub(town, -0.1f, 0.82f, 0.05f, 0.36f), MapRoad);  // west bridge
-            Pill(Sub(town, -0.26f, 0.82f, 0.21f, 0.04f), MapRoad); // lane from the west ring to the west bridge
-            Pill(Sub(town, 0.55f, 0.96f, 0.05f, 0.22f), MapRoad);  // the old bridge, on to Southbank
+            Road(Sub(town, -MapMarginX, -0.2f, 1f + 2f * MapMarginX, 0.04f));
+            Road(Sub(town, -0.26f, -MapMarginY, 0.04f, 1.23f + MapMarginY));
+            Road(Sub(town, 1.22f, -MapMarginY, 0.04f, 1.23f + MapMarginY));
+            Road(Sub(town, -MapMarginX, 1.16f, 1f + 2f * MapMarginX, 0.04f));
+            Road(Sub(town, -0.1f, 0.82f, 0.05f, 0.36f));  // west bridge
+            Road(Sub(town, -0.26f, 0.82f, 0.21f, 0.04f)); // lane from the west ring to the west bridge
+            Road(Sub(town, 0.55f, 0.96f, 0.05f, 0.22f));  // the old bridge, on to Southbank
+
+            DrawRoads();
 
             // Suburbs: rows of little houses along the top.
             Color[] roofs = { Palette.Coral, Palette.Teal, Palette.Lavender, Palette.Butter, Palette.Peach };
@@ -2015,7 +2021,40 @@ namespace MusicWorld.UI
             var b = new Vector2(town.x + to.x * town.width, town.y + to.y * town.height);
             const float w = 12f;
             var r = Rect.MinMaxRect(Mathf.Min(a.x, b.x) - w / 2, Mathf.Min(a.y, b.y) - w / 2, Mathf.Max(a.x, b.x) + w / 2, Mathf.Max(a.y, b.y) + w / 2);
-            Pill(r, MapRoad);
+            Pill(r, MapFootpath);
+        }
+
+        readonly List<Rect> _roads = new List<Rect>();
+
+        /// <summary>Queue a road: DrawRoads paints them all together.</summary>
+        void Road(Rect r) => _roads.Add(r);
+
+        /// <summary>Modern roads: pale kerbs, dark tarmac, and a dashed white line down the middle that stops
+        /// at junctions. All the kerbs go down before any tarmac, so crossings don't get kerb lines through them.</summary>
+        void DrawRoads()
+        {
+            const float kerb = 2.5f;
+            foreach (var r in _roads) Pill(new Rect(r.x - kerb, r.y - kerb, r.width + 2f * kerb, r.height + 2f * kerb), MapKerb);
+            foreach (var r in _roads) Pill(r, MapRoad);
+            const float dash = 16f, gap = 12f, thick = 3f;
+            for (int i = 0; i < _roads.Count; i++)
+            {
+                var r = _roads[i];
+                bool across = r.width > r.height;
+                float start = across ? r.xMin : r.yMin, end = across ? r.xMax : r.yMax;
+                for (float d = start + 10f; d + dash < end - 10f; d += dash + gap)
+                {
+                    var m = across ? new Rect(d, r.center.y - thick / 2f, dash, thick) : new Rect(r.center.x - thick / 2f, d, thick, dash);
+                    bool inJunction = false;
+                    for (int j = 0; j < _roads.Count && !inJunction; j++)
+                    {
+                        var o = _roads[j];
+                        if (j != i && m.xMax > o.xMin - 6f && m.xMin < o.xMax + 6f && m.yMax > o.yMin - 6f && m.yMin < o.yMax + 6f) inJunction = true;
+                    }
+                    if (!inJunction) Line(m, MapLane);
+                }
+            }
+            _roads.Clear();
         }
 
         /// <summary>Hovering a place shows the way there along the roads, as a dotted line.</summary>
@@ -2027,6 +2066,7 @@ namespace MusicWorld.UI
             for (float d = 0.03f; d < length - 0.03f; d += 0.025f)
             {
                 var p = TownMap.PointAlong(route, d);
+                Dot(new Rect(town.x + p.x * town.width - 7, town.y + p.y * town.height - 7, 14, 14), Palette.Cream);
                 Dot(new Rect(town.x + p.x * town.width - 5, town.y + p.y * town.height - 5, 10, 10), TitleColor);
             }
 
