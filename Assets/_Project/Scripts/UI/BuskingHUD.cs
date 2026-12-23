@@ -1708,9 +1708,12 @@ namespace MusicWorld.UI
             District(town, -0.205f, 1.215f, 1.205f, 1.35f, 36, mixed, true);
             District(town, 1.275f, 1.215f, 1.4f, 1.35f, 37, mixed, true);
             // The riverside walk below the river road: paving and trees.
-            Tile(Sub(town, 0.455f, 0.795f, 0.545f, 0.075f), MapPavement);
+            // In two halves, either side of the road down to the old bridge.
+            Tile(Sub(town, 0.455f, 0.795f, 0.08f, 0.075f), MapPavement);
+            Tile(Sub(town, 0.615f, 0.795f, 0.385f, 0.075f), MapPavement);
             for (float tx = 0.47f; tx < 0.99f; tx += 0.06f)
-                Dot(Sub(town, tx, 0.82f, 0.018f, 0.032f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.1f));
+                if (tx + 0.018f < 0.535f || tx > 0.615f)
+                    Dot(Sub(town, tx, 0.82f, 0.018f, 0.032f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.1f));
         }
 
         void District(Rect town, float x0, float y0, float x1, float y1, int seed, Color[] palette, bool residential)
