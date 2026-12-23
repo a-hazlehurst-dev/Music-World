@@ -2499,13 +2499,16 @@ namespace MusicWorld.UI
             if (hover) _hoverPlace = Career.AtTownHall;
             float size = hover && canGo ? 80 : 68;
 
-            // A little hall: rounded body with a darker roof band, so it reads differently from the round venue pins.
+            // A columned town hall with a clock tower and a flag, on a lavender square.
             var body = new Rect(centre.x - size / 2, centre.y - size / 2, size, size);
             Pill(new Rect(body.x + 3, body.y + 6, size, size), new Color(0.24f, 0.26f, 0.34f, 0.2f));
             Pill(new Rect(body.x - 5, body.y - 5, size + 10, size + 10), Palette.Cream);
-            Pill(body, canGo ? Palette.Butter : Disabled);
-            Pill(new Rect(body.x, body.y, size, size * 0.3f), canGo ? Color.Lerp(Palette.Butter, Palette.Coral, 0.45f) : Color.Lerp(Disabled, Palette.Ink, 0.15f));
-            GUI.Label(new Rect(body.x, body.y + size * 0.18f, size, size * 0.82f), "$", _bigCentre);
+            Pill(body, canGo ? Color.Lerp(Palette.Lavender, Palette.Cream, 0.2f) : Disabled);
+            float inset = size * 0.08f;
+            var old = GUI.color;
+            GUI.color = canGo ? Color.white : new Color(0.75f, 0.75f, 0.75f, 0.7f);
+            GUI.DrawTexture(new Rect(body.x + inset, body.y + inset, size - 2f * inset, size - 2f * inset), PlaceholderArt.TownHall);
+            GUI.color = old;
 
             int weekday = GameClock.Weekday;
             string status = canGo

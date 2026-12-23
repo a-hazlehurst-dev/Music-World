@@ -677,7 +677,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Management layer
 
-- **Permits** are bought at the **Town Hall**, a pin on the town map with its own opening hours. **[Prototype]**
+- **Permits** are bought at the **Town Hall**, a pin on the town map (a columned hall with a clock tower and flag, on a lavender square) with its own opening hours. **[Prototype]**
 
 | Town Hall | Mon-Fri | Sat | Sun |
 |---|---|---|---|

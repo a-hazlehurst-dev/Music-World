@@ -17,7 +17,7 @@ namespace MusicWorld.Core
         static Sprite _thickRing;
         static Sprite _halfCircle;
         static Sprite _heart, _walker;
-        static Texture2D _briefcase;
+        static Texture2D _briefcase, _townHall;
         static Sprite _triangle;
         static Texture2D _white;
         static Material _unlit;
@@ -43,6 +43,9 @@ namespace MusicWorld.Core
 
         /// <summary>A brown leather briefcase with a gold clasp, in full colour (the Job Centre's map pin).</summary>
         public static Texture2D Briefcase => _briefcase != null ? _briefcase : (_briefcase = MakePicture(Res, Res, BriefcasePixel));
+
+        /// <summary>A columned town hall with a clock tower, a flag and steps, in full colour (the Town Hall's map pin).</summary>
+        public static Texture2D TownHall => _townHall != null ? _townHall : (_townHall = MakePicture(Res, Res, TownHallPixel));
 
         /// <summary>Downward-pointing triangle (bubble tails, note flags).</summary>
         public static Sprite Triangle => _triangle != null ? _triangle : (_triangle = MakeShape(Res, Res, (x, y) =>
@@ -216,6 +219,61 @@ namespace MusicWorld.Core
             c = Over(c, CaseGoldDark, Cover(clasp, px));
             c = Over(c, CaseGold, Cover(clasp + 0.022f, px));
             return c;
+        }
+
+        static readonly Color HallInk = new Color(0.27f, 0.24f, 0.32f), HallStone = new Color(0.97f, 0.93f, 0.85f),
+            HallShade = new Color(0.84f, 0.77f, 0.66f), HallRoof = new Color(0.47f, 0.55f, 0.75f), HallRoofLight = new Color(0.6f, 0.68f, 0.86f),
+            HallFlag = new Color(0.88f, 0.33f, 0.28f), HallDoor = new Color(0.45f, 0.3f, 0.24f), HallClock = new Color(1f, 0.98f, 0.92f);
+
+        static Color TownHallPixel(float u, float v)
+        {
+            float px = 1f / Res;
+            const float line = 0.03f; // outline thickness
+            var c = new Color(0f, 0f, 0f, 0f);
+            // Flag on a pole.
+            c = Over(c, HallInk, Cover(Capsule(u, v, 0.5f, 0.03f, 0.5f, 0.16f, 0.012f), px));
+            c = Over(c, HallFlag, Cover(RoundBox(u, v, 0.575f, 0.06f, 0.065f, 0.032f, 0.01f), px));
+            // Clock tower with a little dome.
+            float dome = CircleDist(u, v, 0.5f, 0.21f, 0.075f), tower = Mathf.Min(RoundBox(u, v, 0.5f, 0.3f, 0.1f, 0.1f, 0.01f), dome);
+            c = Over(c, HallInk, Cover(tower - line, px));
+            c = Over(c, HallStone, Cover(tower, px));
+            c = Over(c, HallRoofLight, Cover(Mathf.Max(dome, v - 0.205f), px));
+            float face = CircleDist(u, v, 0.5f, 0.3f, 0.055f);
+            c = Over(c, HallInk, Cover(face, px));
+            c = Over(c, HallClock, Cover(face + 0.014f, px));
+            c = Over(c, HallInk, Cover(Capsule(u, v, 0.5f, 0.3f, 0.5f, 0.265f, 0.008f), px));
+            c = Over(c, HallInk, Cover(Capsule(u, v, 0.5f, 0.3f, 0.528f, 0.3f, 0.008f), px));
+            // Pediment roof, with a lighter inner triangle.
+            float roof = Pediment(u, v, 0.36f, 0.5f, 0.42f);
+            c = Over(c, HallInk, Cover(roof - line, px));
+            c = Over(c, HallRoof, Cover(roof, px));
+            c = Over(c, HallRoofLight, Cover(Pediment(u, v, 0.4f, 0.475f, 0.33f), px));
+            // The hall: stone, a frieze under the roof, columns (shaded gaps between them) and an arched door.
+            float body = RoundBox(u, v, 0.5f, 0.67f, 0.36f, 0.17f, 0.01f);
+            c = Over(c, HallInk, Cover(body - line, px));
+            c = Over(c, HallStone, Cover(body, px));
+            c = Over(c, HallShade, Cover(Mathf.Max(body, Mathf.Abs(v - 0.535f) - 0.025f), px));
+            foreach (float gx in new[] { 0.255f, 0.38f, 0.62f, 0.745f })
+                c = Over(c, HallShade, Cover(Mathf.Max(body, RoundBox(u, v, gx, 0.68f, 0.035f, 0.11f, 0f)), px));
+            float door = Mathf.Min(RoundBox(u, v, 0.5f, 0.74f, 0.06f, 0.08f, 0f), CircleDist(u, v, 0.5f, 0.66f, 0.06f));
+            c = Over(c, HallDoor, Cover(Mathf.Max(door, v - 0.82f), px));
+            // Two steps.
+            float step = RoundBox(u, v, 0.5f, 0.865f, 0.4f, 0.03f, 0.01f);
+            c = Over(c, HallInk, Cover(step - line, px));
+            c = Over(c, HallShade, Cover(step, px));
+            step = RoundBox(u, v, 0.5f, 0.925f, 0.45f, 0.03f, 0.01f);
+            c = Over(c, HallInk, Cover(step - line, px));
+            c = Over(c, HallStone, Cover(step, px));
+            return c;
+        }
+
+        static float CircleDist(float u, float v, float cx, float cy, float r) => Mathf.Sqrt((u - cx) * (u - cx) + (v - cy) * (v - cy)) - r;
+
+        /// <summary>Signed distance (near enough) to a triangular roof: apex at (0.5, top), base at v = base, half-width half.</summary>
+        static float Pediment(float u, float v, float top, float bottom, float half)
+        {
+            float k = (bottom - top) / half;
+            return Mathf.Max(Mathf.Max((top + k * Mathf.Abs(u - 0.5f) - v) / Mathf.Sqrt(1f + k * k), v - bottom), Mathf.Abs(u - 0.5f) - half);
         }
 
         /// <summary>Signed distance to a rounded box centred on (cx, cy) with half-size (hx, hy), corner radius r.</summary>
