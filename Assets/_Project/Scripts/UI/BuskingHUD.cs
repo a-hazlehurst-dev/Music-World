@@ -2598,7 +2598,6 @@ namespace MusicWorld.UI
         }
 
         static readonly (float a, float b)[] NorthBankGaps = { (-0.268f, -0.212f), (0.542f, 0.608f) };
-        static readonly (float a, float b)[] SouthBankGaps = { (-0.268f, -0.212f), (0.542f, 0.608f), (1.212f, 1.268f) };
         // The footbridge (x, width): the promenade runs on past it, with an opening in the railing onto it.
         const float FootbridgeX = -0.0875f, FootbridgeW = 0.025f;
 
@@ -2607,7 +2606,100 @@ namespace MusicWorld.UI
         void DrawPromenades(Rect town)
         {
             Promenade(town, -0.4f, 1.0f, NorthPromenadeTop, 0.882f, true, NorthBankGaps);
-            Promenade(town, -0.4f, 1.4f, 0.978f, 1.006f, false, SouthBankGaps);
+            Promenade(town, -0.4f, 0.542f, 0.978f, 1.006f, false, SouthBankWestGaps);
+            DrawSouthbankQuay(town); // east of the old bridge, Southbank's waterfront is a working harbour
+        }
+
+        static readonly (float a, float b)[] SouthBankWestGaps = { (-0.268f, -0.212f) };
+
+        /// <summary>
+        /// Southbank's waterfront, from the old bridge east to the edge of the map (broken by the east ring's
+        /// drawbridge): a concrete quay instead of the promenade, in the same view as the Docks quay. Its edge
+        /// over the water has a yellow safety line and timber fenders; bollards along it; stacks of shipping
+        /// containers; two dockside cranes reaching out over the water; and a barge tied up in the river. Still
+        /// walkable (the south bank's walkers keep using it). Scenery only.
+        /// </summary>
+        void DrawSouthbankQuay(Rect town)
+        {
+            var concrete = new Color(0.8f, 0.8f, 0.78f);
+            var edge = new Color(0.58f, 0.6f, 0.62f);
+            var ink = Color.Lerp(edge, Palette.Ink, 0.5f);
+            foreach (var (x0, x1) in new[] { (0.608f, 1.212f), (1.268f, 1.4f + MapMarginX) })
+            {
+                var q = Sub(town, x0, 0.978f, x1 - x0, 1.006f - 0.978f);
+                Line(new Rect(q.x, q.y - 1.5f, q.width, q.height + 3f), ink);
+                Line(q, concrete);
+                // Slab joints, a yellow line along the edge, and fenders hanging on the face above the water.
+                for (float jx = q.x + 18f; jx < q.xMax; jx += 22f) Line(new Rect(jx, q.y, 1f, q.height), Color.Lerp(concrete, edge, 0.5f));
+                Line(new Rect(q.x, q.y, q.width, 3f), edge);
+                Line(new Rect(q.x, q.y + 4f, q.width, 1.5f), Palette.Butter);
+                for (float fx = q.x + 10f; fx < q.xMax - 6f; fx += 30f)
+                    Line(new Rect(fx, q.y - 4f, 5f, 4f), Color.Lerp(Palette.Wood, Palette.Ink, 0.35f));
+                for (float bx = q.x + 24f; bx < q.xMax - 8f; bx += 60f)
+                {
+                    Dot(new Rect(bx + 1f, q.y + 7f, 6f, 4f), new Color(0.2f, 0.22f, 0.3f, 0.3f));
+                    Dot(new Rect(bx, q.y + 4.5f, 6f, 6f), Palette.Ink);
+                    Dot(new Rect(bx + 1f, q.y + 5f, 3f, 2.5f), Color.Lerp(Palette.Ink, Palette.Cream, 0.45f));
+                }
+            }
+            // A barge tied up in the river, and its mooring lines.
+            var barge = Sub(town, 0.79f, 0.945f, 0f, 0f);
+            MapBoat(new Vector2(barge.x, barge.y), 120f, BoatKind.Cargo, false);
+            float quayTop = town.y + 0.978f * town.height;
+            foreach (float off in new[] { -48f, 48f })
+            {
+                var a = new Vector2(barge.x + off, barge.y + 6f);
+                var b = new Vector2(barge.x + off * 1.2f, quayTop + 6f);
+                for (float t = 0f; t <= 1f; t += 0.1f)
+                {
+                    var p = Vector2.Lerp(a, b, t);
+                    Line(new Rect(p.x - 0.6f, p.y - 0.6f, 1.4f, 1.4f), new Color(0.85f, 0.78f, 0.6f));
+                }
+            }
+            // Containers stacked on the quay, clear of the crane legs.
+            Color[] boxes = { Palette.AwningRed, Palette.Teal, Palette.Butter, new Color(0.35f, 0.5f, 0.75f), Palette.Leaf };
+            foreach (var (cx, stack, seed) in new[] { (0.66f, 2, 1), (0.69f, 1, 2), (0.9f, 2, 3), (0.93f, 1, 4), (1.31f, 2, 5) })
+            {
+                var foot = Sub(town, cx, 0.978f, 0f, 0f);
+                for (int k = 0; k < stack; k++)
+                {
+                    var c = boxes[(seed * 3 + k) % boxes.Length];
+                    var box = new Rect(foot.x, foot.y + 10f - k * 6f, 18f, 9f);
+                    if (k == 0) Line(new Rect(box.x + 3f, box.yMax - 1f, box.width, 3f), new Color(0.2f, 0.22f, 0.3f, 0.25f));
+                    Line(new Rect(box.x - 1f, box.y - 1f, box.width + 2f, box.height + 2f), Color.Lerp(c, Palette.Ink, 0.55f));
+                    Line(box, c);
+                    Line(new Rect(box.x, box.y, box.width, 3f), Color.Lerp(c, Palette.Cream, 0.3f)); // its top
+                    for (float rx = box.x + 3f; rx < box.xMax - 1f; rx += 3f) Line(new Rect(rx, box.y + 3f, 0.75f, box.height - 3f), Color.Lerp(c, Palette.Ink, 0.25f));
+                }
+            }
+            // Two dockside cranes: a yellow tower on the quay, its jib reaching out over the water with a hook.
+            foreach (float cx in new[] { 0.75f, 1.1f })
+            {
+                var foot = Sub(town, cx, 0.998f, 0f, 0f);
+                var yellow = new Color(0.98f, 0.78f, 0.3f);
+                var dark = Color.Lerp(yellow, Palette.Ink, 0.55f);
+                Line(new Rect(foot.x - 7f, foot.y - 1f, 18f, 4f), new Color(0.2f, 0.22f, 0.3f, 0.25f)); // shadow
+                // Legs (a little portal over the quay), then the tower up to the cab.
+                Line(new Rect(foot.x - 7f, foot.y - 10f, 2.5f, 10f), dark);
+                Line(new Rect(foot.x + 5f, foot.y - 10f, 2.5f, 10f), dark);
+                Line(new Rect(foot.x - 7f, foot.y - 11f, 14.5f, 3f), dark);
+                var tower = new Rect(foot.x - 2.5f, foot.y - 44f, 6f, 34f);
+                Line(new Rect(tower.x - 1f, tower.y - 1f, tower.width + 2f, tower.height + 2f), dark);
+                Line(tower, yellow);
+                for (float ty = tower.y + 4f; ty < tower.yMax - 2f; ty += 6f) Line(new Rect(tower.x, ty, tower.width, 1f), dark); // lattice
+                var cab = new Rect(tower.x - 3f, tower.y - 7f, 12f, 8f);
+                Line(new Rect(cab.x - 1f, cab.y - 1f, cab.width + 2f, cab.height + 2f), dark);
+                Line(cab, yellow);
+                Line(new Rect(cab.x + 7f, cab.y + 2f, 4f, 3f), new Color(0.55f, 0.75f, 0.9f));
+                // The jib out over the water (up the map), a counterweight behind, and the hook on its cable.
+                var jib = new Rect(cab.x + 4f, cab.y - 30f, 3f, 30f);
+                Line(new Rect(jib.x - 1f, jib.y - 1f, jib.width + 2f, jib.height + 2f), dark);
+                Line(jib, yellow);
+                Line(new Rect(cab.x + 2f, cab.yMax, 7f, 6f), dark); // counterweight
+                float hookY = jib.y + 14f + Mathf.Sin(Time.unscaledTime * 0.5f + cx * 10f) * 3f;
+                Line(new Rect(jib.center.x - 0.4f, jib.y + 2f, 0.8f, hookY - jib.y - 2f), Palette.Ink);
+                Line(new Rect(jib.center.x - 2f, hookY, 4f, 2.5f), Palette.Ink);
+            }
         }
 
         const float NorthPromenadeTop = 0.856f;
