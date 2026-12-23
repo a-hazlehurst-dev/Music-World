@@ -901,7 +901,7 @@ namespace MusicWorld.World
         void BuildBeerSign(Transform wall, float x)
         {
             var back = PlaceholderArt.CreateRounded("SignBack", 0.08f, Hex("#232940"), wall, new Vector3(x, 2.5f, 0f), new Vector2(2.4f, 0.42f), BackdropOrder + 6);
-            var text = PixelText.Create("SignText", "$2 PINTS", PubBrass, wall, new Vector3(x, 2.5f, 0f), 0.22f, BackdropOrder + 7);
+            var text = PixelText.Create("SignText", "£2 PINTS", PubBrass, wall, new Vector3(x, 2.5f, 0f), 0.22f, BackdropOrder + 7);
             PlaceholderArt.MakeUnlit(text);
         }
 
@@ -933,7 +933,7 @@ namespace MusicWorld.World
             PlaceholderArt.CreateRounded("BoardFrame", 0.05f, PubWood, wall, new Vector3(x, 1.75f, 0f), new Vector2(3.4f, 1.3f), BackdropOrder + 3);
             PlaceholderArt.CreateRounded("Board", 0.04f, Hex("#26302B"), wall, new Vector3(x, 1.75f, 0f), new Vector2(3.2f, 1.1f), BackdropOrder + 4);
             PixelText.Create("OpenMic", "OPEN MIC", Palette.Cream, wall, new Vector3(x, 1.88f, 0f), 0.3f, BackdropOrder + 5);
-            PixelText.Create("Price", "$10 TO PLAY", Hex("#F5D76E"), wall, new Vector3(x, 1.38f, 0f), 0.18f, BackdropOrder + 5);
+            PixelText.Create("Price", "£10 TO PLAY", Hex("#F5D76E"), wall, new Vector3(x, 1.38f, 0f), 0.18f, BackdropOrder + 5);
         }
 
         /// <summary>A bar counter in front of the back wall: shelves of bottles and a mirror behind, beer taps on

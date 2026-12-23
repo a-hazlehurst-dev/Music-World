@@ -7,7 +7,7 @@ namespace MusicWorld.Core
     /// Tiny blocky lettering for signs in the world (station names, "TICKETS", platform arrows), drawn from a
     /// built-in 3x5 pixel font into a texture, so no font asset is needed. Letters are tinted by the
     /// renderer's colour, and the sign sorts and lights like any other sprite.
-    /// Supports A-Z, 0-9, space, - . ' & and the arrows &lt; &gt; ^ (drawn as arrows).
+    /// Supports A-Z, 0-9, space, - . ' & $ £ and the arrows &lt; &gt; ^ (drawn as arrows).
     /// </summary>
     public static class PixelText
     {
@@ -15,6 +15,7 @@ namespace MusicWorld.Core
         static readonly Dictionary<char, string[]> Glyphs = new Dictionary<char, string[]>
         {
             ['$'] = new[] { ".##", "##.", ".#.", ".##", "##." },
+            ['£'] = new[] { ".##", ".#.", "###", ".#.", "###" },
             ['A'] = new[] { ".#.", "#.#", "###", "#.#", "#.#" },
             ['B'] = new[] { "##.", "#.#", "##.", "#.#", "##." },
             ['C'] = new[] { ".##", "#..", "#..", "#..", ".##" },

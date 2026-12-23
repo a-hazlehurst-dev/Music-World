@@ -73,7 +73,7 @@ namespace MusicWorld.World
         const float BonusTipAfter = 3f;
         /// <summary>Chance a listener tips when won over: most give a little something.</summary>
         public const float TipChance = 0.7f, TipChanceLiked = 0.9f;
-        /// <summary>Chance a happy listener drops an extra $1 on the way out.</summary>
+        /// <summary>Chance a happy listener drops an extra £1 on the way out.</summary>
         const float BonusTipChance = 0.15f, BonusTipChanceFan = 0.35f;
         Vector3 _listenSpot;
         float _flashTimer;
@@ -1320,7 +1320,7 @@ namespace MusicWorld.World
 
         /// <summary>
         /// A police officer on patrol: rare. They stroll along the street at a steady beat, stop by the
-        /// busker to check the permit ("All in order, carry on", or a $10 fine if you're busking without one), then walk on. Your music doesn't work
+        /// busker to check the permit ("All in order, carry on", or a £10 fine if you're busking without one), then walk on. Your music doesn't work
         /// on them (notes don't target them), and they don't tip or become fans.
         /// </summary>
         public bool IsOfficer { get; private set; }
@@ -1330,7 +1330,7 @@ namespace MusicWorld.World
         static readonly string[] OfficerNoTicketLines = { "Where's your permit?", "No ticket on show?", "Got a permit, have you?" };
         static readonly string[] OfficerOkLines = { "All in order. Carry on!", "Lovely. Keep it down-ish.", "That's fine. Nice tune." };
         static readonly string[] OfficerOverdueLines = { "You've an overdue fine. Pack it up!", "Unpaid fine on file. That's your set over.", "Pay your fine first. Off you go." };
-        static readonly string[] OfficerFineLines = { "No permit? Here's a $10 ticket.", "That's a $10 fine. Pay at the Town Hall.", "Ticket for you: $10, within the week." };
+        static readonly string[] OfficerFineLines = { "No permit? Here's a £10 ticket.", "That's a £10 fine. Pay at the Town Hall.", "Ticket for you: £10, within the week." };
         static readonly string[] OfficerPatrolLines = { "*whistles*", "Mind how you go.", "Evening all." };
         static readonly Color Uniform = new Color(0.16f, 0.2f, 0.34f);
         static readonly Color OfficerInk = new Color(0.16f, 0.22f, 0.42f);

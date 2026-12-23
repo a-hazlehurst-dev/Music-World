@@ -20,7 +20,7 @@ namespace MusicWorld.Core
 
         public int Version = 1;
         public string SavedAt;      // real-world time, for the load button
-        public string Summary;      // e.g. "Sam · Tuesday, day 3 · $42 · 5 fans"
+        public string Summary;      // e.g. "Sam · Tuesday, day 3 · £42 · 5 fans"
 
         public int Minutes;
         public int Cash, Fans, SetsPlayed, VenueIndex, Location, ReporterWonDay;
@@ -82,7 +82,7 @@ namespace MusicWorld.Core
             var d = new SaveData
             {
                 SavedAt = DateTime.Now.ToString("ddd d MMM, HH:mm"),
-                Summary = $"{BuskerName}   ·   {GameClock.DateText}, {GameClock.TimeText}   ·   ${Cash}   ·   {Fans} fan{(Fans == 1 ? "" : "s")}",
+                Summary = $"{BuskerName}   ·   {GameClock.DateText}, {GameClock.TimeText}   ·   £{Cash}   ·   {Fans} fan{(Fans == 1 ? "" : "s")}",
                 Minutes = GameClock.Minutes,
                 Cash = Cash, Fans = Fans, SetsPlayed = SetsPlayed, VenueIndex = VenueIndex, Location = Location, ReporterWonDay = ReporterWonDay,
                 Energy = Energy, Fullness = Fullness, SleepPressure = SleepPressure, Happiness = Happiness, Health = Health,

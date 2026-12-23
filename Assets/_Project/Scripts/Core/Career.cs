@@ -186,7 +186,7 @@ namespace MusicWorld.Core
         {
             public int Base;         // the fine as given
             public int Day;          // the day it was given
-            /// <summary>What's owed now: the fine plus $1 for every day it's gone unpaid past the deadline.</summary>
+            /// <summary>What's owed now: the fine plus £1 for every day it's gone unpaid past the deadline.</summary>
             public int Amount => Base + LateFee;
             public int LateFee => Overdue ? (GameClock.DayIndex - DueDay) * LateFeePerDay : 0;
             public string Venue;
@@ -240,7 +240,7 @@ namespace MusicWorld.Core
         /// <summary>Test mode starts you with this much cash.</summary>
         public const int TestModeCash = 1000;
 
-        /// <summary>Test mode: $1000, every style known at the top level, and every upgrade maxed for every style.</summary>
+        /// <summary>Test mode: £1000, every style known at the top level, and every upgrade maxed for every style.</summary>
         public static void GrantTestModeEverything()
         {
             Cash = TestModeCash;
@@ -402,8 +402,8 @@ namespace MusicWorld.Core
         }
 
         /// <summary>
-        /// A power lesson at the music store: cheap to start, each level dearer than the last by $10 more each time:
-        /// $10, $20, $40, $70, $110, $160, $220, $290.
+        /// A power lesson at the music store: cheap to start, each level dearer than the last by £10 more each time:
+        /// £10, £20, £40, £70, £110, £160, £220, £290.
         /// </summary>
         public static int PowerLessonPrice(UpgradeDef def, Genre genre)
         {

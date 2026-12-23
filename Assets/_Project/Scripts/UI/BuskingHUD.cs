@@ -209,7 +209,7 @@ namespace MusicWorld.UI
                 SetOptionsOpen(!_optionsOpen);
             x = optionsRect.x - 12;
 
-            string money = _session.IsPlaying ? $"Tips ${_session.SetTips}   ·   Cash ${Career.Cash}   ·   " : $"Cash ${Career.Cash}   ·   ";
+            string money = _session.IsPlaying ? $"Tips £{_session.SetTips}   ·   Cash £{Career.Cash}   ·   " : $"Cash £{Career.Cash}   ·   ";
             // The busker's condition (energy, food, sleepiness, happiness, health) sits in its own pill: under the
             // left one mid-set, and along the bottom of the screen otherwise (clear of the big panels).
             {
@@ -613,7 +613,7 @@ namespace MusicWorld.UI
                 ($"{GameClock.DayNumber}", "days"),
                 ($"{Career.SetsPlayed}", "sets played"),
                 ($"{Career.Fans}", "fans"),
-                ($"${Career.Cash}", "cash"),
+                ($"£{Career.Cash}", "cash"),
                 ($"Lv {best}", "best style"),
             };
             float gap = 12, cw = (w - gap * (stats.Length - 1)) / stats.Length;
@@ -907,7 +907,7 @@ namespace MusicWorld.UI
                 string moving = string.Join("   ·   ", new[] {
                     _busker.IsMoving ? $"Walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%" : null,
                     Career.WornOut ? $"Worn out: powers -{Mathf.RoundToInt((1f - Career.WornOutFactor) * 100)}%" : null,
-                    _session.PlayingWithoutPermit && !_session.SetOfficerChecked ? $"No permit: ${BuskingSession.NoPermitFine} fine ticket if the police check" : null,
+                    _session.PlayingWithoutPermit && !_session.SetOfficerChecked ? $"No permit: £{BuskingSession.NoPermitFine} fine ticket if the police check" : null,
                     _busker.IsSitting ? $"Sitting: range -{Mathf.RoundToInt((1f - Busker.SittingRangeFactor) * 100)}%, resting" : null }
                     .Where(t => t != null));
                 float mw = _small.CalcSize(new GUIContent(moving)).x + 40;
@@ -1077,7 +1077,7 @@ namespace MusicWorld.UI
             Pill(new Rect(testBox.x + 4, testBox.y + 4, testBox.width - 8, testBox.height - 8), testHover ? Color.white : Palette.Cream);
             if (Career.TestMode) Pill(new Rect(testBox.x + 11, testBox.y + 11, testBox.width - 22, testBox.height - 22), Palette.Leaf);
             GUI.Label(new Rect(testBox.xMax + 14, panel.yMax - 100, 270, 36), "<b>Test mode</b>", _text);
-            GUI.Label(new Rect(testBox.xMax + 14, panel.yMax - 66, 270, 30), $"All open, chain chord, ${Career.TestModeCash}", _small);
+            GUI.Label(new Rect(testBox.xMax + 14, panel.yMax - 66, 270, 30), $"All open, chain chord, £{Career.TestModeCash}", _small);
             if (GUI.Button(new Rect(testBox.x - 6, testBox.y - 6, 330, 56), GUIContent.none, GUIStyle.none))
                 Career.TestMode = !Career.TestMode;
 
@@ -1718,7 +1718,7 @@ namespace MusicWorld.UI
 
                 string away = i == Career.Location ? "here" : $"{_session.TravelTo(i)} min";
                 string status = locked ? $"Locked · needs {v.FansNeeded} fans ({v.FansNeeded - Career.Fans} more)"
-                    : !v.NeedsPermit ? (openNow ? $"Open mic · ${v.EntryFee} to play · {away}" : $"Closed · {v.HoursText(GameClock.Weekday)} · {away}")
+                    : !v.NeedsPermit ? (openNow ? $"Open mic · £{v.EntryFee} to play · {away}" : $"Closed · {v.HoursText(GameClock.Weekday)} · {away}")
                     : current != null ? $"Permit now, till {GameClock.FormatHour(current.StartHour + current.Hours)} · {away}"
                     : next != null ? $"Permit {next.DayText} {next.SlotText} · {away}"
                     : v.IsClosedAllDay(GameClock.Weekday) ? $"Closed today · {away}"
@@ -1785,7 +1785,7 @@ namespace MusicWorld.UI
 
         /// <summary>The venue info card's text under its name: hours, prices, crowd, tips and fans.</summary>
         string VenueInfoStats(Venue v) =>
-            $"Today {v.HoursText(GameClock.Weekday)}   ·   " + (v.Theme == VenueTheme.Docks ? $"{char.ToUpper(Harbour.StatusText()[0])}{Harbour.StatusText().Substring(1)}   ·   " : "") + (v.NeedsPermit ? $"Permit from ${v.PermitPrice}/h" : $"${v.EntryFee} to play, no permit") + $"   ·   Crowd x{v.SpawnMultiplier * v.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{v.TipMultiplier:0.#}" +
+            $"Today {v.HoursText(GameClock.Weekday)}   ·   " + (v.Theme == VenueTheme.Docks ? $"{char.ToUpper(Harbour.StatusText()[0])}{Harbour.StatusText().Substring(1)}   ·   " : "") + (v.NeedsPermit ? $"Permit from £{v.PermitPrice}/h" : $"£{v.EntryFee} to play, no permit") + $"   ·   Crowd x{v.SpawnMultiplier * v.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{v.TipMultiplier:0.#}" +
             $"   ·   {FansHereText(Career.FansAt(System.Array.IndexOf(Venue.All, v)))}" +
             (v.IsOpen(Career.Fans) ? "" : $"   ·   {v.FansNeeded - Career.Fans} more fans");
 
@@ -3522,7 +3522,7 @@ namespace MusicWorld.UI
             DrawTrainIcon(new Rect(trainRect.x + 16, trainRect.y + 10, 52, 52));
             GUI.Label(new Rect(trainRect.x + 72, trainRect.y, trainRect.width - 80, trainRect.height),
                 trip == null ? "<size=16>no train\nthis way</size>"
-                : $"<b>{trip.Minutes} min</b>\n<size=16>{(afford ? $"${trip.Fare}" : $"${trip.Fare}, not enough cash")}</size>", _textCentre);
+                : $"<b>{trip.Minutes} min</b>\n<size=16>{(afford ? $"£{trip.Fare}" : $"£{trip.Fare}, not enough cash")}</size>", _textCentre);
             if (trainClicked)
             {
                 StartTravel(location, arrive, trip);
@@ -3912,9 +3912,9 @@ namespace MusicWorld.UI
         static string FinesNote()
         {
             if (Career.Fines.Count == 0) return "";
-            if (Career.HasOverdueFine) return $"<color=#B03A2E><b>Fine overdue: ${Career.FinesOwed}</b> (+${Career.LateFeePerDay} a day). Pay at the Town Hall: no permits, and the police will stop your sets.</color>   ·   ";
+            if (Career.HasOverdueFine) return $"<color=#B03A2E><b>Fine overdue: £{Career.FinesOwed}</b> (+£{Career.LateFeePerDay} a day). Pay at the Town Hall: no permits, and the police will stop your sets.</color>   ·   ";
             int left = Career.Fines.Min(f => f.DaysLeft);
-            return $"<color=#B03A2E><b>Fine ${Career.FinesOwed}</b> due {(left == 0 ? "today" : left == 1 ? "tomorrow" : $"in {left} days")} at the Town Hall.</color>   ·   ";
+            return $"<color=#B03A2E><b>Fine £{Career.FinesOwed}</b> due {(left == 0 ? "today" : left == 1 ? "tomorrow" : $"in {left} days")} at the Town Hall.</color>   ·   ";
         }
 
         /// <summary>"Open till 5pm", or round the clock in test mode.</summary>
@@ -3942,7 +3942,7 @@ namespace MusicWorld.UI
             {
                 ($"{Career.Fans}", "fans"),
                 ($"{Career.SetsPlayed}", "sets played"),
-                ($"${Career.Cash}", "cash"),
+                ($"£{Career.Cash}", "cash"),
                 ($"{Career.Clippings.Count}", "news stories"),
                 ($"{Genres.All.Count(Career.Knows)}", "styles known"),
             };
@@ -4019,7 +4019,7 @@ namespace MusicWorld.UI
 
             // Inventory: items in the first slots, then any police fine tickets (these don't use up item slots).
             GUI.Label(new Rect(x, y, w, 34), $"<b>Equipment</b>", _text);
-            string finesText = Career.Fines.Count == 0 ? "" : $"   ·   {Career.Fines.Count} fine ticket{(Career.Fines.Count == 1 ? "" : "s")}, ${Career.FinesOwed}: pay at the Town Hall";
+            string finesText = Career.Fines.Count == 0 ? "" : $"   ·   {Career.Fines.Count} fine ticket{(Career.Fines.Count == 1 ? "" : "s")}, £{Career.FinesOwed}: pay at the Town Hall";
             GUI.Label(new Rect(x + 160, y + 2, w - 160, 30), (Career.Inventory.Count == 0 ? "Nothing yet: buy gear at the music store." :
                 $"{Career.Inventory.Count}/{Career.InventorySlots} slots used" + (Career.Owns(Busker.ChairItem) ? $"   ·   Folding chair: press C by it to sit (range -{Mathf.RoundToInt((1f - Busker.SittingRangeFactor) * 100)}%, +{Busker.SittingEnergyPerSet:0} energy a set)" : "")) + finesText, _small);
             y += 40;
@@ -4043,7 +4043,7 @@ namespace MusicWorld.UI
                     Line(new Rect(slot.x + 8, slot.y + 6, slot.width - 16, 6), new Color(0.75f, 0.2f, 0.16f));
                     string due = f.Overdue ? "<color=#B03A2E><b>OVERDUE</b></color>"
                         : $"by {GameClock.ShortDayNames[f.DueDay % 7]}, day {f.DueDay + 1}";
-                    GUI.Label(new Rect(slot.x, slot.y + 10, slot.width, slot.height - 10), $"<b>${f.Amount} fine</b>\n{due}", ticketStyle);
+                    GUI.Label(new Rect(slot.x, slot.y + 10, slot.width, slot.height - 10), $"<b>£{f.Amount} fine</b>\n{due}", ticketStyle);
                 }
                 else
                 {
@@ -4309,7 +4309,7 @@ namespace MusicWorld.UI
                 if (Button(new Rect(tp.xMax - 44 - 180, ty + 4, 180, 52), "Back", Card, true))
                     _storeGenre = null;
                 ty += 64;
-                GUI.Label(new Rect(tx, ty, tw, 30), $"Take a lesson to add a power or level one up: an hour with a teacher, paid, plus a skill point (one per level the style gains).   ·   {g} Lv {Career.GenreLevel(g)}   ·   cash ${Career.Cash}", _small);
+                GUI.Label(new Rect(tx, ty, tw, 30), $"Take a lesson to add a power or level one up: an hour with a teacher, paid, plus a skill point (one per level the style gains).   ·   {g} Lv {Career.GenreLevel(g)}   ·   cash £{Career.Cash}", _small);
                 ty += 40;
                 DrawPowerTree(g, tx, ty, tw, tp.yMax - 28, true);
                 return;
@@ -4323,7 +4323,7 @@ namespace MusicWorld.UI
                 week.Append(d == 0 ? "" : "   ").Append(GameClock.ShortDayNames[d]).Append(' ').Append(MusicStore.HoursText(d));
             GUI.Label(new Rect(x, y, w, 30), $"Opening hours: {week}", _small);
             y += 34;
-            GUI.Label(new Rect(x, y, w, 30), $"Gear for your busking: what you buy goes in your equipment (see your profile). More stock arriving soon.   ·   Cash ${Career.Cash}", _small);
+            GUI.Label(new Rect(x, y, w, 30), $"Gear for your busking: what you buy goes in your equipment (see your profile). More stock arriving soon.   ·   Cash £{Career.Cash}", _small);
             y += 40;
 
             // Powers: skill points are spent here (one per style level), on each style's skill tree.
@@ -4353,14 +4353,14 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(card.x + 22, card.y + 46, card.width - 200, 40), blurb, _small);
                 var buyRect = new Rect(card.xMax - 170, card.y + (ch - 56) / 2f, 150, 56);
                 if (!forSale)
-                    Button(buyRect, $"${price}\n<size=16>coming soon</size>", Disabled, false);
+                    Button(buyRect, $"£{price}\n<size=16>coming soon</size>", Disabled, false);
                 else if (Career.Owns(name))
                     Button(buyRect, "Owned", Disabled, false);
                 else
                 {
                     int cost = MusicStore.PriceNow(price);
                     bool canBuy = Career.Cash >= cost && Career.Inventory.Count < Career.InventorySlots;
-                    string label = MusicStore.FreeForTesting ? $"Free\n<size=16>(testing; ${price})</size>" : canBuy ? $"Buy ${price}" : $"${price}\n<size=16>not enough cash</size>";
+                    string label = MusicStore.FreeForTesting ? $"Free\n<size=16>(testing; £{price})</size>" : canBuy ? $"Buy £{price}" : $"£{price}\n<size=16>not enough cash</size>";
                     if (Button(buyRect, label, canBuy ? Palette.Leaf : Disabled, canBuy))
                         Career.TryBuyItem(name, cost);
                 }
@@ -4386,7 +4386,7 @@ namespace MusicWorld.UI
                     int price = Career.LessonPrice(g);
                     what = $"Level {level}   ·   +{Career.LessonXp(g):0} xp";
                     ok = Career.Cash >= price;
-                    label = ok ? $"Lesson ${price}" : $"${price}\n<size=16>not enough cash</size>";
+                    label = ok ? $"Lesson £{price}" : $"£{price}\n<size=16>not enough cash</size>";
                 }
                 else
                 {
@@ -4394,7 +4394,7 @@ namespace MusicWorld.UI
                     bool enoughFans = next != null && Career.Fans >= next.Value.fans;
                     what = "Not learned yet: a lesson teaches it";
                     ok = next != null && enoughFans && Career.Cash >= next.Value.cost;
-                    label = next == null ? "Can't learn" : !enoughFans ? $"Need {next.Value.fans} fans" : $"Learn ${next.Value.cost}";
+                    label = next == null ? "Can't learn" : !enoughFans ? $"Need {next.Value.fans} fans" : $"Learn £{next.Value.cost}";
                 }
                 GUI.Label(new Rect(card.x + 22, card.y + 8, card.width - 200, 36), $"<b>{g}</b>", _text);
                 GUI.Label(new Rect(card.x + 22, card.y + 42, card.width - 200, 34), what, _small);
@@ -4480,7 +4480,7 @@ namespace MusicWorld.UI
                 string why = _session.WhyCantTakeJob(job);
                 Pill(card, hired ? Color.Lerp(Palette.Leaf, Palette.Cream, 0.7f) : why != null ? Color.Lerp(Card, Disabled, 0.5f) : Card);
                 GUI.Label(new Rect(card.x + 24, card.y + 8, card.width - 360, 36),
-                    $"<b>{job.Title}</b>  ·  {job.Workplace}   <size=20>${job.Pay} a shift</size>", _text);
+                    $"<b>{job.Title}</b>  ·  {job.Workplace}   <size=20>£{job.Pay} a shift</size>", _text);
                 GUI.Label(new Rect(card.x + 24, card.y + 40, card.width - 360, 30), job.Description, _small);
                 GUI.Label(new Rect(card.x + 24, card.y + 68, card.width - 360, 30),
                     $"<b>{job.ScheduleText}</b>   ·   uses {job.Energy:0} energy a shift   ·   {_session.TravelTo(job.Location)} min away", _small);
@@ -4517,9 +4517,9 @@ namespace MusicWorld.UI
             y += 64;
             GUI.Label(new Rect(x, y, w, 30), job.Description, _small);
             y += 40;
-            GUI.Label(new Rect(x, y, w, 34), $"Shifts: <b>{job.ScheduleText}</b>   ·   ${job.Pay} a shift   ·   uses {job.Energy:0} energy", _text);
+            GUI.Label(new Rect(x, y, w, 34), $"Shifts: <b>{job.ScheduleText}</b>   ·   £{job.Pay} a shift   ·   uses {job.Energy:0} energy", _text);
             y += 46;
-            GUI.Label(new Rect(x, y, w, 34), $"It's {GameClock.DateText}, {GameClock.TimeText}   ·   Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Cash ${Career.Cash}", _text);
+            GUI.Label(new Rect(x, y, w, 34), $"It's {GameClock.DateText}, {GameClock.TimeText}   ·   Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Cash £{Career.Cash}", _text);
             y += 60;
 
             string why = _session.WhyCantWorkShift(job);
@@ -4529,10 +4529,10 @@ namespace MusicWorld.UI
                 int start = job.StartHour * 60;
                 int pay = BuskingSession.ShiftPayFromNow(job);
                 info = GameClock.MinuteOfDay < start
-                    ? $"You're early. Your shift starts at {GameClock.FormatHour(job.StartHour)}: wait, then work till {GameClock.FormatHour(job.EndHour)} for ${pay}."
+                    ? $"You're early. Your shift starts at {GameClock.FormatHour(job.StartHour)}: wait, then work till {GameClock.FormatHour(job.EndHour)} for £{pay}."
                     : GameClock.MinuteOfDay == start
-                        ? $"Right on time. Work till {GameClock.FormatHour(job.EndHour)} for ${pay}."
-                        : $"You're late! The shift started at {GameClock.FormatHour(job.StartHour)}, so you'll only be paid for the time you work: ${pay}.";
+                        ? $"Right on time. Work till {GameClock.FormatHour(job.EndHour)} for £{pay}."
+                        : $"You're late! The shift started at {GameClock.FormatHour(job.StartHour)}, so you'll only be paid for the time you work: £{pay}.";
             }
             else
             {
@@ -4580,7 +4580,7 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
             (string value, string label)[] stats =
             {
-                ($"${_session.SetTips}", _session.SetEntryFee > 0 ? $"tips (paid ${_session.SetEntryFee} to play)" : "tips"),
+                ($"£{_session.SetTips}", _session.SetEntryFee > 0 ? $"tips (paid £{_session.SetEntryFee} to play)" : "tips"),
                 ($"{_session.SetListeners}", "listened"),
                 ($"{_session.SetNewFans}", _session.SetReturningFans > 0 ? $"new fans, {_session.SetReturningFans} back" : "new fans"),
                 ($"{_session.SetLikedIt}", "loved style"),
@@ -4611,12 +4611,12 @@ namespace MusicWorld.UI
             if (fined)
             {
                 GUI.Label(new Rect(card.x + 22, noteY, card.width - 44, 34),
-                    $"<color=#B03A2E><b>${_session.SetFine} fine ticket</b></color> for busking without a permit: pay at the Town Hall within {Career.FineDays} days.", _small);
+                    $"<color=#B03A2E><b>£{_session.SetFine} fine ticket</b></color> for busking without a permit: pay at the Town Hall within {Career.FineDays} days.", _small);
                 noteY += 34;
             }
             if (_session.SetStoppedByPolice)
                 GUI.Label(new Rect(card.x + 22, noteY, card.width - 44, 60),
-                    $"<color=#B03A2E><b>The police stopped your set</b></color>: overdue fine, ${Career.FinesOwed} now (+${Career.LateFeePerDay} a day). Pay at the Town Hall.", _small);
+                    $"<color=#B03A2E><b>The police stopped your set</b></color>: overdue fine, £{Career.FinesOwed} now (+£{Career.LateFeePerDay} a day). Pay at the Town Hall.", _small);
             _summaryCard = card;
             // (The click itself is handled at the top of OnGUI, before the map pins can take it.)
             Button(SummaryOkRect(card), "OK", ButtonTeal, true);
@@ -4666,7 +4666,7 @@ namespace MusicWorld.UI
                 Color c = !unlocked ? Disabled : i == _deskVenue ? VenueColor(v.Theme) : Color.Lerp(VenueColor(v.Theme), Palette.Cream, 0.6f);
                 var tab = new Rect(x + (n % tabsPerRow) * (tabW + tabGap), y + (n / tabsPerRow) * (tabH + 10), tabW, tabH);
                 n++;
-                if (Button(tab, $"<size=19>{v.Name}</size>\n<size=16>from ${v.PermitPrice}</size>", c, unlocked))
+                if (Button(tab, $"<size=19>{v.Name}</size>\n<size=16>from £{v.PermitPrice}</size>", c, unlocked))
                     _deskVenue = i;
             }
             y += ((permitVenues + tabsPerRow - 1) / tabsPerRow) * (tabH + 10) + 6;
@@ -4693,7 +4693,7 @@ namespace MusicWorld.UI
                 int len = TownHall.Lengths[k];
                 bool allDayTab = len == 0;
                 int price = allDayTab ? (hasAllDay ? TownHall.PriceFor(venue, allDayHours, true) : 0) : TownHall.PriceFor(venue, len, false);
-                string name = allDayTab ? (hasAllDay ? $"All day  ${price}" : "All day  (n/a)") : $"{len} hour{(len == 1 ? "" : "s")}  ${price}";
+                string name = allDayTab ? (hasAllDay ? $"All day  £{price}" : "All day  (n/a)") : $"{len} hour{(len == 1 ? "" : "s")}  £{price}";
                 Color c = k == _deskLength ? Palette.Butter : Card;
                 if (Button(new Rect(x + k * (lenW + 8), y, lenW, 52), name, c, true))
                     _deskLength = k;
@@ -4704,7 +4704,7 @@ namespace MusicWorld.UI
             bool allDay = length == 0;
             var hours = allDay ? new System.Collections.Generic.List<int>() : TownHall.AvailableHours(_deskVenue, chosenDay, length);
             GUI.Label(new Rect(x, y, w, 34),
-                $"<b>{venue.Name}</b>, {GameClock.DayNames[chosenDay % 7]}: open {venue.HoursText(chosenDay % 7)}   ·   you have ${Career.Cash}", _text);
+                $"<b>{venue.Name}</b>, {GameClock.DayNames[chosenDay % 7]}: open {venue.HoursText(chosenDay % 7)}   ·   you have £{Career.Cash}", _text);
             y += 44;
             if (allDay)
             {
@@ -4716,7 +4716,7 @@ namespace MusicWorld.UI
                     bool taken = BuskingSession.Overlaps(_deskVenue, chosenDay, allDayStart, allDayHours);
                     bool affordable = !taken && Career.Cash >= price && !Career.HasOverdueFine;
                     string label = taken ? "You already have a permit in that window" :
-                        $"Buy all day: {GameClock.FormatHours(allDayStart, allDayStart + allDayHours)} ({allDayHours} hours)  ${price}";
+                        $"Buy all day: {GameClock.FormatHours(allDayStart, allDayStart + allDayHours)} ({allDayHours} hours)  £{price}";
                     if (Button(new Rect(x, y, Mathf.Min(w, 760), 56), label, affordable ? ButtonTeal : Disabled, affordable))
                         _session.TryBuyPermit(_deskVenue, chosenDay, allDayStart, allDayHours, true);
                     y += 62;
@@ -4770,7 +4770,7 @@ namespace MusicWorld.UI
                 string due = Career.HasOverdueFine ? "overdue!" : left == 0 ? "due today" : left == 1 ? "due tomorrow" : $"due in {left} days";
                 bool canPay = Career.Cash >= Career.Fines[0].Amount;
                 if (Button(new Rect(panel.x + 44 + bw + 16, panel.yMax - 100, bw, 66),
-                        canPay ? $"Pay fines ${Career.FinesOwed}  <size=18>({Career.Fines.Count}, {due})</size>" : $"Fines ${Career.FinesOwed} ({due}): not enough cash",
+                        canPay ? $"Pay fines £{Career.FinesOwed}  <size=18>({Career.Fines.Count}, {due})</size>" : $"Fines £{Career.FinesOwed} ({due}): not enough cash",
                         canPay ? Palette.Butter : Disabled, canPay))
                     Career.PayFines();
             }
@@ -4991,7 +4991,7 @@ namespace MusicWorld.UI
 
                 int price = Career.PowerLessonPrice(def, g);
                 string label = maxed ? "Maxed" : !unlocked ? $"Needs Lv {needLvNext}" : points < 1 ? "No points" : !canSpend ? "At the music store"
-                    : Career.Cash < price ? $"Lesson ${price}\n<size=15>not enough cash</size>" : $"Lesson ${price}\n<size=15>1 pt · 1 hour</size>";
+                    : Career.Cash < price ? $"Lesson £{price}\n<size=15>not enough cash</size>" : $"Lesson £{price}\n<size=15>1 pt · 1 hour</size>";
                 if (!canSpend || Career.Cash < price) affordable = false;
                 var btn = new Rect(tile.xMax - 20 - 200, tile.yMax - 58, 200, 46);
                 bool canClick = affordable && mouseInView;
@@ -5072,7 +5072,7 @@ namespace MusicWorld.UI
             // A kiosk by the pitch sells snacks; the Market Square has its food stalls instead (cheaper, more choice).
             bool canSnack = Career.CanBuy(Career.Snack);
             GUI.Label(new Rect(x, y, w - 520, 44), $"Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   a set uses about {Career.GigHunger + Career.HungerPerHour:0}", _small);
-            if (!market && Button(new Rect(x + w - 260, y, 260, 44), $"Snack ${Career.Snack.Price}  +{Career.Snack.Fills:0}", canSnack ? Palette.Butter : Disabled, canSnack))
+            if (!market && Button(new Rect(x + w - 260, y, 260, 44), $"Snack £{Career.Snack.Price}  +{Career.Snack.Fills:0}", canSnack ? Palette.Butter : Disabled, canSnack))
                 Career.TryEat(Career.Snack);
             if (Button(new Rect(x + w - 260 - (market ? 0 : 12 + 240), y, market ? 260 : 240, 44), RestHereLabel, ButtonTeal, true))
                 PassTime(60, "Resting", _session.RestHere);
@@ -5086,7 +5086,7 @@ namespace MusicWorld.UI
                 {
                     var food = foods[i];
                     bool can = Career.CanBuy(food);
-                    string label = $"<size=17>{food.Name} ${food.Price}  +{food.Fills:0}{(food.Minutes > 0 ? $" ({food.Minutes}m)" : "")}</size>";
+                    string label = $"<size=17>{food.Name} £{food.Price}  +{food.Fills:0}{(food.Minutes > 0 ? $" ({food.Minutes}m)" : "")}</size>";
                     if (Button(new Rect(x + 170 + i * (fw + 12), y, fw, 44), label, can ? Palette.Butter : Disabled, can))
                     {
                         if (food.Minutes > 0) PassTime(food.Minutes, "Eating", () => Career.TryEat(food));
@@ -5103,22 +5103,22 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(x, y, w, 30), pubClosed
                     ? $"<color=#B03A2E><b>{venueHere.Name} is closed.</b></color> Today it's open {venueHere.HoursText(GameClock.Weekday)}: come back then."
                     : cantPay
-                    ? $"<color=#B03A2E><b>It's ${venueHere.EntryFee} to play</b></color> and you have ${Career.Cash}. Earn some busking outside first."
-                    : $"Pay <b>${venueHere.EntryFee}</b> at the bar to play a set. No permit needed indoors, and no police. The regulars are in already.", _small);
+                    ? $"<color=#B03A2E><b>It's £{venueHere.EntryFee} to play</b></color> and you have £{Career.Cash}. Earn some busking outside first."
+                    : $"Pay <b>£{venueHere.EntryFee}</b> at the bar to play a set. No permit needed indoors, and no police. The regulars are in already.", _small);
                 y += 34;
             }
             else if (permit == null)
             {
                 var next = BuskingSession.NextPermit(Career.VenueIndex);
                 var v = _session.CurrentVenue;
-                GUI.Label(new Rect(x, y, w, 30), $"<color={Palette.WarningHex}><b>No permit for now.</b></color> You can still busk, but if a police officer checks, you get a ${BuskingSession.NoPermitFine} fine ticket." +
+                GUI.Label(new Rect(x, y, w, 30), $"<color={Palette.WarningHex}><b>No permit for now.</b></color> You can still busk, but if a police officer checks, you get a £{BuskingSession.NoPermitFine} fine ticket." +
                     (next != null ? $" Your permit here is for {next.DayText} {next.SlotText}." : "") +
                     (v.IsOpenAt(GameClock.Minutes) ? "" : $" It's outside opening hours ({v.HoursText(GameClock.Weekday)}), so it's quieter."), _small);
                 y += 34;
             }
             else if (early)
             {
-                GUI.Label(new Rect(x, y, w, 30), $"It's {GameClock.TimeText}. You're early: wait until {GameClock.Format(permit.StartHour * 60)} for your permit, or play now without it (${BuskingSession.NoPermitFine} fine if the police check).", _small);
+                GUI.Label(new Rect(x, y, w, 30), $"It's {GameClock.TimeText}. You're early: wait until {GameClock.Format(permit.StartHour * 60)} for your permit, or play now without it (£{BuskingSession.NoPermitFine} fine if the police check).", _small);
                 y += 34;
             }
             else if (permit != null && permit.Hours > 1)
@@ -5163,7 +5163,7 @@ namespace MusicWorld.UI
             // With a permit running: start. Without one: busk anyway (risking a fine). Early for a permit: either.
             float sx = panel.x + 44 + 280, sw = panel.width - 88 - 280;
             bool blocked = tooTired || cantPay || pubClosed; // (too tired also covers starving)
-            string blockedLabel = pubClosed ? "Closed" : Career.Starving ? "Too hungry" : Career.TooIll ? "Too ill" : tooTired ? "Too tired" : $"Need ${venueHere.EntryFee}";
+            string blockedLabel = pubClosed ? "Closed" : Career.Starving ? "Too hungry" : Career.TooIll ? "Too ill" : tooTired ? "Too tired" : $"Need £{venueHere.EntryFee}";
             if (early)
             {
                 float half = (sw - 12) / 2;
@@ -5179,7 +5179,7 @@ namespace MusicWorld.UI
                     PassTime(waitMins, "Waiting (resting)", () => _session.StartSet());
             }
             else if (Button(new Rect(sx, panel.yMax - 100, sw, 66),
-                    blocked ? blockedLabel : pub ? $"Pay ${venueHere.EntryFee} and play" : permit == null ? "Start set without a permit" : "Start set",
+                    blocked ? blockedLabel : pub ? $"Pay £{venueHere.EntryFee} and play" : permit == null ? "Start set without a permit" : "Start set",
                     blocked ? Disabled : permit == null ? Palette.Butter : Palette.Coral, !blocked))
                 _session.StartSet(permit != null);
         }

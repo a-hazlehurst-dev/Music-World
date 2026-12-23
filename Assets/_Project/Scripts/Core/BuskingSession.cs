@@ -519,7 +519,7 @@ namespace MusicWorld.Core
             RefreshTimeOfDay();
             int h = minutes / 60, m = minutes % 60;
             string hours = (h > 0 ? $"{h} hour{(h == 1 ? "" : "s")}" : "") + (h > 0 && m > 0 ? " " : "") + (m > 0 ? $"{m} minutes" : "");
-            LastJobResult = $"You {job.DoneText} for {hours} and earned ${pay}{(late ? " (docked for turning up late)" : "")}. It's now {GameClock.TimeText}.";
+            LastJobResult = $"You {job.DoneText} for {hours} and earned £{pay}{(late ? " (docked for turning up late)" : "")}. It's now {GameClock.TimeText}.";
             return true;
         }
 
@@ -1022,7 +1022,7 @@ namespace MusicWorld.Core
         /// <summary>A person's "hit points" (resistance) at a level, before the venue's multiplier: +45% a level.</summary>
         public static float HitPointsFor(int level) => Random.Range(18f, 30f) * (1f + 0.45f * (level - 1));
 
-        /// <summary>A person's tip: small change (about $1-2) at level 1, 15% more each level (about x3.9 at level 20),
+        /// <summary>A person's tip: small change (about £1-2) at level 1, 15% more each level (about x3.9 at level 20),
         /// scaled by the venue.</summary>
         public static int TipFor(int level, Venue venue) =>
             Mathf.Max(1, Mathf.RoundToInt(Random.Range(1f, 1.45f) * (1f + 0.15f * (level - 1)) * venue.TipMultiplier));

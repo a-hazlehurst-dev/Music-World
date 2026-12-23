@@ -22,7 +22,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Core loop
 
-1. Buy a permit for a location, day and time slot at the Town Hall, or busk without one and risk a $10 police fine. **[Prototype]**
+1. Buy a permit for a location, day and time slot at the Town Hall, or busk without one and risk a £10 police fine. **[Prototype]**
 2. Play the set. Passers-by walk past; your music "attacks" them. **[Prototype]**
 3. Win them over for tips and fans. **[Prototype]**
 4. Spend tips on upgrades; fan count opens new venues and better equipment. **[Prototype: upgrades. Later: venues and equipment]**
@@ -49,7 +49,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - **Hunger (food):** the busker has 100 food. It drops 4 per in-game hour awake, 6 extra per set,
   and 15 overnight. Below 30 they're hungry and strum more slowly (down to 75% when empty, on top
   of tiredness); at 0 they're starving and can't start a set. Food at home is always free: a Sandwich
-  (+25, instant) or a Hot meal (+60, 30 minutes). Out and about it costs: a Snack from a venue's kiosk ($2, +15),
+  (+25, instant) or a Hot meal (+60, 30 minutes). Out and about it costs: a Snack from a venue's kiosk (£2, +15),
   or the Market Square's cheaper stalls.
   Food shows in the top bar (red when hungry), on the Home screen and on the permit screen. **[Prototype]**
 - Instrument: a standard acoustic guitar, plus vocals. **[Prototype, placeholder shapes]**
@@ -83,7 +83,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   around the busker but never stands further than about 3.6 units across (2 up or down) from them, well
   inside the range, so they stay in earshot. **[Prototype]**
 - Tips go in the guitar case: a listener who tips walks over to the side of the case, pauses, and drops
-  the coins in ("+$3" pops up over the case, a coin lands in it, and a bright "clink-clink" plays on the
+  the coins in ("+£3" pops up over the case, a coin lands in it, and a bright "clink-clink" plays on the
   effects mix, a little different each time). The tip counts when it lands; anyone still on the way when
   the set ends has it counted anyway. Leaving bonus tips are dropped in the case on the way out. **[Prototype]**
 - The player chooses the music style (genre) at any time, from the styles the busker knows. **[Prototype: keys 1-4 or buttons]**
@@ -91,7 +91,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - At the start of the game the player picks the style the busker knows (Folk, Pop, Rock or Blues),
     hearing each one before choosing.
   - Music lessons teach the other styles, only at the music store (Lessons section, "Learn $X"). Each new style costs more
-    than the last: 2nd style $100, 3rd $200 and 3 fans, 4th $350 and 6 fans. Learning takes an hour.
+    than the last: 2nd style £100, 3rd £200 and 3 fans, 4th £350 and 6 fans. Learning takes an hour.
   - **Style skill levels (Lv 1-20):** each known style has experience. Playing a style earns
     xp from what happens, not from time: 1 xp each time a note, bomb or power hits a passer-by, 2 xp
     for winning someone over (the reporter too), 3 more if they become a fan, and 10 xp for playing the
@@ -112,7 +112,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     that style's **skill points**: each level a style gains gives it 1 point, and each
     power level costs 1 point and needs the style at a certain level. **Powers are only added and levelled up at the
     music store, by taking a lesson**: an hour with a teacher, costing a skill point and cash: cheap to start, each level
-    dearer than the last by $10 more each time ($10, $20, $40, $70, $110, $160, $220, $290). At home the tree is shown but its buttons say "At the music store". Louder Amp and Faster Strumming unlock at Lv 2 (+1 per
+    dearer than the last by £10 more each time (£10, £20, £40, £70, £110, £160, £220, £290). At home the tree is shown but its buttons say "At the music store". Louder Amp and Faster Strumming unlock at Lv 2 (+1 per
     power level), Stage Presence at Lv 3 (+1 per level), Power Chord at Lv 3 (then 5, 6, 8, 9), Chain Chord at Lv 4 (then 6, 7, 9, 10).
     E.g. Rock Lv 3 (2 points) lets you unlock Power Chord for Rock; it then fires only while playing
     Rock. Once Pop reaches Lv 3 you can unlock Power Chord for Pop too. With 19 points per style by
@@ -263,7 +263,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Level = 1 + half the sets you've played + 1 per 5 fans the venue needed to open, give or take 1, rounded and capped at 20. The Market Square is the easy starting spot: its people are never above level 3.
   - Their resistance ("hit points") = 18-30 x (1 + 0.45 per level above 1) x the venue's resistance multiplier (the reporter's x their toughness on top).
     This replaces the old +35% per set played, so the crowd stops getting tougher at level 20.
-  - Higher-level people tip more: about $1-2 at level 1, +15% a level (about x3.9 at level 20), times the venue's tips.
+  - Higher-level people tip more: about £1-2 at level 1, +15% a level (about x3.9 at level 20), times the venue's tips.
 - Walk by in groups of 1 to 4 (mostly singles and pairs). A group walks together and usually shares a
   taste: each member has a 75% chance of the group's favourite style. They walk at the pace of the
   slowest member (so a commuter waits for their grandad). **[Prototype]**
@@ -295,9 +295,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   (two translucent ovals behind them, gently pulsing, fading in and out as the style changes). Officers don't
   glow. So after a hit, switching styles shows who likes what. **[Prototype]**
 - Listeners enjoying their favourite style stay much longer (their listening time runs at about a third
-  of the speed), and if they enjoyed it for a while they may drop an extra $1 when they leave (15%, fans 35%). **[Prototype]**
-- Tips are small change: a base of about $1-2 (a little more as you play more sets, capped after 25), times the venue's tip
-  multiplier, x1.5 for their favourite style and x1.5 on a crit. A typical early set earns around $30. **[Prototype]**
+  of the speed), and if they enjoyed it for a while they may drop an extra £1 when they leave (15%, fans 35%). **[Prototype]**
+- Tips are small change: a base of about £1-2 (a little more as you play more sets, capped after 25), times the venue's tip
+  multiplier, x1.5 for their favourite style and x1.5 on a crit. A typical early set earns around £30. **[Prototype]**
 - Not won over in time: they walk straight past and are lost. **[Prototype]**
 - Fans can be fans of more than one performer. **[Later, needs rival buskers]**
 - Returning fans who seek you out at later sets. **[Later]**
@@ -361,7 +361,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   officer (peaked cap with badge, hi-vis stripe, always in uniform trousers, never a dress) walks the beat slowly along the street in the busker's lane,
   keeps to their lane, then cuts across to the **permit ticket** by the guitar case, leans over to check it
   ("Let's see this permit...", then "All in order. Carry on!"), or, with no ticket there, "Where's your permit?"
-  then "No permit? That's a $10 fine."), straightens up and walks on.
+  then "No permit? That's a £10 fine."), straightens up and walks on.
   - **The permit ticket**: when you play with a permit, a little cream ticket (coral stripe, green stamp) sits on
     the pavement just right of the guitar case for the whole set. Without a permit there's no ticket. **[Prototype]** Your music doesn't work on them, and they don't tip, join the crowd or count as passers-by.
   The whole visit takes about 25 seconds. **[Prototype]**
@@ -395,12 +395,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - You get hired at the Job Centre. Each job has its own workplace somewhere in town and fixed shifts each week **[Prototype]**:
     | Job | Workplace | Shifts | Pay a shift | Energy |
     |---|---|---|---|---|
-    | Dock worker | Harbour Docks | Mon, Tue, Thu 6am-12pm | $45 | 45 |
-    | Washer-up | Corner Café | Wed, Fri, Sat 11am-2pm | $21 | 25 |
-    | Shelf stacker | Supermarket | Mon, Wed, Fri 7pm-10pm | $24 | 30 |
-    | Parcel sorter | Sorting Office | Tue, Thu, Sat 7am-10am | $22 | 25 |
-    | Library assistant | University Library | Mon, Wed 1pm-5pm | $28 | 20 |
-    | Bar back | The Ferry Inn (Southbank) | Fri, Sat 6pm-11pm | $35 | 35 |
+    | Dock worker | Harbour Docks | Mon, Tue, Thu 6am-12pm | £45 | 45 |
+    | Washer-up | Corner Café | Wed, Fri, Sat 11am-2pm | £21 | 25 |
+    | Shelf stacker | Supermarket | Mon, Wed, Fri 7pm-10pm | £24 | 30 |
+    | Parcel sorter | Sorting Office | Tue, Thu, Sat 7am-10am | £22 | 25 |
+    | Library assistant | University Library | Mon, Wed 1pm-5pm | £28 | 20 |
+    | Bar back | The Ferry Inn (Southbank) | Fri, Sat 6pm-11pm | £35 | 35 |
   - You can hold several jobs, but not two whose shifts overlap. You can quit at the Job Centre. **[Prototype]**
   - Once hired, the workplace appears on the map (with a green dot on a shift day) and your shifts show in the
     calendar. To work, travel there (walking or by train) and start the shift. **[Prototype]**
@@ -411,7 +411,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Prototype upgrades: Louder Amp (power), Faster Strumming (attack speed), Stage Presence
     (critical chance, so more fans), Power Chord (area skill), Chain Chord (hits one, then jumps to a second).
 - **Happiness** (the busker's, 0-100, starts at 70). **[Prototype]** Each set changes it: +0.5 per listener,
-  +3 per new fan, +0.25 per $1 of tips, -0.5 per person who wandered off (kept between -15 and +20), then -8 if
+  +3 per new fan, +0.25 per £1 of tips, -0.5 per person who wandered off (kept between -15 and +20), then -8 if
   you got a fine and -10 if the police stopped you. A hot meal gives +6, a sandwich +2. Each hour awake, being
   hungry (-2), grumpy (-3) or very sleepy (-1) wears it down; with none of those it drifts 1 an hour back
   towards 60. Below 30 you're **feeling low** (powers -10%); from 75 you're **in great spirits** (powers +5%).
@@ -424,8 +424,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - **Condition pill:** little meters for energy, food, sleepiness, happiness ("Happy") and health, always on
   screen: along the bottom left between sets, under the top-left pill during a set. Labels and bars go coral
   when low. (Moved out of the top row to make room.) **[Prototype]**
-- **Market Square food stalls:** instead of the usual $2 snack kiosk, the Market Square's briefing has a row of
-  stalls, cheaper than anywhere else: fruit $1 (+10), pastry $1 (+15), market roll $2 (+25) and a hot pie $5
+- **Market Square food stalls:** instead of the usual £2 snack kiosk, the Market Square's briefing has a row of
+  stalls, cheaper than anywhere else: fruit £1 (+10), pastry £1 (+15), market roll £2 (+25) and a hot pie £5
   (+50, 20 minutes; counts as a hot meal for happiness and health). **[Prototype]**
 - **Retiring (game over).** **[Prototype]** If health or happiness drops below 5, the busker retires: once
   nothing is mid-way (a set, walk or time passing), a game-over screen says why ("Worn down and unwell..." or
@@ -449,18 +449,18 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   permit or not; walking there loads its scene. You can **busk anywhere, permit or not**: without a running
   permit the briefing warns "No permit for now" (and says when your permit there is) and the button reads
   "Start set without a permit" (a one-hour set, right away). If a police officer checks while you're playing
-  without one, you get a **$10 fine ticket** (not taken from your cash on the spot): a yellow ticket with a red band
+  without one, you get a **£10 fine ticket** (not taken from your cash on the spot): a yellow ticket with a red band
   lands on the pavement left of the guitar case for the rest of the set, and the Last set card says to pay at the
-  Town Hall within 7 days. Unpaid fines show in red on the map's status line ("Fine $10 due in 5 days"), and each unpaid
+  Town Hall within 7 days. Unpaid fines show in red on the map's status line ("Fine £10 due in 5 days"), and each unpaid
   ticket sits in the profile's **Equipment** after your items (yellow with a red band, like the one on the
-  pavement) showing the amount and the day to pay by ("$10 fine, by Tue, day 8"), or OVERDUE in red. Tickets
+  pavement) showing the amount and the day to pay by ("£10 fine, by Tue, day 8"), or OVERDUE in red. Tickets
   don't use up item slots, and they disappear once paid. At the
   Town Hall a "Pay fines" button beside Back to map pays them, oldest first, as far as your cash goes. If a fine
-  goes **overdue**, the Town Hall won't sell you permits until it's paid, it goes up by **$1 a day** for every day
-  past the deadline (a $10 fine is $12 two days late), and if a police officer checks on you while you have an
+  goes **overdue**, the Town Hall won't sell you permits until it's paid, it goes up by **£1 a day** for every day
+  past the deadline (a £10 fine is £12 two days late), and if a police officer checks on you while you have an
   overdue ticket, they **end your set** ("You've an overdue fine. Pack it up!"): the set stops when they finish
   checking, the clock only moves on by the time played, and the Last set card says the police stopped it. Sim: a
-  $10 fine given day 1 was $12 on day 10; the officer stopped the set 18 s in (20 game minutes). A "No permit" badge shows during the set. Outside a venue's opening hours the street is half as busy. Early for a
+  £10 fine given day 1 was £12 on day 10; the officer stopped the set 18 s in (20 game minutes). A "No permit" badge shows during the set. Outside a venue's opening hours the street is half as busy. Early for a
   permit? Choose "Play now, no permit" or "Wait until X and start". **[Prototype]**
 - Each venue pin is always in its colour, with a dot at the top right: green if the venue is open now, red if closed.
   Instead of a number, each pin has a little picture of the place, drawn from plain shapes: a market stall
@@ -574,15 +574,15 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - **Music store** ("Riff Raff Music"): a lavender shopfront pin with a striped, scalloped awning and a music note in the window, in
   the Old Quarter, just north of the Old Quarter Underpass (see the town layout under Trains). Open Mon-Wed 10-6,
   Thu-Fri 10-8, Sat 9-6, Sun 11-4; greyed out when closed, like the other pins. Inside, the shelves show what's
-  coming: a folding chair $30 (for sale), then spare strings $6, guitar picks $2, capo $12, busking sign $15 and
-  small amp $90, marked "coming soon". **[Prototype]**
-  - **In test mode everything for sale is free** (the button says "Free (testing; $30)").
-  - **Lessons**: a card for each style. In a style you know, an hour's lesson with a teacher costs $50 + $25 per
+  coming: a folding chair £30 (for sale), then spare strings £6, guitar picks £2, capo £12, busking sign £15 and
+  small amp £90, marked "coming soon". **[Prototype]**
+  - **In test mode everything for sale is free** (the button says "Free (testing; £30)").
+  - **Lessons**: a card for each style. In a style you know, an hour's lesson with a teacher costs £50 + £25 per
     level and gives 60% of a level's experience (twice an hour's practice at home, and it uses no energy). In one
     you don't know yet, it teaches you the style (the only place to learn one). **[Prototype]**
   - **Powers**: a button per style ("N points to spend") opens that style's skill tree here, where each power's
     button is "Lesson $X (1 pt · 1 hour)". **[Prototype]**
-  - **Folding chair** ($30), the first item for sale: buying it puts it in your **Equipment** (the profile's
+  - **Folding chair** (£30), the first item for sale: buying it puts it in your **Equipment** (the profile's
     inventory section, renamed). From then on a wooden chair stands at the pitch (behind and left of the busker's
     spot) at every set. Press **C** beside it to sit down: the busker drops onto the seat (legs tucked), the range
     ring shrinks, and while sitting the music's range is **25% smaller** (5.2 to 3.9) and, instead of the set's
@@ -591,10 +591,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     "C: sit on your chair" when you're next to it. Sim: 10 s sitting took energy 50 to 52.5; 10 s standing 52.5 to 49.2 (with the 20-a-set drain).
   - The rest of the shelf (strings, picks, capo, sign, amp): "coming soon". **[Later]**
 - **Test mode**: a tick box on the start screen, left of the Start button ("Test mode: all open, chain chord,
-  $1000"). Off by default. When ticked:
+  £1000"). Off by default. When ticked:
   - **Everywhere is open all the time**: every venue, the Town Hall, the Job Centre and the music store (pins and
     hours say "Open 24h"); permits can be bought for any hour, and all-day permits run 24 hours.
-  - **$1000** to start with.
+  - **£1000** to start with.
   - **All styles at the top level**: all four styles known at Lv 20. Only **Chain Chord** comes maxed (Lv 5) for every
     style, so it can be tested on its own; the other powers start at 0, with 14 skill points left per style to unlock them.
   - The music store is free, a news reporter comes every set (until one is won over that day; normally 1 set in 3),
@@ -628,14 +628,14 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Southbank Underpass (south, over the river) | 15 fans | late theatre crowds, open till midnight | x1.05 | Blues, Pop |
 | Park Bandstand | 12 fans | quieter, people stroll slowly (walk speed x0.5, the slowest in town: good for drums, as slow people are easier to hit with bombs) | x1.2 | Folk, Blues |
 | Riverside | 25 fans | busy-ish, relaxed | x1.5 | Blues, Rock |
-| Neon Row (west of the centre) | 20 fans | night-time bars and clubs: dead early, packed from 9pm; open 6pm-1am every night; $12 an hour | x1.4 | Rock, Pop |
-| The Local (pub, south-west by Home) | 25 fans (locked until then, even while other venues are unlocked for testing) | indoors, one small crowded room: packed at lunch (12-2pm) and dinner (5-8pm), even more on Saturdays, quiet otherwise; open 11am-11pm (Saturday till 1am); $10 to play, no permit; unlimited range, x1.8 resistance | x1.4 | Folk, Rock |
-| Student Union (on the University campus, north-east) | 15 fans (open now while venues are unlocked for testing) | indoors like The Local, a students' bar with cheap beer ($2 pints): blue walls, gig posters; only 18-25 year olds; packed from 7pm (busiest Wednesday, Friday and Saturday), a lunchtime crowd, quiet otherwise; open noon-midnight (Friday and Saturday till 2am, Sunday till 10pm); $10 to play, no permit; unlimited range, x1.3 resistance | x0.8 (students are skint) | Pop, Rock |
-| The Docks (on the harbour quay, east, below the docks) | 10 fans | a concrete quay: warehouses with roller doors along the top, the harbour with a moored fishing boat along the bottom, crates, barrels and bollards; dead quiet (x0.3) unless a cargo ship is in, then busy (x2): ships come in through the drawbridge when it opens at 9am and 3pm, tie up at 9:20am and 3:20pm, and leave at the next opening (12pm, 6pm); Sunday only the morning ship. The ship shows on the map below the docks' wharf and alongside the quay in the scene, and the venue card and Open now list say whether a ship is in; open 6am-8pm (Sunday 8am-4pm); $8 permit; x1.2 resistance | x1.3 | Folk, Blues |
-| The Footbridge (on the old wooden footbridge over the river, west) | 6 fans | a narrow planked deck (about half the usual depth) between wooden railings, with the river above and below it and the far bank beyond; no lower walkway (passers-by all use the deck, and the crowd stays on it); benches and lamps along the top railing; busiest for evening strolls (5-9pm) and at weekends; open 7am-10pm; $7 permit; no path on the map, the pin sits on the bridge | x1.1 | Folk, Pop |
+| Neon Row (west of the centre) | 20 fans | night-time bars and clubs: dead early, packed from 9pm; open 6pm-1am every night; £12 an hour | x1.4 | Rock, Pop |
+| The Local (pub, south-west by Home) | 25 fans (locked until then, even while other venues are unlocked for testing) | indoors, one small crowded room: packed at lunch (12-2pm) and dinner (5-8pm), even more on Saturdays, quiet otherwise; open 11am-11pm (Saturday till 1am); £10 to play, no permit; unlimited range, x1.8 resistance | x1.4 | Folk, Rock |
+| Student Union (on the University campus, north-east) | 15 fans (open now while venues are unlocked for testing) | indoors like The Local, a students' bar with cheap beer (£2 pints): blue walls, gig posters; only 18-25 year olds; packed from 7pm (busiest Wednesday, Friday and Saturday), a lunchtime crowd, quiet otherwise; open noon-midnight (Friday and Saturday till 2am, Sunday till 10pm); £10 to play, no permit; unlimited range, x1.3 resistance | x0.8 (students are skint) | Pop, Rock |
+| The Docks (on the harbour quay, east, below the docks) | 10 fans | a concrete quay: warehouses with roller doors along the top, the harbour with a moored fishing boat along the bottom, crates, barrels and bollards; dead quiet (x0.3) unless a cargo ship is in, then busy (x2): ships come in through the drawbridge when it opens at 9am and 3pm, tie up at 9:20am and 3:20pm, and leave at the next opening (12pm, 6pm); Sunday only the morning ship. The ship shows on the map below the docks' wharf and alongside the quay in the scene, and the venue card and Open now list say whether a ship is in; open 6am-8pm (Sunday 8am-4pm); £8 permit; x1.2 resistance | x1.3 | Folk, Blues |
+| The Footbridge (on the old wooden footbridge over the river, west) | 6 fans | a narrow planked deck (about half the usual depth) between wooden railings, with the river above and below it and the far bank beyond; no lower walkway (passers-by all use the deck, and the crowd stays on it); benches and lamps along the top railing; busiest for evening strolls (5-9pm) and at weekends; open 7am-10pm; £7 permit; no path on the map, the pin sits on the bridge | x1.1 | Folk, Pop |
 
 - There are several **station underpasses** around the town (same rush hours, 7-10am and 4-6pm, x2.2 people vs x0.7 the rest of the day),
-  each with its own crowd, hours and permit price ($6-9). **[Prototype]**
+  each with its own crowd, hours and permit price (£6-9). **[Prototype]**
 - **Each station looks different:** its own wall tiles, stripe and ceiling colours, and its name on the sign
   in the middle of the wall (Central: grey-blue with teal and coral; Old Quarter: cream tiles, green and
   maroon; University: lavender and butter; Southbank: river blue). The tunnels and the network map sit at
@@ -664,7 +664,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Time and the calendar
 
-- An in-game clock tracks the day number, weekday and time. The game starts on Monday, day 1, at 08:30, at home, with $20. **[Prototype]**
+- An in-game clock tracks the day number, weekday and time. The game starts on Monday, day 1, at 08:30, at home, with £20. **[Prototype]**
   - The clock is an analogue 12-hour face (100 px) in the top-left corner all game long, with an "am"/"pm"
     tab on the bottom of the rim. During a set it follows the set's time and has a bar underneath for how much
     of the set is left. **[Prototype]**
@@ -710,11 +710,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | The Footbridge | 07-22 | 07-22 | 07-22 | 07-22 | 07-22 | 07-22 | 07-22 |
 
 - **The Student Union** is the second indoor venue, on the University campus: the same room layout as The Local
-  (pay $10 at the bar, the whole room hears you, patrons come and go by the door) but painted its own way (blue
-  walls, a grey floor, gig posters, a "$2 PINTS" sign over the bar) and everyone there is 18-25. **[Prototype]**
+  (pay £10 at the bar, the whole room hears you, patrons come and go by the door) but painted its own way (blue
+  walls, a grey floor, gig posters, a "£2 PINTS" sign over the bar) and everyone there is 18-25. **[Prototype]**
 - **The Local** is the town's pub, and the first **indoor** venue. **[Prototype]**
-  - **Paying to play:** an open mic, $10 to play a set, paid at the bar when the set starts (the briefing's
-    button says "Pay $10 and play"; it's greyed out without the cash). There's no permit and no police
+  - **Paying to play:** an open mic, £10 to play a set, paid at the bar when the set starts (the briefing's
+    button says "Pay £10 and play"; it's greyed out without the cash). There's no permit and no police
     indoors, so the Town Hall's permit desk doesn't list it. The last-set card notes the fee under tips.
     Open 11am-11pm every day, and till 1am on Saturday night. Unlike the street venues, closed means
     locked: outside those hours you can't play (the briefing says "closed" with today's hours, and the
@@ -725,7 +725,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     The camera, the busker and anyone coming in stay inside. It has wooden floorboards, side walls, and a deep
     red back wall over dark panelling under a beamed ceiling with hanging lamps. Along the back wall are the
     front door ("WAY IN & OUT"), a fireplace with a clock, a window that shows the sky outside, pictures, an
-    "OPEN MIC / $10 TO PLAY" chalkboard behind the stage, and a bar along the right (taps, bottles, a mirror and
+    "OPEN MIC / £10 TO PLAY" chalkboard behind the stage, and a bar along the right (taps, bottles, a mirror and
     a barmaid) with a dartboard at its end. The busker plays on a low wooden stage with a rug, mic stand and amp.
     It's packed in: nine round tables with three stools each and five spots where friends stand chatting. No
     dogs indoors. The light is always warm lamplight.
@@ -772,7 +772,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - The permit desk: pick a venue, a day (today plus up to 6 days ahead), a length and a start time.
     Lengths are **1 hour, 2 hours, 4 hours or all day**; the venue must be open for the whole window.
     You can hold several permits, but not two that overlap at the same venue. **[Prototype]**
-  - Base price per hour: Market Square $5, Station Underpass $8, Park Bandstand $10, Riverside $15.
+  - Base price per hour: Market Square £5, Station Underpass £8, Park Bandstand £10, Riverside £15.
     Longer permits are cheaper per hour: 2 hours costs 1.8x, 4 hours 3.2x, and all day 0.7x per hour.
     All day runs from opening (or the next whole hour, if bought today) to closing, and needs at least 2 hours. **[Prototype]**
   - Each set takes one in-game hour. With a longer permit you can leave (go home, eat, rest) and come back
@@ -805,17 +805,17 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   and the corner clock's hands move on as the hero walks. **[Prototype]**
 - **Trains**: the station underpasses are joined by a railway, a separate network from the roads (drawn as a
   very faint dotted track, barely visible): Central to Old Quarter, Central to University, Central to Southbank, University to Southbank. **[Prototype]**
-  - Train time = 5 min wait + track length x 12 min per map-width (walking is 45). Fare $2 + $1 per stop. **[Prototype]**
+  - Train time = 5 min wait + track length x 12 min per map-width (walking is 45). Fare £2 + £1 per stop. **[Prototype]**
   - A journey can walk to a station, ride, and walk on from the station at the other end. Only the walking
     legs cost energy and extra food; the ride just takes time. **[Prototype]**
   - Place labels (name, open/closed, minutes away, permits, "Locked · needs N fans") only show while the mouse
     is over that place's pin, drawn on top of the other pins. **[Prototype]**
   - **Left click** a place on the map: you just walk there. **Right click** it: a popup asks "Walk or take the train?" with two simple
-    side-by-side buttons, each a picture (someone walking, or the stations' head-on train) with the time and cost: "50 min / free" and "31 min / $3" (greyed out without the fare, or "no train this way" when no train saves at least 5 minutes). Hovering a place just draws the dotted
+    side-by-side buttons, each a picture (someone walking, or the stations' head-on train) with the time and cost: "50 min / free" and "31 min / £3" (greyed out without the fare, or "no train this way" when no train saves at least 5 minutes). Hovering a place just draws the dotted
     route (no card; its pin label says how many minutes away it is). Map popups
     (this one) sit above the place if there's room, else below, and are kept inside the
     map's edges. They also keep clear of the venue info card (top left), moving below it or to its right, and
-    the info card is hidden while the walk-or-train choice is up. E.g. Home to the Town Hall: walk 50 min free, or train 31 min for $3. **[Prototype]**
+    the info card is hidden while the walk-or-train choice is up. E.g. Home to the Town Hall: walk 50 min free, or train 31 min for £3. **[Prototype]**
   - **Town layout built around the stations** (so the train is worth taking): each district has its station
     with its places clustered nearby. **Home** is in Southbank, across the river (15 min walk to the Southbank
     Underpass; the Ferry Inn is nearby too). **Central** (by Central Station): Town Hall, Job Centre, Corner Café,
@@ -881,3 +881,7 @@ Each building's front and right-hand walls are single parallelograms, drawn as o
 ## Map controls
 
 Under the top bar, a small tray with three icon buttons (no words): Calendar (a wall calendar; it turns butter and says "Back to the map" while the calendar is open), Go home (a little house) and Rest here for an hour (a crescent moon and a "z"). Each shows its name on hover, the rest one with the energy you'd get back. Beside the tray, only when it matters, a short warning: a fine to pay at the Town Hall, or that you're too starving, ill or tired to play. The date is in the top bar, and the no-permit fine is on the set briefing when you're about to play without a permit.
+
+## Money
+
+The town is British: money shows as pounds (£) everywhere (amounts unchanged), including the Student Union's "£2 PINTS" sign and "£10 TO PLAY" board (the pixel font has a £). Cars drive on the left.

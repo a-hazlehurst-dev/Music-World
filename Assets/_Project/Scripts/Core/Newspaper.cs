@@ -77,7 +77,7 @@ namespace MusicWorld.Core
             body.Append($"{name}, 18, set up at {venue} on {when} with a guitar, an open case and a set of {g.ToLower()} songs. ");
             body.Append(listeners == 0 ? "The crowd was slow to gather, but this reporter couldn't walk past"
                 : listeners == 1 ? "One passer-by stopped to listen" : $"{listeners} passers-by stopped to listen");
-            body.Append(tips > 0 ? $", and the case filled up with ${tips} in tips. " : ". ");
+            body.Append(tips > 0 ? $", and the case filled up with £{tips} in tips. " : ". ");
             if (newFans > 0)
                 body.Append(newFans == 1 ? "One listener walked away a confirmed fan. " : $"{newFans} listeners walked away confirmed fans. ");
             body.Append(Pick(new[]
