@@ -77,11 +77,39 @@ namespace MusicWorld.World
         static Dictionary<int, int> _placeNode;   // location id -> its node (on the place itself)
         static Dictionary<int, Vector2> _placeJoin; // location id -> where its path meets the road
 
+        static Dictionary<int, Vector2> _placeCorner; // building places whose path turns a corner: where it turns
+
         /// <summary>Where a place's path joins the road (for drawing the paths).</summary>
         public static Vector2 PathJoin(int location)
         {
             Build();
             return _placeJoin[location];
+        }
+
+        /// <summary>
+        /// Places that are a building of their own on the map: everywhere but the outdoor spots (Market Square, the
+        /// underpasses, the bandstand, the riverside, the docks and the footbridge). Neon Row is played on the
+        /// pavement outside its club, so on the map it's the club.
+        /// </summary>
+        public static bool IsBuilding(int place) =>
+            place < 0 || place >= Venue.All.Length || Venue.All[place].Indoors || Venue.All[place].Theme == VenueTheme.NightStrip;
+
+        /// <summary>A building's front door, below its pin (the map draws the door 62 px below the pin on an 802 px
+        /// high town; see the HUD's PlaceBuildingPlot).</summary>
+        public const float DoorDrop = 62f / 802f;
+        /// <summary>How far right of the pin a path turns to go round a building to a road behind it.</summary>
+        const float CornerOut = 70f / 1420f;
+
+        /// <summary>Where a place's path starts: a building's front door, otherwise the place itself.</summary>
+        public static Vector2 PathStart(int location) =>
+            IsBuilding(location) ? PositionOf(location) + new Vector2(0f, DoorDrop) : PositionOf(location);
+
+        /// <summary>For a building whose road is behind it: where its path turns, along the front from the door
+        /// and then round the side up to the road.</summary>
+        public static bool PathCorner(int location, out Vector2 corner)
+        {
+            Build();
+            return _placeCorner.TryGetValue(location, out corner);
         }
 
         static void Build()
@@ -91,6 +119,7 @@ namespace MusicWorld.World
             _edges = new List<List<(int, float, bool)>>();
             _placeNode = new Dictionary<int, int>();
             _placeJoin = new Dictionary<int, Vector2>();
+            _placeCorner = new Dictionary<int, Vector2>();
 
             // Points on each road: its ends, where it crosses other roads, and where places join it.
             var onRoad = new List<List<Vector2>>();
@@ -119,6 +148,21 @@ namespace MusicWorld.World
                         if (p.y > at.y + 0.001f && p.y - at.y <= DoorRoadReach && Mathf.Abs(p.x - at.x) < 0.001f)
                         { best = i; bestP = p; break; }
                     }
+                // A building's path leaves from its front door: straight down to a road below; along the front
+                // to a road at the side; or along the front and round the side up to a road behind.
+                if (IsBuilding(place))
+                {
+                    var door = at + new Vector2(0f, DoorDrop);
+                    bool below = bestP.y > at.y + 0.001f && Mathf.Abs(bestP.x - at.x) < 0.001f;
+                    bool roadUpDown = Mathf.Abs(Roads[best].a.x - Roads[best].b.x) < 0.001f;
+                    if (!below && roadUpDown) bestP = Closest(Roads[best], door);
+                    else if (!below)
+                    {
+                        var corner = new Vector2(at.x + CornerOut, door.y);
+                        _placeCorner[place] = corner;
+                        bestP = Closest(Roads[best], corner);
+                    }
+                }
                 onRoad[best].Add(bestP);
                 joinRoad[place] = best;
                 _placeJoin[place] = bestP;
@@ -145,7 +189,15 @@ namespace MusicWorld.World
                 int roadNode = NodeAt(_placeJoin[place]);
                 var at = PositionOf(place);
                 int placeNode = Distance(at, _placeJoin[place]) < 0.001f ? roadNode : NewNode(at);
-                if (placeNode != roadNode) Link(placeNode, roadNode);
+                if (IsBuilding(place))
+                {
+                    // Out of the front door, (round the corner,) to the road.
+                    int door = NewNode(at + new Vector2(0f, DoorDrop));
+                    Link(placeNode, door);
+                    if (_placeCorner.TryGetValue(place, out var c)) { int cn = NewNode(c); Link(door, cn); Link(cn, roadNode); }
+                    else Link(door, roadNode);
+                }
+                else if (placeNode != roadNode) Link(placeNode, roadNode);
                 _placeNode[place] = placeNode;
             }
         }

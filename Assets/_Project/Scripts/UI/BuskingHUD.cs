@@ -2061,8 +2061,10 @@ namespace MusicWorld.UI
             foreach (int place in TownMap.Places())
             {
                 bool shown = !Career.IsWorkplace(place) || Career.HasJob(Career.WorkplaceJob(place));
-                bool hasPath = MapPathRects(town, TownMap.PositionOf(place), TownMap.PathJoin(place), out var way, out var plaza);
+                bool hasCorner = TownMap.PathCorner(place, out var corner);
+                bool hasPath = MapPathRects(town, TownMap.PathStart(place), hasCorner ? corner : TownMap.PathJoin(place), out var way, out var plaza);
                 if (shown && hasPath) _keepClear.Add(way);
+                if (shown && hasCorner && MapPathRects(town, corner, TownMap.PathJoin(place), out var way2, out _)) _keepClear.Add(way2);
                 if (IsBuildingPlace(place)) { _keepClear.Add(PlaceBuildingPlot(town, place)); _crowdBlocked.Add(PlaceBuildingPlot(town, place)); }
                 else if (shown) _keepClear.Add(plaza);
             }
@@ -2090,7 +2092,18 @@ namespace MusicWorld.UI
                     // The footbridge venue is on the bridge itself: no path, no square.
                     bool onBridge = place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.Footbridge;
                     if (place == BandstandIndex) DrawBandstandPath(town);
-                    else if (!onBridge) DrawMapPath(town, from, TownMap.PathJoin(place), !IsBuildingPlace(place) && place != 0);
+                    else if (IsBuildingPlace(place))
+                    {
+                        // From the front door: down to the road, along to one at the side, or round the corner.
+                        var door = TownMap.PathStart(place);
+                        if (TownMap.PathCorner(place, out var corner))
+                        {
+                            DrawMapPath(town, door, corner, false);
+                            DrawMapPath(town, corner, TownMap.PathJoin(place), false);
+                        }
+                        else DrawMapPath(town, door, TownMap.PathJoin(place), false);
+                    }
+                    else if (!onBridge) DrawMapPath(town, from, TownMap.PathJoin(place), place != 0);
                 }
                 if (IsBuildingPlace(place)) DrawPlaceBuilding(town, place);
             }
@@ -4475,8 +4488,7 @@ namespace MusicWorld.UI
         /// <summary>Places that are a building of their own on the map: everywhere but the outdoor spots
         /// (Market Square, the underpasses, the bandstand, the riverside, the docks and the footbridge). Neon Row
         /// is played on the pavement outside its club, so on the map it's the club.</summary>
-        static bool IsBuildingPlace(int place) =>
-            place < 0 || place >= Venue.All.Length || Venue.All[place].Indoors || Venue.All[place].Theme == VenueTheme.NightStrip;
+        static bool IsBuildingPlace(int place) => TownMap.IsBuilding(place);
 
         static bool IsNeonRow(int place) => place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.NightStrip;
 
