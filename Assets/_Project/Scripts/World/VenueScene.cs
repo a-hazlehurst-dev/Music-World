@@ -1214,11 +1214,13 @@ namespace MusicWorld.World
                 PlaceholderArt.CreateRounded("Bollard", 0.12f, Palette.Ink, transform, new Vector3(x, waterTop + 0.45f, 0f), new Vector2(0.32f, 0.42f), GroundOrder + 6);
                 PlaceholderArt.CreateRounded("Fender", 0.04f, Palette.Wood, transform, new Vector3(x + 1.5f, waterTop - 0.05f, 0f), new Vector2(0.22f, 0.5f), GroundOrder + 6);
             }
-            var boat = Group("FishingBoat", new Vector3(5.6f, waterTop - 0.75f, 0f));
+            var boat = Group("FishingBoat", new Vector3(13.5f, waterTop - 0.75f, 0f));
             Shape(boat, PlaceholderArt.HalfCircle, Hex("#D75C51"), new Vector3(0f, 0.1f, 0f), new Vector2(2.6f, -0.9f), GroundOrder + 7);
             PlaceholderArt.CreateRounded("Wheelhouse", 0.06f, Palette.Cream, boat, new Vector3(-0.5f, 0.45f, 0f), new Vector2(0.8f, 0.6f), GroundOrder + 7);
             PlaceholderArt.CreateRounded("Window", 0.04f, Hex("#3D5272"), boat, new Vector3(-0.5f, 0.5f, 0f), new Vector2(0.55f, 0.18f), GroundOrder + 8);
             PlaceholderArt.CreateRounded("Mast", 0.03f, Palette.Ink, boat, new Vector3(0.5f, 0.9f, 0f), new Vector2(0.07f, 1.4f), GroundOrder + 7);
+
+            BuildCargoShip(new Vector3(-1f, waterTop - 1.1f, 0f));
 
             PitchRing(busker, Hex("#A9ABAE"));
             Spread(() =>
@@ -1231,6 +1233,45 @@ namespace MusicWorld.World
                 BuildLamp(At(-3.6f, -3.4f));
                 BuildLamp(At(3.6f, -3.4f));
             });
+        }
+
+        /// <summary>The cargo ship tied up along the quay: shown only while one is in (see Harbour and Update).</summary>
+        Transform _cargoShip;
+
+        void BuildCargoShip(Vector3 pos)
+        {
+            var ship = Group("CargoShip", pos);
+            _cargoShip = ship;
+            const int o = 1; // sorted by its place on the ground (in front of the quay's props), see YSort below
+            PlaceholderArt.CreateRounded("Hull", 0.5f, Hex("#455C80"), ship, new Vector3(0f, 0f, 0f), new Vector2(16f, 1.8f), o);
+            PlaceholderArt.CreateRounded("Waterline", 0.3f, Hex("#B84C47"), ship, new Vector3(0f, -0.7f, 0f), new Vector2(15.6f, 0.4f), o + 1);
+            PlaceholderArt.CreateRounded("Deck", 0.2f, Hex("#B86B57"), ship, new Vector3(0f, 0.95f, 0f), new Vector2(15.6f, 0.3f), o + 1);
+            // The bridge and funnel at the stern (left), containers stacked along the rest.
+            PlaceholderArt.CreateRounded("Bridge", 0.12f, Palette.Cream, ship, new Vector3(-6.2f, 2.1f, 0f), new Vector2(2.2f, 2.1f), o + 2);
+            PlaceholderArt.CreateRounded("BridgeWindows", 0.06f, Hex("#3D5272"), ship, new Vector3(-6.2f, 2.7f, 0f), new Vector2(1.8f, 0.35f), o + 3);
+            PlaceholderArt.CreateRounded("Funnel", 0.1f, Hex("#D9564B"), ship, new Vector3(-6.6f, 3.55f, 0f), new Vector2(0.6f, 0.9f), o + 2);
+            Color[] boxes = { Hex("#E5735A"), Hex("#5A9BBF"), Hex("#F2C75A"), Hex("#73B37F") };
+            for (int b = 0; b < 9; b++)
+                for (int r = 0; r < (b < 7 ? 2 : 1); r++)
+                {
+                    var c = boxes[(b * 3 + r * 5) % boxes.Length];
+                    var at = new Vector3(-4.3f + b * 1.25f, 1.55f + r * 0.95f, 0f);
+                    PlaceholderArt.CreateRounded("Container", 0.05f, c, ship, at, new Vector2(1.18f, 0.9f), o + 2 + r * 2);
+                    for (float rx = -0.42f; rx <= 0.43f; rx += 0.21f)
+                        PlaceholderArt.CreateRounded("Rib", 0.01f, Color.Lerp(c, Palette.Ink, 0.25f), ship, at + new Vector3(rx, 0f, 0f), new Vector2(0.04f, 0.8f), o + 3 + r * 2);
+                }
+            YSort.Add(ship.gameObject, true);
+            ship.gameObject.SetActive(Harbour.ShipInNow);
+        }
+
+        void Update()
+        {
+            // The ship comes and goes during a set.
+            if (_cargoShip != null)
+            {
+                bool shipIn = Harbour.ShipInNow;
+                if (_cargoShip.gameObject.activeSelf != shipIn) _cargoShip.gameObject.SetActive(shipIn);
+            }
         }
 
         /// <summary>A stack of wooden crates on a pallet.</summary>

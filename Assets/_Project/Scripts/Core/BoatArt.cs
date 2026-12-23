@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace MusicWorld.Core
 {
-    public enum BoatKind { Cruiser, Fishing, Sail }
+    public enum BoatKind { Cruiser, Fishing, Sail, Cargo }
 
     /// <summary>
     /// Boats for the town map, in the same view as the buildings, made at startup: a hull whose side shows
@@ -14,7 +14,7 @@ namespace MusicWorld.Core
     {
         public const int Width = 96, Height = 44;
         const int Sub = 4;
-        static readonly Texture2D[] Cache = new Texture2D[3];
+        static readonly Texture2D[] Cache = new Texture2D[4];
         static readonly Color InkC = new Color(0.24f, 0.26f, 0.34f), CreamC = new Color(0.98f, 0.96f, 0.92f);
 
         public static Texture2D Get(BoatKind kind)
@@ -58,14 +58,17 @@ namespace MusicWorld.Core
         {
             col = default;
             bool any = false;
-            Color hull = kind == BoatKind.Cruiser ? new Color(0.97f, 0.97f, 0.98f) : kind == BoatKind.Fishing ? new Color(0.86f, 0.36f, 0.32f) : new Color(0.36f, 0.5f, 0.72f);
-            Color deck = kind == BoatKind.Cruiser ? new Color(0.9f, 0.86f, 0.78f) : kind == BoatKind.Fishing ? new Color(0.78f, 0.66f, 0.5f) : new Color(0.84f, 0.7f, 0.52f);
+            Color hull = kind == BoatKind.Cruiser ? new Color(0.97f, 0.97f, 0.98f) : kind == BoatKind.Fishing ? new Color(0.86f, 0.36f, 0.32f)
+                : kind == BoatKind.Cargo ? new Color(0.27f, 0.36f, 0.5f) : new Color(0.36f, 0.5f, 0.72f);
+            Color deck = kind == BoatKind.Cruiser ? new Color(0.9f, 0.86f, 0.78f) : kind == BoatKind.Fishing ? new Color(0.78f, 0.66f, 0.5f)
+                : kind == BoatKind.Cargo ? new Color(0.58f, 0.4f, 0.38f) : new Color(0.84f, 0.7f, 0.52f);
             // The hull's side, showing below the deck.
             float ds = HullDistance(x, y, 23f);
             if (ds <= 0f)
             {
                 col = Color.Lerp(hull, InkC, 0.15f + 0.3f * Smooth(0.5f, 1f, (y - 14f) / 22f));
                 if (kind == BoatKind.Cruiser && Mathf.Abs(y - (23f + Half(x) - 3f)) < 1.2f) col = new Color(0.3f, 0.5f, 0.75f);
+                if (kind == BoatKind.Cargo && y > 23f + Half(x) - 3.5f) col = new Color(0.72f, 0.3f, 0.28f); // red below the waterline
                 if (ds > -1.1f) col = Color.Lerp(hull, InkC, 0.65f);
                 any = true;
             }
@@ -74,7 +77,7 @@ namespace MusicWorld.Core
             if (dd <= 0f)
             {
                 col = deck;
-                if (kind != BoatKind.Cruiser && ((int)y) % 3 == 0) col = Color.Lerp(deck, InkC, 0.1f); // planks
+                if (kind != BoatKind.Cruiser && kind != BoatKind.Cargo && ((int)y) % 3 == 0) col = Color.Lerp(deck, InkC, 0.1f); // planks
                 col = Color.Lerp(col, CreamC, 0.15f * Smooth(0f, 1f, (22f - y) / 10f));
                 if (dd > -1f) col = kind != BoatKind.Cruiser ? Color.Lerp(hull, InkC, 0.35f) : new Color(0.82f, 0.84f, 0.88f);
                 any = true;
@@ -93,6 +96,31 @@ namespace MusicWorld.Core
                     }
                     float w = RoundBox(x, y, 62f, 14f, 72f, 22f, 3f);
                     if (w <= 0f) col = w < -1f ? new Color(0.3f, 0.38f, 0.52f) : new Color(0.6f, 0.63f, 0.7f); // windscreen
+                    break;
+                }
+                case BoatKind.Cargo:
+                {
+                    // The bridge at the stern, then rows of containers stacked along the deck.
+                    float c = RoundBox(x, y, 9f, 6f, 24f, 27f, 2f);
+                    if (c <= 0f)
+                    {
+                        col = y < 13f ? new Color(0.99f, 0.99f, 1f) : new Color(0.86f, 0.88f, 0.92f);
+                        if (y >= 13f && y <= 16f && x > 11f && x < 22f) col = glass;
+                        if (c > -1.1f) col = new Color(0.55f, 0.58f, 0.65f);
+                        any = true;
+                    }
+                    if (RoundBox(x, y, 14f, 2f, 18f, 8f, 1f) <= 0f) { col = new Color(0.85f, 0.32f, 0.28f); any = true; } // funnel
+                    Color[] boxes = { new Color(0.9f, 0.45f, 0.35f), new Color(0.35f, 0.6f, 0.75f), new Color(0.95f, 0.78f, 0.35f), new Color(0.45f, 0.7f, 0.5f) };
+                    for (int b = 0; b < 6; b++)
+                        for (int r = 0; r < 2; r++)
+                        {
+                            float bx = 27f + b * 8.8f, by = 11f + r * 8f;
+                            float cb = RoundBox(x, y, bx, by, bx + 8.4f, by + 7.6f, 0.8f);
+                            if (cb > 0f) continue;
+                            var bc = boxes[(b * 3 + r * 5) % boxes.Length];
+                            col = y < by + 2.6f ? Color.Lerp(bc, CreamC, 0.25f) : Color.Lerp(bc, InkC, ((int)x) % 2 == 0 ? 0.2f : 0.08f); // lit top, ribbed side
+                            if (cb > -0.8f) col = Color.Lerp(bc, InkC, 0.5f);
+                        }
                     break;
                 }
                 case BoatKind.Fishing:

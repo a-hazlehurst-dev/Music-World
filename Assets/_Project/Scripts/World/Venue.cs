@@ -161,7 +161,7 @@ namespace MusicWorld.World
             new Venue
             {
                 Name = "The Docks", Theme = VenueTheme.Docks, FansNeeded = 10,
-                Blurb = "On the quay by the docks: dock workers on their breaks, fishermen and people watching the boats come in. A tough crowd, but they tip well once you win them over. Likes Folk and Blues.",
+                Blurb = "On the quay by the docks. Dead quiet until a cargo ship ties up, then busy with dock workers and people watching it unload. Ships come in through the drawbridge at 9am and 3pm (only 9am on Sunday) and stay till the next opening. A tough crowd, but they tip well once you win them over. Likes Folk and Blues.",
                 MapPosition = new Vector2(1.01f, 0.66f), PermitPrice = 8,
                 // Early starts with the shifts; short hours on Sunday.
                 Hours = new[] { (6, 20), (6, 20), (6, 20), (6, 20), (6, 20), (6, 20), (8, 16) },
@@ -244,8 +244,12 @@ namespace MusicWorld.World
                 case VenueTheme.NightStrip:
                     return hour >= 21 || hour < 2 ? 1.5f : 0.8f; // dead early on, packed late
                 case VenueTheme.Docks:
-                    // Shift changes (6-8am, 2-3pm) and the lunch break bring the workers out.
-                    return (hour >= 6 && hour < 8) || (hour >= 12 && hour < 13) || (hour >= 14 && hour < 15) ? 1.8f : 0.8f;
+                {
+                    // Busy only while a ship is in (see Harbour); this hour, to the minute, or else the half hour.
+                    bool now = weekday == MusicWorld.Core.GameClock.Weekday && hour == MusicWorld.Core.GameClock.Hour;
+                    int minute = now ? MusicWorld.Core.GameClock.MinuteOfDay : hour * 60 + 30;
+                    return Harbour.ShipIn(weekday, minute) ? Harbour.ShipInCrowd : Harbour.NoShipCrowd;
+                }
                 case VenueTheme.Footbridge:
                 {
                     // Evening strolls, and busier all day at the weekend.

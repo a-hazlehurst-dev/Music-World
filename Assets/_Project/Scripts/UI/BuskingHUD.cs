@@ -1549,7 +1549,7 @@ namespace MusicWorld.UI
 
         /// <summary>The venue info card's text under its name: hours, prices, crowd, tips and fans.</summary>
         string VenueInfoStats(Venue v) =>
-            $"Today {v.HoursText(GameClock.Weekday)}   ·   " + (v.NeedsPermit ? $"Permit from ${v.PermitPrice}/h" : $"${v.EntryFee} to play, no permit") + $"   ·   Crowd x{v.SpawnMultiplier * v.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{v.TipMultiplier:0.#}" +
+            $"Today {v.HoursText(GameClock.Weekday)}   ·   " + (v.Theme == VenueTheme.Docks ? $"{char.ToUpper(Harbour.StatusText()[0])}{Harbour.StatusText().Substring(1)}   ·   " : "") + (v.NeedsPermit ? $"Permit from ${v.PermitPrice}/h" : $"${v.EntryFee} to play, no permit") + $"   ·   Crowd x{v.SpawnMultiplier * v.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{v.TipMultiplier:0.#}" +
             $"   ·   {FansHereText(Career.FansAt(System.Array.IndexOf(Venue.All, v)))}" +
             (v.IsOpen(Career.Fans) ? "" : $"   ·   {v.FansNeeded - Career.Fans} more fans");
 
@@ -1629,7 +1629,7 @@ namespace MusicWorld.UI
                 if (_small.CalcSize(new GUIContent(name)).x > room) name = $"<size=16><b>{v.Name}</b></size>";
                 if (_small.CalcSize(new GUIContent(name)).x > room) name = $"<size=14><b>{v.Name}</b></size>";
                 GUI.Label(new Rect(row.x + 44f, row.y + 1f, row.width - 48f, 26f), name, _small);
-                GUI.Label(new Rect(row.x + 44f, row.y + 23f, row.width - 48f, 24f), $"<size=16>{closes} · {away}</size>", _small);
+                GUI.Label(new Rect(row.x + 44f, row.y + 23f, row.width - 48f, 24f), $"<size=16>{closes} · {away}{(v.Theme == VenueTheme.Docks ? " · " + Harbour.StatusText(true) : "")}</size>", _small);
                 if (Travelling || Passing || i == Career.Location) continue;
                 int venueIndex = i;
                 if (_mapInert) continue;
@@ -2022,10 +2022,18 @@ namespace MusicWorld.UI
 
             // Harbour where the river meets the sea in the east.
             Pill(Sub(town, 1.02f, 0.5f, 0.38f, 0.48f), MapRiver);
+            // A cargo ship tied up below the docks' wharf while one is in (see Harbour); the fishing boat moves along.
+            bool shipIn = Harbour.ShipInNow;
+            if (shipIn)
+            {
+                var berth = Sub(town, 1.1f, 0.645f, 0f, 0f);
+                MapBoat(new Vector2(berth.x, berth.y), 190f, BoatKind.Cargo, false);
+            }
             for (int i = 0; i < 3; i++)
             {
                 float bx = i < 2 ? 1.06f + i * 0.08f : 1.3f; // moored clear of the harbour bridge
-                var spot = Sub(town, bx, 0.65f + (i % 2) * 0.12f, 0.05f, 0.03f); // clear of the docks wharf
+                float by = 0.65f + (i % 2) * 0.12f + (shipIn && i == 0 ? 0.09f : 0f);
+                var spot = Sub(town, bx, by, 0.05f, 0.03f); // clear of the docks wharf
                 MapBoat(new Vector2(spot.center.x, spot.center.y), 110f, i == 0 ? BoatKind.Fishing : i == 1 ? BoatKind.Cruiser : BoatKind.Sail, false);
             }
             Pill(Sub(town, 1.0f, 0.46f, 0.02f, 0.4f), Palette.Wood); // quay
@@ -3902,7 +3910,7 @@ namespace MusicWorld.UI
             float footY = top + 76 + (Venue.All.Length + 2) * rowH + 4;
             GUI.Label(new Rect(area.x + 24, footY, area.width - 48 - 330, 60),
                 "Opening hours for the week ahead, with your permits in coral and work shifts in green. Busy times: the underpasses at rush hour (7-10, 4-6pm), " +
-                "the Market 11am-3pm, the Park in the afternoon and the Riverside late in the evening.", _small);
+                "the Market 11am-3pm, the Park in the afternoon, the Riverside late in the evening, and the Docks only while a ship is in (9:20am-12pm, 3:20-6pm).", _small);
             if (Button(new Rect(area.xMax - 24 - 310, footY + 4, 310, 50), _calendarMineOnly ? "Show everything" : "Only permits and jobs",
                     _calendarMineOnly ? Palette.Coral : Palette.Butter, true))
                 _calendarMineOnly = !_calendarMineOnly;

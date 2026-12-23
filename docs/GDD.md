@@ -631,7 +631,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Neon Row (west of the centre) | 20 fans | night-time bars and clubs: dead early, packed from 9pm; open 6pm-1am every night; $12 an hour | x1.4 | Rock, Pop |
 | The Local (pub, south-west by Home) | 25 fans (locked until then, even while other venues are unlocked for testing) | indoors, one small crowded room: packed at lunch (12-2pm) and dinner (5-8pm), even more on Saturdays, quiet otherwise; open 11am-11pm (Saturday till 1am); $10 to play, no permit; unlimited range, x1.8 resistance | x1.4 | Folk, Rock |
 | Student Union (on the University campus, north-east) | 15 fans (open now while venues are unlocked for testing) | indoors like The Local, a students' bar with cheap beer ($2 pints): blue walls, gig posters; only 18-25 year olds; packed from 7pm (busiest Wednesday, Friday and Saturday), a lunchtime crowd, quiet otherwise; open noon-midnight (Friday and Saturday till 2am, Sunday till 10pm); $10 to play, no permit; unlimited range, x1.3 resistance | x0.8 (students are skint) | Pop, Rock |
-| The Docks (on the harbour quay, east, below the docks) | 10 fans | a concrete quay: warehouses with roller doors along the top, the harbour with a moored fishing boat along the bottom, crates, barrels and bollards; busy at the shift changes (6-8am, 2-3pm) and the lunch break; open 6am-8pm (Sunday 8am-4pm); $8 permit; x1.2 resistance | x1.3 | Folk, Blues |
+| The Docks (on the harbour quay, east, below the docks) | 10 fans | a concrete quay: warehouses with roller doors along the top, the harbour with a moored fishing boat along the bottom, crates, barrels and bollards; dead quiet (x0.3) unless a cargo ship is in, then busy (x2): ships come in through the drawbridge when it opens at 9am and 3pm, tie up at 9:20am and 3:20pm, and leave at the next opening (12pm, 6pm); Sunday only the morning ship. The ship shows on the map below the docks' wharf and alongside the quay in the scene, and the venue card and Open now list say whether a ship is in; open 6am-8pm (Sunday 8am-4pm); $8 permit; x1.2 resistance | x1.3 | Folk, Blues |
 | The Footbridge (on the old wooden footbridge over the river, west) | 6 fans | a narrow planked deck (about half the usual depth) between wooden railings, with the river above and below it and the far bank beyond; no lower walkway (passers-by all use the deck, and the crowd stays on it); benches and lamps along the top railing; busiest for evening strolls (5-9pm) and at weekends; open 7am-10pm; $7 permit; no path on the map, the pin sits on the bridge | x1.1 | Folk, Pop |
 
 - There are several **station underpasses** around the town (same rush hours, 7-10am and 4-6pm, x2.2 people vs x0.7 the rest of the day),
@@ -857,3 +857,11 @@ Out (later): rival buskers, shared fans, fully booked slots, equipment, more ski
 - Is a fan only made by a critical hit, or also by a run of matching-genre hits?
 - How do rival buskers "steal" a passer-by mid-way: shared resistance bar, or separate ones?
 
+
+
+## Nobody gets stuck on props
+
+People steer round props (see Obstacles). Three things make sure nobody is ever trapped:
+- Wedged between two props (sliding along one walks into the other), they step straight out, along both props' outward directions added together.
+- Spots in the busker's crowd are moved off props and out of gaps between them.
+- A safety net: anyone who has tried to walk for 1.5 seconds and got less than a quarter of a unit slips past the props for 1.2 seconds.
