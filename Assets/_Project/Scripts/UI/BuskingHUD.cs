@@ -1324,7 +1324,13 @@ namespace MusicWorld.UI
             Pill(Sub(town, -MapMarginX, 0.88f, 1f + 2f * MapMarginX, 0.1f), MapRiver);
             Pill(Sub(town, 0.04f, 0.55f, 0.3f, 0.3f), MapPark);
             for (int i = 0; i < 7; i++)
-                Dot(Sub(town, 0.06f + (i % 4) * 0.065f, 0.58f + (i / 4) * 0.12f, 0.05f, 0.08f), Palette.Leaf);
+            {
+                // Each clump of the park's trees: two or three of different sizes.
+                var spot = Sub(town, 0.06f + (i % 4) * 0.065f, 0.58f + (i / 4) * 0.12f, 0.05f, 0.08f);
+                MapTree(new Vector2(spot.x + spot.width * 0.3f, spot.y + spot.height * 0.55f), 34f, 300 + i * 3);
+                MapTree(new Vector2(spot.x + spot.width * 0.75f, spot.y + spot.height * 0.7f), 28f, 301 + i * 3);
+                if (i % 2 == 0) MapTree(new Vector2(spot.x + spot.width * 0.5f, spot.yMax), 30f, 302 + i * 3);
+            }
             DrawBridges(town);
             // Keep the way in to each place clear of buildings.
             _keepClear.Clear();
@@ -1345,7 +1351,12 @@ namespace MusicWorld.UI
             foreach (int place in TownMap.Places())
             {
                 if (!Career.IsWorkplace(place) || Career.HasJob(Career.WorkplaceJob(place)))
-                    DrawMapPath(town, TownMap.PositionOf(place), TownMap.PathJoin(place), !IsBuildingPlace(place));
+                {
+                    // Market Square's path starts at the edge of its own plaza, not in the middle of it.
+                    var from = TownMap.PositionOf(place);
+                    if (place == 0) from.y = 0.215f + 0.17f;
+                    DrawMapPath(town, from, TownMap.PathJoin(place), !IsBuildingPlace(place) && place != 0);
+                }
                 if (IsBuildingPlace(place)) DrawPlaceBuilding(town, place);
             }
             _hoverPlace = int.MinValue;
@@ -1638,8 +1649,8 @@ namespace MusicWorld.UI
             var south = Sub(town, px, 0.98f, pw, 0.18f);
             for (float ty = south.y + 14f; ty < south.yMax - 10f; ty += 26f)
             {
-                Dot(new Rect(south.x - 14f, ty - 6f, 12f, 12f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.1f));
-                Dot(new Rect(south.xMax + 2f, ty - 6f, 12f, 12f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.1f));
+                MapTree(new Vector2(south.x - 8f, ty + 5f), 16f, (int)ty);
+                MapTree(new Vector2(south.xMax + 8f, ty + 5f), 16f, (int)ty + 1);
                 Dot(new Rect(south.x - 6f, ty + 10f, 4f, 4f), Palette.Ink);
                 Dot(new Rect(south.xMax + 2f, ty + 10f, 4f, 4f), Palette.Ink);
             }
@@ -1740,10 +1751,7 @@ namespace MusicWorld.UI
                         Line(new Rect(fx + 3.5f, footY - 2f, 1.5f, 2f), PlankLine);
                         break;
                     default: // tree: trunk, round crown, shadow
-                        Dot(new Rect(fx - 3f, footY - 3f, 14f, 7f), shadow);
-                        Line(new Rect(fx - 1f, footY - 8f, 2f, 8f), PlankLine);
-                        Dot(new Rect(fx - 7f, footY - 20f, 14f, 14f), Color.Lerp(Palette.Leaf, Palette.Ink, 0.12f));
-                        Dot(new Rect(fx - 4.5f, footY - 18.5f, 7f, 7f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.3f));
+                        MapTree(new Vector2(fx, footY), 20f, (int)fx);
                         break;
                 }
             }
@@ -1814,7 +1822,17 @@ namespace MusicWorld.UI
             // Woods to the west.
             Pill(Sub(town, -0.38f, 0.48f, 0.1f, 0.38f), MapPark);
             for (int i = 0; i < 12; i++)
-                Dot(Sub(town, -0.375f + (i % 2) * 0.045f, 0.5f + (i / 2) * 0.06f, 0.04f, 0.055f), Palette.Leaf);
+            {
+                // Mostly conifers, a broadleaf here and there, in rows from the back so the nearer ones overlap.
+                var spot = Sub(town, -0.375f + (i % 2) * 0.045f, 0.5f + (i / 2) * 0.06f, 0.04f, 0.055f);
+                for (int k = 0; k < 2; k++)
+                {
+                    int sd = 500 + i * 7 + k;
+                    var foot = new Vector2(spot.x + spot.width * (0.3f + 0.45f * k), spot.y + spot.height * (0.55f + 0.4f * k));
+                    if (Rand(sd, 44) < 0.65f) MapTree(foot, 30f + 8f * Rand(sd, 41), TreeKind.Conifer, Color.Lerp(Color.white, new Color(0.8f, 0.9f, 0.85f), Rand(sd, 43)));
+                    else MapTree(foot, 34f, sd);
+                }
+            }
 
             // Harbour where the river meets the sea in the east.
             Pill(Sub(town, 1.02f, 0.5f, 0.38f, 0.48f), MapRiver);
@@ -1882,7 +1900,10 @@ namespace MusicWorld.UI
             Tile(Sub(town, 0.615f, 0.795f, 0.385f, 0.075f), MapPavement);
             for (float tx = 0.47f; tx < 0.99f; tx += 0.06f)
                 if (tx + 0.018f < 0.535f || tx > 0.615f)
-                    Dot(Sub(town, tx, 0.82f, 0.018f, 0.032f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.1f));
+                {
+                    var spot = Sub(town, tx, 0.82f, 0.018f, 0.032f);
+                    MapTree(new Vector2(spot.center.x, spot.yMax), 24f, (int)(tx * 1000f));
+                }
             DrawPromenades(town);
             DrawFootbridge(town);
         }
@@ -1895,13 +1916,34 @@ namespace MusicWorld.UI
             PaveArea(area, PavingFor(seed, residential));
             _roadGap = 0.015f * town.height;
             _oldArea = area;
-            _reserved = seed == 11 ? ChurchYard(town) : default; // the church and its churchyard
+            _reserved = seed == 11 ? ChurchYard(town) : seed == 12 ? MarketArea(town) : default; // the church and its churchyard
             DistrictArea(area, seed, palette, residential, roadSide);
             if (seed == 11) DrawChurch(_reserved);
+            if (seed == 12) DrawMarketSquare(_reserved);
             _reserved = default;
         }
 
         Rect _reserved; // a part of the district kept clear for something special
+
+        /// <summary>
+        /// A tree standing on the map at foot (where its trunk meets the ground), size pixels across: a shaded
+        /// crown on a short trunk, with its shadow cast down and to the right like the buildings'. tint darkens or
+        /// shifts it (yews, woods), white leaves it as drawn.
+        /// </summary>
+        void MapTree(Vector2 foot, float size, TreeKind kind, Color tint)
+        {
+            float s = size / TreeArt.Width;
+            Dot(new Rect(foot.x - size * 0.22f, foot.y - size * 0.1f, size * 0.75f, size * 0.32f), new Color(0.2f, 0.24f, 0.3f, 0.2f));
+            var r = new Rect(foot.x - TreeArt.Foot.x * s, foot.y - TreeArt.Foot.y * s, TreeArt.Width * s, TreeArt.Height * s);
+            var old = GUI.color;
+            GUI.color = tint;
+            GUI.DrawTexture(r, TreeArt.Get(kind));
+            GUI.color = old;
+        }
+
+        void MapTree(Vector2 foot, float size, int seed) =>
+            MapTree(foot, size * (0.85f + 0.3f * Rand(seed, 41)), Rand(seed, 42) < 0.7f ? TreeKind.Round : TreeKind.Oval,
+                Color.Lerp(Color.white, new Color(0.85f, 0.95f, 0.8f), Rand(seed, 43)));
 
         /// <summary>Each area's ground in its own finish: cobbles in the Old Quarter, brick at the University,
         /// concrete in the industrial Southbank, plaza stone in the town centre, flags in the suburbs, slabs elsewhere.</summary>
@@ -1920,6 +1962,62 @@ namespace MusicWorld.UI
             if (r.width <= 0f || r.height <= 0f) return;
             var tex = PavingArt.Get(kind);
             GUI.DrawTextureWithTexCoords(r, tex, new Rect(r.x / tex.width, -r.yMax / tex.height, r.width / tex.width, r.height / tex.height));
+        }
+
+        /// <summary>The market square in the town centre, open to the road along its south side; Market Square's pin is in the middle.</summary>
+        Rect MarketArea(Rect town) => Sub(town, 0.2f, 0.215f, 0.165f, 0.17f);
+
+        /// <summary>
+        /// The market square: a big paved plaza with a stone border, rows of market stalls (striped awnings over
+        /// counters of fruit and veg) along the top and bottom, a fountain in the middle under the pin, and trees
+        /// and benches at the corners.
+        /// </summary>
+        void DrawMarketSquare(Rect sq)
+        {
+            Tile(new Rect(sq.x - 2f, sq.y - 2f, sq.width + 4f, sq.height + 4f), Color.Lerp(MapPavement, Palette.Ink, 0.2f));
+            Tile(sq, MapPavement);
+            PaveArea(sq, Paving.Plaza);
+            // A ring of darker setts round the fountain.
+            var mid = sq.center;
+            Dot(new Rect(mid.x - 40f, mid.y - 30f, 80f, 60f), Color.Lerp(MapPavement, Palette.Ink, 0.14f));
+            Dot(new Rect(mid.x - 36f, mid.y - 27f, 72f, 54f), Color.Lerp(MapPavement, Palette.Cream, 0.3f));
+            Dot(new Rect(mid.x - 16f, mid.y - 11f, 32f, 22f), new Color(0.74f, 0.72f, 0.7f));
+            Dot(new Rect(mid.x - 13f, mid.y - 9f, 26f, 17f), MapRiver);
+            // Stalls along the top and the bottom rows, leaving the middle open.
+            Color[] awnings = { Palette.AwningRed, Palette.Teal, Palette.Butter, Palette.Coral, Palette.Lavender };
+            int n = 0;
+            foreach (float rowY in new[] { sq.y + 8f, sq.yMax - 30f })
+                for (float x = sq.x + 10f; x + 26f < sq.xMax - 8f; x += 34f, n++)
+                {
+                    if (Mathf.Abs(x + 13f - mid.x) < 30f) continue; // the walkway through the middle
+                    MarketStall(new Rect(x, rowY, 26f, 22f), awnings[n % awnings.Length], n);
+                }
+            // Trees and benches at the corners.
+            MapTree(new Vector2(sq.x + 10f, sq.center.y + 6f), 24f, 901);
+            MapTree(new Vector2(sq.xMax - 10f, sq.center.y + 6f), 24f, 902);
+            foreach (float bx in new[] { sq.x + 24f, sq.xMax - 32f })
+            {
+                Line(new Rect(bx, sq.center.y + 10f, 10f, 4f), new Color(0.6f, 0.44f, 0.3f));
+                Line(new Rect(bx, sq.center.y + 14f, 10f, 1f), new Color(0.36f, 0.26f, 0.2f));
+            }
+        }
+
+        /// <summary>One market stall in the map's view: a striped awning on top, the front of the counter below
+        /// it with produce on show, and its shadow.</summary>
+        void MarketStall(Rect r, Color awning, int seed)
+        {
+            Tile(new Rect(r.x + 4f, r.y + 6f, r.width, r.height - 4f), new Color(0.24f, 0.26f, 0.34f, 0.16f));
+            var counter = new Rect(r.x + 1f, r.y + r.height * 0.55f, r.width - 2f, r.height * 0.45f);
+            Line(counter, Palette.Wood);
+            Line(new Rect(counter.x, counter.yMax - 1.5f, counter.width, 1.5f), Color.Lerp(Palette.Wood, Palette.Ink, 0.4f));
+            Color[] produce = { Palette.AwningRed, Palette.Butter, Palette.Leaf, new Color(0.95f, 0.6f, 0.25f) };
+            for (int i = 0; i < 4; i++)
+                Dot(new Rect(counter.x + 2f + i * (counter.width - 4f) / 4f, counter.y + 1f, 5f, 4f), produce[(seed + i) % produce.Length]);
+            var top = new Rect(r.x, r.y, r.width, r.height * 0.58f);
+            Tile(new Rect(top.x - 1f, top.y - 1f, top.width + 2f, top.height + 2f), Color.Lerp(awning, Palette.Ink, 0.5f));
+            for (int i = 0; i < 5; i++)
+                Line(new Rect(top.x + i * top.width / 5f, top.y, top.width / 5f + 0.5f, top.height), i % 2 == 0 ? awning : Palette.Cream);
+            Line(new Rect(top.x, top.yMax - 2f, top.width, 2f), Color.Lerp(awning, Palette.Ink, 0.3f));
         }
 
         /// <summary>The Old Quarter's churchyard, below the supermarket and clear of it.</summary>
@@ -1957,8 +2055,7 @@ namespace MusicWorld.UI
             // Yews.
             foreach (var at in new[] { new Vector2(yard.x + 9f, yard.y + 9f), new Vector2(yard.xMax - 10f, yard.y + yard.height * 0.62f) })
             {
-                Dot(new Rect(at.x - 4f, at.y - 2f, 14f, 8f), new Color(0.2f, 0.22f, 0.3f, 0.2f));
-                Dot(new Rect(at.x - 7f, at.y - 9f, 14f, 14f), Color.Lerp(Palette.Leaf, Palette.Ink, 0.35f));
+                MapTree(new Vector2(at.x, at.y + 4f), 20f, TreeKind.Conifer, new Color(0.62f, 0.72f, 0.66f)); // dark yews
             }
             // The path from the gate (on the right, towards the town) to the door.
             float pathY = yard.y + yard.height * 0.52f;
@@ -2024,7 +2121,7 @@ namespace MusicWorld.UI
                         bool front = row % 2 == 0;
                         Tile(new Rect(cell.x, front ? cell.y + houseH : cell.y, cell.width, rowH - houseH), MapGarden);
                         if (Rand(seed, 6000 + k) > 0.5f)
-                            Dot(new Rect(cell.center.x - 5, (front ? cell.yMax - 5 : cell.y + 5) - 5, 10, 10), Color.Lerp(Palette.Leaf, Palette.Ink, 0.1f));
+                            MapTree(new Vector2(cell.center.x, front ? cell.yMax - 2f : cell.y + 11f), 14f, seed * 1000 + k);
                         Building(new Rect(cell.x + 2, front ? cell.y : cell.yMax - houseH, cell.width - 4, houseH), colour, seed * 1000 + k, false);
                     }
                     else if (pick < 0.04f && w > 50f && w < 90f && rowH > 40f)
@@ -2035,9 +2132,7 @@ namespace MusicWorld.UI
                         var mid = cell.center;
                         Dot(new Rect(mid.x - 12, mid.y - 12, 24, 24), Color.Lerp(MapPavement, Palette.Ink, 0.25f));
                         Dot(new Rect(mid.x - 10, mid.y - 10, 20, 20), new Color(0.55f, 0.45f, 0.35f));
-                        Dot(new Rect(mid.x - 4, mid.y - 2, 14, 8), new Color(0.2f, 0.22f, 0.3f, 0.2f));
-                        Dot(new Rect(mid.x - 9, mid.y - 13, 18, 18), Color.Lerp(Palette.Leaf, Palette.Ink, 0.15f));
-                        Dot(new Rect(mid.x - 6, mid.y - 11, 9, 8), Color.Lerp(Palette.Leaf, Palette.Cream, 0.3f));
+                        MapTree(new Vector2(mid.x, mid.y + 4f), 24f, seed * 1000 + k);
                         foreach (float bx in new[] { cell.x + 5f, cell.xMax - 9f })
                         {
                             Line(new Rect(bx, mid.y - 7, 4, 14), new Color(0.6f, 0.44f, 0.3f));
@@ -2383,7 +2478,7 @@ namespace MusicWorld.UI
                 float wingW = ground.width * 0.3f;
                 Box(new Rect(ground.x, ground.y, ground.width, ground.height * 0.45f), H, c, seed, flat);
                 var yard = new Rect(ground.x + wingW, ground.y + ground.height * 0.45f, ground.width - 2f * wingW, ground.height * 0.55f);
-                Dot(new Rect(yard.center.x - 6f, yard.center.y - 4f, 12f, 10f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.15f));
+                MapTree(new Vector2(yard.center.x, yard.yMax - 2f), Mathf.Min(16f, yard.width * 0.8f), seed);
                 Box(new Rect(ground.x, ground.y + ground.height * 0.45f, wingW, ground.height * 0.55f), H, c2, seed + 3, flat);
                 Box(new Rect(ground.xMax - wingW, ground.y + ground.height * 0.45f, wingW, ground.height * 0.55f), H, c2, seed + 4, flat);
             }
@@ -2652,8 +2747,8 @@ namespace MusicWorld.UI
                     float gw = Mathf.Min(cell.width - 8f, 44f), gh = Mathf.Min(cell.height - 8f, 40f);
                     var g = new Rect(cell.center.x - gw / 2f, cell.center.y - gh / 2f, gw, gh);
                     Tile(g, Color.Lerp(Palette.Leaf, Palette.Cream, 0.35f));
-                    Dot(new Rect(g.x + 3, g.y + 3, 10, 10), Color.Lerp(Palette.Leaf, Palette.Ink, 0.15f));
-                    Dot(new Rect(g.xMax - 13, g.yMax - 13, 10, 10), Color.Lerp(Palette.Leaf, Palette.Ink, 0.15f));
+                    MapTree(new Vector2(g.x + 8, g.y + 14), 12f, (int)g.x);
+                    MapTree(new Vector2(g.xMax - 8, g.yMax - 3), 12f, (int)g.y);
                 }
             }
         }

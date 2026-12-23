@@ -497,6 +497,13 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   plazas, red brick at the University, big concrete slabs with saw-cut joints in the industrial Southbank,
   staggered flags in the suburbs and square slabs elsewhere. The odd open plot is a small plaza: a border
   of darker stone, a tree in a round planter and a bench either side.
+  Trees stand up from the ground in the same view as the buildings: a shaded crown of leafy clumps (lit from
+  the top left, outlined in dark green) on a short trunk, with a shadow cast down and to the right. Three
+  shapes (round, tall oval and conifer) in a range of sizes and shades: mostly conifers in the Woods, dark
+  yews in the churchyard, broadleaves in the park, along the river and in gardens, plazas and courtyards.
+  Market Square is in the town centre now: a big paved plaza with a stone border on the road's north side,
+  with rows of market stalls (striped awnings over counters of fruit and veg), a fountain in the middle
+  under the pin, and trees and benches. Its path runs from the plaza's edge to the road.
   The way in to each place is a narrow path in the local material (gravel in the park, cobbles in the Old
   Quarter, concrete in Southbank's industry, paving elsewhere) from the edge of the road, not its middle, to a
   small square under the place's pin (outdoor spots only). No building stands on a path or square.

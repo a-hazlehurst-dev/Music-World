@@ -55,7 +55,7 @@ namespace MusicWorld.World
                 Name = "Market Square", Theme = VenueTheme.MarketSquare, FansNeeded = 0, MaxPersonLevel = 3,
                 SpeedMultiplier = 0.65f, // shoppers browse the stalls: an easy, slow-moving crowd
                 Blurb = "Shoppers of every taste. A good place to start.",
-                MapPosition = new Vector2(0.42f, 0.42f),
+                MapPosition = new Vector2(0.2825f, 0.3f), // the middle of the market square in the town centre
                 // Market days; short hours on Sunday.
                 Hours = new[] { (8, 18), (8, 18), (8, 18), (8, 18), (8, 18), (8, 18), (10, 16) }
             },
