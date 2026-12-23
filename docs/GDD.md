@@ -704,8 +704,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Park Bandstand | closed | 10-20 | 10-20 | 10-20 | 10-20 | 09-21 | 09-21 |
 | Riverside | closed | closed | 16-23 | 16-23 | 16-00 | 12-00 | 12-22 |
 | Neon Row | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 |
-| The Local | 11-23 | 11-23 | 11-23 | 11-23 | 11-23 | 11-01 | 11-23 |
-| Student Union | 12-24 | 12-24 | 12-24 | 12-24 | 12-02 | 12-02 | 12-22 |
+| The Local | 11-23 | 11-23 | 11-23 | 11-23 | 11-23 | 11-01 | closed |
+| Student Union | 12-24 | 12-24 | 12-24 | 12-24 | 12-02 | 12-02 | closed |
 | The Docks | 06-20 | 06-20 | 06-20 | 06-20 | 06-20 | 06-20 | 08-16 |
 | The Footbridge | 07-22 | 07-22 | 07-22 | 07-22 | 07-22 | 07-22 | 07-22 |
 

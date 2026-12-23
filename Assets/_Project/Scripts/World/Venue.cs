@@ -134,10 +134,10 @@ namespace MusicWorld.World
             new Venue
             {
                 Name = "The Local", Theme = VenueTheme.Pub, FansNeeded = 25, AlwaysNeedsFans = true, Indoors = true, EntryFee = 10,
-                Blurb = "Your local pub: open mic, 11am-11pm (till 1am on Saturdays), £10 to play. The regulars are already in, drinks in hand: the whole room hears you, but they are a tough crowd. Likes Folk and Rock.",
+                Blurb = "Your local pub: open mic, 11am-11pm (till 1am on Saturdays, closed on Sundays), £10 to play. The regulars are already in, drinks in hand: the whole room hears you, but they are a tough crowd. Likes Folk and Rock.",
                 MapPosition = new Vector2(0.22f, 1.03f),
                 // 11am-11pm, and till 1am on Saturday night. Closed means locked: you can't play.
-                Hours = new[] { (11, 23), (11, 23), (11, 23), (11, 23), (11, 23), (11, 25), (11, 23) },
+                Hours = new[] { (11, 23), (11, 23), (11, 23), (11, 23), (11, 23), (11, 25), (0, 0) }, // closed on Sunday (Saturday night still runs till 1am)
                 SpawnMultiplier = 0.9f, SpeedMultiplier = 0.8f, TipMultiplier = 1.4f,
                 // The whole room hears you, so the regulars take more winning over.
                 ResistanceMultiplier = 1.8f,
@@ -148,10 +148,10 @@ namespace MusicWorld.World
             {
                 Name = "Student Union", Theme = VenueTheme.StudentUnion, FansNeeded = 15, Indoors = true, EntryFee = 10,
                 MinAge = 18, MaxAge = 25,
-                Blurb = "The students' union bar on campus: cheap beer, open mic, £10 to play. A young crowd (18-25), packed in the evenings, quiet in the day. Students are skint, so tips are smaller. Likes Pop and Rock.",
+                Blurb = "The students' union bar on campus: cheap beer, open mic (closed on Sundays), £10 to play. A young crowd (18-25), packed in the evenings, quiet in the day. Students are skint, so tips are smaller. Likes Pop and Rock.",
                 MapPosition = new Vector2(1.08f, 0.26f),
-                // Noon till midnight; till 2am on Friday and Saturday nights; Sunday closes early.
-                Hours = new[] { (12, 24), (12, 24), (12, 24), (12, 24), (12, 26), (12, 26), (12, 22) },
+                // Noon till midnight; till 2am on Friday and Saturday nights; closed on Sunday.
+                Hours = new[] { (12, 24), (12, 24), (12, 24), (12, 24), (12, 26), (12, 26), (0, 0) }, // closed on Sunday (Saturday night still runs till 2am)
                 SpawnMultiplier = 1.1f, SpeedMultiplier = 0.85f, TipMultiplier = 0.8f,
                 // The whole room hears you, but they're a friendlier crowd than the pub's regulars.
                 ResistanceMultiplier = 1.3f,
