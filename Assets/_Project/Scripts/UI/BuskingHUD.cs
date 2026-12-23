@@ -1326,6 +1326,15 @@ namespace MusicWorld.UI
             for (int i = 0; i < 7; i++)
                 Dot(Sub(town, 0.06f + (i % 4) * 0.065f, 0.58f + (i / 4) * 0.12f, 0.05f, 0.08f), Palette.Leaf);
             DrawBridges(town);
+            // Keep the way in to each place clear of buildings.
+            _keepClear.Clear();
+            foreach (int place in TownMap.Places())
+                if (!Career.IsWorkplace(place) || Career.HasJob(Career.WorkplaceJob(place)))
+                    if (MapPathRects(town, TownMap.PositionOf(place), TownMap.PathJoin(place), out var way, out var plaza))
+                    {
+                        _keepClear.Add(way);
+                        _keepClear.Add(plaza);
+                    }
             DrawDistricts(town);
             DrawDistrictLabels(town);
 
@@ -1889,6 +1898,17 @@ namespace MusicWorld.UI
 
         Rect _reserved; // a part of the district kept clear for something special
 
+        /// <summary>Whether a building plot would stand on the church's yard or on a path or square to a place.</summary>
+        bool KeptClear(Rect cell)
+        {
+            if (Near(cell, _reserved, 4f)) return true;
+            foreach (var r in _keepClear) if (Near(cell, r, 2f)) return true;
+            return false;
+        }
+
+        static bool Near(Rect a, Rect b, float m) =>
+            b.width > 0f && a.xMax > b.x - m && a.x < b.xMax + m && a.yMax > b.y - m && a.y < b.yMax + m;
+
         /// <summary>
         /// The Old Quarter's church in its churchyard: grass inside a hedge, rows of gravestones, a couple of
         /// yews, and a path to the door; the church of old stone under a slate roof, a nave with a transept
@@ -1917,39 +1937,11 @@ namespace MusicWorld.UI
             float pathY = yard.y + yard.height * 0.52f;
             Line(new Rect(yard.x + yard.width * 0.5f, pathY, yard.width * 0.5f + 2f, 5f), new Color(0.82f, 0.76f, 0.68f));
 
-            // The church: nave west-east, tower at the west end, transept across the middle.
-            float towerW = yard.width * 0.18f, x0 = yard.x + 4f + 30f * 0.45f;
-            var nave = new Rect(x0 + towerW, yard.y + yard.height * 0.34f, yard.width * 0.66f - towerW, yard.height * 0.2f);
-            var transeptNorth = new Rect(nave.x + nave.width * 0.5f, nave.y - nave.height * 0.7f, nave.width * 0.24f, nave.height * 0.7f);
-            var transeptSouth = new Rect(transeptNorth.x, nave.yMax, transeptNorth.width, nave.height * 0.7f);
-            const float naveH = 16f, towerH = 30f;
-            ChurchBox(transeptNorth, naveH * 0.9f, 501);
-            ChurchBox(nave, naveH, 502);
-            ChurchBox(transeptSouth, naveH * 0.9f, 503);
-            var tower = new Rect(x0, nave.y - 2f, towerW, nave.height + 4f);
-            ChurchBox(tower, towerH, 504);
-            // Spire on the tower: a slate point, lit on the left, with a cross at the top.
-            float side = towerH * 0.45f;
-            var top = new Rect(tower.x - side, tower.y - towerH, tower.width, tower.height);
-            float apexX = top.center.x, apexY = top.y - 22f, baseY = top.center.y;
-            var slate = new Color(0.42f, 0.45f, 0.52f);
-            var spireLeft = new Rect(top.x, apexY, apexX - top.x, baseY - apexY);
-            var spireRight = new Rect(apexX, apexY, top.xMax - apexX, baseY - apexY);
-            var old = GUI.color;
-            GUI.color = Color.Lerp(slate, Palette.Cream, 0.25f);
-            GUI.DrawTextureWithTexCoords(spireLeft, PlaceholderArt.WedgeLowerLeft.texture, new Rect(1f, 0f, -1f, 1f));
-            GUI.color = old;
-            Wedge(spireRight, Color.Lerp(slate, Palette.Ink, 0.2f), false);
-            Line(new Rect(apexX - 0.75f, apexY - 8f, 1.5f, 9f), OldBeam);
-            Line(new Rect(apexX - 3f, apexY - 6f, 6f, 1.5f), OldBeam);
-        }
-
-        /// <summary>A part of the church: old stone walls (taller, with arched windows) under a slate roof,
-        /// footprint on the ground and height as given.</summary>
-        void ChurchBox(Rect footprint, float height, int seed)
-        {
-            float side = height * 0.45f;
-            OldBuilding(new Rect(footprint.x - side, footprint.y - height, footprint.width + side, footprint.height + height), seed, 2, height, true);
+            // The church itself: one picture in the map's 3/4 view (nave, transept, chancel, west tower and spire).
+            float size = Mathf.Min(yard.width * 1.02f, yard.height * 0.9f);
+            var pic = new Rect(yard.center.x - size * 0.5f, yard.y + yard.height * 0.6f - size * (150f / ChurchPicture.Size), size, size);
+            Dot(new Rect(pic.x + size * 0.12f, pic.y + size * 0.8f, size * 0.8f, size * 0.12f), new Color(0.2f, 0.22f, 0.3f, 0.18f));
+            GUI.DrawTexture(pic, ChurchPicture.Texture);
         }
 
         float _roadGap; // grass and kerb between a district's edge and the road beside it, in pixels
@@ -1989,7 +1981,7 @@ namespace MusicWorld.UI
                     float w = (residential ? 44f : 56f) + (residential ? 22f : 70f) * Rand(seed, 2000 + k);
                     if (area.xMax - pad - (x + w + gap) < minW) w = area.xMax - pad - x; // last one takes the rest
                     var cell = new Rect(x, y, w, rowH);
-                    if (_reserved.width > 0f && cell.xMax > _reserved.x - 4f && cell.x < _reserved.xMax + 4f && cell.yMax > _reserved.y - 4f && cell.y < _reserved.yMax + 4f)
+                    if (KeptClear(cell))
                     {
                         x += w + gap;
                         col++;
@@ -2372,21 +2364,37 @@ namespace MusicWorld.UI
         /// <summary>A round tower: its wall a band below an oval roof, rounded at the foot, with a ring of windows.</summary>
         void RoundTower(Rect foot, float height, Color c)
         {
+            // Same lean as every other building: the top sits up and to the left of the base by height * 0.45,
+            // so the body is a sloping cylinder drawn as a sweep of ovals from the base to the top.
             var ink = Color.Lerp(c, Palette.Ink, 0.55f);
             float ry = foot.height * 0.55f; // the oval's depth on screen
+            float side = height * 0.45f;
             var bottom = new Rect(foot.x, foot.yMax - ry, foot.width, ry);
-            var top = new Rect(bottom.x, bottom.y - height, bottom.width, ry);
+            var top = new Rect(bottom.x - side, bottom.y - height, bottom.width, ry);
             Dot(new Rect(bottom.x + 4, bottom.y + 3, bottom.width, bottom.height), new Color(0.24f, 0.26f, 0.34f, 0.16f));
-            Dot(new Rect(bottom.x - 1.5f, bottom.y - 1.5f, bottom.width + 3, bottom.height + 3), ink);
-            Line(new Rect(bottom.x - 1.5f, top.center.y, bottom.width + 3, bottom.center.y - top.center.y), ink);
-            Dot(bottom, Color.Lerp(c, Palette.Ink, 0.32f));
-            Line(new Rect(bottom.x, top.center.y, bottom.width, bottom.center.y - top.center.y), Color.Lerp(c, Palette.Ink, 0.28f));
-            // A darker right-hand side, as the light comes from the left.
-            Line(new Rect(bottom.x + bottom.width * 0.65f, top.center.y, bottom.width * 0.35f, bottom.center.y - top.center.y), Color.Lerp(c, Palette.Ink, 0.4f));
+            int steps = Mathf.Max(1, Mathf.CeilToInt(height / 2f));
+            Rect At(float t) => new Rect(Mathf.Lerp(bottom.x, top.x, t), Mathf.Lerp(bottom.y, top.y, t), bottom.width, ry);
+            for (int i = 0; i <= steps; i++)
+            {
+                var r = At(i / (float)steps);
+                Dot(new Rect(r.x - 1.5f, r.y - 1.5f, r.width + 3f, r.height + 3f), ink);
+            }
+            var dark = Color.Lerp(c, Palette.Ink, 0.4f);
+            var lit = Color.Lerp(c, Palette.Ink, 0.24f);
+            for (int i = 0; i <= steps; i++)
+            {
+                var r = At(i / (float)steps);
+                Dot(r, dark);
+                Dot(new Rect(r.x, r.y, r.width * 0.68f, r.height), lit); // lit from the left, darker on the right
+            }
+            // Rows of windows following the lean, on the near half of the curve.
             if (height > 10f)
-                for (float wy = top.center.y + 6f; wy < bottom.center.y - 3f; wy += 8f)
-                    for (float wx = bottom.x + 4f; wx < bottom.xMax - 6f; wx += 7f)
-                        Line(new Rect(wx, wy, 3f, 3f), Color.Lerp(RoofGlass, c, 0.25f));
+                for (float h = 6f; h < height - 4f; h += 8f)
+                {
+                    var r = At(h / height);
+                    for (float u = 0.18f; u < 0.75f; u += 0.2f)
+                        Line(new Rect(r.x + r.width * u, r.center.y + ry * 0.32f, 3f, 3f), Color.Lerp(RoofGlass, c, 0.25f));
+                }
             Dot(new Rect(top.x - 1.5f, top.y - 1.5f, top.width + 3, top.height + 3), ink);
             Dot(top, c);
             Dot(new Rect(top.x + top.width * 0.2f, top.y + top.height * 0.2f, top.width * 0.6f, top.height * 0.6f), Color.Lerp(c, Palette.Cream, 0.3f));
@@ -2967,11 +2975,33 @@ namespace MusicWorld.UI
         /// the park, cobbles in the Old Quarter, concrete in Southbank's industry, and paving elsewhere. It's
         /// a narrow path with a kerb edge and joints, opening into a small square where the place is.
         /// </summary>
-        void DrawMapPath(Rect town, Vector2 from, Vector2 to)
+        /// <summary>
+        /// The way in to a place: a straight path from the edge of the road (not its middle) to a small square
+        /// under the place's pin. False when the place is right on the road.
+        /// </summary>
+        bool MapPathRects(Rect town, Vector2 from, Vector2 to, out Rect path, out Rect square)
         {
+            const float w = 9f, kerb = 2.5f;
             var a = new Vector2(town.x + from.x * town.width, town.y + from.y * town.height);
             var b = new Vector2(town.x + to.x * town.width, town.y + to.y * town.height);
-            if ((a - b).magnitude < 2f) return; // the place is right on the road
+            square = new Rect(a.x - 26f, a.y - 26f, 52f, 52f);
+            path = default;
+            if ((a - b).magnitude < 2f) return false;
+            bool vertical = Mathf.Abs(a.y - b.y) > Mathf.Abs(a.x - b.x);
+            foreach (var road in _drawnRoads)
+            {
+                if (!road.Contains(b)) continue;
+                if (vertical) b.y = a.y < b.y ? Mathf.Max(a.y, road.yMin - kerb) : Mathf.Min(a.y, road.yMax + kerb);
+                else b.x = a.x < b.x ? Mathf.Max(a.x, road.xMin - kerb) : Mathf.Min(a.x, road.xMax + kerb);
+            }
+            if (vertical) b.x = a.x; else b.y = a.y;
+            path = Rect.MinMaxRect(Mathf.Min(a.x, b.x) - w / 2, Mathf.Min(a.y, b.y) - w / 2, Mathf.Max(a.x, b.x) + w / 2, Mathf.Max(a.y, b.y) + w / 2);
+            return true;
+        }
+
+        void DrawMapPath(Rect town, Vector2 from, Vector2 to)
+        {
+            if (!MapPathRects(town, from, to, out var r, out var square)) return;
             Color fill, edge, joint;
             bool park = from.x > 0.04f && from.x < 0.34f && from.y > 0.55f && from.y < 0.85f;
             bool old = from.x < -0.012f && from.y > -0.145f && from.y < 0.385f;
@@ -2980,9 +3010,6 @@ namespace MusicWorld.UI
             else if (old) { fill = new Color(0.82f, 0.76f, 0.68f); edge = new Color(0.62f, 0.55f, 0.48f); joint = new Color(0.7f, 0.63f, 0.55f); }
             else if (industry) { fill = new Color(0.8f, 0.8f, 0.78f); edge = new Color(0.64f, 0.64f, 0.62f); joint = new Color(0.72f, 0.72f, 0.7f); }
             else { fill = MapPavement; edge = new Color(0.78f, 0.77f, 0.73f); joint = new Color(0.86f, 0.85f, 0.81f); }
-            const float w = 9f;
-            var r = Rect.MinMaxRect(Mathf.Min(a.x, b.x) - w / 2, Mathf.Min(a.y, b.y) - w / 2, Mathf.Max(a.x, b.x) + w / 2, Mathf.Max(a.y, b.y) + w / 2);
-            var square = new Rect(a.x - 26f, a.y - 26f, 52f, 52f);
             Tile(new Rect(r.x - 1.5f, r.y - 1.5f, r.width + 3f, r.height + 3f), edge);
             Tile(new Rect(square.x - 1.5f, square.y - 1.5f, square.width + 3f, square.height + 3f), edge);
             Tile(r, fill);
@@ -3036,8 +3063,13 @@ namespace MusicWorld.UI
                     if (!inJunction) Line(m, MapLane);
                 }
             }
+            _drawnRoads.Clear();
+            _drawnRoads.AddRange(_roads);
             _roads.Clear();
         }
+
+        readonly List<Rect> _drawnRoads = new List<Rect>(); // this frame's roads, for paths to meet their edge
+        readonly List<Rect> _keepClear = new List<Rect>();   // paths and squares no building may stand on
 
         /// <summary>Hovering a place shows the way there along the roads, as a dotted line.</summary>
         void DrawRoutePreview(Rect town)
