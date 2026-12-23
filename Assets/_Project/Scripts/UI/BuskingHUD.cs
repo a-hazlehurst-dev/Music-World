@@ -1572,6 +1572,11 @@ namespace MusicWorld.UI
             foreach (var b in spans)
             {
                 float dx = b.x - edge, dw = b.w + 2f * edge;
+                if (b.draw && TownMap.DrawbridgeUp)
+                {
+                    DrawRaisedDrawbridge(town, b.x, b.w, b.top, b.len, dx, dw);
+                    continue;
+                }
                 Line(Sub(town, dx, b.top, dw, b.len), BridgeDeck);
                 Line(Sub(town, dx, b.top, rail, b.len), BridgeSteel);
                 Line(Sub(town, dx + dw - rail, b.top, rail, b.len), BridgeSteel);
@@ -1584,16 +1589,53 @@ namespace MusicWorld.UI
                 Line(Sub(town, dx, mid - 0.0045f, dw, 0.003f), Palette.Butter);
                 Line(Sub(town, dx, mid - 0.0015f, dw, 0.003f), BridgeSeam);
                 Line(Sub(town, dx, mid + 0.0015f, dw, 0.003f), Palette.Butter);
-                // A tower on each bank, with a lighter roof and a red light.
-                foreach (float ty in new[] { b.top, b.top + b.len })
-                {
-                    var tower = Sub(town, dx - 0.012f, ty - 0.012f, dw + 0.024f, 0.024f);
-                    Line(new Rect(tower.x + 2, tower.y + 3, tower.width, tower.height), new Color(0.24f, 0.26f, 0.34f, 0.25f));
-                    Line(tower, BridgeTower);
-                    Line(new Rect(tower.x + 3, tower.y + 3, tower.width - 6, tower.height - 6), Color.Lerp(BridgeTower, Palette.Cream, 0.35f));
-                    Dot(new Rect(tower.center.x - 4, tower.center.y - 4, 8, 8), Palette.AwningRed);
-                }
+                DrawBridgeTowers(town, b.top, b.len, dx, dw, false);
             }
+        }
+
+        /// <summary>A tower on each bank of the drawbridge, with a lighter roof and a red light (flashing when it's up).</summary>
+        void DrawBridgeTowers(Rect town, float top, float len, float dx, float dw, bool up)
+        {
+            foreach (float ty in new[] { top, top + len })
+            {
+                var tower = Sub(town, dx - 0.012f, ty - 0.012f, dw + 0.024f, 0.024f);
+                Line(new Rect(tower.x + 2, tower.y + 3, tower.width, tower.height), new Color(0.24f, 0.26f, 0.34f, 0.25f));
+                Line(tower, BridgeTower);
+                Line(new Rect(tower.x + 3, tower.y + 3, tower.width - 6, tower.height - 6), Color.Lerp(BridgeTower, Palette.Cream, 0.35f));
+                bool lit = !up || (Time.unscaledTime % 1f) < 0.6f;
+                if (up && lit) Dot(new Rect(tower.center.x - 8, tower.center.y - 8, 16, 16), new Color(1f, 0.3f, 0.25f, 0.35f));
+                Dot(new Rect(tower.center.x - 4, tower.center.y - 4, 8, 8), lit ? Palette.AwningRed : Color.Lerp(Palette.AwningRed, Palette.Ink, 0.5f));
+            }
+        }
+
+        /// <summary>
+        /// The drawbridge while it's up, from above: each leaf is tipped up from its tower, so it shows as a short
+        /// stub with its raised end catching the light and a shadow on the water; open water and a boat passing
+        /// between; and a note of when it comes down. Nobody can cross until then (routes go round).
+        /// </summary>
+        void DrawRaisedDrawbridge(Rect town, float x, float w, float top, float len, float dx, float dw)
+        {
+            const float leaf = 0.075f, rail = 0.004f;
+            foreach (bool upper in new[] { true, false })
+            {
+                float y0 = upper ? top : top + len - leaf;
+                // Shadow on the water, cast beyond the raised end.
+                Line(Sub(town, dx + 0.006f, upper ? top + leaf : top + len - leaf - 0.035f, dw, 0.035f), new Color(0.2f, 0.3f, 0.4f, 0.22f));
+                Line(Sub(town, dx, y0, dw, leaf), BridgeDeck);
+                Line(Sub(town, dx, y0, rail, leaf), BridgeSteel);
+                Line(Sub(town, dx + dw - rail, y0, rail, leaf), BridgeSteel);
+                // The raised end: a lighter band, edged with warning stripes.
+                float endY = upper ? top + leaf - 0.02f : top + len - leaf;
+                Line(Sub(town, dx, endY, dw, 0.02f), Color.Lerp(BridgeDeck, Palette.Cream, 0.35f));
+                Line(Sub(town, dx, upper ? top + leaf - 0.005f : top + len - leaf, dw, 0.005f), Palette.Butter);
+            }
+            // A boat going through the gap.
+            float mid = top + len / 2f, drift = Mathf.Sin(Time.unscaledTime * 0.6f) * 0.012f;
+            Pill(Sub(town, x + w / 2f - 0.035f + drift, mid - 0.018f, 0.07f, 0.036f), Palette.Coral);
+            Pill(Sub(town, x + w / 2f - 0.012f + drift, mid - 0.012f, 0.028f, 0.024f), Palette.Cream);
+            DrawBridgeTowers(town, top, len, dx, dw, true);
+            int down = TownMap.DrawbridgeDownAt(GameClock.MinuteOfDay);
+            MapLabel(town, new Vector2(1.12f, 0.9f), $"Bridge up till {GameClock.Format(down % (24 * 60))}");
         }
 
         static readonly Color BridgeDeck = new Color(0.4f, 0.43f, 0.5f);

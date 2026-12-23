@@ -67,7 +67,7 @@ namespace MusicWorld.World
         // ---- The graph ----
 
         static List<Vector2> _nodes;
-        static List<List<(int to, float length)>> _edges;
+        static List<List<(int to, float length, bool bridge)>> _edges;
         static Dictionary<int, int> _placeNode;   // location id -> its node (on the place itself)
         static Dictionary<int, Vector2> _placeJoin; // location id -> where its path meets the road
 
@@ -82,7 +82,7 @@ namespace MusicWorld.World
         {
             if (_nodes != null) return;
             _nodes = new List<Vector2>();
-            _edges = new List<List<(int, float)>>();
+            _edges = new List<List<(int, float, bool)>>();
             _placeNode = new Dictionary<int, int>();
             _placeJoin = new Dictionary<int, Vector2>();
 
@@ -145,15 +145,16 @@ namespace MusicWorld.World
         static int NewNode(Vector2 p)
         {
             _nodes.Add(p);
-            _edges.Add(new List<(int, float)>());
+            _edges.Add(new List<(int, float, bool)>());
             return _nodes.Count - 1;
         }
 
         static void Link(int a, int b)
         {
             float d = Distance(_nodes[a], _nodes[b]);
-            _edges[a].Add((b, d));
-            _edges[b].Add((a, d));
+            bool bridge = OnDrawbridge(_nodes[a], _nodes[b]);
+            _edges[a].Add((b, d, bridge));
+            _edges[b].Add((a, d, bridge));
         }
 
         static Vector2 Closest((Vector2 a, Vector2 b) road, Vector2 p)
@@ -181,8 +182,31 @@ namespace MusicWorld.World
             return true;
         }
 
-        /// <summary>The shortest way from one place to another along the roads, as map points (start to end).</summary>
+        /// <summary>
+        /// The shortest way from one place to another along the roads, as map points (start to end). If that way
+        /// crosses the harbour drawbridge and the bridge will be up at any point while you'd be walking, it goes
+        /// round by another bridge instead (so nobody is ever caught on it when it opens).
+        /// </summary>
         public static List<Vector2> Route(int from, int to)
+        {
+            var route = CachedRoute(from, to, false);
+            if (UsesDrawbridge(route) && DrawbridgeUpDuring(GameClock.Minutes, MinutesFor(route)))
+                route = CachedRoute(from, to, true) ?? route;
+            return new List<Vector2>(route);
+        }
+
+        static readonly Dictionary<(int, int, bool), List<Vector2>> _routeCache = new Dictionary<(int, int, bool), List<Vector2>>();
+
+        static List<Vector2> CachedRoute(int from, int to, bool avoidBridge)
+        {
+            if (_routeCache.TryGetValue((from, to, avoidBridge), out var cached)) return cached;
+            var route = ShortestRoute(from, to, avoidBridge);
+            _routeCache[(from, to, avoidBridge)] = route;
+            return route;
+        }
+
+        /// <summary>Dijkstra along the roads; null if there's no way (only possible when avoiding the bridge).</summary>
+        static List<Vector2> ShortestRoute(int from, int to, bool avoidBridge)
         {
             Build();
             int start = _placeNode[from], goal = _placeNode[to];
@@ -199,11 +223,15 @@ namespace MusicWorld.World
                     if (!done[i] && (u < 0 || dist[i] < dist[u])) u = i;
                 if (u < 0 || dist[u] == float.MaxValue || u == goal) break;
                 done[u] = true;
-                foreach (var (v, len) in _edges[u])
-                    if (dist[u] + len < dist[v]) { dist[v] = dist[u] + len; prev[v] = u; }
+                foreach (var (v, len, bridge) in _edges[u])
+                    if (!(avoidBridge && bridge) && dist[u] + len < dist[v]) { dist[v] = dist[u] + len; prev[v] = u; }
             }
             var path = new List<Vector2>();
-            if (start != goal && prev[goal] < 0) { path.Add(_nodes[start]); path.Add(_nodes[goal]); return path; } // no road (shouldn't happen)
+            if (start != goal && prev[goal] < 0)
+            {
+                if (avoidBridge) return null;
+                path.Add(_nodes[start]); path.Add(_nodes[goal]); return path; // no road (shouldn't happen)
+            }
             for (int at = goal; at >= 0; at = prev[at]) path.Add(_nodes[at]);
             path.Reverse();
             return path;
@@ -216,18 +244,61 @@ namespace MusicWorld.World
             return total;
         }
 
-        /// <summary>Minutes to walk between two places along the roads (rounded to 5, at least 5).</summary>
-        public static int TravelMinutes(int from, int to)
+        /// <summary>Minutes to walk between two places along the roads (rounded to 5, at least 5): the long way
+        /// round when the drawbridge is up.</summary>
+        public static int TravelMinutes(int from, int to) => from == to ? 0 : MinutesFor(Route(from, to));
+
+        static int MinutesFor(List<Vector2> route) =>
+            Mathf.Max(MinTravelMinutes, Mathf.RoundToInt(RouteLength(route) * MinutesPerMapWidth / 5f) * 5);
+
+        // ---- The harbour drawbridge (on the east ring road) ----
+
+        public const float DrawbridgeX = 1.24f, DrawbridgeTop = 0.485f, DrawbridgeBottom = 0.995f;
+        /// <summary>When it opens each day (minute of the day), and for how long, to let the boats through.</summary>
+        public static readonly int[] DrawbridgeOpens = { 9 * 60, 12 * 60, 15 * 60, 18 * 60, 21 * 60 };
+        public const int DrawbridgeUpMinutes = 20;
+
+        public static bool DrawbridgeUp => DrawbridgeDownAt(GameClock.MinuteOfDay) >= 0;
+
+        /// <summary>If the bridge is up at this minute of the day, the minute it comes down; otherwise -1.</summary>
+        public static int DrawbridgeDownAt(int minuteOfDay)
         {
-            if (from == to) return 0;
-            if (_minutesCache.TryGetValue((from, to), out int cached)) return cached;
-            float minutes = RouteLength(Route(from, to)) * MinutesPerMapWidth;
-            int result = Mathf.Max(MinTravelMinutes, Mathf.RoundToInt(minutes / 5f) * 5);
-            _minutesCache[(from, to)] = result;
-            return result;
+            foreach (int open in DrawbridgeOpens)
+                if (minuteOfDay >= open && minuteOfDay < open + DrawbridgeUpMinutes) return open + DrawbridgeUpMinutes;
+            return -1;
         }
 
-        static readonly Dictionary<(int, int), int> _minutesCache = new Dictionary<(int, int), int>();
+        /// <summary>The next minute of the day (may be past midnight, so over 1440) that the bridge opens.</summary>
+        public static int NextDrawbridgeOpening(int minuteOfDay)
+        {
+            foreach (int open in DrawbridgeOpens)
+                if (open > minuteOfDay) return open;
+            return DrawbridgeOpens[0] + 24 * 60;
+        }
+
+        /// <summary>Whether the bridge is up at any time from `start` (absolute game minutes) for `minutes`.</summary>
+        static bool DrawbridgeUpDuring(int start, int minutes)
+        {
+            int day = start / (24 * 60) * 24 * 60, end = start + minutes;
+            for (int d = 0; d <= 1; d++)
+                foreach (int open in DrawbridgeOpens)
+                {
+                    int a = day + d * 24 * 60 + open;
+                    if (a < end && a + DrawbridgeUpMinutes > start) return true;
+                }
+            return false;
+        }
+
+        static bool OnDrawbridge(Vector2 a, Vector2 b) =>
+            Mathf.Abs(a.x - DrawbridgeX) < 0.001f && Mathf.Abs(b.x - DrawbridgeX) < 0.001f
+            && Mathf.Min(a.y, b.y) < DrawbridgeBottom && Mathf.Max(a.y, b.y) > DrawbridgeTop;
+
+        static bool UsesDrawbridge(List<Vector2> route)
+        {
+            for (int i = 1; i < route.Count; i++)
+                if (OnDrawbridge(route[i - 1], route[i])) return true;
+            return false;
+        }
 
         /// <summary>A point part-way along a route, by distance walked.</summary>
         public static Vector2 PointAlong(List<Vector2> route, float distance)
