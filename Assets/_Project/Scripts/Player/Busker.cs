@@ -937,19 +937,18 @@ namespace MusicWorld.Player
         PasserBy FindNearestTarget()
         {
             if (FocusInRange) return Focus;
-            PasserBy best = null;
-            float bestSqr = Range * Range;
+            // Nearest first, but anyone angry at this style only when nobody else is in range (they won't tip or
+            // become fans). The police only if you click them.
+            PasserBy best = null, angry = null;
+            float bestSqr = Range * Range, angrySqr = Range * Range;
             foreach (var p in PasserBy.All)
             {
-                if (!p.CanBeHit || p.IsOfficer) continue; // the police only if you click them
+                if (!p.CanBeHit || p.IsOfficer) continue;
                 float sqr = (p.transform.position - transform.position).sqrMagnitude;
-                if (sqr <= bestSqr)
-                {
-                    bestSqr = sqr;
-                    best = p;
-                }
+                if (p.IsAngry) { if (sqr <= angrySqr) { angrySqr = sqr; angry = p; } }
+                else if (sqr <= bestSqr) { bestSqr = sqr; best = p; }
             }
-            return best;
+            return best != null ? best : angry;
         }
 
         /// <summary>Works out crit and genre bonus, then damages the target.</summary>

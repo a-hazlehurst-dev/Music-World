@@ -27,7 +27,9 @@ namespace MusicWorld.World
         /// All parts hang off the body, like the head, so they move with it.</summary>
         public enum Mood { Neutral, Angry, Happy }
         public Mood CurrentMood { get; private set; }
-        SpriteRenderer _cheekL, _cheekR, _browL, _browR, _frown, _smile;
+        SpriteRenderer _cheekL, _cheekR, _browL, _browR, _browEdgeL, _browEdgeR, _frown, _smile;
+        static readonly Color EyeWhite = new Color(0.98f, 0.96f, 0.92f);
+        static readonly Color BrowEdge = new Color(1f, 0.95f, 0.88f, 0.75f);
         static readonly Color CheekRed = new Color(0.93f, 0.2f, 0.17f, 0.72f);
         static readonly Color MouthRed = new Color(0.55f, 0.12f, 0.15f); // shows on any skin, and on a beard
 
@@ -36,7 +38,7 @@ namespace MusicWorld.World
             if (mood == CurrentMood || _frown == null) return;
             CurrentMood = mood;
             bool angry = mood == Mood.Angry;
-            _cheekL.enabled = _cheekR.enabled = _browL.enabled = _browR.enabled = _frown.enabled = angry;
+            _cheekL.enabled = _cheekR.enabled = _browL.enabled = _browR.enabled = _browEdgeL.enabled = _browEdgeR.enabled = _frown.enabled = angry;
             _smile.enabled = mood == Mood.Happy;
         }
 
@@ -122,18 +124,27 @@ namespace MusicWorld.World
                     new Vector3(0f, 0.84f, 0f), new Vector2(0.36f, -0.24f), 4);
             }
 
+            // Eyes: dark pupils on little whites, so they read on every skin tone.
+            PlaceholderArt.CreateShape("EyeWhiteL", PlaceholderArt.Circle, EyeWhite, body,
+                new Vector3(-0.07f, 0.86f, 0f), new Vector2(0.075f, 0.07f), 5);
+            PlaceholderArt.CreateShape("EyeWhiteR", PlaceholderArt.Circle, EyeWhite, body,
+                new Vector3(0.07f, 0.86f, 0f), new Vector2(0.075f, 0.07f), 5);
             PlaceholderArt.CreateShape("EyeL", PlaceholderArt.Circle, Palette.Ink, body,
-                new Vector3(-0.07f, 0.86f, 0f), Vector2.one * 0.045f, 5);
+                new Vector3(-0.07f, 0.855f, 0f), Vector2.one * 0.045f, 6);
             PlaceholderArt.CreateShape("EyeR", PlaceholderArt.Circle, Palette.Ink, body,
-                new Vector3(0.07f, 0.86f, 0f), Vector2.one * 0.045f, 5);
+                new Vector3(0.07f, 0.855f, 0f), Vector2.one * 0.045f, 6);
 
             // The face for moods (hidden until a mood shows; see SetMood).
             rig._cheekL = PlaceholderArt.CreateShape("CheekL", PlaceholderArt.Circle, CheekRed, body, new Vector3(-0.125f, 0.8f, 0f), new Vector2(0.09f, 0.06f), 5);
             rig._cheekR = PlaceholderArt.CreateShape("CheekR", PlaceholderArt.Circle, CheekRed, body, new Vector3(0.125f, 0.8f, 0f), new Vector2(0.09f, 0.06f), 5);
-            rig._browL = PlaceholderArt.CreateRounded("BrowL", 0.012f, Palette.Ink, body, new Vector3(-0.07f, 0.905f, 0f), new Vector2(0.1f, 0.028f), 6);
-            rig._browR = PlaceholderArt.CreateRounded("BrowR", 0.012f, Palette.Ink, body, new Vector3(0.07f, 0.905f, 0f), new Vector2(0.1f, 0.028f), 6);
-            rig._browL.transform.localRotation = Quaternion.Euler(0f, 0f, -24f); // inner ends down: a scowl
-            rig._browR.transform.localRotation = Quaternion.Euler(0f, 0f, 24f);
+            // Brows: dark, on a pale edge so they show on dark skin and under dark hair.
+            rig._browEdgeL = PlaceholderArt.CreateRounded("BrowEdgeL", 0.02f, BrowEdge, body, new Vector3(-0.07f, 0.915f, 0f), new Vector2(0.125f, 0.05f), 6);
+            rig._browEdgeR = PlaceholderArt.CreateRounded("BrowEdgeR", 0.02f, BrowEdge, body, new Vector3(0.07f, 0.915f, 0f), new Vector2(0.125f, 0.05f), 6);
+            rig._browL = PlaceholderArt.CreateRounded("BrowL", 0.012f, Palette.Ink, body, new Vector3(-0.07f, 0.915f, 0f), new Vector2(0.1f, 0.03f), 7);
+            rig._browR = PlaceholderArt.CreateRounded("BrowR", 0.012f, Palette.Ink, body, new Vector3(0.07f, 0.915f, 0f), new Vector2(0.1f, 0.03f), 7);
+            rig._browEdgeL.transform.localRotation = rig._browL.transform.localRotation = Quaternion.Euler(0f, 0f, -24f); // inner ends down: a scowl
+            rig._browEdgeR.transform.localRotation = rig._browR.transform.localRotation = Quaternion.Euler(0f, 0f, 24f);
+            rig._browEdgeL.enabled = rig._browEdgeR.enabled = false;
             rig._frown = PlaceholderArt.CreateShape("Frown", PlaceholderArt.HalfCircle, MouthRed, body, new Vector3(0f, 0.755f, 0f), new Vector2(0.13f, 0.07f), 6);
             rig._smile = PlaceholderArt.CreateShape("Smile", PlaceholderArt.HalfCircle, MouthRed, body, new Vector3(0f, 0.8f, 0f), new Vector2(0.13f, -0.09f), 6);
             rig._cheekL.enabled = rig._cheekR.enabled = rig._browL.enabled = rig._browR.enabled = rig._frown.enabled = rig._smile.enabled = false;

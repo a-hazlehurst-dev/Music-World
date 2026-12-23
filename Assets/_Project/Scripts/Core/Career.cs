@@ -128,7 +128,8 @@ namespace MusicWorld.Core
         }
 
         /// <summary>Each level above 1 makes that style hit 5% harder (and play 5% faster: GenreSpeedMultiplier).</summary>
-        public static float GenreDamageMultiplier(Genre genre) => 1f + 0.05f * UnityEngine.Mathf.Max(0, GenreLevel(genre) - 1);
+        /// Drums grow a little slower (+3% a level): their bombs hit groups, so they'd race ahead later on.
+        public static float GenreDamageMultiplier(Genre genre) => 1f + (Instrument == Instrument.Drums ? 0.03f : 0.05f) * UnityEngine.Mathf.Max(0, GenreLevel(genre) - 1);
 
         /// <summary>Each level above 1 makes that style play 5% faster (more notes or bombs a second), so every level
         /// counts even when it doesn't save a hit.</summary>
