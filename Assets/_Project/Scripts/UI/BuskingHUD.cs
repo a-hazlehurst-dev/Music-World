@@ -1400,10 +1400,10 @@ namespace MusicWorld.UI
                 Pill(labelRect, Palette.Cream);
                 GUI.Label(labelRect, label, _textCentre);
 
-                if (!locked && !Travelling && _choice == null && GUI.Button(new Rect(centre.x - 90, centre.y - 50, 180, 130), GUIContent.none, GUIStyle.none) && MapClickOk)
+                if (!locked && !Travelling && _choice == null && (_mapClick = MapClick(new Rect(centre.x - 90, centre.y - 50, 180, 130))) != 0)
                 {
                     int venueIndex = i;
-                    TravelThen(venueIndex, () => _session.SelectVenue(venueIndex));
+                    TravelThen(venueIndex, () => _session.SelectVenue(venueIndex), _mapClick == 2);
                 }
             }
 
@@ -1495,6 +1495,22 @@ namespace MusicWorld.UI
 
         /// <summary>A click on the map counts only if the mouse didn't drag the map around first.</summary>
         bool MapClickOk => _mouseInMap && _mapDragDistance < 8f && !Passing;
+
+        /// <summary>The last map click: 1 left (walk there), 2 right (choose how to get there).</summary>
+        int _mapClick;
+
+        /// <summary>A click on a place on the map: 0 none, 1 left click (walk), 2 right click (transport options).</summary>
+        int MapClick(Rect hit)
+        {
+            var e = Event.current;
+            if (e.type == EventType.MouseDown && e.button == 1 && _mouseInMap && !Passing && hit.Contains(e.mousePosition))
+            {
+                e.Use();
+                return 2;
+            }
+            if (e.button != 0) return 0;
+            return GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk ? 1 : 0;
+        }
 
         void HandleMapPanning(Rect map)
         {
@@ -1630,7 +1646,11 @@ namespace MusicWorld.UI
         System.Action _travelArrive;
 
         /// <summary>Walks the little busker across the map to a location, then runs the action on arrival.</summary>
-        void TravelThen(int location, System.Action arrive)
+        /// <summary>
+        /// Go somewhere on the map. A left click just walks there; a right click (choose) shows how to get there:
+        /// walking, or the train when there's one worth taking.
+        /// </summary>
+        void TravelThen(int location, System.Action arrive, bool choose = false)
         {
             if (Travelling) return;
             if (location == Career.Location)
@@ -1638,11 +1658,9 @@ namespace MusicWorld.UI
                 arrive();
                 return;
             }
-            // If a train would be quicker, ask: walk (free) or take the train (a fare)?
-            var trip = Rail.BestTrip(Career.Location, location);
-            if (trip != null)
+            if (choose)
             {
-                _choice = (location, arrive, trip);
+                _choice = (location, arrive, Rail.BestTrip(Career.Location, location));
                 return;
             }
             StartTravel(location, arrive, null);
@@ -1882,12 +1900,14 @@ namespace MusicWorld.UI
                 StartTravel(location, arrive, null);
                 return;
             }
-            bool afford = Career.Cash >= trip.Fare;
+            // No train worth taking (no station near both ends, or it wouldn't be quicker): greyed out.
+            bool afford = trip != null && Career.Cash >= trip.Fare;
             var trainRect = new Rect(card.x + 20 + bw + 12, card.y + 50, bw, 72);
             bool trainClicked = Button(trainRect, "", afford ? Palette.Teal : Disabled, afford);
             DrawTrainIcon(new Rect(trainRect.x + 16, trainRect.y + 10, 52, 52));
             GUI.Label(new Rect(trainRect.x + 72, trainRect.y, trainRect.width - 80, trainRect.height),
-                $"<b>{trip.Minutes} min</b>\n<size=16>{(afford ? $"${trip.Fare}" : $"${trip.Fare}, not enough cash")}</size>", _textCentre);
+                trip == null ? "<size=16>no train\nthis way</size>"
+                : $"<b>{trip.Minutes} min</b>\n<size=16>{(afford ? $"${trip.Fare}" : $"${trip.Fare}, not enough cash")}</size>", _textCentre);
             if (trainClicked)
             {
                 StartTravel(location, arrive, trip);
@@ -1985,8 +2005,8 @@ namespace MusicWorld.UI
             Pill(labelRect, Palette.Cream);
             GUI.Label(labelRect, $"<b>Home</b>\n<size=17>{status}</size>", _textCentre);
 
-            if (!Travelling && _choice == null && GUI.Button(new Rect(centre.x - 80, centre.y - 50, 160, 160), GUIContent.none, GUIStyle.none) && MapClickOk)
-                TravelThen(Career.Home, _session.GoHome);
+            if (!Travelling && _choice == null && (_mapClick = MapClick(new Rect(centre.x - 80, centre.y - 50, 160, 160))) != 0)
+                TravelThen(Career.Home, _session.GoHome, _mapClick == 2);
         }
 
         /// <summary>The busker as a little figure standing above the pin where they are, walking when travelling.</summary>
@@ -2383,8 +2403,8 @@ namespace MusicWorld.UI
             Pill(labelRect, Palette.Cream);
             GUI.Label(labelRect, label, _textCentre);
 
-            if (canGo && !Travelling && _choice == null && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
-                TravelThen(Career.AtTownHall, _session.VisitTownHall);
+            if (canGo && !Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
+                TravelThen(Career.AtTownHall, _session.VisitTownHall, _mapClick == 2);
         }
 
         void DrawJobCentrePin(Rect map)
@@ -2416,8 +2436,8 @@ namespace MusicWorld.UI
             Pill(labelRect, Palette.Cream);
             GUI.Label(labelRect, label, _textCentre);
 
-            if (canGo && !Travelling && _choice == null && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
-                TravelThen(Career.AtJobCentre, _session.VisitJobCentre);
+            if (canGo && !Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
+                TravelThen(Career.AtJobCentre, _session.VisitJobCentre, _mapClick == 2);
         }
 
         void DrawMusicStorePin(Rect map)
@@ -2462,8 +2482,8 @@ namespace MusicWorld.UI
             Pill(labelRect, Palette.Cream);
             GUI.Label(labelRect, label, _textCentre);
 
-            if (canGo && !Travelling && _choice == null && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
-                TravelThen(Career.AtMusicStore, _session.VisitMusicStore);
+            if (canGo && !Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
+                TravelThen(Career.AtMusicStore, _session.VisitMusicStore, _mapClick == 2);
         }
 
         /// <summary>The music store: what's on the shelves (for sale once items are added).</summary>
@@ -2622,10 +2642,10 @@ namespace MusicWorld.UI
                 Pill(labelRect, Palette.Cream);
                 GUI.Label(labelRect, label, _textCentre);
 
-                if (!Travelling && _choice == null && GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk)
+                if (!Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
                 {
                     var go = job;
-                    TravelThen(job.Location, () => _session.GoToWork(go));
+                    TravelThen(job.Location, () => _session.GoToWork(go), _mapClick == 2);
                 }
             }
         }
