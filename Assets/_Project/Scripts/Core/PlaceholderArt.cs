@@ -16,7 +16,7 @@ namespace MusicWorld.Core
         static Sprite _ring;
         static Sprite _thickRing;
         static Sprite _halfCircle;
-        static Sprite _heart;
+        static Sprite _heart, _walker;
         static Sprite _triangle;
         static Texture2D _white;
         static Material _unlit;
@@ -36,6 +36,9 @@ namespace MusicWorld.Core
             : (_halfCircle = MakeShape(Res, Res / 2, (x, y) => Disc(x, y * 0.5f + 0.5f, 0f), new Vector2(0.5f, 0f)));
 
         public static Sprite Heart => _heart != null ? _heart : (_heart = MakeShape(Res, Res, HeartShape));
+
+        /// <summary>A person walking, side on, mid-stride (the walk choice when travelling on the map).</summary>
+        public static Sprite Walker => _walker != null ? _walker : (_walker = MakeShape(Res, Res, WalkerShape));
 
         /// <summary>Downward-pointing triangle (bubble tails, note flags).</summary>
         public static Sprite Triangle => _triangle != null ? _triangle : (_triangle = MakeShape(Res, Res, (x, y) =>
@@ -162,6 +165,29 @@ namespace MusicWorld.Core
             float d = HeartDistance(x * scale, y * scale + 0.55f);
             float pixel = scale * 2f / Res;
             return Mathf.Clamp01(0.5f - d / pixel);
+        }
+
+        static float WalkerShape(float x, float y)
+        {
+            // In the picture's own terms: u across (0 left, 1 right), v down (0 top, 1 bottom).
+            float u = (x + 1f) * 0.5f, v = (1f - y) * 0.5f;
+            float d = Mathf.Sqrt((u - 0.53f) * (u - 0.53f) + (v - 0.12f) * (v - 0.12f)) - 0.1f; // head
+            d = Mathf.Min(d, Capsule(u, v, 0.54f, 0.28f, 0.49f, 0.56f, 0.075f));   // body, leaning into the stride
+            d = Mathf.Min(d, Capsule(u, v, 0.54f, 0.31f, 0.69f, 0.5f, 0.042f));    // front arm
+            d = Mathf.Min(d, Capsule(u, v, 0.54f, 0.31f, 0.39f, 0.5f, 0.042f));    // back arm
+            d = Mathf.Min(d, Capsule(u, v, 0.49f, 0.56f, 0.67f, 0.92f, 0.052f));   // front leg
+            d = Mathf.Min(d, Capsule(u, v, 0.49f, 0.56f, 0.31f, 0.92f, 0.052f));   // back leg
+            float pixel = 1f / Res;
+            return Mathf.Clamp01(0.5f - d / pixel);
+        }
+
+        /// <summary>Distance from (px, py) to a rounded bar from (ax, ay) to (bx, by), radius r (negative inside).</summary>
+        static float Capsule(float px, float py, float ax, float ay, float bx, float by, float r)
+        {
+            float pax = px - ax, pay = py - ay, bax = bx - ax, bay = by - ay;
+            float h = Mathf.Clamp01((pax * bax + pay * bay) / (bax * bax + bay * bay));
+            float dx = pax - bax * h, dy = pay - bay * h;
+            return Mathf.Sqrt(dx * dx + dy * dy) - r;
         }
 
         /// <summary>Signed distance to a heart about 1.1 tall, point at (0, 0), lobes at the top (negative inside).</summary>

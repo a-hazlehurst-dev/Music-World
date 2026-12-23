@@ -1137,25 +1137,14 @@ namespace MusicWorld.UI
             Line(S(0.08f, 0.84f, 0.84f, 0.05f), ink);
         }
 
-        /// <summary>Someone walking, mid-stride, side on (the walk choice when travelling).</summary>
+        /// <summary>Someone walking, mid-stride, side on (the walk choice when travelling): one drawn picture,
+        /// tinted, so it stays whole inside the map's scrolling group.</summary>
         void DrawWalkIcon(Rect r, Color c)
         {
-            Rect S(float x, float y, float w, float h) => Sub(r, x, y, w, h);
-            // A limb: a bar hanging from a joint, swung by `angle` degrees (positive swings it forwards, to the right).
-            void Limb(float jx, float jy, float length, float width, float angle)
-            {
-                var old = GUI.matrix;
-                var pivot = new Vector2(r.x + jx * r.width, r.y + jy * r.height);
-                GUIUtility.RotateAroundPivot(-angle, pivot);
-                Line(new Rect(pivot.x - width * r.width / 2f, pivot.y, width * r.width, length * r.height), c);
-                GUI.matrix = old;
-            }
-            Dot(S(0.42f, 0.02f, 0.2f, 0.2f), c);                 // head
-            Limb(0.5f, 0.24f, 0.32f, 0.14f, -8f);              // body, leaning into the stride
-            Limb(0.5f, 0.27f, 0.26f, 0.08f, 35f);              // front arm
-            Limb(0.5f, 0.27f, 0.26f, 0.08f, -35f);             // back arm
-            Limb(0.47f, 0.54f, 0.42f, 0.1f, 28f);              // front leg
-            Limb(0.47f, 0.54f, 0.42f, 0.1f, -28f);             // back leg
+            var old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(r, PlaceholderArt.Walker.texture);
+            GUI.color = old;
         }
 
         /// <summary>The picture on a venue's map pin, inside the coloured circle (r is the square to draw in).</summary>
