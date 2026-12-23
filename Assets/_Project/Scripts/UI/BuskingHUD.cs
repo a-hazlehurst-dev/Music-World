@@ -3010,11 +3010,29 @@ namespace MusicWorld.UI
             place < 0 || place >= Venue.All.Length || Venue.All[place].Indoors;
 
         /// <summary>The plot of a place's building: the pin sits on its roof, and its front wall and door show below the pin.</summary>
-        static Rect PlaceBuildingPlot(Rect town, int place)
+        Rect PlaceBuildingPlot(Rect town, int place)
         {
             var at = TownMap.PositionOf(place);
             var a = new Vector2(town.x + at.x * town.width, town.y + at.y * town.height);
-            return new Rect(a.x - 50f, a.y - 40f, 104f, 96f);
+            var plot = new Rect(a.x - 50f, a.y - 40f, 104f, 96f);
+            // Stand back from any road it would run onto (kerb and a strip of pavement clear).
+            const float clear = 7f;
+            foreach (var road in _drawnRoads)
+            {
+                if (!Near(plot, road, clear)) continue;
+                bool across = road.width > road.height;
+                if (across)
+                {
+                    if (road.center.y > a.y) plot.y = road.yMin - clear - plot.height;
+                    else plot.y = road.yMax + clear;
+                }
+                else
+                {
+                    if (road.center.x > a.x) plot.x = road.xMin - clear - plot.width;
+                    else plot.x = road.xMax + clear;
+                }
+            }
+            return plot;
         }
 
         /// <summary>
@@ -3043,9 +3061,12 @@ namespace MusicWorld.UI
             // The front door, centred under the pin, with a step out to the path.
             float doorH = place == Career.Home ? 9f : 11f;
             var door = new Rect(plot.x + 44f, plot.yMax - doorH - 1f, 12f, doorH); // under the pin, where a path from the south arrives
-            Tile(new Rect(door.x - 2f, door.yMax - 1f, door.width + 4f, 3f), MapPavement);
-            Tile(new Rect(door.x - 1.5f, door.y - 1.5f, door.width + 3f, door.height + 1.5f), Palette.Ink);
-            Tile(door, pub ? new Color(0.45f, 0.29f, 0.2f) : new Color(0.36f, 0.44f, 0.6f));
+            var doorColour = pub ? new Color(0.45f, 0.29f, 0.2f) : new Color(0.36f, 0.44f, 0.6f);
+            Line(new Rect(door.x - 2f, door.yMax, door.width + 4f, 2.5f), MapPavement);                          // the step
+            Line(new Rect(door.x - 1.5f, door.y - 1.5f, door.width + 3f, door.height + 1.5f), Color.Lerp(doorColour, Palette.Ink, 0.5f));
+            Line(door, doorColour);
+            Line(new Rect(door.center.x - 0.5f, door.y + 1f, 1f, door.height - 1f), Color.Lerp(doorColour, Palette.Ink, 0.35f)); // double doors
+            Line(new Rect(door.x + 2f, door.y + door.height * 0.55f, 1.5f, 1.5f), Palette.Butter);                // handle
         }
 
         static Color PlaceBuildingColour(int place)
