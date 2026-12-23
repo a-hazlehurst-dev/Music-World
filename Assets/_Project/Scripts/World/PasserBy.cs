@@ -947,6 +947,7 @@ namespace MusicWorld.World
             if (_rig == null) return;
             bool happy = (OfficerWon || CurrentState == State.Listening || IsFan) && !_wonWhileAngry;
             _rig.SetMood(IsAngry ? CharacterRig.Mood.Angry : happy ? CharacterRig.Mood.Happy : CharacterRig.Mood.Neutral);
+            _rig.Tick(Time.deltaTime);
         }
 
         public void TakeHit(float damage, bool critical, Genre genre)
