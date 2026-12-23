@@ -1342,6 +1342,9 @@ namespace MusicWorld.UI
             (new Vector2(-0.075f, 0.86f), new Vector2(-0.075f, 1.0f), 6f),  // the footbridge
         };
 
+        /// <summary>The first of WalkLines that's a walkway (promenades and footbridge) rather than a street.</summary>
+        const int FirstWalkway = 10;
+
         /// <summary>How many people stroll round the town by day, and how many are still out late at night.</summary>
         const int MapWalkerCount = 18, MapWalkersAtNight = 6;
 
@@ -1367,7 +1370,7 @@ namespace MusicWorld.UI
         /// (so a roof in front hides them). They're only decoration: they take no clicks and nothing waits for them.
         /// Fewer are out late at night.
         /// </summary>
-        void DrawMapWalkers(Rect town)
+        void DrawMapWalkers(Rect town, bool streets)
         {
             if (_mapWalkers == null)
             {
@@ -1395,6 +1398,7 @@ namespace MusicWorld.UI
             for (int i = 0; i < count; i++)
             {
                 ref var w = ref _mapWalkers[i];
+                if ((w.Line < FirstWalkway) != streets) continue; // streets in one pass, walkways in the other
                 var (a, b, side) = WalkLines[w.Line];
                 if (tick)
                 {
@@ -1423,6 +1427,67 @@ namespace MusicWorld.UI
             }
         }
 
+        /// <summary>The most people gathered at any one venue on the map, and at all of them together.</summary>
+        const int MaxCrowdPerVenue = 5, MaxCrowdOnMap = 20;
+
+        /// <summary>
+        /// A little crowd at each venue while it's busy, so you can see where's lively: none when it's closed or
+        /// normal, one or two when it's a bit busy, up to five at its busiest (from the same busy times as the
+        /// venue card, so the Docks only when a ship is in). Outdoors they stand round the pin, indoors by the
+        /// door; on the quay and the footbridge, along the walkway. Drawn under the pins and take no clicks.
+        /// </summary>
+        void DrawVenueCrowds(Rect town)
+        {
+            int total = 0;
+            int now = GameClock.Minutes;
+            for (int i = 0; i < Venue.All.Length && total < MaxCrowdOnMap; i++)
+            {
+                var v = Venue.All[i];
+                if (!v.IsOpenAt(now)) continue;
+                float busy = v.SpawnMultiplier * v.CrowdAt(GameClock.Hour);
+                int n = Mathf.Clamp(Mathf.RoundToInt((busy - 0.85f) * 4f), 0, MaxCrowdPerVenue);
+                n = Mathf.Min(n, MaxCrowdOnMap - total);
+                if (n <= 0) continue;
+                total += n;
+                var at = TownMap.PositionOf(i);
+                var pin = new Vector2(town.x + at.x * town.width, town.y + at.y * town.height);
+                bool alongWalk = v.Theme == VenueTheme.Docks || v.Theme == VenueTheme.Footbridge;
+                for (int k = 0; k < n; k++)
+                {
+                    int seed = i * 31 + k * 7;
+                    Vector2 spot;
+                    if (alongWalk)
+                    {
+                        // In a line along the quay or the bridge deck, above and below the pin.
+                        float dy = (k % 2 == 0 ? 1f : -1f) * (48f + 16f * (k / 2));
+                        spot = new Vector2(pin.x + (Rand(seed, 1) - 0.5f) * 8f, pin.y + dy + 10f);
+                    }
+                    else if (IsBuildingPlace(i))
+                    {
+                        // By the door: in a little queue in front of the building (its door is under the pin).
+                        float dx = (k - (n - 1) / 2f) * 15f + (Rand(seed, 1) - 0.5f) * 4f;
+                        spot = new Vector2(pin.x + 2f + dx, pin.y + 74f + (k % 2) * 5f);
+                    }
+                    else
+                    {
+                        // Round the pin, mostly in front of it and to the sides, clear of the pin itself.
+                        float angle = (200f + k * (140f / Mathf.Max(1, MaxCrowdPerVenue - 1)) + Rand(seed, 2) * 12f) * Mathf.Deg2Rad;
+                        float r = 54f + Rand(seed, 3) * 10f;
+                        spot = new Vector2(pin.x - Mathf.Cos(angle) * r * 1.1f, pin.y - Mathf.Sin(angle) * r * 0.75f + 18f);
+                    }
+                    // Standing about: now and then shifting from foot to foot.
+                    float t = Time.unscaledTime * 0.7f + seed;
+                    var look = new MapWalker
+                    {
+                        Pause = Mathf.Sin(t) > 0.85f ? 0f : 1f, Phase = t * 3f,
+                        Shirt = Palette.Shirts[seed % Palette.Shirts.Length], Skin = Palette.Skin[(seed / 3) % Palette.Skin.Length],
+                        Hair = Palette.Hair[(seed / 5) % Palette.Hair.Length],
+                    };
+                    MapPerson(spot.x, spot.y, look);
+                }
+            }
+        }
+
         /// <summary>A little person on the map, standing at (x, y) (their feet): one outlined picture (see PlaceholderArt.MapPerson).</summary>
         void MapPerson(float x, float y, MapWalker w)
         {
@@ -1433,21 +1498,66 @@ namespace MusicWorld.UI
                 PlaceholderArt.MapPerson(w.Shirt, w.Skin, w.Hair, frame));
         }
 
+        /// <summary>
+        /// The map's controls: three icon buttons in a little tray under the top bar (Calendar, Go home, Rest here),
+        /// each with its name on hover. Beside them, only when something's wrong, a short warning (a fine to pay,
+        /// or too starving, ill or spent to play).
+        /// </summary>
         void DrawMapControls()
         {
-            var strip = _mapStrip;
-            Pill(new Rect(strip.x + 3f, strip.y + 5f, strip.width, strip.height), new Color(0.24f, 0.26f, 0.34f, 0.14f));
-            Pill(strip, Palette.Cream);
-            float bx = strip.x + 12f, by = strip.y + 8f;
-            if (Button(new Rect(bx, by, 190, 52), _showCalendar ? "Map" : "Calendar", Card, true))
+            var tray = _mapIconTray;
+            Pill(new Rect(tray.x + 3f, tray.y + 5f, tray.width, tray.height), new Color(0.24f, 0.26f, 0.34f, 0.14f));
+            Pill(tray, Palette.Cream);
+            float x = tray.x + MapIconPad;
+            if (MapIconButton(new Rect(x, tray.y + MapIconPad, MapIconSize, MapIconSize), PlaceholderArt.CalendarIcon, _showCalendar ? Palette.Butter : Card,
+                    _showCalendar ? "Back to the map" : "Calendar"))
                 _showCalendar = !_showCalendar;
-            if (Button(new Rect(bx + 202, by, 200, 52), "Go home", Palette.Lavender, true))
+            x += MapIconSize + MapIconGap;
+            if (MapIconButton(new Rect(x, tray.y + MapIconPad, MapIconSize, MapIconSize), PlaceholderArt.HomeIcon, Palette.Lavender, "Go home"))
                 TravelThen(Career.Home, _session.GoHome);
+            x += MapIconSize + MapIconGap;
             // Resting here is waiting with a bit of energy back (less than at home).
-            if (Button(new Rect(bx + 414, by, 220, 52), RestHereLabel, ButtonTeal, true))
+            if (MapIconButton(new Rect(x, tray.y + MapIconPad, MapIconSize, MapIconSize), PlaceholderArt.RestIcon, ButtonTeal,
+                    Career.Energy >= Career.MaxEnergy ? "Rest here for an hour" : $"Rest here for an hour (+{Career.RestEnergyHere:0} energy)"))
                 PassTime(60, "Resting", _session.RestHere);
-            GUI.Label(_mapStripNoteRect, _mapStripNote, _small);
+            if (!string.IsNullOrEmpty(_mapStripNote))
+            {
+                var r = _mapStripNoteRect;
+                Pill(new Rect(r.x + 3f, r.y + 5f, r.width, r.height), new Color(0.24f, 0.26f, 0.34f, 0.14f));
+                Pill(r, Palette.Cream);
+                GUI.Label(new Rect(r.x + 16f, r.y + 8f, r.width - 32f, r.height - 16f), _mapStripNote, _small);
+            }
+            // The hovered button's name, under it.
+            if (_mapIconTip != null)
+            {
+                var size = _small.CalcSize(new GUIContent(_mapIconTip));
+                var tip = new Rect(_mapIconTipAt.x - size.x / 2f - 14f, tray.yMax + 8f, size.x + 28f, 38f);
+                tip.x = Mathf.Max(8f, tip.x);
+                Pill(new Rect(tip.x + 2f, tip.y + 4f, tip.width, tip.height), new Color(0.24f, 0.26f, 0.34f, 0.14f));
+                Pill(tip, Palette.Cream);
+                GUI.Label(tip, _mapIconTip, Centred(_small));
+                _mapIconTip = null;
+            }
         }
+
+        const float MapIconSize = 64f, MapIconGap = 10f, MapIconPad = 8f;
+        Rect _mapIconTray;
+        string _mapIconTip;
+        Vector2 _mapIconTipAt;
+
+        /// <summary>A square icon button in the style of the map's pins: a cream rim, a coloured square and a picture.</summary>
+        bool MapIconButton(Rect r, Texture2D icon, Color color, string tip)
+        {
+            bool hover = r.Contains(Event.current.mousePosition) && !Passing;
+            if (hover) { _mapIconTip = tip; _mapIconTipAt = new Vector2(r.center.x, r.yMax); }
+            var body = hover ? new Rect(r.x - 3f, r.y - 3f, r.width + 6f, r.height + 6f) : r;
+            Pill(new Rect(body.x + 2f, body.y + 4f, body.width, body.height), new Color(0.24f, 0.26f, 0.34f, 0.2f));
+            Pill(body, hover ? Color.Lerp(color, Color.white, 0.25f) : color);
+            float inset = body.width * 0.12f;
+            GUI.DrawTexture(new Rect(body.x + inset, body.y + inset, body.width - 2f * inset, body.height - 2f * inset), icon);
+            return GUI.Button(r, GUIContent.none, GUIStyle.none) && !Passing;
+        }
+
         const float MapLeft = 176f; // the left edge for the map's cards, clear of the clock, newspaper and level-up icons
         float _topBarBottom = 102f; // the lowest edge of the top bar this frame (its timeline drops under it on narrow screens)
         Rect _mapContent;           // the part of the screen the map's own cards keep inside, clear of the top and bottom bars
@@ -1462,23 +1572,21 @@ namespace MusicWorld.UI
             var map = new Rect(0f, 0f, _w, _h);
             Line(map, MapGrass);
 
-            // The controls strip: Calendar, Go home and Rest here, then what to do (wrapping if it's long).
+            // The controls: a tray of three icon buttons under the top bar, and a short warning beside it only
+            // when something stops you playing or a fine is due.
             float y = _topBarBottom + 10f;
-            float stripW = Mathf.Min(_w - MapLeft - OpenListW - 48f, 1400f);
-            string note = $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + FinesNote() + (Career.Starving ? "You're starving and can't play. Go home and eat."
-                : Career.TooIll ? $"You're too ill to play (health {Career.HealthShown}): go home, eat and sleep to get better."
-                : !Career.CanGig ? $"You're completely spent (energy {Career.EnergyShown}): rest here, or go home to rest better or sleep."
-                : $"Click any venue to busk (a set takes 1 hour). Without a permit from the Town Hall, a passing police officer gives you a ${BuskingSession.NoPermitFine} fine ticket. Walking takes longer the further you go.");
-            const float buttonsW = 190f + 12f + 200f + 12f + 220f;
-            float noteW = stripW - buttonsW - 56f;
-            bool noteBeside = noteW >= 320f;
-            if (!noteBeside) noteW = stripW - 40f;
-            float noteH = _small.CalcHeight(new GUIContent(note), noteW);
-            float stripH = noteBeside ? Mathf.Max(68f, noteH + 20f) : 68f + noteH + 8f;
-            var strip = new Rect(MapLeft, y, stripW, stripH);
-            _mapStrip = strip;
+            var tray = new Rect(MapLeft, y, 3f * MapIconSize + 2f * MapIconGap + 2f * MapIconPad, MapIconSize + 2f * MapIconPad);
+            _mapIconTray = tray;
+            string note = FinesNote().Replace("   ·   ", "") + (Career.Starving ? (Career.Fines.Count > 0 ? "  " : "") + "You're starving and can't play. Go home and eat."
+                : Career.TooIll ? (Career.Fines.Count > 0 ? "  " : "") + $"Too ill to play (health {Career.HealthShown}): go home, eat and sleep."
+                : !Career.CanGig ? (Career.Fines.Count > 0 ? "  " : "") + $"Too tired to play (energy {Career.EnergyShown}): rest here, or go home."
+                : "");
+            float noteW = Mathf.Min(_w - tray.xMax - OpenListW - 64f, 620f);
+            float noteH = note.Length == 0 ? 0f : _small.CalcHeight(new GUIContent(note), noteW - 32f) + 16f;
             _mapStripNote = note;
-            _mapStripNoteRect = noteBeside ? new Rect(strip.x + 12f + buttonsW + 20f, strip.y + (stripH - noteH) / 2f, noteW, noteH) : new Rect(strip.x + 20f, strip.y + 68f, noteW, noteH);
+            _mapStripNoteRect = note.Length == 0 ? Rect.zero : new Rect(tray.xMax + 14f, tray.y + Mathf.Max(0f, (tray.height - noteH) / 2f), noteW, noteH);
+            var strip = note.Length == 0 ? tray : Rect.MinMaxRect(tray.x, tray.y, _mapStripNoteRect.xMax, Mathf.Max(tray.yMax, _mapStripNoteRect.yMax));
+            _mapStrip = strip;
 
             // Cards on the map keep inside this: below the strip, clear of the condition bar at the bottom.
             _mapContent = Rect.MinMaxRect(MapLeft, strip.yMax + 12f, _w - 16f, _h - 60f);
@@ -1533,8 +1641,15 @@ namespace MusicWorld.UI
                 if (IsBuildingPlace(place)) _keepClear.Add(PlaceBuildingPlot(town, place));
                 else if (shown) _keepClear.Add(plaza);
             }
+            // The districts in two passes, so people on the streets go between the ground and the buildings:
+            // a building in front of someone hides them, and they show in front of one behind them.
+            _districtPass = 1;
             DrawDistricts(town);
-            DrawMapWalkers(town);
+            DrawMapWalkers(town, true);
+            _districtPass = 2;
+            DrawDistricts(town);
+            _districtPass = 0;
+            DrawMapWalkers(town, false); // on the promenades and the footbridge, over their paving
             DrawDistrictLabels(town);
 
             DrawRailway(town);
@@ -1554,6 +1669,8 @@ namespace MusicWorld.UI
                 if (IsBuildingPlace(place)) DrawPlaceBuilding(town, place);
             }
             _hoverPlace = int.MinValue;
+
+            DrawVenueCrowds(town);
 
             // Venue pins.
             Venue hovered = null;
@@ -2228,6 +2345,7 @@ namespace MusicWorld.UI
             District(town, -0.4f, 1.215f, -0.275f, 1.35f, 35, mixed, true);
             District(town, -0.205f, 1.215f, 1.205f, 1.35f, 36, mixed, true);
             District(town, 1.275f, 1.215f, 1.4f, 1.35f, 37, mixed, true);
+            if (_districtPass == 1) return; // the ground only
             // The riverside walk below the river road: paving and trees.
             // In two halves, either side of the road down to the old bridge.
             Tile(Sub(town, 0.455f, 0.795f, 0.08f, 0.075f), MapPavement);
@@ -2248,8 +2366,12 @@ namespace MusicWorld.UI
         void District(Rect town, float x0, float y0, float x1, float y1, int seed, Color[] palette, bool residential, int roadSide = 0)
         {
             var area = Sub(town, x0, y0, x1 - x0, y1 - y0);
-            Tile(area, MapPavement);
-            PaveArea(area, PavingFor(seed, residential));
+            if (_districtPass != 2)
+            {
+                Tile(area, MapPavement);
+                PaveArea(area, PavingFor(seed, residential));
+            }
+            if (_districtPass == 1) return;
             _roadGap = 0.015f * town.height;
             _oldArea = area;
             _reserved = seed == 11 ? ChurchYard(town) : seed == 12 ? MarketArea(town) : default; // the church and its churchyard
@@ -2260,6 +2382,8 @@ namespace MusicWorld.UI
         }
 
         Rect _reserved; // a part of the district kept clear for something special
+        /// <summary>Which part of the districts to draw: 0 all, 1 only the ground, 2 only what stands on it.</summary>
+        int _districtPass;
 
         /// <summary>
         /// A tree standing on the map at foot (where its trunk meets the ground), size pixels across: a shaded
@@ -2973,29 +3097,33 @@ namespace MusicWorld.UI
                 Dot(new Rect(roof.x + roof.width * (0.1f + 0.6f * Rand(seed, 96)), roof.y + roof.height * (0.15f + 0.6f * Rand(seed, 97)), 7, 5), new Color(0.45f, 0.6f, 0.35f, 0.55f));
         }
 
-        /// <summary>A wall below a roof edge from (x, y) of width w, dropping `height` and slanting right by `side`.</summary>
+        /// <summary>A wall below a roof edge from (x, y) of width w, dropping `height` and slanting right by `side`:
+        /// one parallelogram, drawn as a single rectangle under a shear, so there are no seams at its ends.</summary>
         void FrontWall(float x, float y, float w, float height, float side, Color color)
         {
-            Line(new Rect(x + side, y, w - side, height), color);
-            Wedge(new Rect(x, y, side, height), color, true);
-            Wedge(new Rect(x + w, y, side, height), color, false);
+            if (w <= 0f || height <= 0f) return;
+            Sheared(new Rect(x, y, w, height), side / height, 0f, color);
         }
 
-        /// <summary>A wall right of a roof edge at x (from y, length h), `side` wide and dropping `height`.</summary>
+        /// <summary>A wall right of a roof edge at x (from y, length h), `side` wide and dropping `height`: one
+        /// parallelogram, its top edge sloping down by `height` across its width.</summary>
         void RightWall(float x, float y, float side, float h, float height, Color color)
         {
-            Line(new Rect(x, y + height, side, h - height), color);
-            Wedge(new Rect(x, y, side, height), color, false);
-            Wedge(new Rect(x, y + h, side, height), color, true);
+            if (side <= 0f || h <= 0f) return;
+            Sheared(new Rect(x, y, side, h), 0f, height / side, color);
         }
 
-        static void Wedge(Rect r, Color color, bool upperRight)
+        /// <summary>A filled rectangle sheared about its top-left corner: across by `dxPerY` for each pixel down,
+        /// and down by `dyPerX` for each pixel across.</summary>
+        static void Sheared(Rect r, float dxPerY, float dyPerX, Color color)
         {
-            if (r.width <= 0f || r.height <= 0f) return;
-            var old = GUI.color;
-            GUI.color = color;
-            GUI.DrawTexture(r, (upperRight ? PlaceholderArt.WedgeUpperRight : PlaceholderArt.WedgeLowerLeft).texture);
-            GUI.color = old;
+            var old = GUI.matrix;
+            var shear = Matrix4x4.identity;
+            shear.m01 = dxPerY; shear.m03 = -dxPerY * r.y;
+            shear.m10 = dyPerX; shear.m13 = -dyPerX * r.x;
+            GUI.matrix = old * shear;
+            Line(r, color);
+            GUI.matrix = old;
         }
 
         void PitchedRoof(Rect r, Color c, Color ink, int seed)

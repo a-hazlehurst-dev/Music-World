@@ -17,7 +17,7 @@ namespace MusicWorld.Core
         static Sprite _thickRing;
         static Sprite _halfCircle;
         static Sprite _heart, _walker;
-        static Texture2D _briefcase, _townHall, _car;
+        static Texture2D _briefcase, _townHall, _car, _calendarIcon, _homeIcon, _restIcon;
         static Sprite _wedgeUpper, _wedgeLower;
         static Sprite _triangle;
         static Texture2D _white;
@@ -44,6 +44,15 @@ namespace MusicWorld.Core
 
         /// <summary>A brown leather briefcase with a gold clasp, in full colour (the Job Centre's map pin).</summary>
         public static Texture2D Briefcase => _briefcase != null ? _briefcase : (_briefcase = MakePicture(Res, Res, BriefcasePixel));
+
+        /// <summary>A wall calendar with red binding, rings and a day ringed in coral (the map's Calendar button).</summary>
+        public static Texture2D CalendarIcon => _calendarIcon != null ? _calendarIcon : (_calendarIcon = MakePicture(Res, Res, CalendarPixel));
+
+        /// <summary>A little house with a tiled roof, a chimney, a door and a lit window (the map's Go home button).</summary>
+        public static Texture2D HomeIcon => _homeIcon != null ? _homeIcon : (_homeIcon = MakePicture(Res, Res, HomePixel));
+
+        /// <summary>A crescent moon with a star and a sleepy "z" (the map's Rest button).</summary>
+        public static Texture2D RestIcon => _restIcon != null ? _restIcon : (_restIcon = MakePicture(Res, Res, RestPixel));
 
         /// <summary>A columned town hall with a clock tower, a flag and steps, in full colour (the Town Hall's map pin).</summary>
         public static Texture2D TownHall => _townHall != null ? _townHall : (_townHall = MakePicture(Res, Res, TownHallPixel));
@@ -349,6 +358,99 @@ namespace MusicWorld.Core
             c = Over(c, ink, Cover(head, px));
             c = Over(c, skin, Cover(head + line, px));
             c = Over(c, hair, Cover(Mathf.Max(head + line, y - 4.1f), px));
+            return c;
+        }
+
+        // ---- The map's control icons, in the same outlined, shaded style as the Town Hall ----
+
+        static readonly Color IconInk = new Color(0.27f, 0.24f, 0.32f), IconPaper = new Color(0.99f, 0.97f, 0.92f),
+            IconPaperShade = new Color(0.88f, 0.84f, 0.76f), IconRed = new Color(0.88f, 0.36f, 0.3f), IconRedLight = new Color(0.96f, 0.52f, 0.44f),
+            IconMetal = new Color(0.75f, 0.77f, 0.82f), IconRoof = new Color(0.82f, 0.42f, 0.32f), IconRoofLight = new Color(0.93f, 0.56f, 0.44f),
+            IconWood = new Color(0.55f, 0.36f, 0.25f), IconGlass = new Color(1f, 0.86f, 0.45f), IconMoon = new Color(1f, 0.88f, 0.5f),
+            IconMoonShade = new Color(0.92f, 0.72f, 0.32f);
+
+        static Color CalendarPixel(float u, float v)
+        {
+            float px = 1f / Res;
+            const float line = 0.035f;
+            var c = new Color(0f, 0f, 0f, 0f);
+            // The page, with a red band along the top and a darker fold down the right.
+            float page = RoundBox(u, v, 0.5f, 0.56f, 0.38f, 0.34f, 0.07f);
+            c = Over(c, IconInk, Cover(page, px));
+            c = Over(c, IconPaper, Cover(page + line, px));
+            c = Over(c, IconPaperShade, Cover(Mathf.Max(page + line, 0.8f - u), px));
+            c = Over(c, IconRed, Cover(Mathf.Max(page + line, v - 0.38f), px));
+            c = Over(c, IconRedLight, Cover(Mathf.Max(page + line, Mathf.Max(v - 0.3f, 0.6f - u)), px));
+            c = Over(c, IconInk, Cover(Mathf.Max(page, Mathf.Abs(v - 0.385f) - 0.014f), px));
+            // A grid of days, one ringed.
+            for (int row = 0; row < 3; row++)
+                for (int col = 0; col < 4; col++)
+                {
+                    float dx = 0.27f + col * 0.153f, dy = 0.5f + row * 0.125f;
+                    c = Over(c, IconPaperShade, Cover(RoundBox(u, v, dx, dy, 0.045f, 0.035f, 0.012f), px));
+                    c = Over(c, new Color(0.6f, 0.58f, 0.6f), Cover(RoundBox(u, v, dx, dy, 0.045f, 0.035f, 0.012f) + 0.012f, px) * 0.6f);
+                }
+            float ring = Mathf.Abs(CircleDist(u, v, 0.27f + 2 * 0.153f, 0.625f, 0.075f)) - 0.014f;
+            c = Over(c, IconRed, Cover(ring, px));
+            // Two binding rings over the top edge.
+            foreach (float rx in new[] { 0.33f, 0.67f })
+            {
+                float r = Capsule(u, v, rx, 0.13f, rx, 0.29f, 0.04f);
+                c = Over(c, IconInk, Cover(r, px));
+                c = Over(c, IconMetal, Cover(r + 0.018f, px));
+            }
+            return c;
+        }
+
+        static Color HomePixel(float u, float v)
+        {
+            float px = 1f / Res;
+            const float line = 0.035f;
+            var c = new Color(0f, 0f, 0f, 0f);
+            // Chimney, behind the roof.
+            float chimney = RoundBox(u, v, 0.7f, 0.22f, 0.055f, 0.1f, 0.01f);
+            c = Over(c, IconInk, Cover(chimney, px));
+            c = Over(c, IconRoof, Cover(chimney + line, px));
+            // The walls, shaded on the right.
+            float walls = RoundBox(u, v, 0.5f, 0.68f, 0.3f, 0.22f, 0.02f);
+            c = Over(c, IconInk, Cover(walls, px));
+            c = Over(c, IconPaper, Cover(walls + line, px));
+            c = Over(c, IconPaperShade, Cover(Mathf.Max(walls + line, 0.62f - u), px));
+            // The roof: a gable overhanging the walls, lighter on the lit side.
+            float roof = Pediment(u, v, 0.12f, 0.5f, 0.43f);
+            c = Over(c, IconInk, Cover(roof - line, px));
+            c = Over(c, IconRoof, Cover(roof, px));
+            c = Over(c, IconRoofLight, Cover(Mathf.Max(roof + 0.02f, u - 0.5f), px));
+            // The door and a lit window.
+            float door = Mathf.Min(RoundBox(u, v, 0.38f, 0.78f, 0.075f, 0.12f, 0f), CircleDist(u, v, 0.38f, 0.66f, 0.075f));
+            c = Over(c, IconInk, Cover(Mathf.Max(door - line * 0.8f, v - 0.885f), px));
+            c = Over(c, IconWood, Cover(Mathf.Max(door, v - 0.9f), px));
+            c = Over(c, IconGlass, Cover(CircleDist(u, v, 0.425f, 0.79f, 0.014f), px));
+            float window = RoundBox(u, v, 0.64f, 0.67f, 0.075f, 0.07f, 0.015f);
+            c = Over(c, IconInk, Cover(window, px));
+            c = Over(c, IconGlass, Cover(window + line * 0.8f, px));
+            c = Over(c, IconInk, Cover(Mathf.Max(window, Mathf.Min(Mathf.Abs(u - 0.64f), Mathf.Abs(v - 0.67f)) - 0.01f), px));
+            return c;
+        }
+
+        static Color RestPixel(float u, float v)
+        {
+            float px = 1f / Res;
+            const float line = 0.035f;
+            var c = new Color(0f, 0f, 0f, 0f);
+            // The crescent: a disc with a bite out of its upper right.
+            float moon = Mathf.Max(CircleDist(u, v, 0.44f, 0.56f, 0.32f), -CircleDist(u, v, 0.62f, 0.42f, 0.26f));
+            c = Over(c, IconInk, Cover(moon, px));
+            c = Over(c, IconMoon, Cover(moon + line, px));
+            c = Over(c, IconMoonShade, Cover(Mathf.Max(moon + line, -CircleDist(u, v, 0.5f, 0.5f, 0.3f)), px));
+            // A star.
+            float star = Mathf.Min(Capsule(u, v, 0.74f, 0.6f, 0.74f, 0.74f, 0.012f), Capsule(u, v, 0.67f, 0.67f, 0.81f, 0.67f, 0.012f));
+            star = Mathf.Min(star, CircleDist(u, v, 0.74f, 0.67f, 0.03f));
+            c = Over(c, IconMoon, Cover(star - 0.012f, px));
+            // A sleepy "z".
+            float z = Mathf.Min(Mathf.Min(Capsule(u, v, 0.66f, 0.14f, 0.82f, 0.14f, 0.022f), Capsule(u, v, 0.82f, 0.14f, 0.66f, 0.3f, 0.022f)),
+                Capsule(u, v, 0.66f, 0.3f, 0.82f, 0.3f, 0.022f));
+            c = Over(c, IconInk, Cover(z, px));
             return c;
         }
 

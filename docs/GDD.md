@@ -869,3 +869,15 @@ People steer round props (see Obstacles). Three things make sure nobody is ever 
 ## People strolling on the map
 
 Just for show: 18 little people (6 late at night, 11pm-6am) stroll slowly along the paving either side of each street (just outside the kerb, off the tarmac; streets that cross the river stop at its banks), the riverside promenades and the footbridge, stopping now and then and turning back at the end of a street. They stay off the harbour drawbridge (the east ring road's walk stops either side of it). They are drawn under the buildings and pins, so a roof or pin in front hides them, and they take no clicks, so pins, dragging and labels work as before. Same outlined, shaded style as the buildings, about 22 px tall.
+
+**Drawing order.** The districts are drawn in two passes: first their ground (paving), then the street walkers, then the buildings, trees and stalls. A building in front of someone hides them, and someone in front of a building shows. Walkers on the promenades and the footbridge are drawn over those walkways. Place buildings (venues, workplaces, home) are drawn after the walkers too, and pins on top of everything.
+
+**Busy venues.** While a venue is open and busier than normal (crowd x busy factor over about 1), a little crowd stands there on the map: 1-2 when it's a bit busy, up to 5 at its busiest, and 20 at most across the map. Nobody stands at a closed venue or one at normal or quiet times, so the Docks only has a crowd while a ship is in. Outdoors they stand round the pin, mostly in front of it; at a building, in a little queue by the door; on the Docks quay and the footbridge, in a line along the walkway. They shift from foot to foot now and then, are drawn under the pins and take no clicks.
+
+## Building walls on the map
+
+Each building's front and right-hand walls are single parallelograms, drawn as one rectangle under a shear (GUI.matrix), with a slightly bigger dark one behind for the outline. (They used to be a rectangle with a triangle at each end, which showed seams and a stray vertical line at the corner in Unity.)
+
+## Map controls
+
+Under the top bar, a small tray with three icon buttons (no words): Calendar (a wall calendar; it turns butter and says "Back to the map" while the calendar is open), Go home (a little house) and Rest here for an hour (a crescent moon and a "z"). Each shows its name on hover, the rest one with the energy you'd get back. Beside the tray, only when it matters, a short warning: a fine to pay at the Town Hall, or that you're too starving, ill or tired to play. The date is in the top bar, and the no-permit fine is on the set briefing when you're about to play without a permit.
