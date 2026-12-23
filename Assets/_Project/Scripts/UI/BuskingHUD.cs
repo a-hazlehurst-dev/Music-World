@@ -1304,12 +1304,14 @@ namespace MusicWorld.UI
             // Each time the map opens, start with the hero in the middle of the view.
             if (Time.frameCount > _mapLastFrame + 2) CentreMapOn(MapPositionOf(Career.Location));
             _mapLastFrame = Time.frameCount;
+            LayOutOpenList(map);
             HandleMapPanning(map);
 
             // Everything on the map scrolls inside this group (and is clipped to it).
             // `town` is the old town centre's rectangle in the group: positions are fractions of it,
             // and fractions outside 0..1 are the outskirts (-0.4..1.4 across, -0.35..1.35 down).
             GUI.BeginGroup(map);
+            _openListLocal = new Rect(_openList.x - map.x, _openList.y - map.y, _openList.width, _openList.height);
             _mapGroupSize = new Vector2(map.width, map.height);
             var town = new Rect(-_mapPan.x * map.width + MapMarginX * map.width, -_mapPan.y * map.height + MapMarginY * map.height, map.width, map.height);
             // Roads first (the river and the bridges go over them), so the junctions join up cleanly.
@@ -1424,6 +1426,9 @@ namespace MusicWorld.UI
                 }
             }
 
+            // Hovering a row of the open-now list shows that venue as if its pin were hovered: card and route.
+            if (_openListHover >= 0 && _choice == null) { hovered = Venue.All[_openListHover]; _hoverPlace = _openListHover; }
+
             // Where the venue info card will sit (top left), so the other popups keep clear of it.
             _mapInfoCard = hovered != null && _choice == null ? VenueInfoRect(hovered, new Rect(0, 0, map.width, map.height)) : Rect.zero;
             DrawTownHallPin(town);
@@ -1436,7 +1441,9 @@ namespace MusicWorld.UI
             DrawHero(town);
             DrawTravelChoice(town);
             GUI.EndGroup();
+            _openListLocal = Rect.zero;
             if (Event.current.type == EventType.MouseUp) _mapDragging = false;
+            if (!_session.ShowLastSetSummary && _choice == null) DrawOpenList();
 
             var hintRect = new Rect(map.xMax - 330, map.yMax - 44, 314, 32);
             Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.85f));
@@ -1479,6 +1486,79 @@ namespace MusicWorld.UI
             float blurbH = _small.CalcHeight(new GUIContent(v.Blurb), infoW - 40);
             float statsH = _small.CalcHeight(new GUIContent(VenueInfoStats(v)), infoW - 40);
             return new Rect(map.x + 16, map.y + 16, infoW, 44 + blurbH + 8 + statsH + 14);
+        }
+
+        // ---- Open now: a list down the right of the map ----
+
+        Rect _openList, _openListLocal;
+        int _openListHover = -1;
+        readonly List<int> _openNow = new List<int>();
+        int _openButLocked;
+        const float OpenListW = 340f, OpenRowH = 52f;
+
+        /// <summary>Which venues are open this minute (and unlocked), and where the list sits: top right of the
+        /// map, as tall as its rows, clear of the drag hint at the bottom. Also which row the mouse is over.</summary>
+        void LayOutOpenList(Rect map)
+        {
+            _openNow.Clear();
+            _openButLocked = 0;
+            for (int i = 0; i < Venue.All.Length; i++)
+            {
+                if (!Venue.All[i].IsOpenAt(GameClock.Minutes)) continue;
+                if (Venue.All[i].IsOpen(Career.Fans)) _openNow.Add(i); else _openButLocked++;
+            }
+            float h = 52f + Mathf.Max(1, _openNow.Count) * OpenRowH + (_openButLocked > 0 ? 34f : 8f);
+            h = Mathf.Min(h, map.height - 16f - 60f);
+            _openList = _session.ShowLastSetSummary || _choice != null ? Rect.zero : new Rect(map.xMax - 16f - OpenListW, map.y + 16f, OpenListW, h);
+            _openListHover = -1;
+            var mouse = Event.current.mousePosition;
+            if (_openList.Contains(mouse))
+                for (int r = 0; r < _openNow.Count; r++)
+                    if (OpenRow(r).Contains(mouse)) _openListHover = _openNow[r];
+        }
+
+        Rect OpenRow(int r) => new Rect(_openList.x + 8f, _openList.y + 46f + r * OpenRowH, _openList.width - 16f, OpenRowH - 4f);
+
+        /// <summary>
+        /// The open-now list: each venue you can play at this minute, with its colour, when it closes and how far
+        /// it is. Locked ones are left out (a line at the bottom says how many). Hover a row to see the venue's
+        /// card and the way there; click to go, right-click to choose walking or the train.
+        /// </summary>
+        void DrawOpenList()
+        {
+            if (_openList.width <= 0f) return;
+            Pill(new Rect(_openList.x + 3f, _openList.y + 5f, _openList.width, _openList.height), new Color(0.24f, 0.26f, 0.34f, 0.14f));
+            Pill(_openList, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.96f));
+            GUI.Label(new Rect(_openList.x + 18f, _openList.y + 8f, _openList.width - 36f, 34f), $"<b>Open now</b>  <size=17>{GameClock.TimeText}</size>", _text);
+            if (_openNow.Count == 0)
+                GUI.Label(new Rect(_openList.x + 18f, _openList.y + 50f, _openList.width - 36f, 40f), "Nowhere to play right now.", _small);
+            var e = Event.current;
+            for (int r = 0; r < _openNow.Count; r++)
+            {
+                var row = OpenRow(r);
+                if (row.yMax > _openList.yMax - 4f) break;
+                int i = _openNow[r];
+                var v = Venue.All[i];
+                if (_openListHover == i) Pill(row, Color.Lerp(Palette.Cream, VenueColor(v.Theme), 0.25f));
+                Dot(new Rect(row.x + 8f, row.y + 12f, 22f, 22f), VenueColor(v.Theme));
+                int close = v.ClosingHour(GameClock.Minutes);
+                string closes = close >= 24 ? "all day" : close == 0 ? "till midnight" : $"till {GameClock.FormatHour(close)}";
+                string away = i == Career.Location ? "you're here" : $"{_session.TravelTo(i)} min away";
+                GUI.Label(new Rect(row.x + 40f, row.y + 1f, row.width - 44f, 26f), $"<b>{v.Name}</b>", _small);
+                GUI.Label(new Rect(row.x + 40f, row.y + 23f, row.width - 44f, 24f), $"<size=16>{closes} · {away}</size>", _small);
+                if (Travelling || Passing || i == Career.Location) continue;
+                int venueIndex = i;
+                if (e.type == EventType.MouseDown && e.button == 1 && row.Contains(e.mousePosition))
+                {
+                    e.Use();
+                    TravelThen(venueIndex, () => _session.SelectVenue(venueIndex), true);
+                }
+                else if (GUI.Button(row, GUIContent.none, GUIStyle.none))
+                    TravelThen(venueIndex, () => _session.SelectVenue(venueIndex));
+            }
+            if (_openButLocked > 0)
+                GUI.Label(new Rect(_openList.x + 18f, _openList.yMax - 32f, _openList.width - 36f, 26f),
+                    $"<size=16>+{_openButLocked} open but locked (need more fans)</size>", _small);
         }
 
         /// <summary>The info card's place on the map this frame (map-local), for other popups to avoid.</summary>
@@ -1527,13 +1607,14 @@ namespace MusicWorld.UI
                 return 2;
             }
             if (e.button != 0) return 0;
+            if (_openListLocal.Contains(e.mousePosition)) return 0; // the open-now list is on top here
             return GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk ? 1 : 0;
         }
 
         void HandleMapPanning(Rect map)
         {
             var e = Event.current;
-            _mouseInMap = map.Contains(e.mousePosition);
+            _mouseInMap = map.Contains(e.mousePosition) && !_openList.Contains(e.mousePosition);
             if (e.type == EventType.MouseDown && e.button == 0 && _mouseInMap)
             {
                 _mapDragging = true;

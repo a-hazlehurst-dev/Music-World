@@ -504,6 +504,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Market Square is in the town centre now: a big paved plaza with a stone border on the road's north side,
   with rows of market stalls (striped awnings over counters of fruit and veg), a fountain in the middle
   under the pin, and trees and benches. Its path runs from the plaza's edge to the road.
+  An "Open now" list sits at the top right of the map: every venue you can play at this minute, each with
+  its colour, when it closes and how far away it is (or "you're here"), updating as the clock moves. Venues
+  that are open but still locked are left out, with one line at the bottom saying how many. Hovering a row
+  shows that venue's card and the way there, as hovering its pin does; clicking goes there, and
+  right-clicking offers walking or the train. The list hides while the walk-or-train choice or a set's
+  summary is up, and pins under it can't be clicked through it (drag the map to reach them).
   The way in to each place is a narrow path in the local material (gravel in the park, cobbles in the Old
   Quarter, concrete in Southbank's industry, paving elsewhere) from the edge of the road, not its middle, to a
   small square under the place's pin (outdoor spots only). No building stands on a path or square.

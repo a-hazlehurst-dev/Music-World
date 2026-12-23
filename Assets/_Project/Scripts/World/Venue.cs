@@ -170,6 +170,18 @@ namespace MusicWorld.World
             return lastClose > 24 && minute < (lastClose - 24) * 60;
         }
 
+        /// <summary>When it next closes, as an hour of the day (0-23), if it is open at this moment; -1 if not.</summary>
+        public int ClosingHour(int absoluteMinutes)
+        {
+            if (!IsOpenAt(absoluteMinutes)) return -1;
+            if (MusicWorld.Core.Career.TestMode) return 24;
+            int weekday = (absoluteMinutes / MusicWorld.Core.GameClock.MinutesPerDay) % 7;
+            int minute = absoluteMinutes % MusicWorld.Core.GameClock.MinutesPerDay;
+            var (open, close) = Hours[weekday];
+            if (open != close && minute >= open * 60 && minute < close * 60) return close % 24;
+            return Hours[(weekday + 6) % 7].close - 24; // still open from last night
+        }
+
         public bool IsClosedAllDay(int weekday) => !MusicWorld.Core.Career.TestMode && Hours[weekday].open == Hours[weekday].close;
 
         /// <summary>Can a set of the given length start at this weekday and minute of the day?</summary>
