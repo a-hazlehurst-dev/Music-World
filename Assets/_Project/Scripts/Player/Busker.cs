@@ -16,7 +16,7 @@ namespace MusicWorld.Player
     {
         [Header("Base stats (before upgrades)")]
         public float range = 5.2f;
-        public float baseDamage = 8f;
+        public float baseDamage = 6f; // (was 8: cut by a quarter for both instruments)
         public float baseAttackInterval = 0.7f;
         public float baseCritChance = 0.10f;
         public float critMultiplier = 2.5f;
