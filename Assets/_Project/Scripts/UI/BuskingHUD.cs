@@ -5011,10 +5011,13 @@ namespace MusicWorld.UI
             y += 58;
 
             // Each style's powers: at best, and right now if different.
+            bool drums = Career.Instrument == Instrument.Drums;
+            // Drums: a bomb's hit in the middle of its blast, as the set works it out (NoteProjectile.Explode).
+            string DamageText(float d) => drums ? $"{d * NoteProjectile.ExplosionCentre:0.0}  <size=14>edge {d * NoteProjectile.ExplosionEdge:0.0}</size>" : $"{d:0.0}";
             GUI.Label(new Rect(x, y, w, 34), "<b>Powers by style</b>", _text);
-            GUI.Label(new Rect(x + 300, y + 4, w - 300, 30), $"Range {_busker.range * Busker.InstrumentRangeFactor:0.0} for every style" + (Career.Instrument == Instrument.Drums ? $" (bombs -{Mathf.RoundToInt((1f - Busker.DrumFarDamage) * 100)}% at the edge)" : "") + $"   ·   crits hit x{_busker.critMultiplier:0.0} and make fans   ·   walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%", _small);
+            GUI.Label(new Rect(x + 300, y + 4, w - 300, 30), $"Range {_busker.range * Busker.InstrumentRangeFactor:0.0} for every style" + (Career.Instrument == Instrument.Drums ? $" (bombs -{Mathf.RoundToInt((1f - Busker.DrumFarDamage) * 100)}% at the edge)" : "") + $"   ·   crits hit x{_busker.critMultiplier:0.0} and make fans" + (drums ? "" : $"   ·   walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%"), _small);
             y += 40;
-            string[] heads = Career.PowersRemoved ? new[] { "Style", "Level", "Damage / note", "Notes / sec", "Crit chance" }
+            string[] heads = Career.PowersRemoved ? new[] { "Style", "Level", drums ? "Bomb damage" : "Damage / note", drums ? "Hits / sec" : "Notes / sec", "Crit chance" }
                 : new[] { "Style", "Level", "Damage / note", "Notes / sec", "Crit chance", "Upgrades", "Skill points" };
             float[] cols = { 0f, 0.15f, 0.28f, 0.43f, 0.57f, 0.70f, 0.92f };
             for (int c = 0; c < heads.Length; c++)
@@ -5044,14 +5047,14 @@ namespace MusicWorld.UI
                 {
                     $"<b>{g}</b>",
                     need > 0 ? $"Lv {Career.GenreLevel(g)}  ({have:0}/{need:0} xp)" : $"Lv {Career.GenreLevel(g)}  (max)",
-                    Now($"{best.damage:0.0}", $"{now.damage:0.0}"),
+                    Now(DamageText(best.damage), DamageText(now.damage)),
                     Now($"{1f / best.interval:0.0}", $"{1f / now.interval:0.0}"),
                     Now($"{best.crit * 100f:0}%", $"{now.crit * 100f:0}%"),
                 } : new[]
                 {
                     $"<b>{g}</b>",
                     need > 0 ? $"Lv {Career.GenreLevel(g)}  ({have:0}/{need:0} xp)" : $"Lv {Career.GenreLevel(g)}  (max)",
-                    Now($"{best.damage:0.0}", $"{now.damage:0.0}"),
+                    Now(DamageText(best.damage), DamageText(now.damage)),
                     Now($"{1f / best.interval:0.0}", $"{1f / now.interval:0.0}"),
                     Now($"{best.crit * 100f:0}%", $"{now.crit * 100f:0}%"),
                     ups,
@@ -5061,7 +5064,8 @@ namespace MusicWorld.UI
                     GUI.Label(new Rect(x + cols[c] * w + (c == 0 ? 30 : 0), row.y, (c == 5 ? 0.22f : 0.13f) * w, row.height), cells[c], c == 0 ? _text : _small);
                 y += row.height + 8;
             }
-            GUI.Label(new Rect(x, y + 4, w, 30), "Damage per note includes the style's level bonus. A passer-by's favourite style hits harder still." + (Career.PowersRemoved ? "" : " Upgrades are bought at home."), _small);
+            GUI.Label(new Rect(x, y + 4, w, 30), (drums ? "A bomb hits everyone in its blast: the first number in the middle, the second at its edge. Includes the style's level bonus."
+                : "Damage per note includes the style's level bonus.") + " A passer-by's favourite style hits harder still." + (Career.PowersRemoved ? "" : " Upgrades are bought at home."), _small);
             y += 46;
 
             // Inventory: items in the first slots, then any police fine tickets (these don't use up item slots).
