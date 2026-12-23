@@ -2561,11 +2561,14 @@ namespace MusicWorld.UI
             District(town, -0.4f, 1.215f, -0.275f, 1.35f, 35, mixed, true);
             District(town, -0.205f, 1.215f, 1.205f, 1.35f, 36, mixed, true);
             District(town, 1.275f, 1.215f, 1.4f, 1.35f, 37, mixed, true);
-            if (_districtPass == 1) return; // the ground only
-            // The riverside walk below the river road: paving and trees.
+            // The riverside walk below the river road: paving (with the ground, so people walk on it) and trees.
             // In two halves, either side of the road down to the old bridge.
-            Tile(Sub(town, 0.455f, 0.795f, 0.08f, 0.075f), MapPavement);
-            Tile(Sub(town, 0.615f, 0.795f, 0.385f, 0.075f), MapPavement);
+            if (_districtPass != 2)
+            {
+                Tile(Sub(town, 0.455f, 0.795f, 0.08f, 0.075f), MapPavement);
+                Tile(Sub(town, 0.615f, 0.795f, 0.385f, 0.075f), MapPavement);
+            }
+            if (_districtPass == 1) return; // the ground only
             for (float tx = 0.47f; tx < 0.99f; tx += 0.06f)
                 if (tx + 0.018f < 0.535f || tx > 0.615f)
                 {
