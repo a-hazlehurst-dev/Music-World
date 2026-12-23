@@ -1407,6 +1407,8 @@ namespace MusicWorld.UI
                 }
             }
 
+            // Where the venue info card will sit (top left), so the other popups keep clear of it.
+            _mapInfoCard = hovered != null && _choice == null ? VenueInfoRect(hovered, new Rect(0, 0, map.width, map.height)) : Rect.zero;
             DrawTownHallPin(town);
             DrawJobCentrePin(town);
             DrawMusicStorePin(town);
@@ -1430,22 +1432,39 @@ namespace MusicWorld.UI
             }
 
             // Info card for the venue under the mouse.
-            if (hovered != null)
+            // (Not while the walk-or-train choice is up: that's what you're looking at.)
+            if (hovered != null && _choice == null)
             {
-                string stats = $"Today {hovered.HoursText(GameClock.Weekday)}   ·   " + (hovered.NeedsPermit ? $"Permit from ${hovered.PermitPrice}/h" : $"${hovered.EntryFee} to play, no permit") + $"   ·   Crowd x{hovered.SpawnMultiplier * hovered.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{hovered.TipMultiplier:0.#}" +
-                               $"   ·   {FansHereText(Career.FansAt(System.Array.IndexOf(Venue.All, hovered)))}" +
-                               (hovered.IsOpen(Career.Fans) ? "" : $"   ·   {hovered.FansNeeded - Career.Fans} more fans");
+                string stats = VenueInfoStats(hovered);
                 // The card grows to fit the blurb and the stats, however long they are.
                 const float infoW = 450f;
                 float blurbH = _small.CalcHeight(new GUIContent(hovered.Blurb), infoW - 40);
                 float statsH = _small.CalcHeight(new GUIContent(stats), infoW - 40);
-                var info = new Rect(map.x + 16, map.y + 16, infoW, 44 + blurbH + 8 + statsH + 14);
+                var info = VenueInfoRect(hovered, map);
                 Pill(info, Palette.Cream);
                 GUI.Label(new Rect(info.x + 20, info.y + 10, info.width - 40, 36), $"<b>{hovered.Name}</b>", _text);
                 GUI.Label(new Rect(info.x + 20, info.y + 44, info.width - 40, blurbH), hovered.Blurb, _small);
                 GUI.Label(new Rect(info.x + 20, info.y + 44 + blurbH + 8, info.width - 40, statsH), stats, _small);
             }
         }
+
+        /// <summary>The venue info card's text under its name: hours, prices, crowd, tips and fans.</summary>
+        string VenueInfoStats(Venue v) =>
+            $"Today {v.HoursText(GameClock.Weekday)}   ·   " + (v.NeedsPermit ? $"Permit from ${v.PermitPrice}/h" : $"${v.EntryFee} to play, no permit") + $"   ·   Crowd x{v.SpawnMultiplier * v.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{v.TipMultiplier:0.#}" +
+            $"   ·   {FansHereText(Career.FansAt(System.Array.IndexOf(Venue.All, v)))}" +
+            (v.IsOpen(Career.Fans) ? "" : $"   ·   {v.FansNeeded - Career.Fans} more fans");
+
+        /// <summary>The venue info card (top left of the map): it grows to fit the blurb and the stats.</summary>
+        Rect VenueInfoRect(Venue v, Rect map)
+        {
+            const float infoW = 450f;
+            float blurbH = _small.CalcHeight(new GUIContent(v.Blurb), infoW - 40);
+            float statsH = _small.CalcHeight(new GUIContent(VenueInfoStats(v)), infoW - 40);
+            return new Rect(map.x + 16, map.y + 16, infoW, 44 + blurbH + 8 + statsH + 14);
+        }
+
+        /// <summary>The info card's place on the map this frame (map-local), for other popups to avoid.</summary>
+        Rect _mapInfoCard;
 
         bool _showCalendar;
         /// <summary>Calendar filter: only venues you hold permits for, and your shifts.</summary>
@@ -1828,7 +1847,15 @@ namespace MusicWorld.UI
             float x = at.x - width / 2f;
             x = Mathf.Clamp(x, margin, Mathf.Max(margin, _mapGroupSize.x - width - margin));
             y = Mathf.Clamp(y, margin, Mathf.Max(margin, _mapGroupSize.y - height - margin));
-            return new Rect(x, y, width, height);
+            var r = new Rect(x, y, width, height);
+            // Keep clear of the venue info card (top left): below it, or to its right, whichever moves less.
+            if (_mapInfoCard.width > 0f && r.Overlaps(_mapInfoCard))
+            {
+                float downY = _mapInfoCard.yMax + margin, rightX = _mapInfoCard.xMax + margin;
+                if (downY - r.y <= rightX - r.x && downY + height <= _mapGroupSize.y - margin) r.y = downY;
+                else r.x = Mathf.Min(rightX, _mapGroupSize.x - width - margin);
+            }
+            return r;
         }
 
         void DrawTravelChoice(Rect town)

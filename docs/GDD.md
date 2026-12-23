@@ -722,7 +722,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     side-by-side buttons, each a picture (someone walking, or the stations' head-on train) with the time and cost: "50 min / free" and "31 min / $3" (greyed out without the fare). The walk's
     energy and food show on the hover card before you click, which also mentions the train option. Map popups
     (this one and the hover route card) sit above the place if there's room, else below, and are kept inside the
-    map's edges. E.g. Home to the Town Hall: walk 50 min free, or train 31 min for $3. **[Prototype]**
+    map's edges. They also keep clear of the venue info card (top left), moving below it or to its right, and
+    the info card is hidden while the walk-or-train choice is up. E.g. Home to the Town Hall: walk 50 min free, or train 31 min for $3. **[Prototype]**
   - **Town layout built around the stations** (so the train is worth taking): each district has its station
     with its places clustered nearby. **Home** is in Southbank, across the river (15 min walk to the Southbank
     Underpass; the Ferry Inn is nearby too). **Central** (by Central Station): Town Hall, Job Centre, Corner Café,
