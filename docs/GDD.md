@@ -487,7 +487,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   lower wing (parts drawn back to front so nearer ones overlap). The Old Quarter (either side of the west ring road) is older and lower:
   steep tiled or slate roofs in rows, brick chimneys with pots, the odd patch of moss, and walls of timber framing,
   red brick or old stone with small dark leaded windows. A few newer buildings mix in towards the edges that meet
-  the town centre and the high street, so it blends into the newer town. Everything stays inside
+  the town centre and the high street, so it blends into the newer town. The Old Quarter has a church: old stone under a
+  slate roof, a nave and transept in a cross, a square west tower with a slate spire and a cross, in a hedged
+  churchyard with rows of gravestones, yews and a path to the door.
+  The way in from the road to each place is a narrow path in the local material (gravel in the park, cobbles
+  in the Old Quarter, concrete in Southbank's industry, paving elsewhere), opening into a small square under
+  the place's pin. Everything stays inside
   its plot, so buildings never spill onto the roads. Houses and terraces have pitched roofs (shaded on one side of the ridge, with
   chimneys, solar panels or skylights); big town-centre and University buildings often have flat roofs with a
   parapet and rooftop air-con units, skylights, water tanks or small roof gardens. Details are fixed per building.

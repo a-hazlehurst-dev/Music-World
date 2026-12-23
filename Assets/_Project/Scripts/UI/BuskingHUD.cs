@@ -1881,7 +1881,75 @@ namespace MusicWorld.UI
             Tile(area, MapPavement);
             _roadGap = 0.015f * town.height;
             _oldArea = area;
+            _reserved = seed == 11 ? Sub(town, -0.2f, 0.13f, 0.125f, 0.245f) : default; // the church and its churchyard
             DistrictArea(area, seed, palette, residential, roadSide);
+            if (seed == 11) DrawChurch(_reserved);
+            _reserved = default;
+        }
+
+        Rect _reserved; // a part of the district kept clear for something special
+
+        /// <summary>
+        /// The Old Quarter's church in its churchyard: grass inside a hedge, rows of gravestones, a couple of
+        /// yews, and a path to the door; the church of old stone under a slate roof, a nave with a transept
+        /// across it, and a square west tower with a slate spire and a cross.
+        /// </summary>
+        void DrawChurch(Rect yard)
+        {
+            var hedge = Color.Lerp(Palette.Leaf, Palette.Ink, 0.3f);
+            Tile(new Rect(yard.x - 2f, yard.y - 2f, yard.width + 4f, yard.height + 4f), hedge);
+            Tile(yard, Color.Lerp(Palette.Leaf, Palette.Cream, 0.45f));
+            // Gravestones in rows across the front of the yard.
+            for (float gy = yard.y + yard.height * 0.68f; gy < yard.yMax - 6f; gy += 9f)
+                for (float gx = yard.x + 6f; gx < yard.xMax - 6f; gx += 8f)
+                    if (Rand((int)gx, (int)gy) > 0.25f)
+                    {
+                        Line(new Rect(gx + 1f, gy + 1.5f, 3f, 4f), new Color(0f, 0f, 0f, 0.15f));
+                        Line(new Rect(gx, gy, 3f, 4f), new Color(0.78f, 0.78f, 0.8f));
+                    }
+            // Yews.
+            foreach (var at in new[] { new Vector2(yard.x + 9f, yard.y + 9f), new Vector2(yard.xMax - 10f, yard.y + yard.height * 0.62f) })
+            {
+                Dot(new Rect(at.x - 4f, at.y - 2f, 14f, 8f), new Color(0.2f, 0.22f, 0.3f, 0.2f));
+                Dot(new Rect(at.x - 7f, at.y - 9f, 14f, 14f), Color.Lerp(Palette.Leaf, Palette.Ink, 0.35f));
+            }
+            // The path from the gate (on the right, towards the town) to the door.
+            float pathY = yard.y + yard.height * 0.52f;
+            Line(new Rect(yard.x + yard.width * 0.5f, pathY, yard.width * 0.5f + 2f, 5f), new Color(0.82f, 0.76f, 0.68f));
+
+            // The church: nave west-east, tower at the west end, transept across the middle.
+            float towerW = yard.width * 0.18f, x0 = yard.x + 4f + 30f * 0.45f;
+            var nave = new Rect(x0 + towerW, yard.y + yard.height * 0.34f, yard.width * 0.66f - towerW, yard.height * 0.2f);
+            var transeptNorth = new Rect(nave.x + nave.width * 0.5f, nave.y - nave.height * 0.7f, nave.width * 0.24f, nave.height * 0.7f);
+            var transeptSouth = new Rect(transeptNorth.x, nave.yMax, transeptNorth.width, nave.height * 0.7f);
+            const float naveH = 16f, towerH = 30f;
+            ChurchBox(transeptNorth, naveH * 0.9f, 501);
+            ChurchBox(nave, naveH, 502);
+            ChurchBox(transeptSouth, naveH * 0.9f, 503);
+            var tower = new Rect(x0, nave.y - 2f, towerW, nave.height + 4f);
+            ChurchBox(tower, towerH, 504);
+            // Spire on the tower: a slate point, lit on the left, with a cross at the top.
+            float side = towerH * 0.45f;
+            var top = new Rect(tower.x - side, tower.y - towerH, tower.width, tower.height);
+            float apexX = top.center.x, apexY = top.y - 22f, baseY = top.center.y;
+            var slate = new Color(0.42f, 0.45f, 0.52f);
+            var spireLeft = new Rect(top.x, apexY, apexX - top.x, baseY - apexY);
+            var spireRight = new Rect(apexX, apexY, top.xMax - apexX, baseY - apexY);
+            var old = GUI.color;
+            GUI.color = Color.Lerp(slate, Palette.Cream, 0.25f);
+            GUI.DrawTextureWithTexCoords(spireLeft, PlaceholderArt.WedgeLowerLeft.texture, new Rect(1f, 0f, -1f, 1f));
+            GUI.color = old;
+            Wedge(spireRight, Color.Lerp(slate, Palette.Ink, 0.2f), false);
+            Line(new Rect(apexX - 0.75f, apexY - 8f, 1.5f, 9f), OldBeam);
+            Line(new Rect(apexX - 3f, apexY - 6f, 6f, 1.5f), OldBeam);
+        }
+
+        /// <summary>A part of the church: old stone walls (taller, with arched windows) under a slate roof,
+        /// footprint on the ground and height as given.</summary>
+        void ChurchBox(Rect footprint, float height, int seed)
+        {
+            float side = height * 0.45f;
+            OldBuilding(new Rect(footprint.x - side, footprint.y - height, footprint.width + side, footprint.height + height), seed, 2, height, true);
         }
 
         float _roadGap; // grass and kerb between a district's edge and the road beside it, in pixels
@@ -1921,6 +1989,12 @@ namespace MusicWorld.UI
                     float w = (residential ? 44f : 56f) + (residential ? 22f : 70f) * Rand(seed, 2000 + k);
                     if (area.xMax - pad - (x + w + gap) < minW) w = area.xMax - pad - x; // last one takes the rest
                     var cell = new Rect(x, y, w, rowH);
+                    if (_reserved.width > 0f && cell.xMax > _reserved.x - 4f && cell.x < _reserved.xMax + 4f && cell.yMax > _reserved.y - 4f && cell.y < _reserved.yMax + 4f)
+                    {
+                        x += w + gap;
+                        col++;
+                        continue; // kept clear
+                    }
                     float pick = Rand(seed, 3000 + k);
                     var colour = Color.Lerp(palette[(int)(Rand(seed, 4000 + k) * palette.Length) % palette.Length], Palette.Cream, 0.35f + 0.15f * Rand(seed, 5000 + k));
                     if (residential)
@@ -2340,16 +2414,16 @@ namespace MusicWorld.UI
         /// slate roof (rows of tiles, a ridge, a brick chimney with pots, the odd patch of moss), and walls of
         /// timber framing (cream plaster and dark beams), red brick or old stone, with small dark leaded windows.
         /// </summary>
-        void OldBuilding(Rect plot, int seed)
+        void OldBuilding(Rect plot, int seed, int forceStyle = -1, float forceHeight = -1f, bool church = false)
         {
-            var c = Color.Lerp(OldRoofs[(int)(Rand(seed, 91) * OldRoofs.Length) % OldRoofs.Length], Palette.Cream, 0.12f + 0.1f * Rand(seed, 92));
+            var c = church ? new Color(0.5f, 0.53f, 0.6f) : Color.Lerp(OldRoofs[(int)(Rand(seed, 91) * OldRoofs.Length) % OldRoofs.Length], Palette.Cream, 0.12f + 0.1f * Rand(seed, 92));
             var ink = Color.Lerp(c, OldBeam, 0.6f);
-            float height = Mathf.Min(8f + 5f * Rand(seed, 90), plot.height * 0.45f);
+            float height = forceHeight >= 0f ? forceHeight : Mathf.Min(8f + 5f * Rand(seed, 90), plot.height * 0.45f);
             float side = height * 0.45f;
             var roof = new Rect(plot.x, plot.y, plot.width - side, plot.height - height);
             if (roof.width < 8f || roof.height < 8f) { Tile(plot, c); return; }
             float pick = Rand(seed, 93);
-            int style = pick < 0.45f ? 0 : pick < 0.8f ? 1 : 2; // timber, brick, stone
+            int style = forceStyle >= 0 ? forceStyle : pick < 0.45f ? 0 : pick < 0.8f ? 1 : 2; // timber, brick, stone
             var wall = style == 0 ? OldPlaster : style == 1 ? OldBrick : OldStone;
             var front = Color.Lerp(wall, Palette.Ink, 0.1f);
             var right = Color.Lerp(wall, Palette.Ink, 0.32f);
@@ -2377,8 +2451,16 @@ namespace MusicWorld.UI
                 for (float py = 2.5f; py < height - 1f; py += style == 1 ? 2.5f : 3.5f)
                     Line(new Rect(roof.x + Shift(roof.yMax + py), roof.yMax + py, rw, 0.75f), course);
             }
-            // Small leaded windows with pale sills.
-            float wy = roof.yMax + height * 0.3f;
+            // Small leaded windows with pale sills (tall arched ones in the church).
+            float wy = roof.yMax + height * (church ? 0.18f : 0.3f);
+            if (church)
+                for (float wx = 7f; wx + 4f < rw - 4f; wx += 11f)
+                {
+                    float x0 = roof.x + Shift(wy) + wx, wh = height * 0.6f;
+                    Line(new Rect(x0, wy + 2f, 4f, wh - 2f), new Color(0.3f, 0.34f, 0.5f));
+                    Dot(new Rect(x0, wy, 4f, 4f), new Color(0.3f, 0.34f, 0.5f));
+                }
+            else
             for (float wx = 6f; wx + 4f < rw - 4f; wx += 12f)
             {
                 float x0 = roof.x + Shift(wy) + wx + (style == 0 ? 2f : 0f);
@@ -2399,6 +2481,7 @@ namespace MusicWorld.UI
                 for (float tx = roof.x + 4f; tx < roof.xMax - 3f; tx += 4f)
                     if (Mathf.Abs(tx - roof.center.x) > 2f) Line(new Rect(tx, roof.y + 3, 1f, roof.height - 6), tileLine);
             Line(wide ? new Rect(roof.x + 2, roof.center.y - 1.5f, roof.width - 4, 3) : new Rect(roof.center.x - 1.5f, roof.y + 2, 3, roof.height - 4), Color.Lerp(c, OldBeam, 0.45f));
+            if (church) return;
             // Brick chimney with two pots.
             float along = wide ? roof.width : roof.height, t = 0.15f + 0.7f * Rand(seed, 94);
             var ch = wide ? new Rect(roof.x + t * along - 6, roof.center.y - 5, 12, 8) : new Rect(roof.center.x - 4, roof.y + t * along - 6, 8, 12);
@@ -2879,14 +2962,48 @@ namespace MusicWorld.UI
 
         int _hoverPlace = int.MinValue;
 
-        /// <summary>A footpath from a place to the road, a little narrower than the roads.</summary>
+        /// <summary>
+        /// The way in from the road to a place, in the local material so it fits its area: a gravel path through
+        /// the park, cobbles in the Old Quarter, concrete in Southbank's industry, and paving elsewhere. It's
+        /// a narrow path with a kerb edge and joints, opening into a small square where the place is.
+        /// </summary>
         void DrawMapPath(Rect town, Vector2 from, Vector2 to)
         {
             var a = new Vector2(town.x + from.x * town.width, town.y + from.y * town.height);
             var b = new Vector2(town.x + to.x * town.width, town.y + to.y * town.height);
-            const float w = 12f;
+            if ((a - b).magnitude < 2f) return; // the place is right on the road
+            Color fill, edge, joint;
+            bool park = from.x > 0.04f && from.x < 0.34f && from.y > 0.55f && from.y < 0.85f;
+            bool old = from.x < -0.012f && from.y > -0.145f && from.y < 0.385f;
+            bool industry = from.y > 1.0f && from.y < 1.15f;
+            if (park) { fill = new Color(0.9f, 0.84f, 0.68f); edge = Color.Lerp(Palette.Leaf, Palette.Ink, 0.15f); joint = new Color(0.84f, 0.77f, 0.6f); }
+            else if (old) { fill = new Color(0.82f, 0.76f, 0.68f); edge = new Color(0.62f, 0.55f, 0.48f); joint = new Color(0.7f, 0.63f, 0.55f); }
+            else if (industry) { fill = new Color(0.8f, 0.8f, 0.78f); edge = new Color(0.64f, 0.64f, 0.62f); joint = new Color(0.72f, 0.72f, 0.7f); }
+            else { fill = MapPavement; edge = new Color(0.78f, 0.77f, 0.73f); joint = new Color(0.86f, 0.85f, 0.81f); }
+            const float w = 9f;
             var r = Rect.MinMaxRect(Mathf.Min(a.x, b.x) - w / 2, Mathf.Min(a.y, b.y) - w / 2, Mathf.Max(a.x, b.x) + w / 2, Mathf.Max(a.y, b.y) + w / 2);
-            Pill(r, MapFootpath);
+            var square = new Rect(a.x - 26f, a.y - 26f, 52f, 52f);
+            Tile(new Rect(r.x - 1.5f, r.y - 1.5f, r.width + 3f, r.height + 3f), edge);
+            Tile(new Rect(square.x - 1.5f, square.y - 1.5f, square.width + 3f, square.height + 3f), edge);
+            Tile(r, fill);
+            Tile(square, fill);
+            bool across = r.width > r.height;
+            if (park)
+            {
+                // Gravel: a scatter of darker specks.
+                for (float t = 4f; t < (across ? r.width : r.height) - 3f; t += 5f)
+                    Line(across ? new Rect(r.x + t, r.y + 2f + (t % 3f), 1.5f, 1.5f) : new Rect(r.x + 2f + (t % 3f), r.y + t, 1.5f, 1.5f), joint);
+            }
+            else
+            {
+                float step = old ? 3.5f : 6f;
+                for (float t = step; t < (across ? r.width : r.height) - 1f; t += step)
+                    Line(across ? new Rect(r.x + t, r.y + 1f, 1f, r.height - 2f) : new Rect(r.x + 1f, r.y + t, r.width - 2f, 1f), joint);
+                for (float t = square.x + step; t < square.xMax - 1f; t += step * 2f)
+                    Line(new Rect(t, square.y + 2f, 1f, square.height - 4f), joint);
+                for (float t = square.y + step; t < square.yMax - 1f; t += step * 2f)
+                    Line(new Rect(square.x + 2f, t, square.width - 4f, 1f), joint);
+            }
         }
 
         readonly List<Rect> _roads = new List<Rect>();
