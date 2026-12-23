@@ -1121,6 +1121,43 @@ namespace MusicWorld.UI
         static readonly Color Beer = new Color(0.91f, 0.64f, 0.23f);
         static readonly Color Brick = new Color(0.86f, 0.62f, 0.5f);
 
+        /// <summary>A train, head on (the stations' pin picture, and the train choice when travelling).</summary>
+        void DrawTrainIcon(Rect r)
+        {
+            Rect S(float x, float y, float w, float h) => Sub(r, x, y, w, h);
+            Color ink = Palette.Ink, cream = Palette.Cream;
+            Dot(S(0.2f, 0.06f, 0.6f, 0.24f), cream);
+            Line(S(0.2f, 0.18f, 0.6f, 0.56f), cream);
+            Line(S(0.28f, 0.22f, 0.44f, 0.22f), Color.Lerp(Palette.Teal, ink, 0.55f));
+            Line(S(0.2f, 0.62f, 0.6f, 0.06f), Palette.AwningRed);
+            Dot(S(0.27f, 0.49f, 0.12f, 0.12f), Palette.Butter);
+            Dot(S(0.61f, 0.49f, 0.12f, 0.12f), Palette.Butter);
+            Line(S(0.3f, 0.74f, 0.07f, 0.1f), ink);
+            Line(S(0.63f, 0.74f, 0.07f, 0.1f), ink);
+            Line(S(0.08f, 0.84f, 0.84f, 0.05f), ink);
+        }
+
+        /// <summary>Someone walking, mid-stride, side on (the walk choice when travelling).</summary>
+        void DrawWalkIcon(Rect r, Color c)
+        {
+            Rect S(float x, float y, float w, float h) => Sub(r, x, y, w, h);
+            // A limb: a bar hanging from a joint, swung by `angle` degrees (positive swings it forwards, to the right).
+            void Limb(float jx, float jy, float length, float width, float angle)
+            {
+                var old = GUI.matrix;
+                var pivot = new Vector2(r.x + jx * r.width, r.y + jy * r.height);
+                GUIUtility.RotateAroundPivot(-angle, pivot);
+                Line(new Rect(pivot.x - width * r.width / 2f, pivot.y, width * r.width, length * r.height), c);
+                GUI.matrix = old;
+            }
+            Dot(S(0.42f, 0.02f, 0.2f, 0.2f), c);                 // head
+            Limb(0.5f, 0.24f, 0.32f, 0.14f, -8f);              // body, leaning into the stride
+            Limb(0.5f, 0.27f, 0.26f, 0.08f, 35f);              // front arm
+            Limb(0.5f, 0.27f, 0.26f, 0.08f, -35f);             // back arm
+            Limb(0.47f, 0.54f, 0.42f, 0.1f, 28f);              // front leg
+            Limb(0.47f, 0.54f, 0.42f, 0.1f, -28f);             // back leg
+        }
+
         /// <summary>The picture on a venue's map pin, inside the coloured circle (r is the square to draw in).</summary>
         void DrawVenueIcon(Venue v, Rect r)
         {
@@ -1141,15 +1178,7 @@ namespace MusicWorld.UI
                     Line(S(0.1f, 0.64f, 0.8f, 0.14f), Palette.Wood);
                     break;
                 case "Central Station Underpass": // a train, head on
-                    Dot(S(0.2f, 0.06f, 0.6f, 0.24f), cream);
-                    Line(S(0.2f, 0.18f, 0.6f, 0.56f), cream);
-                    Line(S(0.28f, 0.22f, 0.44f, 0.22f), Color.Lerp(Palette.Teal, ink, 0.55f));
-                    Line(S(0.2f, 0.62f, 0.6f, 0.06f), Palette.AwningRed);
-                    Dot(S(0.27f, 0.49f, 0.12f, 0.12f), Palette.Butter);
-                    Dot(S(0.61f, 0.49f, 0.12f, 0.12f), Palette.Butter);
-                    Line(S(0.3f, 0.74f, 0.07f, 0.1f), ink);
-                    Line(S(0.63f, 0.74f, 0.07f, 0.1f), ink);
-                    Line(S(0.08f, 0.84f, 0.84f, 0.05f), ink);
+                    DrawTrainIcon(r);
                     break;
                 case "Old Quarter Underpass": // an old brick archway
                     Line(S(0.1f, 0.16f, 0.8f, 0.7f), Brick);
@@ -1826,16 +1855,24 @@ namespace MusicWorld.UI
 
             // Two simple choices: how long, and what it costs.
             float bw = (card.width - 40 - 12) / 2f;
+            // Each button: a picture (someone walking, or a train) instead of the word, then the time and cost.
             int walk = _session.TravelTo(location);
-            if (Button(new Rect(card.x + 20, card.y + 50, bw, 72), $"Walk  {walk} min\n<size=16>free</size>", Card, true))
+            var walkRect = new Rect(card.x + 20, card.y + 50, bw, 72);
+            bool walkClicked = Button(walkRect, "", Card, true);
+            DrawWalkIcon(new Rect(walkRect.x + 16, walkRect.y + 10, 52, 52), Palette.Ink);
+            GUI.Label(new Rect(walkRect.x + 72, walkRect.y, walkRect.width - 80, walkRect.height), $"<b>{walk} min</b>\n<size=16>free</size>", _textCentre);
+            if (walkClicked)
             {
                 StartTravel(location, arrive, null);
                 return;
             }
             bool afford = Career.Cash >= trip.Fare;
-            if (Button(new Rect(card.x + 20 + bw + 12, card.y + 50, bw, 72),
-                    $"Train  {trip.Minutes} min\n<size=16>{(afford ? $"${trip.Fare}" : $"${trip.Fare}, not enough cash")}</size>",
-                    afford ? Palette.Teal : Disabled, afford))
+            var trainRect = new Rect(card.x + 20 + bw + 12, card.y + 50, bw, 72);
+            bool trainClicked = Button(trainRect, "", afford ? Palette.Teal : Disabled, afford);
+            DrawTrainIcon(new Rect(trainRect.x + 16, trainRect.y + 10, 52, 52));
+            GUI.Label(new Rect(trainRect.x + 72, trainRect.y, trainRect.width - 80, trainRect.height),
+                $"<b>{trip.Minutes} min</b>\n<size=16>{(afford ? $"${trip.Fare}" : $"${trip.Fare}, not enough cash")}</size>", _textCentre);
+            if (trainClicked)
             {
                 StartTravel(location, arrive, trip);
                 return;

@@ -719,7 +719,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - A journey can walk to a station, ride, and walk on from the station at the other end. Only the walking
     legs cost energy and extra food; the ride just takes time. **[Prototype]**
   - When a train route saves at least 5 minutes, clicking a place asks "Walk or take the train?" with two simple
-    side-by-side buttons: "Walk 50 min / free" and "Train 31 min / $3" (greyed out without the fare). The walk's
+    side-by-side buttons, each a picture (someone walking, or the stations' head-on train) with the time and cost: "50 min / free" and "31 min / $3" (greyed out without the fare). The walk's
     energy and food show on the hover card before you click, which also mentions the train option. Map popups
     (this one and the hover route card) sit above the place if there's room, else below, and are kept inside the
     map's edges. E.g. Home to the Town Hall: walk 50 min free, or train 31 min for $3. **[Prototype]**
