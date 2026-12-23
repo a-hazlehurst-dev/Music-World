@@ -1327,14 +1327,14 @@ namespace MusicWorld.UI
             // Streets: on the paving just outside each kerb (the side is the road's half-width and a few pixels).
             // Roads that cross the river stop at its banks, so nobody walks on the water.
             (new Vector2(-0.4f, 0.425f), new Vector2(1.4f, 0.425f), 27f),   // the high street
-            (new Vector2(0.42f, -0.35f), new Vector2(0.42f, 0.74f), 35f),   // market street
-            (new Vector2(0.78f, -0.35f), new Vector2(0.78f, 0.74f), 35f),   // station road
+            (new Vector2(0.42f, -0.35f), new Vector2(0.42f, 0.74f), 41f),   // market street
+            (new Vector2(0.78f, -0.35f), new Vector2(0.78f, 0.74f), 41f),   // station road
             (new Vector2(0.42f, 0.76f), new Vector2(1.0f, 0.76f), 23f),     // the river road
             (new Vector2(-0.4f, -0.18f), new Vector2(1.4f, -0.18f), 23f),   // north ring
-            (new Vector2(-0.24f, -0.35f), new Vector2(-0.24f, 0.85f), 35f), // west ring, north of the river
-            (new Vector2(-0.24f, 1.01f), new Vector2(-0.24f, 1.2f), 35f),   // west ring, south of it
-            (new Vector2(1.24f, -0.35f), new Vector2(1.24f, 0.46f), 35f),   // east ring, down to the drawbridge
-            (new Vector2(1.24f, 1.02f), new Vector2(1.24f, 1.2f), 35f),     // east ring, south of the drawbridge
+            (new Vector2(-0.24f, -0.35f), new Vector2(-0.24f, 0.85f), 41f), // west ring, north of the river
+            (new Vector2(-0.24f, 1.01f), new Vector2(-0.24f, 1.2f), 41f),   // west ring, south of it
+            (new Vector2(1.24f, -0.35f), new Vector2(1.24f, 0.46f), 41f),   // east ring, down to the drawbridge
+            (new Vector2(1.24f, 1.02f), new Vector2(1.24f, 1.2f), 41f),     // east ring, south of the drawbridge
             (new Vector2(-0.4f, 1.18f), new Vector2(1.4f, 1.18f), 23f),     // south ring
             // Walkways: on the paving itself.
             (new Vector2(-0.4f, 0.869f), new Vector2(1.0f, 0.869f), 5f),    // north bank promenade
@@ -1423,22 +1423,14 @@ namespace MusicWorld.UI
             }
         }
 
-        /// <summary>A little person on the map, standing at (x, y) (their feet): about 22 px tall, outlined.</summary>
+        /// <summary>A little person on the map, standing at (x, y) (their feet): one outlined picture (see PlaceholderArt.MapPerson).</summary>
         void MapPerson(float x, float y, MapWalker w)
         {
             bool walking = w.Pause <= 0f;
-            float swing = walking ? Mathf.Sin(w.Phase) * 1.6f : 0f;
-            float bob = walking ? Mathf.Abs(Mathf.Sin(w.Phase)) * 0.8f : 0f;
-            var ink = new Color(0.24f, 0.26f, 0.34f);
-            Dot(new Rect(x - 6f, y - 2f, 12f, 4f), new Color(0f, 0f, 0f, 0.18f)); // shadow
-            Line(new Rect(x - 3.2f + swing, y - 7.5f, 2.6f, 7.5f), ink);           // legs
-            Line(new Rect(x + 0.6f - swing, y - 7.5f, 2.6f, 7.5f), ink);
-            y -= bob;
-            Pill(new Rect(x - 4.6f, y - 16f, 9.2f, 10.5f), ink);                    // body, outlined
-            Pill(new Rect(x - 3.6f, y - 15f, 7.2f, 8.5f), w.Shirt);
-            Dot(new Rect(x - 3.9f, y - 23f, 7.8f, 7.8f), ink);                       // head, outlined
-            Dot(new Rect(x - 3f, y - 22.1f, 6f, 6f), w.Skin);
-            Line(new Rect(x - 2.6f, y - 22.1f, 5.2f, 2f), w.Hair);                   // hair
+            int frame = !walking ? 2 : Mathf.Sin(w.Phase) >= 0f ? 0 : 1;
+            float bob = walking ? Mathf.Abs(Mathf.Sin(w.Phase)) * 0.6f : 0f;
+            GUI.DrawTexture(new Rect(x - PlaceholderArt.MapPersonW / 2f, y - PlaceholderArt.MapPersonH + 1.5f - bob, PlaceholderArt.MapPersonW, PlaceholderArt.MapPersonH),
+                PlaceholderArt.MapPerson(w.Shirt, w.Skin, w.Hair, frame));
         }
 
         void DrawMapControls()

@@ -311,6 +311,47 @@ namespace MusicWorld.Core
             return c;
         }
 
+        // ---- Little people for the town map ----
+
+        static readonly System.Collections.Generic.Dictionary<(Color, Color, Color, int), Texture2D> _mapPeople =
+            new System.Collections.Generic.Dictionary<(Color, Color, Color, int), Texture2D>();
+        /// <summary>The size a map person is drawn at, in screen pixels (their feet at the bottom middle).</summary>
+        public const float MapPersonW = 14f, MapPersonH = 21f;
+
+        /// <summary>
+        /// A little person for the town map, as one outlined picture: shadow, legs, shirt, head and hair. Frame 0 and
+        /// 1 are the two halves of a stride, 2 is standing still. Made once for each look and cached.
+        /// </summary>
+        public static Texture2D MapPerson(Color shirt, Color skin, Color hair, int frame)
+        {
+            var key = (shirt, skin, hair, frame);
+            if (_mapPeople.TryGetValue(key, out var tex) && tex != null) return tex;
+            tex = MakePicture(42, 63, (u, v) => MapPersonPixel(u * MapPersonW, v * MapPersonH, shirt, skin, hair, frame));
+            _mapPeople[key] = tex;
+            return tex;
+        }
+
+        static Color MapPersonPixel(float x, float y, Color shirt, Color skin, Color hair, int frame)
+        {
+            const float px = MapPersonW / 42f, line = 0.9f;
+            var ink = new Color(0.24f, 0.26f, 0.34f);
+            var c = new Color(0f, 0f, 0f, 0f);
+            float sx = (y - 18.8f) / 1.5f, ex = (x - 7f) / 5.5f;
+            c = Over(c, new Color(0f, 0f, 0f), 0.2f * Cover(Mathf.Sqrt(ex * ex + sx * sx) - 1f, px * 0.25f)); // shadow
+            float stride = frame == 0 ? -0.5f : frame == 1 ? -1.6f : -0.2f; // legs a little apart, then wide apart, mid-stride
+            float legs = Mathf.Min(Capsule(x, y, 5.6f, 12.5f, 5.6f + stride, 19f, 1.25f), Capsule(x, y, 8.4f, 12.5f, 8.4f - stride, 19f, 1.25f));
+            c = Over(c, ink, Cover(legs, px));
+            float body = RoundBox(x, y, 7f, 11f, 3.9f, 4.6f, 2.6f);
+            c = Over(c, ink, Cover(body, px));
+            c = Over(c, shirt, Cover(body + line, px));
+            c = Over(c, Color.Lerp(shirt, ink, 0.18f), Cover(Mathf.Max(body + line, 8.6f - x), px)); // shaded side, lit from the top left
+            float head = CircleDist(x, y, 7f, 4.3f, 3.4f);
+            c = Over(c, ink, Cover(head, px));
+            c = Over(c, skin, Cover(head + line, px));
+            c = Over(c, hair, Cover(Mathf.Max(head + line, y - 4.1f), px));
+            return c;
+        }
+
         static float CircleDist(float u, float v, float cx, float cy, float r) => Mathf.Sqrt((u - cx) * (u - cx) + (v - cy) * (v - cy)) - r;
 
         /// <summary>Signed distance (near enough) to a triangular roof: apex at (0.5, top), base at v = base, half-width half.</summary>
