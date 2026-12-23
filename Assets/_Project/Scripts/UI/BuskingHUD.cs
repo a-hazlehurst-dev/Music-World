@@ -1079,8 +1079,6 @@ namespace MusicWorld.UI
         static readonly Color MapGrass = new Color(0.82f, 0.91f, 0.76f);
         static readonly Color MapRoad = new Color(0.98f, 0.96f, 0.91f);
         static readonly Color MapRiver = new Color(0.62f, 0.83f, 0.89f);
-        static readonly Color MapBridge = new Color(0.86f, 0.8f, 0.71f);     // stone deck
-        static readonly Color MapBridgeRail = new Color(0.6f, 0.5f, 0.42f);  // its parapets
         static readonly Color MapPark = new Color(0.66f, 0.85f, 0.6f);
 
         static Color VenueColor(VenueTheme theme)
@@ -1562,14 +1560,40 @@ namespace MusicWorld.UI
                 (0.55f, 0.05f, 0.865f, 0.13f),  // the old bridge, to Southbank
                 (1.22f, 0.04f, 0.485f, 0.51f),  // the harbour bridge (east ring road)
             };
-            const float edge = 0.008f, rail = 0.006f;
+            // Modern bascule drawbridges, seen from above: a dark asphalt deck with a dashed centre line and pale
+            // steel railings, split across the middle where the two leaves meet (a dark seam with yellow warning
+            // lines), and a slate tower on each bank, wider than the deck, with a red light on top.
+            const float edge = 0.008f, rail = 0.004f;
             foreach (var b in spans)
             {
-                Pill(Sub(town, b.x - edge, b.top, b.w + 2f * edge, b.len), MapBridge);
-                Pill(Sub(town, b.x - edge, b.top, rail, b.len), MapBridgeRail);
-                Pill(Sub(town, b.x + b.w + edge - rail, b.top, rail, b.len), MapBridgeRail);
+                float dx = b.x - edge, dw = b.w + 2f * edge;
+                Line(Sub(town, dx, b.top, dw, b.len), BridgeDeck);
+                Line(Sub(town, dx, b.top, rail, b.len), BridgeSteel);
+                Line(Sub(town, dx + dw - rail, b.top, rail, b.len), BridgeSteel);
+                // Dashed centre line.
+                for (float y = b.top + 0.03f; y < b.top + b.len - 0.035f; y += 0.022f)
+                    Line(Sub(town, b.x + b.w / 2f - 0.0015f, y, 0.003f, 0.011f), Palette.Cream);
+                // Where the two leaves meet.
+                float mid = b.top + b.len / 2f;
+                Line(Sub(town, dx, mid - 0.0045f, dw, 0.003f), Palette.Butter);
+                Line(Sub(town, dx, mid - 0.0015f, dw, 0.003f), BridgeSeam);
+                Line(Sub(town, dx, mid + 0.0015f, dw, 0.003f), Palette.Butter);
+                // A tower on each bank, with a lighter roof and a red light.
+                foreach (float ty in new[] { b.top, b.top + b.len })
+                {
+                    var tower = Sub(town, dx - 0.012f, ty - 0.012f, dw + 0.024f, 0.024f);
+                    Line(new Rect(tower.x + 2, tower.y + 3, tower.width, tower.height), new Color(0.24f, 0.26f, 0.34f, 0.25f));
+                    Line(tower, BridgeTower);
+                    Line(new Rect(tower.x + 3, tower.y + 3, tower.width - 6, tower.height - 6), Color.Lerp(BridgeTower, Palette.Cream, 0.35f));
+                    Dot(new Rect(tower.center.x - 4, tower.center.y - 4, 8, 8), Palette.AwningRed);
+                }
             }
         }
+
+        static readonly Color BridgeDeck = new Color(0.4f, 0.43f, 0.5f);
+        static readonly Color BridgeSteel = new Color(0.86f, 0.89f, 0.93f);
+        static readonly Color BridgeSeam = new Color(0.18f, 0.2f, 0.26f);
+        static readonly Color BridgeTower = new Color(0.34f, 0.4f, 0.52f);
 
         /// <summary>The rest of the town around the centre: room for more venues later.</summary>
         void DrawOutskirts(Rect town)
