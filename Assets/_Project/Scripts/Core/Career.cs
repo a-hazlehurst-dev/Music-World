@@ -372,8 +372,14 @@ namespace MusicWorld.Core
         /// </summary>
         public static int Level(UpgradeId id, Genre genre)
         {
+            // Powers and skills are switched off: only each instrument's main attack is left. Levels already
+            // learned stay in the save (so old saves load, and they can come back), but count for nothing.
+            if (PowersRemoved) return 0;
             return Levels.TryGetValue((genre, id), out var level) ? level : 0;
         }
+
+        /// <summary>All powers and skill points are gone from the game for now (see Level and SkillPoints).</summary>
+        public static readonly bool PowersRemoved = true;
 
         /// <summary>Can the next level of this power be bought for this style (level reached, not maxed)?</summary>
         public static bool CanUnlock(UpgradeDef def, Genre genre)
@@ -388,6 +394,7 @@ namespace MusicWorld.Core
         /// <summary>Unspent skill points for a style: one per level above 1, minus what's been spent.</summary>
         public static int SkillPoints(Genre genre)
         {
+            if (PowersRemoved) return 0;
             int earned = UnityEngine.Mathf.Max(0, GenreLevel(genre) - 1);
             return earned - (PointsSpent.TryGetValue(genre, out var spent) ? spent : 0);
         }

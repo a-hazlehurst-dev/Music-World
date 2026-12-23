@@ -222,7 +222,7 @@ namespace MusicWorld.Core
             SetXp[genre] = (SetXp.TryGetValue(genre, out var had) ? had : 0f) + xp;
             if (Career.AddGenreXp(genre, xp) > 0)
                 FloatingText.Popup(_busker.transform.position + new Vector3(0f, 2.2f, 0f),
-                    $"{genre} level {Career.GenreLevel(genre)}!  +1 skill point", Genres.ColorOf(genre), 24);
+                    $"{genre} level {Career.GenreLevel(genre)}!", Genres.ColorOf(genre), 24);
         }
 
         /// <summary>

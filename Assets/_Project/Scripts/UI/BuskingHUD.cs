@@ -888,7 +888,7 @@ namespace MusicWorld.UI
             foreach (var p in PasserBy.All)
                 if (p.CurrentState == PasserBy.State.Listening) listening++;
 
-            string power = Career.Level(UpgradeId.PowerChord, _busker.CurrentGenre) > 0
+            string power = Career.PowersRemoved ? "" : Career.Level(UpgradeId.PowerChord, _busker.CurrentGenre) > 0
                 ? $"{SkillName(UpgradeId.PowerChord)}: on   ·   "
                 : $"No {SkillName(UpgradeId.PowerChord)} for {_busker.CurrentGenre} yet   ·   ";
             if (Career.Level(UpgradeId.ChainChord, _busker.CurrentGenre) > 0) power += $"{SkillName(UpgradeId.ChainChord)}: on   ·   ";
@@ -5002,7 +5002,8 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 34), "<b>Powers by style</b>", _text);
             GUI.Label(new Rect(x + 300, y + 4, w - 300, 30), $"Range {_busker.range * Busker.InstrumentRangeFactor:0.0} for every style" + (Career.Instrument == Instrument.Drums ? $" (bombs -{Mathf.RoundToInt((1f - Busker.DrumFarDamage) * 100)}% at the edge)" : "") + $"   ·   crits hit x{_busker.critMultiplier:0.0} and make fans   ·   walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%", _small);
             y += 40;
-            string[] heads = { "Style", "Level", "Damage / note", "Notes / sec", "Crit chance", "Upgrades", "Skill points" };
+            string[] heads = Career.PowersRemoved ? new[] { "Style", "Level", "Damage / note", "Notes / sec", "Crit chance" }
+                : new[] { "Style", "Level", "Damage / note", "Notes / sec", "Crit chance", "Upgrades", "Skill points" };
             float[] cols = { 0f, 0.15f, 0.28f, 0.43f, 0.57f, 0.70f, 0.92f };
             for (int c = 0; c < heads.Length; c++)
                 GUI.Label(new Rect(x + cols[c] * w, y, w * 0.16f, 28), $"<b>{heads[c]}</b>", _small);
@@ -5027,7 +5028,14 @@ namespace MusicWorld.UI
                 string Now(string bestText, string nowText) => penalised && nowText != bestText ? $"{bestText}\n<color=#B03A2E>now {nowText}</color>" : bestText;
                 string Up(UpgradeId id) => $"{UpgradeDef.For(id).ShortName} {Career.Level(id, g)}";
                 string ups = $"{Up(UpgradeId.Volume)}  {Up(UpgradeId.Strumming)}  {Up(UpgradeId.StagePresence)}\n{Up(UpgradeId.PowerChord)}  {Up(UpgradeId.ChainChord)}" + (Career.Instrument == Instrument.Drums ? $"  {Up(UpgradeId.Flam)}" : "");
-                string[] cells =
+                string[] cells = Career.PowersRemoved ? new[]
+                {
+                    $"<b>{g}</b>",
+                    need > 0 ? $"Lv {Career.GenreLevel(g)}  ({have:0}/{need:0} xp)" : $"Lv {Career.GenreLevel(g)}  (max)",
+                    Now($"{best.damage:0.0}", $"{now.damage:0.0}"),
+                    Now($"{1f / best.interval:0.0}", $"{1f / now.interval:0.0}"),
+                    Now($"{best.crit * 100f:0}%", $"{now.crit * 100f:0}%"),
+                } : new[]
                 {
                     $"<b>{g}</b>",
                     need > 0 ? $"Lv {Career.GenreLevel(g)}  ({have:0}/{need:0} xp)" : $"Lv {Career.GenreLevel(g)}  (max)",
@@ -5041,7 +5049,7 @@ namespace MusicWorld.UI
                     GUI.Label(new Rect(x + cols[c] * w + (c == 0 ? 30 : 0), row.y, (c == 5 ? 0.22f : 0.13f) * w, row.height), cells[c], c == 0 ? _text : _small);
                 y += row.height + 8;
             }
-            GUI.Label(new Rect(x, y + 4, w, 30), "Damage per note includes the style's level bonus. A passer-by's favourite style hits harder still. Upgrades are bought at home.", _small);
+            GUI.Label(new Rect(x, y + 4, w, 30), "Damage per note includes the style's level bonus. A passer-by's favourite style hits harder still." + (Career.PowersRemoved ? "" : " Upgrades are bought at home."), _small);
             y += 46;
 
             // Inventory: items in the first slots, then any police fine tickets (these don't use up item slots).
@@ -5361,7 +5369,7 @@ namespace MusicWorld.UI
 
         void DrawMusicStore()
         {
-            if (_storeGenre.HasValue && !Career.Knows(_storeGenre.Value)) _storeGenre = null;
+            if (_storeGenre.HasValue && (Career.PowersRemoved || !Career.Knows(_storeGenre.Value))) _storeGenre = null;
             if (_storeGenre.HasValue)
             {
                 var tp = Panel(1100, 960);
@@ -5388,7 +5396,9 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 30), $"Gear for your busking: what you buy goes in your equipment (see your profile). More stock arriving soon.   ·   Cash £{Career.Cash}", _small);
             y += 40;
 
-            // Powers: skill points are spent here (one per style level), on each style's skill tree.
+            // Powers: skill points are spent here (one per style level), on each style's skill tree. (Off for now.)
+            if (!Career.PowersRemoved)
+            {
             GUI.Label(new Rect(x, y, 150, 48), "<b>Powers</b>", _text);
             {
                 int n = GenreLesson.All.Length;
@@ -5404,6 +5414,7 @@ namespace MusicWorld.UI
                 }
             }
             y += 64;
+            }
 
             float gap = 10, cw = (w - gap) / 2f, ch = 76;
             for (int i = 0; i < MusicStore.Shelf.Length; i++)
@@ -5998,7 +6009,7 @@ namespace MusicWorld.UI
             if (known && need > 0) Pill(new Rect(bar.x, bar.y, bar.width * have / need, bar.height), Genres.ColorOf(g));
             y += 136;
 
-            DrawPowerTree(g, x, y, w, bottom, false);
+            if (!Career.PowersRemoved) DrawPowerTree(g, x, y, w, bottom, false);
         }
 
         /// <summary>

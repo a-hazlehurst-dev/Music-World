@@ -385,6 +385,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Skills and attacks
 
+**Powers removed (for now):** every power and skill is switched off, so each instrument has only its main attack: the guitar's single notes (auto-fired at the nearest passer-by, or the one you click) and the drums' bombs (each hit lobs a bomb at the target, weaker at the edge of range). Gone with them: Louder Amp / Bigger Drums, Faster Strumming / Faster Sticks, Stage Presence, Power Chord / Drum Roll, Chain Chord / Cymbal Crash and Flam; skill points and the skill tree; power lessons at the music store; practising powers at home; the "Level up!" badge; the power cooldown cards and hints during a set; and the Upgrades and Skill points columns on the profile. Styles, their levels (+10% damage a level), style lessons and style practice stay. Levels learned in an old save are kept in the save but count for nothing (Career.PowersRemoved). The sections below describe the powers as they were. **[Prototype]**
+
 | Skill | What it does | Status |
 |---|---|---|
 | Single note | Auto-fires at the nearest passer-by in range | **[Prototype]** |
