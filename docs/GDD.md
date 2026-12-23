@@ -483,7 +483,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   The label shows the permit time (or the venue's hours) and minutes away. **[Prototype]**
 - The town map is bigger than the screen: it opens on the Town Centre (where today's venues are)
   and can be dragged or scrolled to explore the outskirts: Suburbs, Woods, Old Quarter, University,
-  Harbour and Southbank, with ring roads and bridges. These are room for more venues later
+  Harbour and Southbank, with ring roads and bridges. Southbank's blocks are trimmed back to leave grass beside every road, and the ring roads stop at the south ring. These are room for more venues later
   (a venue's MapPosition can be outside 0..1 to sit in the outskirts). **[Prototype]**
 - A little figure of the busker (ginger mop, yellow top, dark legs, holding their guitar with the neck angled
   up, all on a cream badge) stands above the pin where they are (a venue, the Town Hall or

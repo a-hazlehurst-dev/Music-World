@@ -1606,8 +1606,8 @@ namespace MusicWorld.UI
         {
             // Ring roads and roads out of town.
             Road(Sub(town, -MapMarginX, -0.2f, 1f + 2f * MapMarginX, 0.04f));
-            Road(Sub(town, -0.26f, -MapMarginY, 0.04f, 1.23f + MapMarginY));
-            Road(Sub(town, 1.22f, -MapMarginY, 0.04f, 1.23f + MapMarginY));
+            Road(Sub(town, -0.26f, -MapMarginY, 0.04f, 1.2f + MapMarginY));
+            Road(Sub(town, 1.22f, -MapMarginY, 0.04f, 1.2f + MapMarginY));
             Road(Sub(town, -MapMarginX, 1.16f, 1f + 2f * MapMarginX, 0.04f));
             Road(Sub(town, -0.1f, 0.82f, 0.05f, 0.36f));  // west bridge
             Road(Sub(town, -0.26f, 0.82f, 0.21f, 0.04f)); // lane from the west ring to the west bridge
@@ -1653,16 +1653,37 @@ namespace MusicWorld.UI
             Pill(Sub(town, 1.0f, 0.46f, 0.02f, 0.4f), Palette.Wood); // quay
             MapLabel(town, new Vector2(1.2f, 0.46f), "Harbour");
 
-            // Southbank across the river.
+            // Southbank across the river: two rows of blocks, each trimmed back from the roads running down
+            // through it (the ring roads, the west bridge and the old bridge) so none sits on a road.
             for (int i = 0; i < 9; i++)
             {
-                if (i == 6) continue; // the road off the old bridge runs here
-                float hw = i == 0 ? 0.09f : 0.11f; // leave the ring road clear
-                Pill(Sub(town, -0.36f + i * 0.15f, 1.02f, hw, 0.1f), Color.Lerp(roofs[(i + 2) % roofs.Length], Palette.Cream, 0.4f));
+                var (hx, hw) = ClearOfRoads(-0.36f + i * 0.15f, 0.11f);
+                if (hw > 0f) Pill(Sub(town, hx, 1.02f, hw, 0.1f), Color.Lerp(roofs[(i + 2) % roofs.Length], Palette.Cream, 0.4f));
             }
             for (int i = 0; i < 9; i++)
-                Pill(Sub(town, -0.36f + i * 0.15f, 1.23f, 0.11f, 0.09f), Color.Lerp(roofs[(i + 4) % roofs.Length], Palette.Cream, 0.45f));
+            {
+                var (hx, hw) = ClearOfRoads(-0.36f + i * 0.15f, 0.11f);
+                if (hw > 0f) Pill(Sub(town, hx, 1.23f, hw, 0.09f), Color.Lerp(roofs[(i + 4) % roofs.Length], Palette.Cream, 0.45f));
+            }
             MapLabel(town, new Vector2(1.1f, 1.07f), "Southbank");
+        }
+
+        /// <summary>The roads running north-south through Southbank, as (left, right) in town fractions.</summary>
+        static readonly (float left, float right)[] SouthbankRoads = { (-0.26f, -0.22f), (-0.1f, -0.05f), (0.55f, 0.6f), (1.22f, 1.26f) };
+
+        /// <summary>Trim a block (x, width) so it keeps a little grass between it and every Southbank road,
+        /// keeping the bigger side; width 0 if too little is left to be worth drawing.</summary>
+        static (float x, float w) ClearOfRoads(float x, float w)
+        {
+            const float gap = 0.015f;
+            float a = x, b = x + w;
+            foreach (var (left, right) in SouthbankRoads)
+            {
+                float l = left - gap, r = right + gap;
+                if (b <= l || a >= r) continue;
+                if (l - a >= b - r) b = Mathf.Min(b, l); else a = Mathf.Max(a, r);
+            }
+            return b - a >= 0.05f ? (a, b - a) : (a, 0f);
         }
 
         // ---------- The hero on the map ----------
