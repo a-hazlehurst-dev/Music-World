@@ -1427,6 +1427,174 @@ namespace MusicWorld.UI
             }
         }
 
+        // ---------- Cars driving round the town (just for show) ----------
+
+        /// <summary>Which side of the road cars drive on: true for the left (as in the UK), false for the right.</summary>
+        const bool DriveOnLeft = true;
+        /// <summary>How many cars are out by day, and late at night.</summary>
+        const int MapCarCount = 8, MapCarsAtNight = 3;
+        const float CarSpeed = 42f, CarLength = 19f, CarWidth = 10f, CarGap = 30f;
+
+        /// <summary>The roads cars use (TownMap.Roads: the streets and ring roads, not the footbridge, its walkway or
+        /// the promenades), and how far a lane's centre is from the road's centre line, in pixels.</summary>
+        static readonly int[] CarRoads = { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
+        static readonly float[] CarLaneOffset = { 10f, 14f, 14f, 8f, 17f, 8f, 14f, 14f, 8f };
+
+        struct MapCar
+        {
+            public int From, To, Road; // driving from node to node along a road
+            public float At;           // pixels along the way
+            public Color Colour;
+        }
+
+        List<Vector2> _carNodes;
+        List<List<(int to, int road)>> _carLinks;
+        MapCar[] _mapCars;
+
+        /// <summary>The road network as nodes (road ends and junctions, in town fractions) and links between neighbours.</summary>
+        void BuildCarNetwork()
+        {
+            _carNodes = new List<Vector2>();
+            _carLinks = new List<List<(int to, int road)>>();
+            foreach (int r in CarRoads)
+            {
+                var (a, b) = TownMap.Roads[r];
+                bool across = Mathf.Abs(b.y - a.y) < 0.0001f;
+                var points = new List<Vector2> { a, b };
+                foreach (int o in CarRoads)
+                {
+                    if (o == r) continue;
+                    var (c, d) = TownMap.Roads[o];
+                    bool oAcross = Mathf.Abs(d.y - c.y) < 0.0001f;
+                    if (oAcross == across) continue;
+                    var p = across ? new Vector2(c.x, a.y) : new Vector2(a.x, c.y);
+                    const float e = 0.001f;
+                    bool onThis = across ? p.x >= Mathf.Min(a.x, b.x) - e && p.x <= Mathf.Max(a.x, b.x) + e : p.y >= Mathf.Min(a.y, b.y) - e && p.y <= Mathf.Max(a.y, b.y) + e;
+                    bool onOther = oAcross ? p.x >= Mathf.Min(c.x, d.x) - e && p.x <= Mathf.Max(c.x, d.x) + e : p.y >= Mathf.Min(c.y, d.y) - e && p.y <= Mathf.Max(c.y, d.y) + e;
+                    if (onThis && onOther) points.Add(p);
+                }
+                points.Sort((p, q) => across ? p.x.CompareTo(q.x) : p.y.CompareTo(q.y));
+                for (int i = 0; i + 1 < points.Count; i++)
+                {
+                    int n0 = CarNodeAt(points[i]), n1 = CarNodeAt(points[i + 1]);
+                    if (n0 == n1) continue;
+                    _carLinks[n0].Add((n1, r));
+                    _carLinks[n1].Add((n0, r));
+                }
+            }
+        }
+
+        int CarNodeAt(Vector2 p)
+        {
+            for (int n = 0; n < _carNodes.Count; n++)
+                if (Mathf.Abs(_carNodes[n].x - p.x) < 0.002f && Mathf.Abs(_carNodes[n].y - p.y) < 0.002f) return n;
+            _carNodes.Add(p);
+            _carLinks.Add(new List<(int to, int road)>());
+            return _carNodes.Count - 1;
+        }
+
+        float CarLinkLength(int from, int to)
+        {
+            var d = _carNodes[to] - _carNodes[from];
+            return Mathf.Sqrt(d.x * TownW * d.x * TownW + d.y * TownH * d.y * TownH);
+        }
+
+        /// <summary>
+        /// A few cars driving round the roads in their lane (on the left), turning at junctions at random (never
+        /// straight back unless it's a dead end), keeping a gap behind the car in front, and waiting at the harbour
+        /// drawbridge while it's up. Drawn on the roads, under everything else; they take no clicks.
+        /// </summary>
+        void DrawMapCars(Rect town)
+        {
+            if (_carNodes == null) BuildCarNetwork();
+            if (_mapCars == null)
+            {
+                var rng = new System.Random(77);
+                _mapCars = new MapCar[MapCarCount];
+                for (int i = 0; i < MapCarCount; i++)
+                {
+                    int from = rng.Next(_carNodes.Count);
+                    while (_carLinks[from].Count == 0) from = rng.Next(_carNodes.Count);
+                    var link = _carLinks[from][rng.Next(_carLinks[from].Count)];
+                    _mapCars[i] = new MapCar { From = from, To = link.to, Road = link.road, At = (float)rng.NextDouble() * CarLinkLength(from, link.to), Colour = CarColour(i * 5 + 2) };
+                }
+            }
+            int hour = GameClock.Hour;
+            int count = hour >= 23 || hour < 6 ? MapCarsAtNight : MapCarCount;
+            float dt = Event.current.type == EventType.Repaint ? Mathf.Min(Time.unscaledDeltaTime, 0.1f) : 0f;
+            for (int i = 0; i < count; i++)
+            {
+                ref var car = ref _mapCars[i];
+                float length = CarLinkLength(car.From, car.To);
+                if (dt > 0f)
+                {
+                    float step = CarSpeed * dt;
+                    for (int j = 0; j < count; j++)
+                    {
+                        if (j == i) continue;
+                        var o = _mapCars[j];
+                        // Keep a gap behind the car in front, going the same way along the same stretch...
+                        if (o.From == car.From && o.To == car.To && o.At > car.At) step = Mathf.Min(step, Mathf.Max(0f, o.At - car.At - CarGap));
+                        // ...or just round the corner, at the start of any stretch from the junction ahead.
+                        if (o.From == car.To && o.At < CarLength && car.At + step > length - 4f) step = Mathf.Min(step, Mathf.Max(0f, length - 4f - car.At));
+                    }
+                    // The drawbridge: stop short of it while it's up.
+                    float stopAt = DrawbridgeStop(car.From, car.To);
+                    if (stopAt >= 0f && TownMap.DrawbridgeUp && car.At <= stopAt) step = Mathf.Min(step, stopAt - car.At);
+                    car.At += step;
+                    if (car.At >= length)
+                    {
+                        // At the junction: turn onto another road (or carry on), never straight back unless there's no other way.
+                        float over = car.At - length;
+                        var links = _carLinks[car.To];
+                        int pick = links.Count <= 1 ? 0 : UnityEngine.Random.Range(0, links.Count);
+                        if (links.Count > 1 && links[pick].to == car.From) pick = (pick + 1) % links.Count;
+                        var next = links[pick];
+                        car.From = car.To; car.To = next.to; car.Road = next.road; car.At = over;
+                        length = CarLinkLength(car.From, car.To);
+                    }
+                }
+                // Where it is: along the centre line, moved across into its lane.
+                var a = _carNodes[car.From]; var b = _carNodes[car.To];
+                var p = Vector2.Lerp(a, b, Mathf.Clamp01(car.At / Mathf.Max(1f, length)));
+                var dir = new Vector2((b.x - a.x) * TownW, (b.y - a.y) * TownH).normalized;
+                var left = new Vector2(dir.y, -dir.x); // the driver's left, with the screen's y going down
+                float lane = CarLaneOffset[System.Array.IndexOf(CarRoads, car.Road)] * (DriveOnLeft ? 1f : -1f);
+                var centre = new Vector2(town.x + p.x * town.width, town.y + p.y * town.height) + left * lane;
+                if (centre.x < -30f || centre.y < -30f || centre.x > _mapGroupSize.x + 30f || centre.y > _mapGroupSize.y + 30f) continue;
+                float angle = Mathf.Atan2(dir.x, -dir.y) * Mathf.Rad2Deg; // 0 = nose up, turning clockwise
+                DrawDrivingCar(centre, angle, car.Colour);
+            }
+        }
+
+        /// <summary>If this stretch crosses the harbour drawbridge, how far along it (pixels) a car stops while the bridge is up; otherwise -1.</summary>
+        float DrawbridgeStop(int from, int to)
+        {
+            var a = _carNodes[from]; var b = _carNodes[to];
+            if (Mathf.Abs(a.x - TownMap.DrawbridgeX) > 0.001f || Mathf.Abs(b.x - TownMap.DrawbridgeX) > 0.001f) return -1f;
+            float lo = Mathf.Min(a.y, b.y), hi = Mathf.Max(a.y, b.y);
+            if (lo > TownMap.DrawbridgeTop || hi < TownMap.DrawbridgeBottom) return -1f;
+            float edge = a.y < b.y ? TownMap.DrawbridgeTop : TownMap.DrawbridgeBottom;
+            return Mathf.Max(0f, Mathf.Abs(edge - a.y) * TownH - CarLength);
+        }
+
+        /// <summary>A car from above (the car parks' car), centred at `centre` and turned clockwise by `degrees` from nose-up.</summary>
+        static void DrawDrivingCar(Vector2 centre, float degrees, Color colour)
+        {
+            var oldMatrix = GUI.matrix;
+            var pivot = new Vector3(centre.x, centre.y, 0f);
+            GUI.matrix = oldMatrix * Matrix4x4.TRS(pivot, Quaternion.Euler(0f, 0f, degrees), Vector3.one) *
+                         Matrix4x4.TRS(-pivot, Quaternion.identity, Vector3.one);
+            var r = new Rect(centre.x - CarWidth / 2f, centre.y - CarLength / 2f, CarWidth, CarLength);
+            var old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.18f);
+            GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1.5f, r.width, r.height), PlaceholderArt.Car);
+            GUI.color = colour;
+            GUI.DrawTexture(r, PlaceholderArt.Car);
+            GUI.color = old;
+            GUI.matrix = oldMatrix;
+        }
+
         /// <summary>The most people gathered at any one venue on the map, and at all of them together.</summary>
         const int MaxCrowdPerVenue = 5, MaxCrowdOnMap = 20;
 
@@ -1452,6 +1620,11 @@ namespace MusicWorld.UI
                 var at = TownMap.PositionOf(i);
                 var pin = new Vector2(town.x + at.x * town.width, town.y + at.y * town.height);
                 bool alongWalk = v.Theme == VenueTheme.Docks || v.Theme == VenueTheme.Footbridge;
+                if (v.Theme == VenueTheme.StationUnderpass)
+                {
+                    StationFlow(town, i, pin, n);
+                    continue;
+                }
                 for (int k = 0; k < n; k++)
                 {
                     int seed = i * 31 + k * 7;
@@ -1485,6 +1658,48 @@ namespace MusicWorld.UI
                     };
                     MapPerson(spot.x, spot.y, look);
                 }
+            }
+        }
+
+        /// <summary>
+        /// At a busy station underpass, people come and go instead of standing about: half appear along the road a
+        /// little way off, walk along the pavement and up the path, and fade out as they reach the station; the
+        /// others fade in at the station and walk away. Each on their own timing, so they don't move as a group.
+        /// </summary>
+        void StationFlow(Rect town, int venue, Vector2 pin, int n)
+        {
+            const float cycle = 9f, fade = 0.15f;
+            var j = TownMap.PathJoin(venue);
+            var join = new Vector2(town.x + j.x * town.width, town.y + j.y * town.height);
+            var toPin = pin - join;
+            float pathLength = toPin.magnitude;
+            var up = pathLength > 1f ? toPin / pathLength : Vector2.up;
+            var along = new Vector2(-up.y, up.x);                 // along the road
+            var end = pathLength > 40f ? pin - up * 36f : join;   // the station's edge, under the pin
+            for (int k = 0; k < n; k++)
+            {
+                int seed = venue * 31 + k * 7;
+                float phase = Mathf.Repeat(Time.unscaledTime / (cycle * (0.85f + 0.3f * Rand(seed, 6))) + Rand(seed, 4), 1f);
+                bool arriving = k % 2 == 0;
+                float s = arriving ? phase : 1f - phase;
+                // Their way: along the pavement (on the station's side of the road) to the path, then up it.
+                float sideOfJoin = Rand(seed, 5) < 0.5f ? -1f : 1f;
+                var start = join + along * sideOfJoin * (80f + 40f * Rand(seed, 7)) + up * 30f;
+                var corner = join + up * 30f;
+                float a = (corner - start).magnitude, b = (end - corner).magnitude;
+                var at = s * (a + b) < a ? Vector2.Lerp(start, corner, s * (a + b) / Mathf.Max(1f, a))
+                    : Vector2.Lerp(corner, end, (s * (a + b) - a) / Mathf.Max(1f, b));
+                at += along * (Rand(seed, 8) - 0.5f) * 8f;
+                float alpha = Mathf.Clamp01(Mathf.Min(phase / fade, (1f - phase) / fade));
+                var old = GUI.color;
+                GUI.color = new Color(1f, 1f, 1f, alpha);
+                MapPerson(at.x, at.y + 10f, new MapWalker
+                {
+                    Pause = 0f, Phase = Time.unscaledTime * 6f + seed,
+                    Shirt = Palette.Shirts[seed % Palette.Shirts.Length], Skin = Palette.Skin[(seed / 3) % Palette.Skin.Length],
+                    Hair = Palette.Hair[(seed / 5) % Palette.Hair.Length],
+                });
+                GUI.color = old;
             }
         }
 
@@ -1631,6 +1846,7 @@ namespace MusicWorld.UI
                 if (i % 2 == 0) MapTree(new Vector2(spot.x + spot.width * 0.5f, spot.yMax), 30f, 302 + i * 3);
             }
             DrawBridges(town);
+            DrawMapCars(town);
             // Keep the way in to each place clear of buildings.
             _keepClear.Clear();
             foreach (int place in TownMap.Places())

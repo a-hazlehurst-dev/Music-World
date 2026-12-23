@@ -885,3 +885,9 @@ Under the top bar, a small tray with three icon buttons (no words): Calendar (a 
 ## Money
 
 The town is British: money shows as pounds (£) everywhere (amounts unchanged), including the Student Union's "£2 PINTS" sign and "£10 TO PLAY" board (the pixel font has a £). Cars drive on the left.
+
+## Cars on the map
+
+Just for show: 8 cars by day (3 late at night) drive round the town's roads (the streets and ring roads, not the footbridge or the promenades), in the left-hand lane (DriveOnLeft in BuskingHUD switches it), using the car parks' car turned to face the way it's going. At each junction a car turns at random or carries on, never straight back unless it's a dead end (the edge of the map). They keep a gap behind the car in front and hold back at a junction while another car is pulling out of it, and they wait short of the harbour drawbridge while it's up. Drawn on the roads under everything else, and take no clicks.
+
+**Stations.** At a busy station underpass, the little crowd comes and goes instead of standing about: half fade in along the pavement a little way off, walk to the path and up it, and fade out at the station; the rest fade in at the station and walk away. Each on their own timing. Same numbers and cap as the other venues.
