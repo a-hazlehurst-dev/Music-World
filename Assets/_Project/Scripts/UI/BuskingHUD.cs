@@ -1442,10 +1442,15 @@ namespace MusicWorld.UI
 
         struct MapCar
         {
-            public int From, To, Road; // driving from node to node along a road
-            public float At;           // pixels along the way
+            public int From, To, Road;   // driving from node to node along a road
+            public int Next, NextRoad;   // the node it'll head for after To (chosen early, so it can turn smoothly)
+            public float At;             // pixels along the way (past the stretch's length while turning at its end)
+            public float Speed;          // eased towards the speed it wants
             public Color Colour;
         }
+
+        /// <summary>How far before and after a junction a car's turn starts and ends (pixels), and how fast it takes it.</summary>
+        const float CarTurnRadius = 22f, CarTurnSpeed = 0.55f;
 
         List<Vector2> _carNodes;
         List<List<(int to, int road)>> _carLinks;
@@ -1501,8 +1506,10 @@ namespace MusicWorld.UI
 
         /// <summary>
         /// A few cars driving round the roads in their lane (on the left), turning at junctions at random (never
-        /// straight back unless it's a dead end), keeping a gap behind the car in front, and waiting at the harbour
-        /// drawbridge while it's up. Drawn on the roads, under everything else; they take no clicks.
+        /// straight back unless it's a dead end, where they U-turn), keeping a gap behind the car in front, and
+        /// waiting at the harbour drawbridge while it's up. Each turn is a smooth curve from its lane into the new
+        /// one, the car facing along the curve and slowing for it. Drawn on the roads, under everything else; they
+        /// take no clicks.
         /// </summary>
         void DrawMapCars(Rect town)
         {
@@ -1516,7 +1523,10 @@ namespace MusicWorld.UI
                     int from = rng.Next(_carNodes.Count);
                     while (_carLinks[from].Count == 0) from = rng.Next(_carNodes.Count);
                     var link = _carLinks[from][rng.Next(_carLinks[from].Count)];
-                    _mapCars[i] = new MapCar { From = from, To = link.to, Road = link.road, At = (float)rng.NextDouble() * CarLinkLength(from, link.to), Colour = CarColour(i * 5 + 2) };
+                    float len = CarLinkLength(from, link.to);
+                    _mapCars[i] = new MapCar { From = from, To = link.to, Road = link.road, Speed = CarSpeed, Colour = CarColour(i * 5 + 2),
+                        At = Mathf.Min(len * 0.5f, CarTurnRadius + (float)rng.NextDouble() * Mathf.Max(0f, len - 3f * CarTurnRadius)) };
+                    PickNextTurn(ref _mapCars[i]);
                 }
             }
             int hour = GameClock.Hour;
@@ -1526,45 +1536,97 @@ namespace MusicWorld.UI
             {
                 ref var car = ref _mapCars[i];
                 float length = CarLinkLength(car.From, car.To);
+                float r = TurnRadius(car.From, car.To, car.Next);
                 if (dt > 0f)
                 {
-                    float step = CarSpeed * dt;
+                    // Ease towards the speed it wants: slower through a turn (and just before it).
+                    bool turning = car.Next != -1 && !Straight(car.From, car.To, car.Next);
+                    float want = turning && car.At > length - r - 18f ? CarSpeed * CarTurnSpeed : CarSpeed;
+                    car.Speed = Mathf.MoveTowards(car.Speed, want, CarSpeed * 1.5f * dt);
+                    float step = car.Speed * dt;
                     for (int j = 0; j < count; j++)
                     {
                         if (j == i) continue;
                         var o = _mapCars[j];
                         // Keep a gap behind the car in front, going the same way along the same stretch...
                         if (o.From == car.From && o.To == car.To && o.At > car.At) step = Mathf.Min(step, Mathf.Max(0f, o.At - car.At - CarGap));
-                        // ...or just round the corner, at the start of any stretch from the junction ahead.
-                        if (o.From == car.To && o.At < CarLength && car.At + step > length - 4f) step = Mathf.Min(step, Mathf.Max(0f, length - 4f - car.At));
+                        // ...and before turning, wait for room on the stretch it's turning into: clear of a car just
+                        // pulling away there, and of another car turning into it.
+                        bool aboutToTurn = car.At <= length - r && car.At + step > length - r - 2f;
+                        if (!aboutToTurn) continue;
+                        bool blocked = (o.From == car.To && o.To == car.Next && o.At < r + CarLength)
+                            || (o.To == car.To && o.Next == car.Next && o.At > CarLinkLength(o.From, o.To) - TurnRadius(o.From, o.To, o.Next));
+                        if (blocked) step = Mathf.Min(step, Mathf.Max(0f, length - r - 2f - car.At));
                     }
                     // The drawbridge: stop short of it while it's up.
                     float stopAt = DrawbridgeStop(car.From, car.To);
                     if (stopAt >= 0f && TownMap.DrawbridgeUp && car.At <= stopAt) step = Mathf.Min(step, stopAt - car.At);
+                    if (step <= 0f) car.Speed = 0f;
                     car.At += step;
-                    if (car.At >= length)
+                    // Out of the turn: onto the new stretch, and choose the turn after that.
+                    if (car.At >= length + r)
                     {
-                        // At the junction: turn onto another road (or carry on), never straight back unless there's no other way.
                         float over = car.At - length;
-                        var links = _carLinks[car.To];
-                        int pick = links.Count <= 1 ? 0 : UnityEngine.Random.Range(0, links.Count);
-                        if (links.Count > 1 && links[pick].to == car.From) pick = (pick + 1) % links.Count;
-                        var next = links[pick];
-                        car.From = car.To; car.To = next.to; car.Road = next.road; car.At = over;
+                        car.From = car.To; car.To = car.Next; car.Road = car.NextRoad; car.At = over;
+                        PickNextTurn(ref car);
                         length = CarLinkLength(car.From, car.To);
+                        r = TurnRadius(car.From, car.To, car.Next);
                     }
                 }
-                // Where it is: along the centre line, moved across into its lane.
-                var a = _carNodes[car.From]; var b = _carNodes[car.To];
-                var p = Vector2.Lerp(a, b, Mathf.Clamp01(car.At / Mathf.Max(1f, length)));
-                var dir = new Vector2((b.x - a.x) * TownW, (b.y - a.y) * TownH).normalized;
-                var left = new Vector2(dir.y, -dir.x); // the driver's left, with the screen's y going down
-                float lane = CarLaneOffset[System.Array.IndexOf(CarRoads, car.Road)] * (DriveOnLeft ? 1f : -1f);
-                var centre = new Vector2(town.x + p.x * town.width, town.y + p.y * town.height) + left * lane;
-                if (centre.x < -30f || centre.y < -30f || centre.x > _mapGroupSize.x + 30f || centre.y > _mapGroupSize.y + 30f) continue;
-                float angle = Mathf.Atan2(dir.x, -dir.y) * Mathf.Rad2Deg; // 0 = nose up, turning clockwise
-                DrawDrivingCar(centre, angle, car.Colour);
+                Vector2 pos, facing;
+                if (car.At > length - r)
+                {
+                    // In the turn: a smooth curve from its lane on this stretch into its lane on the next.
+                    float u = Mathf.Clamp01((car.At - (length - r)) / (2f * r));
+                    var p0 = LanePoint(town, car.From, car.To, car.Road, length - r, out var d0);
+                    var p3 = LanePoint(town, car.To, car.Next, car.NextRoad, r, out var d1);
+                    bool uTurn = d0.x * d1.x + d0.y * d1.y < -0.5f;
+                    float k = uTurn ? r * 1.4f : r * 0.55f;
+                    var p1 = p0 + d0 * k; var p2 = p3 - d1 * k;
+                    float m = 1f - u;
+                    pos = m * m * m * p0 + 3f * m * m * u * p1 + 3f * m * u * u * p2 + u * u * u * p3;
+                    facing = 3f * m * m * (p1 - p0) + 6f * m * u * (p2 - p1) + 3f * u * u * (p3 - p2);
+                    if (facing.x * facing.x + facing.y * facing.y < 1e-6f) facing = d0;
+                }
+                else pos = LanePoint(town, car.From, car.To, car.Road, Mathf.Max(0f, car.At), out facing);
+                if (pos.x < -30f || pos.y < -30f || pos.x > _mapGroupSize.x + 30f || pos.y > _mapGroupSize.y + 30f) continue;
+                float angle = Mathf.Atan2(facing.x, -facing.y) * Mathf.Rad2Deg; // 0 = nose up, turning clockwise
+                DrawDrivingCar(pos, angle, car.Colour);
             }
+        }
+
+        /// <summary>At the end of its stretch, where the car goes next: another road at random (or straight on), never
+        /// straight back unless it's a dead end.</summary>
+        void PickNextTurn(ref MapCar car)
+        {
+            var links = _carLinks[car.To];
+            int pick = links.Count <= 1 ? 0 : UnityEngine.Random.Range(0, links.Count);
+            if (links.Count > 1 && links[pick].to == car.From) pick = (pick + 1) % links.Count;
+            car.Next = links[pick].to; car.NextRoad = links[pick].road;
+        }
+
+        bool Straight(int from, int via, int to)
+        {
+            var a = _carNodes[via] - _carNodes[from]; var b = _carNodes[to] - _carNodes[via];
+            return Mathf.Abs(a.x * b.y - a.y * b.x) < 1e-6f && a.x * b.x + a.y * b.y > 0f;
+        }
+
+        /// <summary>How far from the junction a turn starts: the usual radius, less on short stretches.</summary>
+        float TurnRadius(int from, int via, int to) =>
+            Mathf.Min(CarTurnRadius, Mathf.Min(CarLinkLength(from, via), CarLinkLength(via, to)) * 0.4f);
+
+        /// <summary>A point `along` pixels from `from` towards `to`, in the car's lane on that road; `dir` is the way along.</summary>
+        Vector2 LanePoint(Rect town, int from, int to, int road, float along, out Vector2 dir)
+        {
+            var a = _carNodes[from]; var b = _carNodes[to];
+            var pa = new Vector2(town.x + a.x * town.width, town.y + a.y * town.height);
+            var pb = new Vector2(town.x + b.x * town.width, town.y + b.y * town.height);
+            var d = pb - pa;
+            float len = d.magnitude;
+            dir = len > 1e-4f ? d / len : new Vector2(1f, 0f);
+            var left = new Vector2(dir.y, -dir.x); // the driver's left, with the screen's y going down
+            float lane = CarLaneOffset[System.Array.IndexOf(CarRoads, road)] * (DriveOnLeft ? 1f : -1f);
+            return pa + dir * along + left * lane;
         }
 
         /// <summary>If this stretch crosses the harbour drawbridge, how far along it (pixels) a car stops while the bridge is up; otherwise -1.</summary>
