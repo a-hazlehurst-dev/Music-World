@@ -1319,21 +1319,24 @@ namespace MusicWorld.UI
 
         /// <summary>
         /// The lines people stroll along, in town fractions, and how far either side of the line they walk (pixels):
-        /// both edges of each street (inside the kerb, where no building stands), the riverside promenades and the
-        /// footbridge. The east ring road stops short of the harbour drawbridge either side, so nobody walks over it.
+        /// the paving either side of each street (between the kerb and the buildings), the riverside promenades and
+        /// the footbridge. The east ring road stops short of the harbour drawbridge either side, so nobody walks over it.
         /// </summary>
         static readonly (Vector2 a, Vector2 b, float side)[] WalkLines =
         {
-            (new Vector2(-0.4f, 0.425f), new Vector2(1.4f, 0.425f), 14f),   // the high street
-            (new Vector2(0.42f, -0.35f), new Vector2(0.42f, 0.74f), 20f),   // market street
-            (new Vector2(0.78f, -0.35f), new Vector2(0.78f, 0.74f), 20f),   // station road
-            (new Vector2(0.42f, 0.76f), new Vector2(1.0f, 0.76f), 10f),     // the river road
-            (new Vector2(0.575f, 0.78f), new Vector2(0.575f, 1.16f), 24f),  // over the old bridge
-            (new Vector2(-0.4f, -0.18f), new Vector2(1.4f, -0.18f), 10f),   // north ring
-            (new Vector2(-0.24f, -0.35f), new Vector2(-0.24f, 1.18f), 20f), // west ring
-            (new Vector2(1.24f, -0.35f), new Vector2(1.24f, 0.46f), 20f),   // east ring, down to the drawbridge
-            (new Vector2(1.24f, 1.02f), new Vector2(1.24f, 1.2f), 20f),     // east ring, south of the drawbridge
-            (new Vector2(-0.4f, 1.18f), new Vector2(1.4f, 1.18f), 10f),     // south ring
+            // Streets: on the paving just outside each kerb (the side is the road's half-width and a few pixels).
+            // Roads that cross the river stop at its banks, so nobody walks on the water.
+            (new Vector2(-0.4f, 0.425f), new Vector2(1.4f, 0.425f), 27f),   // the high street
+            (new Vector2(0.42f, -0.35f), new Vector2(0.42f, 0.74f), 35f),   // market street
+            (new Vector2(0.78f, -0.35f), new Vector2(0.78f, 0.74f), 35f),   // station road
+            (new Vector2(0.42f, 0.76f), new Vector2(1.0f, 0.76f), 23f),     // the river road
+            (new Vector2(-0.4f, -0.18f), new Vector2(1.4f, -0.18f), 23f),   // north ring
+            (new Vector2(-0.24f, -0.35f), new Vector2(-0.24f, 0.85f), 35f), // west ring, north of the river
+            (new Vector2(-0.24f, 1.01f), new Vector2(-0.24f, 1.2f), 35f),   // west ring, south of it
+            (new Vector2(1.24f, -0.35f), new Vector2(1.24f, 0.46f), 35f),   // east ring, down to the drawbridge
+            (new Vector2(1.24f, 1.02f), new Vector2(1.24f, 1.2f), 35f),     // east ring, south of the drawbridge
+            (new Vector2(-0.4f, 1.18f), new Vector2(1.4f, 1.18f), 23f),     // south ring
+            // Walkways: on the paving itself.
             (new Vector2(-0.4f, 0.869f), new Vector2(1.0f, 0.869f), 5f),    // north bank promenade
             (new Vector2(-0.4f, 0.992f), new Vector2(1.4f, 0.992f), 5f),    // south bank promenade
             (new Vector2(-0.075f, 0.86f), new Vector2(-0.075f, 1.0f), 6f),  // the footbridge
@@ -1412,7 +1415,9 @@ namespace MusicWorld.UI
                 var p = Vector2.Lerp(a, b, w.At);
                 bool across = Mathf.Abs(b.x - a.x) > Mathf.Abs(b.y - a.y);
                 float x = town.x + p.x * town.width + (across ? 0f : w.Side * side);
-                float y = town.y + p.y * town.height + (across ? w.Side * side : 0f);
+                // On the far (lower) side of a street, the person stands a bit further down so their body (drawn
+                // upwards from their feet) clears the road.
+                float y = town.y + p.y * town.height + (across ? w.Side * side + (w.Side > 0 && side > 10f ? 14f : 0f) : 0f);
                 if (x < -20f || y < -30f || x > _mapGroupSize.x + 20f || y > _mapGroupSize.y + 20f) continue; // off screen
                 MapPerson(x, y, w);
             }
