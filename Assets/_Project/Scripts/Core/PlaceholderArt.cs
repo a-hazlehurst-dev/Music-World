@@ -17,6 +17,7 @@ namespace MusicWorld.Core
         static Sprite _thickRing;
         static Sprite _halfCircle;
         static Sprite _heart, _walker;
+        static Texture2D _briefcase;
         static Sprite _triangle;
         static Texture2D _white;
         static Material _unlit;
@@ -39,6 +40,9 @@ namespace MusicWorld.Core
 
         /// <summary>A person walking, side on, mid-stride (the walk choice when travelling on the map).</summary>
         public static Sprite Walker => _walker != null ? _walker : (_walker = MakeShape(Res, Res, WalkerShape));
+
+        /// <summary>A brown leather briefcase with a gold clasp, in full colour (the Job Centre's map pin).</summary>
+        public static Texture2D Briefcase => _briefcase != null ? _briefcase : (_briefcase = MakePicture(Res, Res, BriefcasePixel));
 
         /// <summary>Downward-pointing triangle (bubble tails, note flags).</summary>
         public static Sprite Triangle => _triangle != null ? _triangle : (_triangle = MakeShape(Res, Res, (x, y) =>
@@ -186,6 +190,64 @@ namespace MusicWorld.Core
             d = Mathf.Min(d, Capsule(u, v, 0.30f, 0.88f, 0.34f, 0.935f, 0.036f));      //   foot, on the toe
             float pixel = 1f / Res;
             return Mathf.Clamp01(0.5f - d / pixel);
+        }
+
+        static readonly Color CaseDark = new Color(0.36f, 0.2f, 0.12f), CaseLeather = new Color(0.78f, 0.5f, 0.3f),
+            CaseFlap = new Color(0.87f, 0.62f, 0.4f), CaseGold = new Color(0.98f, 0.8f, 0.36f), CaseGoldDark = new Color(0.7f, 0.5f, 0.18f);
+
+        static Color BriefcasePixel(float u, float v)
+        {
+            float px = 1f / Res;
+            var c = new Color(0f, 0f, 0f, 0f);
+            // Handle: a rounded loop.
+            float outer = RoundBox(u, v, 0.5f, 0.22f, 0.17f, 0.1f, 0.08f), hole = RoundBox(u, v, 0.5f, 0.25f, 0.1f, 0.07f, 0.04f);
+            c = Over(c, CaseDark, Cover(Mathf.Max(outer, -hole), px));
+            // The case: a dark outline round brown leather, a lighter flap on top and a seam under it.
+            float body = RoundBox(u, v, 0.5f, 0.6f, 0.42f, 0.27f, 0.09f), inner = body + 0.035f;
+            c = Over(c, CaseDark, Cover(body, px));
+            c = Over(c, CaseLeather, Cover(inner, px));
+            c = Over(c, CaseFlap, Cover(Mathf.Max(inner, v - 0.5f), px));
+            c = Over(c, CaseDark, Cover(Mathf.Max(inner, Mathf.Abs(v - 0.51f) - 0.016f), px));
+            // Two faint straps down the front.
+            c = Over(c, CaseDark, 0.35f * Cover(Mathf.Max(inner, Mathf.Abs(u - 0.3f) - 0.018f), px));
+            c = Over(c, CaseDark, 0.35f * Cover(Mathf.Max(inner, Mathf.Abs(u - 0.7f) - 0.018f), px));
+            // Gold clasp on the seam.
+            float clasp = RoundBox(u, v, 0.5f, 0.51f, 0.085f, 0.065f, 0.025f);
+            c = Over(c, CaseGoldDark, Cover(clasp, px));
+            c = Over(c, CaseGold, Cover(clasp + 0.022f, px));
+            return c;
+        }
+
+        /// <summary>Signed distance to a rounded box centred on (cx, cy) with half-size (hx, hy), corner radius r.</summary>
+        static float RoundBox(float u, float v, float cx, float cy, float hx, float hy, float r)
+        {
+            float qx = Mathf.Abs(u - cx) - hx + r, qy = Mathf.Abs(v - cy) - hy + r;
+            float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f);
+            return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+        }
+
+        static float Cover(float d, float pixel) => Mathf.Clamp01(0.5f - d / pixel);
+
+        /// <summary>Paint `col` at coverage `a` over `c` (straight alpha).</summary>
+        static Color Over(Color c, Color col, float a)
+        {
+            float outA = a + c.a * (1f - a);
+            if (outA <= 0f) return new Color(0f, 0f, 0f, 0f);
+            float k = c.a * (1f - a);
+            return new Color((col.r * a + c.r * k) / outA, (col.g * a + c.g * k) / outA, (col.b * a + c.b * k) / outA, outA);
+        }
+
+        /// <summary>A full-colour picture from fn(u, v): u across from the left, v down from the top, both 0..1.</summary>
+        static Texture2D MakePicture(int width, int height, System.Func<float, float, Color> fn)
+        {
+            var tex = Keep(new Texture2D(width, height) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp });
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                    pixels[y * width + x] = fn((x + 0.5f) / width, 1f - (y + 0.5f) / height);
+            tex.SetPixels(pixels);
+            tex.Apply();
+            return tex;
         }
 
         /// <summary>Distance from (px, py) to a rounded bar from (ax, ay) to (bx, by), radius r (negative inside).</summary>

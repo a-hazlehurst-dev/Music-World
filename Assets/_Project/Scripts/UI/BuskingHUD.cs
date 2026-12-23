@@ -2507,22 +2507,17 @@ namespace MusicWorld.UI
             if (hover) _hoverPlace = Career.AtJobCentre;
             float size = hover && canGo ? 80 : 68;
 
-            // A briefcase on a teal square: jobs.
+            // A leather briefcase on a teal square: jobs.
             var body = new Rect(centre.x - size / 2, centre.y - size / 2, size, size);
             Pill(new Rect(body.x + 3, body.y + 6, size, size), new Color(0.24f, 0.26f, 0.34f, 0.2f));
             Pill(new Rect(body.x - 5, body.y - 5, size + 10, size + 10), Palette.Cream);
             var bg = canGo ? Palette.Teal : Disabled;
-            var ink = canGo ? Palette.Cream : Color.Lerp(Disabled, Palette.Cream, 0.5f);
             Pill(body, bg);
-            float u = size / 100f;
-            // Handle: a bar on two posts.
-            Line(new Rect(body.x + 36 * u, body.y + 20 * u, 28 * u, 7 * u), ink);
-            Line(new Rect(body.x + 36 * u, body.y + 20 * u, 7 * u, 16 * u), ink);
-            Line(new Rect(body.x + 57 * u, body.y + 20 * u, 7 * u, 16 * u), ink);
-            // The case, with a band across it and a gold clasp.
-            Line(new Rect(body.x + 17 * u, body.y + 34 * u, 66 * u, 46 * u), ink);
-            Line(new Rect(body.x + 17 * u, body.y + 50 * u, 66 * u, 4 * u), bg);
-            Line(new Rect(body.x + 44 * u, body.y + 46 * u, 12 * u, 12 * u), canGo ? Palette.Butter : ink);
+            float inset = size * 0.12f;
+            var old = GUI.color;
+            GUI.color = canGo ? Color.white : new Color(0.75f, 0.75f, 0.75f, 0.7f);
+            GUI.DrawTexture(new Rect(body.x + inset, body.y + inset, size - 2f * inset, size - 2f * inset), PlaceholderArt.Briefcase);
+            GUI.color = old;
 
             int weekday = GameClock.Weekday;
             var (open, close) = JobCentre.Hours[weekday];

@@ -391,7 +391,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 ## Economy and upgrades
 
 - **Tips** (cash) pay for permits and lessons; powers use skill points plus a paid lesson at the music store. Equipment later. **[Prototype]**
-- **Jobs** top up cash. The **Job Centre** is a pin on the town map, a briefcase on a teal square (Mon-Fri 9am-5pm, Sat 9am-1pm, Sun closed). **[Prototype]**
+- **Jobs** top up cash. The **Job Centre** is a pin on the town map, a brown leather briefcase with a gold clasp on a teal square (Mon-Fri 9am-5pm, Sat 9am-1pm, Sun closed). **[Prototype]**
   - You get hired at the Job Centre. Each job has its own workplace somewhere in town and fixed shifts each week **[Prototype]**:
     | Job | Workplace | Shifts | Pay a shift | Energy |
     |---|---|---|---|---|
