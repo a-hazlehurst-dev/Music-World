@@ -25,8 +25,8 @@ namespace MusicWorld.World
         {
             // Town centre.
             (new Vector2(-0.4f, 0.425f), new Vector2(1.4f, 0.425f)),   // the high street, east-west
-            (new Vector2(0.42f, -0.35f), new Vector2(0.42f, 0.9f)),    // market street, north-south
-            (new Vector2(0.78f, -0.35f), new Vector2(0.78f, 0.9f)),    // station road, north-south
+            (new Vector2(0.42f, -0.35f), new Vector2(0.42f, 0.76f)),    // market street, north-south
+            (new Vector2(0.78f, -0.35f), new Vector2(0.78f, 0.76f)),    // station road, north-south
             (new Vector2(0.42f, 0.76f), new Vector2(1.0f, 0.76f)),     // river road
             (new Vector2(0.575f, 0.76f), new Vector2(0.575f, 1.18f)),  // the old bridge, on to Southbank
             // Outskirts: ring roads.

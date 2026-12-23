@@ -1314,8 +1314,8 @@ namespace MusicWorld.UI
             var town = new Rect(-_mapPan.x * map.width + MapMarginX * map.width, -_mapPan.y * map.height + MapMarginY * map.height, map.width, map.height);
             // Roads first (the river and the bridges go over them), so the junctions join up cleanly.
             Road(Sub(town, -MapMarginX, 0.4f, 1f + 2f * MapMarginX, 0.05f));
-            Road(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.88f + MapMarginY));  // ends at the riverbank
-            Road(Sub(town, 0.76f, -MapMarginY, 0.04f, 0.88f + MapMarginY)); // ends at the riverbank
+            Road(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.78f + MapMarginY));  // ends at the river road
+            Road(Sub(town, 0.76f, -MapMarginY, 0.04f, 0.78f + MapMarginY)); // ends at the river road
             Road(Sub(town, 0.4f, 0.74f, 0.6f, 0.04f));
             Road(Sub(town, 0.55f, 0.74f, 0.05f, 0.26f)); // the road down to the old bridge
             DrawOutskirts(town);

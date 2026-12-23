@@ -475,7 +475,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   railings): on the ring roads and the west bridge, the old bridge to Southbank, and a long harbour bridge on
   the east ring road. The harbour bridge is also a bascule drawbridge (a seam with yellow warning lines where
   the two leaves meet mid-span, and a slate tower with a red light on each bank). The two centre roads
-  that used to run into the river now end at the bank. **[Prototype]**
+  now stop at the river road, with no dead-end stubs down to the water. **[Prototype]**
   On a venue's briefing, a **Fans here (N)** button lists that venue's fans: name, age, favourite style and
   when they tend to come by (around the hour they became a fan, from an hour before to two after), sorted by
   time. Anyone due about now (and not made today) is marked "Likely now". **[Prototype]**
