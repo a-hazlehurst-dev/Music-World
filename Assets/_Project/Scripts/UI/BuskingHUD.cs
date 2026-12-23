@@ -1317,7 +1317,6 @@ namespace MusicWorld.UI
             Road(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.78f + MapMarginY));  // ends at the river road
             Road(Sub(town, 0.76f, -MapMarginY, 0.04f, 0.78f + MapMarginY)); // ends at the river road
             Road(Sub(town, 0.4f, 0.74f, 0.6f, 0.04f));
-            Road(Sub(town, 0.55f, 0.74f, 0.05f, 0.26f)); // the road down to the old bridge
             DrawOutskirts(town);
 
             // Town centre scenery: river, park, roads and blocks of buildings.
@@ -1553,7 +1552,6 @@ namespace MusicWorld.UI
             {
                 (-0.26f, 0.04f, 0.865f, 0.13f, false), // west ring road
                 (-0.1f, 0.05f, 0.865f, 0.13f, false),  // the west bridge
-                (0.55f, 0.05f, 0.865f, 0.13f, false),  // the old bridge, to Southbank
                 (1.22f, 0.04f, 0.485f, 0.51f, true),   // the harbour bridge (east ring road), a drawbridge
             };
             // All modern bridges: a dark deck with a dashed centre line and pale steel railings. The harbour one is
@@ -1561,6 +1559,7 @@ namespace MusicWorld.UI
             // steel railings, split across the middle where the two leaves meet (a dark seam with yellow warning
             // lines), and a slate tower on each bank, wider than the deck, with a red light on top.
             const float edge = 0.008f, rail = 0.004f;
+            DrawFootbridge(town);
             foreach (var b in spans)
             {
                 float dx = b.x - edge, dw = b.w + 2f * edge;
@@ -1582,6 +1581,45 @@ namespace MusicWorld.UI
                 Line(Sub(town, dx, mid - 0.0015f, dw, 0.003f), BridgeSeam);
                 Line(Sub(town, dx, mid + 0.0015f, dw, 0.003f), Palette.Butter);
                 DrawBridgeTowers(town, b.top, b.len, dx, dw, false);
+            }
+        }
+
+        static readonly Color FootPaving = new Color(0.86f, 0.84f, 0.8f), FootEdge = new Color(0.7f, 0.68f, 0.64f);
+        static readonly Color Planks = new Color(0.78f, 0.6f, 0.42f), PlankLine = new Color(0.6f, 0.44f, 0.3f);
+
+        /// <summary>
+        /// The old bridge to Southbank is for people on foot: a paved footpath from the river road, a narrow
+        /// wooden footbridge (planks across, white railings on posts, a lamp at each end), and a footpath on
+        /// to the south ring road.
+        /// </summary>
+        void DrawFootbridge(Rect town)
+        {
+            const float x = 0.5575f, w = 0.035f;
+            // Footpaths either side of the river (the river covers the middle).
+            foreach (var (top, bottom) in new[] { (0.775f, 0.885f), (0.975f, 1.165f) })
+            {
+                Tile(Sub(town, x - 0.004f, top, w + 0.008f, bottom - top), FootEdge);
+                Tile(Sub(town, x, top, w, bottom - top), FootPaving);
+            }
+            // The bridge: a little wider than the path where it meets the banks.
+            const float bTop = 0.87f, bLen = 0.12f;
+            var deck = Sub(town, x, bTop, w, bLen);
+            Line(new Rect(deck.x + 3, deck.y + 4, deck.width, deck.height), new Color(0.2f, 0.3f, 0.4f, 0.22f)); // shadow on the water
+            Line(deck, Planks);
+            for (float py = deck.y + 3f; py < deck.yMax - 1f; py += 4f)
+                Line(new Rect(deck.x, py, deck.width, 1f), PlankLine);
+            // Railings: a white rail down each side with posts along it.
+            foreach (float rx in new[] { deck.x - 2f, deck.xMax - 1f })
+            {
+                Line(new Rect(rx, deck.y, 3f, deck.height), Palette.Cream);
+                for (float py = deck.y + 2f; py < deck.yMax; py += 10f)
+                    Dot(new Rect(rx - 1f, py - 2.5f, 5f, 5f), Color.Lerp(Palette.Cream, Palette.Ink, 0.35f));
+            }
+            // A lamp post at each end.
+            foreach (float ly in new[] { deck.y, deck.yMax })
+            {
+                Dot(new Rect(deck.xMax + 3f, ly - 4f, 8f, 8f), new Color(1f, 0.92f, 0.6f, 0.45f));
+                Dot(new Rect(deck.xMax + 5f, ly - 2f, 4f, 4f), Palette.Ink);
             }
         }
 
@@ -1645,7 +1683,6 @@ namespace MusicWorld.UI
             Road(Sub(town, -MapMarginX, 1.16f, 1f + 2f * MapMarginX, 0.04f));
             Road(Sub(town, -0.1f, 0.82f, 0.05f, 0.36f));  // west bridge
             Road(Sub(town, -0.26f, 0.82f, 0.21f, 0.04f)); // lane from the west ring to the west bridge
-            Road(Sub(town, 0.55f, 0.96f, 0.05f, 0.22f));  // the old bridge, on to Southbank
 
             DrawRoads();
 
