@@ -1599,21 +1599,24 @@ namespace MusicWorld.UI
             const float pw = 0.014f, px = x + (w - pw) / 2f;
             float ph = pw * town.width / town.height; // the same width in pixels, laid across
             const float laneY = 0.84f;
-            // Across from the west ring road.
+            // Across from the west ring road, then down to the bridge, and on from it to the south ring. All the
+            // edges go down first, then the paving, then the joints (none in the corner), so the turn is clean.
             var across = Sub(town, -0.22f, laneY - ph / 2f, px + pw - (-0.22f), ph);
-            Line(new Rect(across.x, across.y - 1.5f, across.width, across.height + 3f), FootEdge);
+            var down = Sub(town, px, laneY - ph / 2f, pw, 0.88f - (laneY - ph / 2f));
+            var on = Sub(town, px, 0.98f, pw, 0.18f);
+            var corner = new Rect(down.x, across.y, down.width, across.height);
+            Line(new Rect(across.x, across.y - 1.5f, across.width + 1.5f, across.height + 3f), FootEdge);
+            Line(new Rect(down.x - 1.5f, down.y - 1.5f, down.width + 3f, down.height + 1.5f), FootEdge);
+            Line(new Rect(on.x - 1.5f, on.y, on.width + 3f, on.height), FootEdge);
             Line(across, FootPaving);
-            for (float jx = across.x + 5f; jx < across.xMax; jx += 6f)
+            Line(down, FootPaving);
+            Line(on, FootPaving);
+            for (float jx = across.x + 5f; jx < corner.x - 1f; jx += 6f)
                 Line(new Rect(jx, across.y, 1f, across.height), FootJoint);
-            // Down to the bridge, and on from it to the south ring.
-            foreach (var (top, bottom) in new[] { (laneY, 0.88f), (0.98f, 1.16f) })
-            {
-                var path = Sub(town, px, top, pw, bottom - top);
-                Line(new Rect(path.x - 1.5f, path.y, path.width + 3f, path.height), FootEdge);
-                Line(path, FootPaving);
-                for (float jy = path.y + 5f; jy < path.yMax; jy += 6f)
-                    Line(new Rect(path.x, jy, path.width, 1f), FootJoint);
-            }
+            for (float jy = corner.yMax + 4f; jy < down.yMax; jy += 6f)
+                Line(new Rect(down.x, jy, down.width, 1f), FootJoint);
+            for (float jy = on.y + 5f; jy < on.yMax; jy += 6f)
+                Line(new Rect(on.x, jy, on.width, 1f), FootJoint);
             // Bollards where it leaves the west ring road.
             for (int i = 0; i < 3; i++)
                 Dot(new Rect(across.x + 2f, across.y + across.height * (0.1f + 0.4f * i) - 2f, 4f, 4f), Palette.Ink);
@@ -1932,7 +1935,9 @@ namespace MusicWorld.UI
                         // In the Old Quarter, the odd newer building, mostly along the edges that meet the newer town.
                         bool wasOld = _oldTown;
                         if (_oldTown && Rand(seed, 8500 + k) < ModernChance(cell)) _oldTown = false;
-                        Building(cell, colour, seed * 1000 + k, Mathf.Min(w, rowH) > 42f && Rand(seed, 8000 + k) > 0.35f);
+                        bool flatRoof = Mathf.Min(w, rowH) > 42f && Rand(seed, 8000 + k) > 0.35f;
+                        if (_oldTown) Building(cell, colour, seed * 1000 + k, flatRoof);
+                        else ShapedBuilding(cell, colour, seed * 1000 + k, flatRoof);
                         _oldTown = wasOld;
                     }
                     x += w + gap;
@@ -2071,12 +2076,11 @@ namespace MusicWorld.UI
         /// skylight) or flat (a parapet round a darker roof with air-con units, skylights, a water tank or a
         /// little roof garden). Flat-roofed buildings stand taller.
         /// </summary>
-        void Building(Rect plot, Color c, int seed, bool flat)
+        void Building(Rect plot, Color c, int seed, bool flat, float fixedHeight = -1f)
         {
             if (_oldTown) { OldBuilding(plot, seed); return; }
             var ink = Color.Lerp(c, Palette.Ink, 0.55f);
-            float height = flat ? 14f + 16f * Rand(seed, 90) : 9f + 7f * Rand(seed, 90);
-            height = Mathf.Min(height, plot.height * 0.45f);
+            float height = fixedHeight >= 0f ? fixedHeight : Mathf.Min(flat ? 14f + 16f * Rand(seed, 90) : 9f + 7f * Rand(seed, 90), plot.height * 0.45f);
             float side = height * 0.45f; // how far the right-hand wall shows
             var roof = new Rect(plot.x, plot.y, plot.width - side, plot.height - height);
             if (roof.width < 8f || roof.height < 8f) { Tile(plot, c); return; }
@@ -2107,6 +2111,99 @@ namespace MusicWorld.UI
             Tile(new Rect(roof.x - 2, roof.y - 2, roof.width + 4, roof.height + 4), ink);
             Tile(roof, c);
             if (flat) FlatRoof(roof, c, ink, seed); else PitchedRoof(roof, c, ink, seed);
+        }
+
+        /// <summary>A box of the given footprint (as it sits on the ground) and height, drawn as a Building.</summary>
+        void Box(Rect footprint, float height, Color c, int seed, bool flat)
+        {
+            float side = height * 0.45f;
+            Building(new Rect(footprint.x - side, footprint.y - height, footprint.width + side, footprint.height + height), c, seed, flat, height);
+        }
+
+        /// <summary>
+        /// A newer building with a more interesting shape than a plain box, chosen per building: an L, a U round
+        /// a little courtyard, a block with a taller tower stepped up from it, or a round tower beside a lower
+        /// wing. Everything stays inside its plot, and parts are drawn back to front so nearer ones overlap.
+        /// </summary>
+        void ShapedBuilding(Rect plot, Color c, int seed, bool flat)
+        {
+            float pick = Rand(seed, 8600);
+            float tall = flat ? 14f + 16f * Rand(seed, 90) : 9f + 7f * Rand(seed, 90);
+            float H = Mathf.Min(tall, plot.height * 0.4f), side = H * 0.45f;
+            // The ground footprint the plot allows for a box of height H.
+            var ground = new Rect(plot.x + side, plot.y + H, plot.width - side, plot.height - H);
+            var c2 = Color.Lerp(c, Palette.Cream, 0.18f);
+            if (pick < 0.45f || ground.width < 40f || ground.height < 26f)
+            {
+                Building(plot, c, seed, flat);
+                return;
+            }
+            if (pick < 0.62f)
+            {
+                // L: a long block across the back, and a wing coming forward on one side.
+                bool left = Rand(seed, 8601) < 0.5f;
+                var back = new Rect(ground.x, ground.y, ground.width, ground.height * 0.5f);
+                float wingW = ground.width * (0.38f + 0.12f * Rand(seed, 8602));
+                var wing = new Rect(left ? ground.x : ground.xMax - wingW, ground.y + ground.height * 0.5f, wingW, ground.height * 0.5f);
+                Box(back, H, c, seed, flat);
+                Box(wing, H * 0.8f, c2, seed + 1, flat);
+            }
+            else if (pick < 0.76f)
+            {
+                // A block with a taller tower stepped up from its roof.
+                float baseH = H * 0.6f;
+                Box(ground, baseH, c, seed, true);
+                float tw = ground.width * (0.35f + 0.15f * Rand(seed, 8603)), th = ground.height * 0.5f;
+                float tx = ground.x + (ground.width - tw) * Rand(seed, 8604);
+                // Its footprint sits on the base's roof, which is raised by baseH (and shifted left with it).
+                var on = new Rect(tx - baseH * 0.45f, ground.y - baseH + ground.height * 0.15f, tw, th);
+                float towerH = Mathf.Min(H * 1.1f, on.y - plot.y);
+                if (towerH > 6f) Box(on, towerH, c2, seed + 2, flat);
+            }
+            else if (pick < 0.88f && ground.width > 60f && ground.height > 34f)
+            {
+                // U: two wings forward with a small paved courtyard and a tree between them.
+                float wingW = ground.width * 0.3f;
+                Box(new Rect(ground.x, ground.y, ground.width, ground.height * 0.45f), H, c, seed, flat);
+                var yard = new Rect(ground.x + wingW, ground.y + ground.height * 0.45f, ground.width - 2f * wingW, ground.height * 0.55f);
+                Dot(new Rect(yard.center.x - 6f, yard.center.y - 4f, 12f, 10f), Color.Lerp(Palette.Leaf, Palette.Cream, 0.15f));
+                Box(new Rect(ground.x, ground.y + ground.height * 0.45f, wingW, ground.height * 0.55f), H, c2, seed + 3, flat);
+                Box(new Rect(ground.xMax - wingW, ground.y + ground.height * 0.45f, wingW, ground.height * 0.55f), H, c2, seed + 4, flat);
+            }
+            else
+            {
+                // A round tower beside a lower wing.
+                float d = Mathf.Min(ground.height, ground.width * 0.45f);
+                bool towerLeft = Rand(seed, 8605) < 0.5f;
+                var wing = new Rect(towerLeft ? ground.x + d * 0.6f : ground.x, ground.y + ground.height * 0.25f, ground.width - d * 0.6f, ground.height * 0.75f);
+                var foot = new Rect(towerLeft ? ground.x : ground.xMax - d, ground.yMax - d, d, d);
+                float towerH = Mathf.Min(H * 1.3f, foot.y - plot.y);
+                if (towerLeft) { RoundTower(foot, towerH, c2); Box(wing, H * 0.7f, c, seed, flat); }
+                else { Box(wing, H * 0.7f, c, seed, flat); RoundTower(foot, towerH, c2); }
+            }
+        }
+
+        /// <summary>A round tower: its wall a band below an oval roof, rounded at the foot, with a ring of windows.</summary>
+        void RoundTower(Rect foot, float height, Color c)
+        {
+            var ink = Color.Lerp(c, Palette.Ink, 0.55f);
+            float ry = foot.height * 0.55f; // the oval's depth on screen
+            var bottom = new Rect(foot.x, foot.yMax - ry, foot.width, ry);
+            var top = new Rect(bottom.x, bottom.y - height, bottom.width, ry);
+            Dot(new Rect(bottom.x + 4, bottom.y + 3, bottom.width, bottom.height), new Color(0.24f, 0.26f, 0.34f, 0.16f));
+            Dot(new Rect(bottom.x - 1.5f, bottom.y - 1.5f, bottom.width + 3, bottom.height + 3), ink);
+            Line(new Rect(bottom.x - 1.5f, top.center.y, bottom.width + 3, bottom.center.y - top.center.y), ink);
+            Dot(bottom, Color.Lerp(c, Palette.Ink, 0.32f));
+            Line(new Rect(bottom.x, top.center.y, bottom.width, bottom.center.y - top.center.y), Color.Lerp(c, Palette.Ink, 0.28f));
+            // A darker right-hand side, as the light comes from the left.
+            Line(new Rect(bottom.x + bottom.width * 0.65f, top.center.y, bottom.width * 0.35f, bottom.center.y - top.center.y), Color.Lerp(c, Palette.Ink, 0.4f));
+            if (height > 10f)
+                for (float wy = top.center.y + 6f; wy < bottom.center.y - 3f; wy += 8f)
+                    for (float wx = bottom.x + 4f; wx < bottom.xMax - 6f; wx += 7f)
+                        Line(new Rect(wx, wy, 3f, 3f), Color.Lerp(RoofGlass, c, 0.25f));
+            Dot(new Rect(top.x - 1.5f, top.y - 1.5f, top.width + 3, top.height + 3), ink);
+            Dot(top, c);
+            Dot(new Rect(top.x + top.width * 0.2f, top.y + top.height * 0.2f, top.width * 0.6f, top.height * 0.6f), Color.Lerp(c, Palette.Cream, 0.3f));
         }
 
         bool _oldTown; // set while drawing the Old Quarter

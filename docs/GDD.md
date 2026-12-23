@@ -478,7 +478,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   small back gardens; a tree-lined riverside walk runs below the river road. District names sit on pale plates.
   Buildings are drawn in a three-quarter, isometric-style view: each has a height, so you see its roof raised
   up with the front wall (with rows of windows) below it and the right-hand wall beside it, each a shade darker,
-  outlined, with a shadow on the ground. Flat-roofed buildings stand taller than houses. The Old Quarter (either side of the west ring road) is older and lower:
+  outlined, with a shadow on the ground. Flat-roofed buildings stand taller than houses. Newer buildings come in more shapes than plain boxes: L-shapes, U-shapes round a
+  little courtyard with a tree, blocks with a taller tower stepped up from the roof, and round towers beside a
+  lower wing (parts drawn back to front so nearer ones overlap). The Old Quarter (either side of the west ring road) is older and lower:
   steep tiled or slate roofs in rows, brick chimneys with pots, the odd patch of moss, and walls of timber framing,
   red brick or old stone with small dark leaded windows. A few newer buildings mix in towards the edges that meet
   the town centre and the high street, so it blends into the newer town. Everything stays inside
