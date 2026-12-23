@@ -1397,8 +1397,7 @@ namespace MusicWorld.UI
                 string label = $"<b>{v.Name}</b>\n<size=17>{status}</size>";
                 float lw = Mathf.Max(Mathf.Max(_text.CalcSize(new GUIContent(v.Name)).x, _small.CalcSize(new GUIContent(status)).x) + 40, 170);
                 var labelRect = new Rect(centre.x - lw / 2, centre.y + size / 2 + 10, lw, 62);
-                Pill(labelRect, Palette.Cream);
-                GUI.Label(labelRect, label, _textCentre);
+                if (hover) ShowPinLabel(labelRect, label);
 
                 if (!locked && !Travelling && _choice == null && (_mapClick = MapClick(new Rect(centre.x - 90, centre.y - 50, 180, 130))) != 0)
                 {
@@ -1415,6 +1414,7 @@ namespace MusicWorld.UI
             DrawWorkplacePins(town);
             DrawHomePin(town);
             DrawRoutePreview(town);
+            DrawPinLabel();
             DrawHero(town);
             DrawTravelChoice(town);
             GUI.EndGroup();
@@ -1853,6 +1853,32 @@ namespace MusicWorld.UI
         }
 
         /// <summary>The walk-or-train card, by the place that was clicked.</summary>
+        // A place's name and status, shown only while the mouse is over its pin; drawn after all the pins so
+        // none of them covers it.
+        Rect _pinLabelRect;
+        string _pinLabel;
+
+        void ShowPinLabel(Rect rect, string label)
+        {
+            _pinLabelRect = rect;
+            _pinLabel = label;
+        }
+
+        void DrawPinLabel()
+        {
+            if (_pinLabel == null) return;
+            if (_choice == null)
+            {
+                // Clear of the venue info card in the top left.
+                var c = _mapInfoCard;
+                var r = _pinLabelRect;
+                if (c.width > 0f && r.x < c.xMax && r.xMax > c.x && r.y < c.yMax && r.yMax > c.y) _pinLabelRect.x = c.xMax + 10f;
+                Pill(_pinLabelRect, Palette.Cream);
+                GUI.Label(_pinLabelRect, _pinLabel, _textCentre);
+            }
+            _pinLabel = null;
+        }
+
         /// <summary>The map's visible box (inside its scrolling group): popups are kept inside it.</summary>
         Vector2 _mapGroupSize;
 
@@ -2000,10 +2026,10 @@ namespace MusicWorld.UI
             Pill(new Rect(centre.x - 9, body.yMax - 24, 18, 24), Palette.Ink); // door
 
             string status = Career.Location == Career.Home ? "You're here" : $"{_session.TravelTo(Career.Home)} min walk";
-            if (_mouseInMap && new Rect(centre.x - 80, centre.y - 50, 160, 160).Contains(Event.current.mousePosition)) _hoverPlace = Career.Home;
+            bool hover = _mouseInMap && new Rect(centre.x - 80, centre.y - 50, 160, 160).Contains(Event.current.mousePosition);
+            if (hover) _hoverPlace = Career.Home;
             var labelRect = new Rect(centre.x - 80, body.yMax + 12, 160, 56);
-            Pill(labelRect, Palette.Cream);
-            GUI.Label(labelRect, $"<b>Home</b>\n<size=17>{status}</size>", _textCentre);
+            if (hover) ShowPinLabel(labelRect, $"<b>Home</b>\n<size=17>{status}</size>");
 
             if (!Travelling && _choice == null && (_mapClick = MapClick(new Rect(centre.x - 80, centre.y - 50, 160, 160))) != 0)
                 TravelThen(Career.Home, _session.GoHome, _mapClick == 2);
@@ -2400,8 +2426,7 @@ namespace MusicWorld.UI
                 : TownHall.Hours[weekday].open == TownHall.Hours[weekday].close ? "Closed today" : $"Closed · today {TownHall.HoursText(weekday)}";
             string label = $"<b>{TownHall.Name}</b>\n<size=17>{status}</size>";
             var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
-            Pill(labelRect, Palette.Cream);
-            GUI.Label(labelRect, label, _textCentre);
+            if (hover) ShowPinLabel(labelRect, label);
 
             if (canGo && !Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
                 TravelThen(Career.AtTownHall, _session.VisitTownHall, _mapClick == 2);
@@ -2433,8 +2458,7 @@ namespace MusicWorld.UI
                 : open == close ? "Closed today" : $"Closed · today {JobCentre.HoursText(weekday)}";
             string label = $"<b>{JobCentre.Name}</b>\n<size=17>{status}</size>";
             var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
-            Pill(labelRect, Palette.Cream);
-            GUI.Label(labelRect, label, _textCentre);
+            if (hover) ShowPinLabel(labelRect, label);
 
             if (canGo && !Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
                 TravelThen(Career.AtJobCentre, _session.VisitJobCentre, _mapClick == 2);
@@ -2479,8 +2503,7 @@ namespace MusicWorld.UI
                 : open == close ? "Closed today" : $"Closed · today {MusicStore.HoursText(weekday)}";
             string label = $"<b>Music store</b>\n<size=17>{status}</size>";
             var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
-            Pill(labelRect, Palette.Cream);
-            GUI.Label(labelRect, label, _textCentre);
+            if (hover) ShowPinLabel(labelRect, label);
 
             if (canGo && !Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
                 TravelThen(Career.AtMusicStore, _session.VisitMusicStore, _mapClick == 2);
@@ -2639,8 +2662,7 @@ namespace MusicWorld.UI
                 string label = $"<b>{job.Workplace}</b>\n<size=17>{status}</size>";
                 float lw = Mathf.Max(Mathf.Max(_text.CalcSize(new GUIContent(job.Workplace)).x, _small.CalcSize(new GUIContent(status)).x) + 40, 170);
                 var labelRect = new Rect(centre.x - lw / 2, centre.y + size / 2 + 10, lw, 62);
-                Pill(labelRect, Palette.Cream);
-                GUI.Label(labelRect, label, _textCentre);
+                if (hover) ShowPinLabel(labelRect, label);
 
                 if (!Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
                 {

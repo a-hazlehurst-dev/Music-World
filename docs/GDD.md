@@ -718,6 +718,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - Train time = 5 min wait + track length x 12 min per map-width (walking is 45). Fare $2 + $1 per stop. **[Prototype]**
   - A journey can walk to a station, ride, and walk on from the station at the other end. Only the walking
     legs cost energy and extra food; the ride just takes time. **[Prototype]**
+  - Place labels (name, open/closed, minutes away, permits, "Locked · needs N fans") only show while the mouse
+    is over that place's pin, drawn on top of the other pins. **[Prototype]**
   - **Left click** a place on the map: you just walk there. **Right click** it: a popup asks "Walk or take the train?" with two simple
     side-by-side buttons, each a picture (someone walking, or the stations' head-on train) with the time and cost: "50 min / free" and "31 min / $3" (greyed out without the fare, or "no train this way" when no train saves at least 5 minutes). Hovering a place just draws the dotted
     route (no card; its pin label says how many minutes away it is). Map popups
