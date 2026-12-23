@@ -1687,8 +1687,10 @@ namespace MusicWorld.UI
             District(town, 0.815f, -0.35f, 1.205f, -0.215f, 4, mixed, true);
             District(town, 1.275f, -0.35f, 1.4f, -0.215f, 5, mixed, true);
             // Between the north ring and the high street.
+            _oldTown = true; // the Old Quarter, either side of the west ring
             District(town, -0.4f, -0.145f, -0.275f, 0.385f, 10, warm, false, 1);
             District(town, -0.205f, -0.145f, -0.012f, 0.385f, 11, warm, false, 1);   // Old Quarter
+            _oldTown = false;
             District(town, 0.012f, -0.145f, 0.385f, 0.385f, 12, mixed, false, 1);    // town centre
             District(town, 0.455f, -0.145f, 0.745f, 0.385f, 13, mixed, false, 1);
             District(town, 0.815f, -0.145f, 1.205f, 0.385f, 14, uni, false, 1);      // University
@@ -1913,6 +1915,7 @@ namespace MusicWorld.UI
         /// </summary>
         void Building(Rect plot, Color c, int seed, bool flat)
         {
+            if (_oldTown) { OldBuilding(plot, seed); return; }
             var ink = Color.Lerp(c, Palette.Ink, 0.55f);
             float height = flat ? 14f + 16f * Rand(seed, 90) : 9f + 7f * Rand(seed, 90);
             height = Mathf.Min(height, plot.height * 0.45f);
@@ -1946,6 +1949,89 @@ namespace MusicWorld.UI
             Tile(new Rect(roof.x - 2, roof.y - 2, roof.width + 4, roof.height + 4), ink);
             Tile(roof, c);
             if (flat) FlatRoof(roof, c, ink, seed); else PitchedRoof(roof, c, ink, seed);
+        }
+
+        bool _oldTown; // set while drawing the Old Quarter
+
+        static readonly Color[] OldRoofs = { new Color(0.78f, 0.47f, 0.37f), new Color(0.5f, 0.53f, 0.6f), new Color(0.66f, 0.5f, 0.4f), new Color(0.74f, 0.4f, 0.33f) };
+        static readonly Color OldPlaster = new Color(0.96f, 0.91f, 0.79f), OldBeam = new Color(0.36f, 0.26f, 0.2f),
+            OldBrick = new Color(0.74f, 0.43f, 0.35f), OldStone = new Color(0.84f, 0.78f, 0.66f);
+
+        /// <summary>
+        /// An old building for the Old Quarter, in the same three-quarter view: lower, always a steep tiled or
+        /// slate roof (rows of tiles, a ridge, a brick chimney with pots, the odd patch of moss), and walls of
+        /// timber framing (cream plaster and dark beams), red brick or old stone, with small dark leaded windows.
+        /// </summary>
+        void OldBuilding(Rect plot, int seed)
+        {
+            var c = Color.Lerp(OldRoofs[(int)(Rand(seed, 91) * OldRoofs.Length) % OldRoofs.Length], Palette.Cream, 0.12f + 0.1f * Rand(seed, 92));
+            var ink = Color.Lerp(c, OldBeam, 0.6f);
+            float height = Mathf.Min(8f + 5f * Rand(seed, 90), plot.height * 0.45f);
+            float side = height * 0.45f;
+            var roof = new Rect(plot.x, plot.y, plot.width - side, plot.height - height);
+            if (roof.width < 8f || roof.height < 8f) { Tile(plot, c); return; }
+            float pick = Rand(seed, 93);
+            int style = pick < 0.45f ? 0 : pick < 0.8f ? 1 : 2; // timber, brick, stone
+            var wall = style == 0 ? OldPlaster : style == 1 ? OldBrick : OldStone;
+            var front = Color.Lerp(wall, Palette.Ink, 0.1f);
+            var right = Color.Lerp(wall, Palette.Ink, 0.32f);
+            Tile(new Rect(plot.x + side + 3, plot.y + height + 4, roof.width, roof.height), new Color(0.24f, 0.26f, 0.34f, 0.18f));
+            float rw = roof.width, rh = roof.height;
+            FrontWall(roof.x - 1.5f, roof.yMax - 1.5f, rw + 3f, height + 3f, side, ink);
+            RightWall(roof.xMax - 1.5f, roof.y - 1.5f, side + 3f, rh + 3f, height, ink);
+            RightWall(roof.xMax, roof.y, side, rh, height, right);
+            FrontWall(roof.x, roof.yMax, rw, height, side, front);
+            // Front wall details, following the slant (shift = how far right the wall has moved at that depth).
+            float Shift(float y) => side * (y - roof.yMax) / height;
+            if (style == 0)
+            {
+                // Timber framing: a beam along the top and bottom, posts, and a cross brace here and there.
+                Line(new Rect(roof.x + Shift(roof.yMax + 1f), roof.yMax + 1f, rw, 1.5f), OldBeam);
+                Line(new Rect(roof.x + Shift(roof.yMax + height - 2f), roof.yMax + height - 2.5f, rw, 1.5f), OldBeam);
+                for (float px = 3f; px < rw - 2f; px += 9f)
+                    for (float py = 0f; py < height; py += 1f)
+                        Line(new Rect(roof.x + Shift(roof.yMax + py) + px, roof.yMax + py, 1.5f, 1f), OldBeam);
+            }
+            else
+            {
+                // Courses of brick or stone.
+                var course = Color.Lerp(front, Palette.Ink, style == 1 ? 0.22f : 0.15f);
+                for (float py = 2.5f; py < height - 1f; py += style == 1 ? 2.5f : 3.5f)
+                    Line(new Rect(roof.x + Shift(roof.yMax + py), roof.yMax + py, rw, 0.75f), course);
+            }
+            // Small leaded windows with pale sills.
+            float wy = roof.yMax + height * 0.3f;
+            for (float wx = 6f; wx + 4f < rw - 4f; wx += 12f)
+            {
+                float x0 = roof.x + Shift(wy) + wx + (style == 0 ? 2f : 0f);
+                Line(new Rect(x0, wy, 4f, Mathf.Max(3f, height * 0.4f)), new Color(0.24f, 0.26f, 0.32f));
+                Line(new Rect(x0 - 0.5f, wy + Mathf.Max(3f, height * 0.4f), 5f, 1f), Palette.Cream);
+            }
+            // The roof: tiles in rows either side of the ridge.
+            Tile(new Rect(roof.x - 2, roof.y - 2, roof.width + 4, roof.height + 4), ink);
+            Tile(roof, c);
+            bool wide = roof.width >= roof.height;
+            var shade = wide ? new Rect(roof.x, roof.center.y, roof.width, roof.height / 2f) : new Rect(roof.center.x, roof.y, roof.width / 2f, roof.height);
+            Tile(shade, Color.Lerp(c, ink, 0.25f));
+            var tileLine = new Color(ink.r, ink.g, ink.b, 0.35f);
+            if (wide)
+                for (float ty = roof.y + 4f; ty < roof.yMax - 3f; ty += 4f)
+                    if (Mathf.Abs(ty - roof.center.y) > 2f) Line(new Rect(roof.x + 3, ty, roof.width - 6, 1f), tileLine);
+            if (!wide)
+                for (float tx = roof.x + 4f; tx < roof.xMax - 3f; tx += 4f)
+                    if (Mathf.Abs(tx - roof.center.x) > 2f) Line(new Rect(tx, roof.y + 3, 1f, roof.height - 6), tileLine);
+            Line(wide ? new Rect(roof.x + 2, roof.center.y - 1.5f, roof.width - 4, 3) : new Rect(roof.center.x - 1.5f, roof.y + 2, 3, roof.height - 4), Color.Lerp(c, OldBeam, 0.45f));
+            // Brick chimney with two pots.
+            float along = wide ? roof.width : roof.height, t = 0.15f + 0.7f * Rand(seed, 94);
+            var ch = wide ? new Rect(roof.x + t * along - 6, roof.center.y - 5, 12, 8) : new Rect(roof.center.x - 4, roof.y + t * along - 6, 8, 12);
+            Line(new Rect(ch.x + 1, ch.y + 2, ch.width, ch.height), new Color(0f, 0f, 0f, 0.18f));
+            Line(ch, OldBrick);
+            Line(new Rect(ch.x, ch.y, ch.width, 1.5f), Color.Lerp(OldBrick, Palette.Cream, 0.4f));
+            Dot(wide ? new Rect(ch.x + 2, ch.y + 2, 4, 4) : new Rect(ch.x + 2, ch.y + 2, 4, 4), OldBeam);
+            Dot(wide ? new Rect(ch.x + 6.5f, ch.y + 2, 4, 4) : new Rect(ch.x + 2, ch.y + 6.5f, 4, 4), OldBeam);
+            // Moss.
+            if (Rand(seed, 95) > 0.5f)
+                Dot(new Rect(roof.x + roof.width * (0.1f + 0.6f * Rand(seed, 96)), roof.y + roof.height * (0.15f + 0.6f * Rand(seed, 97)), 7, 5), new Color(0.45f, 0.6f, 0.35f, 0.55f));
         }
 
         /// <summary>A wall below a roof edge from (x, y) of width w, dropping `height` and slanting right by `side`.</summary>
