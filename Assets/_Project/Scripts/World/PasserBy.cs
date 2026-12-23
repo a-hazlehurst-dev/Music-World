@@ -85,9 +85,12 @@ namespace MusicWorld.World
         /// <summary>Seconds of enjoying their style before a listener drops an extra tip on leaving.</summary>
         const float BonusTipAfter = 3f;
         /// <summary>Chance a listener tips when won over: most give a little something.</summary>
-        public const float TipChance = 0.7f, TipChanceLiked = 0.9f;
+        /// <summary>Chance someone won over tips: 30% at level 1, +5% a level, up to 80% (+20% if it's their favourite
+        /// style). Was a flat 70% / 90%.</summary>
+        public static float TipChanceFor(int level, bool liked) =>
+            Mathf.Min(liked ? 0.95f : 0.8f, 0.3f + 0.05f * (Mathf.Max(1, level) - 1) + (liked ? 0.2f : 0f));
         /// <summary>Chance a happy listener drops an extra £1 on the way out.</summary>
-        const float BonusTipChance = 0.15f, BonusTipChanceFan = 0.35f;
+        const float BonusTipChance = 0.08f, BonusTipChanceFan = 0.35f; // (was 15% for listeners)
         Vector3 _listenSpot;
         float _flashTimer;
 
@@ -997,7 +1000,7 @@ namespace MusicWorld.World
 
             // Most who stop to listen give a small tip. Their favourite style makes them likelier to, and a bit more
             // generous; new fans always tip.
-            float tipChance = critical ? 1f : liked ? TipChanceLiked : TipChance;
+            float tipChance = critical ? 1f : TipChanceFor(Level, liked);
             int tipAmount = Random.value < tipChance
                 ? Mathf.Max(1, Mathf.RoundToInt(_tipBase * (liked ? 1.5f : 1f) * (critical ? 1.5f : 1f)))
                 : 0;
