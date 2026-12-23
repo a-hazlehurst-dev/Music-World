@@ -1111,6 +1111,7 @@ namespace MusicWorld.UI
                 case VenueTheme.NightStrip: return Palette.Heart;
                 case VenueTheme.Pub: return Palette.Wood;
                 case VenueTheme.StudentUnion: return new Color(0.4f, 0.58f, 0.86f);
+                case VenueTheme.SkyTower: return new Color(0.3f, 0.5f, 0.78f);
                 case VenueTheme.Docks: return new Color(0.36f, 0.47f, 0.62f);
                 case VenueTheme.Footbridge: return new Color(0.78f, 0.6f, 0.38f);
                 default: return Palette.Coral;
@@ -1298,6 +1299,13 @@ namespace MusicWorld.UI
                     Line(S(0.5f, 0.37f, 0.26f, 0.03f), Palette.Butter); // the tassel's cord
                     Line(S(0.74f, 0.37f, 0.03f, 0.28f), Palette.Butter);
                     Line(S(0.72f, 0.62f, 0.07f, 0.1f), Palette.Butter);
+                    break;
+                case "The Sky Tower": // a glass tower with lit windows and a star over it
+                    Line(S(0.3f, 0.2f, 0.4f, 0.72f), cream);
+                    Line(S(0.36f, 0.26f, 0.28f, 0.6f), Color.Lerp(Palette.Teal, cream, 0.2f));
+                    for (int k = 0; k < 4; k++) Line(S(0.4f, 0.3f + k * 0.14f, 0.2f, 0.06f), Palette.Butter);
+                    Line(S(0.48f, 0.04f, 0.04f, 0.16f), cream);
+                    Dot(S(0.44f, 0.02f, 0.12f, 0.08f), Palette.Butter);
                     break;
                 default:
                     GUI.Label(r, v.Name.Substring(0, 1), _bigCentre);
@@ -3356,14 +3364,15 @@ namespace MusicWorld.UI
         /// tower and a slim stepped tower, each in the second row of its block so its height rises over the row
         /// behind it, not over a road, lane or pin.
         /// </summary>
-        static readonly Vector2[] TallSpots = { new Vector2(0.66f, 0.01f), new Vector2(0.15f, 0.01f) };
+        static readonly Vector2[] TallSpots = { new Vector2(0.15f, 0.01f) };
+        static readonly int[] TallKinds = { 1 }; // (the glass tower, kind 0, is The Sky Tower's own building: see DrawPlaceBuilding)
 
         bool TallAt(Rect cell, out int kind)
         {
             for (kind = 0; kind < TallSpots.Length; kind++)
             {
                 var p = new Vector2(_town.x + TallSpots[kind].x * _town.width, _town.y + TallSpots[kind].y * _town.height);
-                if (cell.Contains(p) && cell.width >= 60f && cell.height >= 50f) return true;
+                if (cell.Contains(p) && cell.width >= 60f && cell.height >= 50f) { kind = TallKinds[kind]; return true; }
             }
             return false;
         }
@@ -4490,6 +4499,9 @@ namespace MusicWorld.UI
         /// is played on the pavement outside its club, so on the map it's the club.</summary>
         static bool IsBuildingPlace(int place) => TownMap.IsBuilding(place);
 
+        static bool IsSkyTower(int place) => place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.SkyTower;
+        const float SkyTowerHeight = 84f;
+
         static bool IsNeonRow(int place) => place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.NightStrip;
 
         /// <summary>The plot of a place's building: the pin sits on its roof, and its front wall and door show below the pin.</summary>
@@ -4560,6 +4572,13 @@ namespace MusicWorld.UI
                 Building(new Rect(plot.x, plot.y, plot.width, plot.height - 10f), new Color(0.64f, 0.68f, 0.74f), seed, true, height);
             }
             else if (place == Career.Home) Building(plot, Palette.Peach, seed, false, 14f);
+            else if (IsSkyTower(place))
+            {
+                // The glass office tower, four times its neighbours' height, its front wall (and door) at the plot's
+                // front, centred under the pin; the pin sits on its face, below the roof.
+                var foot = new Rect(plot.x + 15f, plot.yMax - 34f, 70f, 34f);
+                Box(foot, SkyTowerHeight, new Color(0.56f, 0.72f, 0.84f), seed, true);
+            }
             else Building(plot, PlaceBuildingColour(place), seed, true, height);
             _oldTown = wasOld; _industrial = wasIndustrial;
             // The front door, centred under the pin, with a step out to the path.

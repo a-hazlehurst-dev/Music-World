@@ -13,7 +13,8 @@ namespace MusicWorld.World
         Pub,
         StudentUnion,
         Docks,
-        Footbridge
+        Footbridge,
+        SkyTower
     }
 
     /// <summary>
@@ -178,6 +179,18 @@ namespace MusicWorld.World
                 SpawnMultiplier = 0.9f, SpeedMultiplier = 0.8f, TipMultiplier = 1.1f,
                 FavouredGenres = new[] { Genre.Folk, Genre.Pop }
             },
+            // The rooftop bar on top of the town centre's glass office tower: the late-game goal.
+            new Venue
+            {
+                Name = "The Sky Tower", Theme = VenueTheme.SkyTower, FansNeeded = 40, AlwaysNeedsFans = true, Indoors = true, EntryFee = 20,
+                Blurb = "The rooftop bar at the top of the glass tower: a smart crowd with a view over the whole town. Evenings only, 5pm-midnight (till 1am on Fridays and Saturdays, closed on Sundays), £20 to play. Slow to win over, but they tip the best in town. Likes Blues and Pop.",
+                MapPosition = new Vector2(0.62f, -0.06f), // its door clear of the Town Hall below
+                Hours = new[] { (17, 24), (17, 24), (17, 24), (17, 24), (17, 25), (17, 25), (0, 0) }, // closed on Sunday (Saturday night till 1am)
+                SpawnMultiplier = 1f, SpeedMultiplier = 0.8f, TipMultiplier = 2.2f,
+                // Everyone on the terrace hears you, and they've heard it all before.
+                ResistanceMultiplier = 1.6f,
+                FavouredGenres = new[] { Genre.Blues, Genre.Pop }
+            },
         };
 
         /// <summary>Is it open at this moment (absolute game minutes)?</summary>
@@ -262,6 +275,9 @@ namespace MusicWorld.World
                     float crowd = hour >= 19 || hour < 2 ? 2.2f : hour >= 12 && hour < 14 ? 1.3f : 0.6f;
                     return weekday == 2 || weekday == 4 || weekday == 5 ? crowd * 1.3f : crowd;
                 }
+                case VenueTheme.SkyTower:
+                    // After-work drinks from 5pm, busiest from 9pm, and packed on Friday and Saturday nights.
+                    return (hour >= 21 || hour < 2 ? 1.6f : 1f) * (weekday == 4 || weekday == 5 ? 1.3f : 1f);
                 case VenueTheme.Pub:
                 {
                     // Packed at lunch (12-2pm) and dinner (5-8pm), quiet the rest of the time; Saturdays busier still.
