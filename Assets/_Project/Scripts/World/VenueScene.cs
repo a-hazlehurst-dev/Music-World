@@ -168,6 +168,8 @@ namespace MusicWorld.World
                 case VenueTheme.ParkBandstand: BuildPark(busker); break;
                 case VenueTheme.Riverside: BuildRiverside(busker); break;
                 case VenueTheme.NightStrip: BuildNightStrip(busker); break;
+                case VenueTheme.Docks: BuildDocks(busker); break;
+                case VenueTheme.Footbridge: BuildFootbridge(busker); break;
                 case VenueTheme.Pub: BuildPubInterior(busker); break;
                 case VenueTheme.StudentUnion: BuildPubInterior(busker, true); break;
                 default: BuildMarketSquare(busker); break;
@@ -1160,6 +1162,145 @@ namespace MusicWorld.World
             PlaceholderArt.MakeUnlit(globe);
             AddPointLight(t, new Vector3(0f, 1.6f, 0f), 3.2f);
             YSort.Add(t.gameObject, true);
+        }
+
+        // ================= The Docks =================
+
+        /// <summary>The harbour quay: concrete slabs, big warehouses along the top with roller doors, the harbour
+        /// along the bottom behind the quay edge (bollards, a moored fishing boat), and crates and barrels about.</summary>
+        void BuildDocks(Vector3 busker)
+        {
+            Ground(Hex("#C9C9C4"), Hex("#D3D3CE"), 0.55f);
+            for (float x = -HalfWidth; x < HalfWidth; x += 4f) // saw-cut joints between the big slabs
+                Shape(transform, PlaceholderArt.Square, Hex("#B4B4AF"), new Vector3(x, (KerbY + Bottom) / 2f, 0f), new Vector2(0.06f, KerbY - Bottom), GroundOrder + 2);
+            Strip("Kerb", KerbY - 0.06f, 0.14f, Hex("#9EA0A4"), GroundOrder + 2);
+
+            // Warehouses along the top: corrugated walls, a roller door, a number painted on.
+            Color[] walls = { Hex("#7E93AE"), Hex("#A9665A"), Hex("#8DA39A"), Hex("#7E93AE"), Hex("#B79A6A") };
+            Row(6f, (pos, width, i) =>
+            {
+                var shed = Group("Warehouse", pos);
+                var c = walls[i % walls.Length];
+                const float height = 3.4f;
+                Shape(shed, PlaceholderArt.Square, c, new Vector3(0f, height / 2f, 0f), new Vector2(width - 0.2f, height), BackdropOrder);
+                for (float x = -width / 2f + 0.4f; x < width / 2f - 0.2f; x += 0.35f)
+                    Shape(shed, PlaceholderArt.Square, Color.Lerp(c, Palette.Ink, 0.18f), new Vector3(x, height / 2f, 0f), new Vector2(0.06f, height), BackdropOrder + 1);
+                Shape(shed, PlaceholderArt.Square, Color.Lerp(c, Palette.Ink, 0.4f), new Vector3(0f, height + 0.1f, 0f), new Vector2(width - 0.1f, 0.25f), BackdropOrder + 1);
+                var door = Color.Lerp(Hex("#C8CDD3"), Palette.Ink, 0.1f);
+                Shape(shed, PlaceholderArt.Square, door, new Vector3(-width * 0.15f, 1.1f, 0f), new Vector2(width * 0.42f, 2.2f), BackdropOrder + 2);
+                for (float y = 0.15f; y < 2.2f; y += 0.22f)
+                    Shape(shed, PlaceholderArt.Square, Color.Lerp(door, Palette.Ink, 0.15f), new Vector3(-width * 0.15f, y, 0f), new Vector2(width * 0.42f, 0.04f), BackdropOrder + 3);
+                Window(shed, new Vector3(width * 0.28f, 2.4f, 0f), new Vector2(0.9f, 0.5f), 0.06f);
+                PixelText.Create("No", (i + 1).ToString(), Palette.Cream, shed, new Vector3(width * 0.28f, 1.3f, 0f), 0.3f, BackdropOrder + 3);
+            });
+
+            // The harbour along the bottom, below the quay's edge.
+            const float waterTop = Bottom + 2.85f;
+            Shape(transform, PlaceholderArt.Square, Hex("#7FC0D6"), new Vector3(0f, (waterTop + Bottom) / 2f, 0f), new Vector2(HalfWidth * 2f, waterTop - Bottom), GroundOrder + 3);
+            for (int i = 0; i < Scaled(26); i++)
+            {
+                var p = new Vector3(Rand(-HalfWidth, HalfWidth), Rand(Bottom + 0.3f, waterTop - 0.25f), 0f);
+                PlaceholderArt.CreateRounded("Ripple", 0.03f, Hex("#ADDCEA"), transform, p, new Vector2(Rand(0.5f, 1.2f), 0.06f), GroundOrder + 4);
+            }
+            Shape(transform, PlaceholderArt.Square, Hex("#8E9196"), new Vector3(0f, waterTop + 0.12f, 0f), new Vector2(HalfWidth * 2f, 0.3f), GroundOrder + 5); // the quay's edge
+            for (float x = -HalfWidth + 1f; x < HalfWidth; x += 3f)
+            {
+                PlaceholderArt.CreateRounded("Bollard", 0.12f, Palette.Ink, transform, new Vector3(x, waterTop + 0.45f, 0f), new Vector2(0.32f, 0.42f), GroundOrder + 6);
+                PlaceholderArt.CreateRounded("Fender", 0.04f, Palette.Wood, transform, new Vector3(x + 1.5f, waterTop - 0.05f, 0f), new Vector2(0.22f, 0.5f), GroundOrder + 6);
+            }
+            var boat = Group("FishingBoat", new Vector3(5.6f, waterTop - 0.75f, 0f));
+            Shape(boat, PlaceholderArt.HalfCircle, Hex("#D75C51"), new Vector3(0f, 0.1f, 0f), new Vector2(2.6f, -0.9f), GroundOrder + 7);
+            PlaceholderArt.CreateRounded("Wheelhouse", 0.06f, Palette.Cream, boat, new Vector3(-0.5f, 0.45f, 0f), new Vector2(0.8f, 0.6f), GroundOrder + 7);
+            PlaceholderArt.CreateRounded("Window", 0.04f, Hex("#3D5272"), boat, new Vector3(-0.5f, 0.5f, 0f), new Vector2(0.55f, 0.18f), GroundOrder + 8);
+            PlaceholderArt.CreateRounded("Mast", 0.03f, Palette.Ink, boat, new Vector3(0.5f, 0.9f, 0f), new Vector2(0.07f, 1.4f), GroundOrder + 7);
+
+            PitchRing(busker, Hex("#A9ABAE"));
+            Spread(() =>
+            {
+                BuildCrates(At(-7f, -2.6f));
+                BuildCrates(At(7.6f, -2.1f));
+                BuildBarrel(At(-9.4f, 2.8f));
+                BuildBarrel(At(-8.8f, 2.6f));
+                BuildBarrel(At(9.2f, 2.7f));
+                BuildLamp(At(-3.6f, -3.4f));
+                BuildLamp(At(3.6f, -3.4f));
+            });
+        }
+
+        /// <summary>A stack of wooden crates on a pallet.</summary>
+        void BuildCrates(Vector3 pos)
+        {
+            var t = PropGroup("Crates", pos);
+            Block(pos, 0.9f, 0.2f);
+            Shadow(t, 2f);
+            var wood = Hex("#C49A64");
+            PlaceholderArt.CreateRounded("Pallet", 0.03f, Hex("#9C774C"), t, new Vector3(0f, 0.06f, 0f), new Vector2(1.9f, 0.12f), 1);
+            foreach (var (x, y) in new[] { (-0.45f, 0.48f), (0.45f, 0.48f), (0f, 1.3f) })
+            {
+                PlaceholderArt.CreateRounded("Crate", 0.05f, wood, t, new Vector3(x, y, 0f), new Vector2(0.84f, 0.8f), 2);
+                PlaceholderArt.CreateRounded("Slat", 0.02f, Color.Lerp(wood, Palette.Ink, 0.3f), t, new Vector3(x, y, 0f), new Vector2(0.84f, 0.07f), 3);
+                PlaceholderArt.CreateRounded("Slat", 0.02f, Color.Lerp(wood, Palette.Ink, 0.3f), t, new Vector3(x, y, 0f), new Vector2(0.07f, 0.8f), 3);
+            }
+            YSort.Add(t.gameObject, true);
+        }
+
+        // ================= The Footbridge =================
+
+        /// <summary>On the old wooden footbridge: a planked deck between railings, the river and the far bank
+        /// (its trees and houses) beyond the top railing, the river below the bottom one, lamps and benches.</summary>
+        void BuildFootbridge(Vector3 busker)
+        {
+            var plank = Hex("#D9B98F");
+            Shape(transform, PlaceholderArt.Square, plank, new Vector3(0f, (KerbY + Bottom) / 2f, 0f), new Vector2(HalfWidth * 2f, KerbY - Bottom), GroundOrder);
+            for (float x = -HalfWidth; x < HalfWidth; x += 0.45f) // planks run across the bridge
+                Shape(transform, PlaceholderArt.Square, Hex("#C4A177"), new Vector3(x, (KerbY + Bottom) / 2f, 0f), new Vector2(0.05f, KerbY - Bottom), GroundOrder + 1);
+
+            // Beyond the top railing: the river, then the far bank with trees and a few houses.
+            Shape(transform, PlaceholderArt.Square, Hex("#86C9DB"), new Vector3(0f, KerbY + 1.4f, 0f), new Vector2(HalfWidth * 2f, 2.8f), BackdropOrder - 3);
+            for (int i = 0; i < Scaled(10); i++)
+                PlaceholderArt.CreateRounded("Ripple", 0.03f, Hex("#B4E0EA"), transform, new Vector3(Rand(-HalfWidth, HalfWidth), KerbY + Rand(0.4f, 2.4f), 0f), new Vector2(Rand(0.5f, 1.2f), 0.06f), BackdropOrder - 2);
+            Shape(transform, PlaceholderArt.Square, Hex("#A8D59A"), new Vector3(0f, KerbY + 3.6f, 0f), new Vector2(HalfWidth * 2f, 1.6f), BackdropOrder - 3);
+            Color[] houses = { Hex("#F2B48A"), Hex("#F7D48A"), Hex("#A9C7D9"), Hex("#E9A08F") };
+            for (float x = -HalfWidth + 1f; x < HalfWidth; x += Rand(2.2f, 3.4f))
+            {
+                if (Rand(0f, 1f) < 0.45f)
+                {
+                    var c = houses[(int)(Rand(0f, 3.99f))];
+                    Shape(transform, PlaceholderArt.Square, c, new Vector3(x, KerbY + 3.9f, 0f), new Vector2(1.4f, 1.2f), BackdropOrder - 2);
+                    Shape(transform, PlaceholderArt.Triangle, Color.Lerp(c, Palette.Ink, 0.35f), new Vector3(x, KerbY + 4.7f, 0f), new Vector2(1.6f, -0.6f), BackdropOrder - 2);
+                }
+                else Shape(transform, PlaceholderArt.Circle, Color.Lerp(Palette.Leaf, Hex("#4FA873"), Rand(0f, 1f)), new Vector3(x, KerbY + 3.9f, 0f), Vector2.one * Rand(1f, 1.5f), BackdropOrder - 2);
+            }
+            BridgeRailing(KerbY + 0.05f, BackdropOrder);
+
+            // Below the bottom railing: the river.
+            const float waterTop = Bottom + 2.85f;
+            Shape(transform, PlaceholderArt.Square, Hex("#86C9DB"), new Vector3(0f, (waterTop + Bottom) / 2f, 0f), new Vector2(HalfWidth * 2f, waterTop - Bottom), GroundOrder + 3);
+            for (int i = 0; i < Scaled(26); i++)
+                PlaceholderArt.CreateRounded("Ripple", 0.03f, Hex("#B4E0EA"), transform, new Vector3(Rand(-HalfWidth, HalfWidth), Rand(Bottom + 0.3f, waterTop - 0.25f), 0f), new Vector2(Rand(0.5f, 1.2f), 0.06f), GroundOrder + 4);
+            BridgeRailing(waterTop + 0.1f, GroundOrder + 6);
+
+            PitchRing(busker, Hex("#C4A177"));
+            Spread(() =>
+            {
+                BuildBench(At(-6.4f, 2.4f));
+                BuildBench(At(6.6f, 2.4f));
+                BuildLamp(At(-3.6f, 2.6f));
+                BuildLamp(At(3.6f, 2.6f));
+                BuildLamp(At(-9.8f, 2.6f));
+                BuildLamp(At(9.8f, 2.6f));
+            });
+        }
+
+        /// <summary>A wooden railing the width of the scene: a top rail on posts, with a lower rail between.</summary>
+        void BridgeRailing(float y, int order)
+        {
+            var rail = Group("Railing", new Vector3(0f, y, 0f));
+            var wood = Hex("#9C774C");
+            PlaceholderArt.CreateRounded("Rail", 0.04f, wood, rail, new Vector3(0f, 0.75f, 0f), new Vector2(HalfWidth * 2f, 0.14f), order + 1);
+            PlaceholderArt.CreateRounded("LowRail", 0.03f, wood, rail, new Vector3(0f, 0.38f, 0f), new Vector2(HalfWidth * 2f, 0.08f), order + 1);
+            for (float x = -HalfWidth; x <= HalfWidth; x += 1.2f)
+                PlaceholderArt.CreateRounded("Post", 0.04f, Color.Lerp(wood, Palette.Ink, 0.25f), rail, new Vector3(x, 0.4f, 0f), new Vector2(0.14f, 0.85f), order);
         }
 
         // ================= Building blocks =================

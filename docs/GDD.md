@@ -631,6 +631,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Neon Row (west of the centre) | 20 fans | night-time bars and clubs: dead early, packed from 9pm; open 6pm-1am every night; $12 an hour | x1.4 | Rock, Pop |
 | The Local (pub, south-west by Home) | 25 fans (locked until then, even while other venues are unlocked for testing) | indoors, one small crowded room: packed at lunch (12-2pm) and dinner (5-8pm), even more on Saturdays, quiet otherwise; open 11am-11pm (Saturday till 1am); $10 to play, no permit; unlimited range, x1.8 resistance | x1.4 | Folk, Rock |
 | Student Union (on the University campus, north-east) | 15 fans (open now while venues are unlocked for testing) | indoors like The Local, a students' bar with cheap beer ($2 pints): blue walls, gig posters; only 18-25 year olds; packed from 7pm (busiest Wednesday, Friday and Saturday), a lunchtime crowd, quiet otherwise; open noon-midnight (Friday and Saturday till 2am, Sunday till 10pm); $10 to play, no permit; unlimited range, x1.3 resistance | x0.8 (students are skint) | Pop, Rock |
+| The Docks (on the harbour quay, east, below the docks) | 10 fans | a concrete quay: warehouses with roller doors along the top, the harbour with a moored fishing boat along the bottom, crates, barrels and bollards; busy at the shift changes (6-8am, 2-3pm) and the lunch break; open 6am-8pm (Sunday 8am-4pm); $8 permit; x1.2 resistance | x1.3 | Folk, Blues |
+| The Footbridge (on the old wooden footbridge over the river, west) | 6 fans | a planked deck between wooden railings, the river and the far bank beyond, benches and lamps; busiest for evening strolls (5-9pm) and at weekends; open 7am-10pm; $7 permit; no path on the map, the pin sits on the bridge | x1.1 | Folk, Pop |
 
 - There are several **station underpasses** around the town (same rush hours, 7-10am and 4-6pm, x2.2 people vs x0.7 the rest of the day),
   each with its own crowd, hours and permit price ($6-9). **[Prototype]**
@@ -704,6 +706,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 | Neon Row | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 |
 | The Local | 11-23 | 11-23 | 11-23 | 11-23 | 11-23 | 11-01 | 11-23 |
 | Student Union | 12-24 | 12-24 | 12-24 | 12-24 | 12-02 | 12-02 | 12-22 |
+| The Docks | 06-20 | 06-20 | 06-20 | 06-20 | 06-20 | 06-20 | 08-16 |
+| The Footbridge | 07-22 | 07-22 | 07-22 | 07-22 | 07-22 | 07-22 | 07-22 |
 
 - **The Student Union** is the second indoor venue, on the University campus: the same room layout as The Local
   (pay $10 at the bar, the whole room hears you, patrons come and go by the door) but painted its own way (blue

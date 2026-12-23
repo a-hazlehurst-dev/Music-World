@@ -11,7 +11,9 @@ namespace MusicWorld.World
         Riverside,
         NightStrip,
         Pub,
-        StudentUnion
+        StudentUnion,
+        Docks,
+        Footbridge
     }
 
     /// <summary>
@@ -155,6 +157,27 @@ namespace MusicWorld.World
                 ResistanceMultiplier = 1.3f,
                 FavouredGenres = new[] { Genre.Pop, Genre.Rock }
             },
+            // On the harbour quay by the docks: workers on their breaks and people watching the boats.
+            new Venue
+            {
+                Name = "The Docks", Theme = VenueTheme.Docks, FansNeeded = 10,
+                Blurb = "On the quay by the docks: dock workers on their breaks, fishermen and people watching the boats come in. A tough crowd, but they tip well once you win them over. Likes Folk and Blues.",
+                MapPosition = new Vector2(1.01f, 0.66f), PermitPrice = 8,
+                // Early starts with the shifts; short hours on Sunday.
+                Hours = new[] { (6, 20), (6, 20), (6, 20), (6, 20), (6, 20), (6, 20), (8, 16) },
+                SpawnMultiplier = 0.9f, SpeedMultiplier = 0.9f, TipMultiplier = 1.3f, ResistanceMultiplier = 1.2f,
+                FavouredGenres = new[] { Genre.Folk, Genre.Blues }
+            },
+            // The old wooden footbridge over the river.
+            new Venue
+            {
+                Name = "The Footbridge", Theme = VenueTheme.Footbridge, FansNeeded = 6,
+                Blurb = "The old wooden footbridge over the river: walkers, joggers and couples out for the view. Quieter than the streets, but people slow down to listen. Likes Folk and Pop.",
+                MapPosition = new Vector2(-0.075f, 0.93f), PermitPrice = 7,
+                Hours = new[] { (7, 22), (7, 22), (7, 22), (7, 22), (7, 22), (7, 22), (7, 22) },
+                SpawnMultiplier = 0.9f, SpeedMultiplier = 0.8f, TipMultiplier = 1.1f,
+                FavouredGenres = new[] { Genre.Folk, Genre.Pop }
+            },
         };
 
         /// <summary>Is it open at this moment (absolute game minutes)?</summary>
@@ -220,6 +243,15 @@ namespace MusicWorld.World
                     return hour >= 19 ? 1.3f : 1f;
                 case VenueTheme.NightStrip:
                     return hour >= 21 || hour < 2 ? 1.5f : 0.8f; // dead early on, packed late
+                case VenueTheme.Docks:
+                    // Shift changes (6-8am, 2-3pm) and the lunch break bring the workers out.
+                    return (hour >= 6 && hour < 8) || (hour >= 12 && hour < 13) || (hour >= 14 && hour < 15) ? 1.8f : 0.8f;
+                case VenueTheme.Footbridge:
+                {
+                    // Evening strolls, and busier all day at the weekend.
+                    float crowd = hour >= 17 && hour < 21 ? 1.4f : 0.9f;
+                    return weekday >= 5 ? crowd * 1.25f : crowd;
+                }
                 case VenueTheme.StudentUnion:
                 {
                     // Students: a lunchtime crowd, then packed from 7pm, busiest on Wednesday, Friday and Saturday nights.

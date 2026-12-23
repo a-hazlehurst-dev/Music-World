@@ -1110,6 +1110,8 @@ namespace MusicWorld.UI
                 case VenueTheme.NightStrip: return Palette.Heart;
                 case VenueTheme.Pub: return Palette.Wood;
                 case VenueTheme.StudentUnion: return new Color(0.4f, 0.58f, 0.86f);
+                case VenueTheme.Docks: return new Color(0.36f, 0.47f, 0.62f);
+                case VenueTheme.Footbridge: return new Color(0.78f, 0.6f, 0.38f);
                 default: return Palette.Coral;
             }
         }
@@ -1243,6 +1245,24 @@ namespace MusicWorld.UI
                     Tri(S(0.16f, 0.66f, 0.68f, 0.1f), Palette.Wood, false);
                     for (int k = 0; k < 4; k++) Dot(S(0.04f + k * 0.24f, 0.76f, 0.22f, 0.08f), cream);
                     for (int k = 0; k < 3; k++) Dot(S(0.16f + k * 0.24f, 0.86f, 0.2f, 0.07f), Color.Lerp(Palette.Teal, cream, 0.3f));
+                    break;
+                case "The Docks": // an anchor
+                    Dot(S(0.4f, 0.06f, 0.2f, 0.2f), cream);
+                    Dot(S(0.455f, 0.115f, 0.09f, 0.09f), VenueColor(VenueTheme.Docks));
+                    Line(S(0.46f, 0.24f, 0.08f, 0.56f), cream);
+                    Line(S(0.28f, 0.32f, 0.44f, 0.07f), cream);
+                    Line(S(0.18f, 0.72f, 0.64f, 0.08f), cream);
+                    Tri(S(0.12f, 0.56f, 0.14f, 0.2f), cream, true);
+                    Tri(S(0.74f, 0.56f, 0.14f, 0.2f), cream, true);
+                    break;
+                case "The Footbridge": // a wooden bridge over the water
+                    Line(S(0.06f, 0.36f, 0.88f, 0.06f), ink);
+                    for (int k = 0; k < 5; k++) Line(S(0.1f + k * 0.19f, 0.36f, 0.05f, 0.2f), ink);
+                    Line(S(0.06f, 0.54f, 0.88f, 0.12f), Palette.Wood);
+                    Line(S(0.06f, 0.54f, 0.88f, 0.03f), Color.Lerp(Palette.Wood, cream, 0.4f));
+                    Line(S(0.16f, 0.66f, 0.07f, 0.16f), Palette.Wood);
+                    Line(S(0.77f, 0.66f, 0.07f, 0.16f), Palette.Wood);
+                    for (int k = 0; k < 3; k++) Dot(S(0.1f + k * 0.28f, 0.84f, 0.22f, 0.07f), Color.Lerp(Palette.Teal, cream, 0.3f));
                     break;
                 case "Neon Row": // a neon cocktail glass with sparkles
                     Tri(S(0.2f, 0.12f, 0.6f, 0.4f), cream, false);
@@ -1408,7 +1428,9 @@ namespace MusicWorld.UI
                     // Market Square's path starts at the edge of its own plaza, not in the middle of it.
                     var from = TownMap.PositionOf(place);
                     if (place == 0) from.y = 0.215f + 0.17f;
-                    DrawMapPath(town, from, TownMap.PathJoin(place), !IsBuildingPlace(place) && place != 0);
+                    // The footbridge venue is on the bridge itself: no path, no square.
+                    bool onBridge = place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.Footbridge;
+                    if (!onBridge) DrawMapPath(town, from, TownMap.PathJoin(place), !IsBuildingPlace(place) && place != 0);
                 }
                 if (IsBuildingPlace(place)) DrawPlaceBuilding(town, place);
             }
