@@ -1876,16 +1876,74 @@ namespace MusicWorld.UI
             }
         }
 
-        /// <summary>One building from above: a soft shadow, an outline, then either a pitched roof (two shades
-        /// either side of the ridge, a chimney, maybe solar panels or a skylight) or a flat roof (a parapet
-        /// round a darker roof with air-con units, skylights, a water tank or a little roof garden).</summary>
-        void Building(Rect r, Color c, int seed, bool flat)
+        /// <summary>
+        /// One building in a three-quarter (isometric-style) view, kept inside its plot: the roof sits at the top
+        /// left of the plot, raised by the building's height, with its front wall below it and its right-hand
+        /// wall to the side (each a little darker, the front with rows of windows), and a shadow on the ground.
+        /// The roof is either pitched (two shades either side of the ridge, a chimney, maybe solar panels or a
+        /// skylight) or flat (a parapet round a darker roof with air-con units, skylights, a water tank or a
+        /// little roof garden). Flat-roofed buildings stand taller.
+        /// </summary>
+        void Building(Rect plot, Color c, int seed, bool flat)
         {
             var ink = Color.Lerp(c, Palette.Ink, 0.55f);
-            Tile(new Rect(r.x + 3, r.y + 4, r.width, r.height), new Color(0.24f, 0.26f, 0.34f, 0.16f));
-            Tile(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), ink);
-            Tile(r, c);
-            if (flat) FlatRoof(r, c, ink, seed); else PitchedRoof(r, c, ink, seed);
+            float height = flat ? 14f + 16f * Rand(seed, 90) : 9f + 7f * Rand(seed, 90);
+            height = Mathf.Min(height, plot.height * 0.45f);
+            float side = height * 0.45f; // how far the right-hand wall shows
+            var roof = new Rect(plot.x, plot.y, plot.width - side, plot.height - height);
+            if (roof.width < 8f || roof.height < 8f) { Tile(plot, c); return; }
+            var front = Color.Lerp(c, Palette.Ink, 0.28f);
+            var right = Color.Lerp(c, Palette.Ink, 0.42f);
+            // Shadow on the ground, down and to the right.
+            Tile(new Rect(plot.x + side + 3, plot.y + height + 4, roof.width, roof.height), new Color(0.24f, 0.26f, 0.34f, 0.16f));
+            // The walls, outlined: each is a slanted band (a rectangle with a wedge at each end).
+            float rw = roof.width, rh = roof.height;
+            FrontWall(roof.x - 1.5f, roof.yMax - 1.5f, rw + 3f, height + 3f, side, ink);
+            RightWall(roof.xMax - 1.5f, roof.y - 1.5f, side + 3f, rh + 3f, height, ink);
+            RightWall(roof.xMax, roof.y, side, rh, height, right);
+            FrontWall(roof.x, roof.yMax, rw, height, side, front);
+            // Windows along the front wall.
+            if (height >= 10f && roof.width > 20f)
+            {
+                var glass = Color.Lerp(RoofGlass, front, 0.25f);
+                int floors = Mathf.Clamp(Mathf.FloorToInt(height / 9f), 1, 3);
+                for (int f = 0; f < floors; f++)
+                {
+                    float fy = roof.yMax + height * (f + 0.35f) / (floors + 0.2f);
+                    float shift = side * (fy - roof.yMax) / height;
+                    for (float wx = plot.x + shift + 5f; wx + 5f < plot.x + shift + roof.width - 4f; wx += 9f)
+                        Line(new Rect(wx, fy, 5f, Mathf.Min(4f, height / floors - 3f)), glass);
+                }
+            }
+            // The roof.
+            Tile(new Rect(roof.x - 2, roof.y - 2, roof.width + 4, roof.height + 4), ink);
+            Tile(roof, c);
+            if (flat) FlatRoof(roof, c, ink, seed); else PitchedRoof(roof, c, ink, seed);
+        }
+
+        /// <summary>A wall below a roof edge from (x, y) of width w, dropping `height` and slanting right by `side`.</summary>
+        void FrontWall(float x, float y, float w, float height, float side, Color color)
+        {
+            Line(new Rect(x + side, y, w - side, height), color);
+            Wedge(new Rect(x, y, side, height), color, true);
+            Wedge(new Rect(x + w, y, side, height), color, false);
+        }
+
+        /// <summary>A wall right of a roof edge at x (from y, length h), `side` wide and dropping `height`.</summary>
+        void RightWall(float x, float y, float side, float h, float height, Color color)
+        {
+            Line(new Rect(x, y + height, side, h - height), color);
+            Wedge(new Rect(x, y, side, height), color, false);
+            Wedge(new Rect(x, y + h, side, height), color, true);
+        }
+
+        static void Wedge(Rect r, Color color, bool upperRight)
+        {
+            if (r.width <= 0f || r.height <= 0f) return;
+            var old = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(r, (upperRight ? PlaceholderArt.WedgeUpperRight : PlaceholderArt.WedgeLowerLeft).texture);
+            GUI.color = old;
         }
 
         void PitchedRoof(Rect r, Color c, Color ink, int seed)

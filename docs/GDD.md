@@ -474,7 +474,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   wider areas, a footpath right through the middle, so every building can be reached on foot; plus the odd paved courtyard
   with trees or a car park (at most one per row). The suburbs and the edges of Southbank are rows of houses with
   small back gardens; a tree-lined riverside walk runs below the river road. District names sit on pale plates.
-  Buildings are drawn from above with outlines and soft shadows. Houses and terraces have pitched roofs (shaded on one side of the ridge, with
+  Buildings are drawn in a three-quarter, isometric-style view: each has a height, so you see its roof raised
+  up with the front wall (with rows of windows) below it and the right-hand wall beside it, each a shade darker,
+  outlined, with a shadow on the ground. Flat-roofed buildings stand taller than houses. Everything stays inside
+  its plot, so buildings never spill onto the roads. Houses and terraces have pitched roofs (shaded on one side of the ridge, with
   chimneys, solar panels or skylights); big town-centre and University buildings often have flat roofs with a
   parapet and rooftop air-con units, skylights, water tanks or small roof gardens. Details are fixed per building.
   Roads look modern: dark tarmac with pale kerbs and a dashed white centre line that stops at junctions; the

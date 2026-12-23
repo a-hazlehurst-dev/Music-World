@@ -18,6 +18,7 @@ namespace MusicWorld.Core
         static Sprite _halfCircle;
         static Sprite _heart, _walker;
         static Texture2D _briefcase, _townHall;
+        static Sprite _wedgeUpper, _wedgeLower;
         static Sprite _triangle;
         static Texture2D _white;
         static Material _unlit;
@@ -46,6 +47,20 @@ namespace MusicWorld.Core
 
         /// <summary>A columned town hall with a clock tower, a flag and steps, in full colour (the Town Hall's map pin).</summary>
         public static Texture2D TownHall => _townHall != null ? _townHall : (_townHall = MakePicture(Res, Res, TownHallPixel));
+
+        /// <summary>A square cut corner to corner (top-left to bottom-right), keeping the upper-right half: stretched,
+        /// it makes the slanted ends of a wall seen at an angle.</summary>
+        public static Sprite WedgeUpperRight => _wedgeUpper != null ? _wedgeUpper : (_wedgeUpper = MakeShape(64, 64, (x, y) => Wedge(x, y, true)));
+
+        /// <summary>The same cut, keeping the lower-left half.</summary>
+        public static Sprite WedgeLowerLeft => _wedgeLower != null ? _wedgeLower : (_wedgeLower = MakeShape(64, 64, (x, y) => Wedge(x, y, false)));
+
+        static float Wedge(float x, float y, bool upper)
+        {
+            float u = (x + 1f) * 0.5f, v = (1f - y) * 0.5f;
+            float d = (upper ? u - v : v - u) * 64f * 0.7071f;
+            return Mathf.Clamp01(d + 0.5f);
+        }
 
         /// <summary>Downward-pointing triangle (bubble tails, note flags).</summary>
         public static Sprite Triangle => _triangle != null ? _triangle : (_triangle = MakeShape(Res, Res, (x, y) =>
