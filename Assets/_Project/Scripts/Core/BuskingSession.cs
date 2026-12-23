@@ -241,6 +241,20 @@ namespace MusicWorld.Core
             return true;
         }
 
+        /// <summary>
+        /// A paid lesson with a teacher at the music store: in a style you know it's a big chunk of experience
+        /// (twice an hour's practice at home, no energy needed); in one you don't, it teaches it (as at home).
+        /// </summary>
+        public bool TakeStoreLesson(Genre genre)
+        {
+            if (CurrentPhase != Phase.MusicStore) return false;
+            bool ok = Career.Knows(genre) ? Career.TryTakeLesson(genre) : Career.TryLearn(GenreLesson.For(genre));
+            if (!ok) return false;
+            GameClock.Advance(60);
+            RefreshTimeOfDay();
+            return true;
+        }
+
         public Venue CurrentVenue => Venue.All[Mathf.Clamp(Career.VenueIndex, 0, Venue.All.Length - 1)];
         public string LocationName => Career.Location == Career.Home ? "Home"
             : Career.Location == Career.AtTownHall ? TownHall.Name

@@ -2412,7 +2412,7 @@ namespace MusicWorld.UI
         /// <summary>The music store: what's on the shelves (for sale once items are added).</summary>
         void DrawMusicStore()
         {
-            var panel = Panel(1100, 820);
+            var panel = Panel(1100, 960);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
             GUI.Label(new Rect(x, y, w, 56), $"{MusicStore.Name}: music store", _title);
             y += 60;
@@ -2424,7 +2424,7 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 30), $"Gear for your busking: what you buy goes in your equipment (see your profile). More stock arriving soon.   ·   Cash ${Career.Cash}", _small);
             y += 48;
 
-            float gap = 14, cw = (w - gap) / 2f, ch = 96;
+            float gap = 12, cw = (w - gap) / 2f, ch = 84;
             for (int i = 0; i < MusicStore.Shelf.Length; i++)
             {
                 var (name, price, blurb, forSale) = MusicStore.Shelf[i];
@@ -2446,7 +2446,43 @@ namespace MusicWorld.UI
                         Career.TryBuyItem(name, cost);
                 }
             }
-            y += Mathf.Ceil(MusicStore.Shelf.Length / 2f) * (ch + gap);
+            y += Mathf.Ceil(MusicStore.Shelf.Length / 2f) * (ch + gap) + 8;
+
+            // Lessons with a teacher: an hour, paid. A style you know: a big chunk of experience (no energy needed).
+            // One you don't: learn it, as at home.
+            GUI.Label(new Rect(x, y, w, 36), "<b>Lessons</b>   <size=17>an hour with a teacher: twice the experience of practising at home, and no energy needed</size>", _text);
+            y += 42;
+            for (int i = 0; i < GenreLesson.All.Length; i++)
+            {
+                var g = GenreLesson.All[i].Genre;
+                var card = new Rect(x + (i % 2) * (cw + gap), y + (i / 2) * (ch + gap), cw, ch);
+                Pill(card, Color.Lerp(Genres.ColorOf(g), Palette.Cream, 0.7f));
+                bool known = Career.Knows(g);
+                int level = Career.GenreLevel(g);
+                string what, label;
+                bool ok;
+                if (known && level >= Career.MaxGenreLevel) { what = "Mastered"; label = "Mastered"; ok = false; }
+                else if (known)
+                {
+                    int price = Career.LessonPrice(g);
+                    what = $"Level {level}   ·   +{Career.LessonXp(g):0} xp";
+                    ok = Career.Cash >= price;
+                    label = ok ? $"Lesson ${price}" : $"${price}\n<size=16>not enough cash</size>";
+                }
+                else
+                {
+                    var next = Career.NextLessonPrice();
+                    bool enoughFans = next != null && Career.Fans >= next.Value.fans;
+                    what = "Not learned yet: a lesson teaches it";
+                    ok = next != null && enoughFans && Career.Cash >= next.Value.cost;
+                    label = next == null ? "Can't learn" : !enoughFans ? $"Need {next.Value.fans} fans" : $"Learn ${next.Value.cost}";
+                }
+                GUI.Label(new Rect(card.x + 22, card.y + 8, card.width - 200, 36), $"<b>{g}</b>", _text);
+                GUI.Label(new Rect(card.x + 22, card.y + 42, card.width - 200, 34), what, _small);
+                var genre = g;
+                if (Button(new Rect(card.xMax - 170, card.y + (ch - 56) / 2f, 150, 56), label, ok ? Genres.ColorOf(g) : Disabled, ok))
+                    PassTime(60, "In a lesson", () => _session.TakeStoreLesson(genre));
+            }
 
             if (Button(new Rect(panel.x + 44, panel.yMax - 96, 260, 66), "Back to map", Card, true))
                 _session.ShowMap();

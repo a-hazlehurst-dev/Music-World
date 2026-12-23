@@ -489,6 +489,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   coming: a folding chair $30 (for sale), then spare strings $6, guitar picks $2, capo $12, busking sign $15 and
   small amp $90, marked "coming soon". **[Prototype]**
   - **In test mode everything for sale is free** (the button says "Free (testing; $30)").
+  - **Lessons**: a card for each style. In a style you know, an hour's lesson with a teacher costs $50 + $25 per
+    level and gives 60% of a level's experience (twice an hour's practice at home, and it uses no energy). In one
+    you don't know yet, it teaches you the style, for the same price and fans needed as learning at home. **[Prototype]**
   - **Folding chair** ($30), the first item for sale: buying it puts it in your **Equipment** (the profile's
     inventory section, renamed). From then on a wooden chair stands at the pitch (behind and left of the busker's
     spot) at every set. Press **C** beside it to sit down: the busker drops onto the seat (legs tucked), the range
