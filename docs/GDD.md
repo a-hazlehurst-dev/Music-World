@@ -504,6 +504,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Market Square is in the town centre now: a big paved plaza with a stone border on the road's north side,
   with rows of market stalls (striped awnings over counters of fruit and veg), a fountain in the middle
   under the pin, and trees and benches. Its path runs from the plaza's edge to the road.
+  When you're not playing, the town map fills the whole screen (no panel around it). The town is drawn at a
+  fixed size, so a bigger screen just shows more of it. Everything else floats over it and stays visible:
+  the top bar (who and where, the timeline, cash and fans, Options), the clock, the newspaper and level-up
+  icons, the condition bar along the bottom and the drag hint. The map's controls (Calendar, Go home, Rest
+  here, and what to do now) sit in a strip under the top bar; the venue card and the last set's summary go
+  below that strip on the left, and popups on the map keep inside the free space, clear of the bars.
   An "Open now" list sits at the top right of the map: every venue you can play at this minute, each with
   its colour, when it closes and how far away it is (or "you're here"), updating as the clock moves. Venues
   that are open but still locked are left out, with one line at the bottom saying how many. Long names step down a size to fit on one line. Hovering a row

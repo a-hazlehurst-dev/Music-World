@@ -118,7 +118,9 @@ namespace MusicWorld.UI
                 DrawRetired();
                 return;
             }
-            DrawTopBar();
+            // On the map the top bar goes on after it, as the map fills the screen underneath.
+            bool mapFullScreen = _session.CurrentPhase == BuskingSession.Phase.Map && !_optionsOpen && !_newspaperOpen && !_profileOpen;
+            if (!mapFullScreen) DrawTopBar();
             if (_optionsOpen)
             {
                 DrawOptions();
@@ -149,6 +151,7 @@ namespace MusicWorld.UI
                 case BuskingSession.Phase.Map:
                     _showVenueFans = false;
                     DrawMap();
+                    DrawTopBar();
                     break;
                 case BuskingSession.Phase.Briefing:
                     DrawBriefing();
@@ -225,8 +228,9 @@ namespace MusicWorld.UI
 
             // The timeline fills the gap between the two pills (or sits under them on a narrow screen).
             float lineLeft = InfoLeft + leftWidth + 12, lineRight = pill.x - 12;
+            _topBarBottom = 66f;
             if (lineRight - lineLeft >= 300) DrawTimeline(new Rect(lineLeft, 14, lineRight - lineLeft, 52));
-            else if (!_session.IsPlaying) DrawTimeline(new Rect(InfoLeft, 68, _w - 16 - InfoLeft, 34));
+            else if (!_session.IsPlaying) { DrawTimeline(new Rect(InfoLeft, 68, _w - 16 - InfoLeft, 34)); _topBarBottom = 102f; }
         }
 
         const float SleepyBarWidth = 90f;
@@ -1271,36 +1275,58 @@ namespace MusicWorld.UI
         /// <summary>Label for resting an hour where you are (less energy back away from home).</summary>
         static string RestHereLabel => Career.Energy >= Career.MaxEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.RestEnergyHere:0}";
 
+        // The town is always drawn at this size (pixels), however big the screen: a bigger screen shows more of it.
+        const float TownW = 1420f, TownH = 802f;
+        const float MapLeft = 176f; // the left edge for the map's cards, clear of the clock, newspaper and level-up icons
+        float _topBarBottom = 102f; // the lowest edge of the top bar this frame (its timeline drops under it on narrow screens)
+        Rect _mapContent;           // the part of the screen the map's own cards keep inside, clear of the top and bottom bars
+
+        /// <summary>
+        /// The town map fills the whole screen when you're not playing. The top bar, the condition bar along the
+        /// bottom, the clock and the icons float over it; the map's own controls sit in a strip under the top bar,
+        /// the venue card below that on the left and the Open now list on the right.
+        /// </summary>
         void DrawMap()
         {
-            var panel = Panel(1500, 960);
-            float x = panel.x + 40, w = panel.width - 80, y = panel.y + 28;
-            GUI.Label(new Rect(x, y, w, 56), "Town map", _title);
+            var map = new Rect(0f, 0f, _w, _h);
+            Line(map, MapGrass);
 
-            // Time controls.
-            if (Button(new Rect(panel.xMax - 40 - 190, y + 2, 190, 52), _showCalendar ? "Map" : "Calendar", Card, true))
-                _showCalendar = !_showCalendar;
-            if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200, y + 2, 200, 52), "Go home", Palette.Lavender, true))
-                TravelThen(Career.Home, _session.GoHome);
-            // Resting here is waiting with a bit of energy back (less than at home).
-            if (Button(new Rect(panel.xMax - 40 - 190 - 12 - 200 - 12 - 220, y + 2, 220, 52), RestHereLabel, ButtonTeal, true))
-                PassTime(60, "Resting", _session.RestHere);
-            y += 64;
-            GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + FinesNote() + (Career.Starving ? "You're starving and can't play. Go home and eat."
+            // The controls strip: Calendar, Go home and Rest here, then what to do (wrapping if it's long).
+            float y = _topBarBottom + 10f;
+            float stripW = Mathf.Min(_w - MapLeft - OpenListW - 48f, 1400f);
+            string note = $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   " + FinesNote() + (Career.Starving ? "You're starving and can't play. Go home and eat."
                 : Career.TooIll ? $"You're too ill to play (health {Career.HealthShown}): go home, eat and sleep to get better."
                 : !Career.CanGig ? $"You're completely spent (energy {Career.EnergyShown}): rest here, or go home to rest better or sleep."
-                : $"Click any venue to busk (a set takes 1 hour). Without a permit from the Town Hall, a passing police officer gives you a ${BuskingSession.NoPermitFine} fine ticket. Walking takes longer the further you go."), _small);
-            y += 36;
+                : $"Click any venue to busk (a set takes 1 hour). Without a permit from the Town Hall, a passing police officer gives you a ${BuskingSession.NoPermitFine} fine ticket. Walking takes longer the further you go.");
+            const float buttonsW = 190f + 12f + 200f + 12f + 220f;
+            float noteW = stripW - buttonsW - 56f;
+            bool noteBeside = noteW >= 320f;
+            if (!noteBeside) noteW = stripW - 40f;
+            float noteH = _small.CalcHeight(new GUIContent(note), noteW);
+            float stripH = noteBeside ? Mathf.Max(68f, noteH + 20f) : 68f + noteH + 8f;
+            var strip = new Rect(MapLeft, y, stripW, stripH);
+            Pill(new Rect(strip.x + 3f, strip.y + 5f, strip.width, strip.height), new Color(0.24f, 0.26f, 0.34f, 0.14f));
+            Pill(strip, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.96f));
+            float bx = strip.x + 12f, by = strip.y + 8f;
+            if (Button(new Rect(bx, by, 190, 52), _showCalendar ? "Map" : "Calendar", Card, true))
+                _showCalendar = !_showCalendar;
+            if (Button(new Rect(bx + 202, by, 200, 52), "Go home", Palette.Lavender, true))
+                TravelThen(Career.Home, _session.GoHome);
+            // Resting here is waiting with a bit of energy back (less than at home).
+            if (Button(new Rect(bx + 414, by, 220, 52), RestHereLabel, ButtonTeal, true))
+                PassTime(60, "Resting", _session.RestHere);
+            var noteRect = noteBeside ? new Rect(bx + buttonsW + 20f, strip.y + (stripH - noteH) / 2f, noteW, noteH) : new Rect(strip.x + 20f, by + 60f, noteW, noteH);
+            GUI.Label(noteRect, note, _small);
 
-            var map = new Rect(x, y, w, panel.yMax - y - 30);
+            // Cards on the map keep inside this: below the strip, clear of the condition bar at the bottom.
+            _mapContent = Rect.MinMaxRect(MapLeft, strip.yMax + 12f, _w - 16f, _h - 60f);
             _mapOrigin = new Vector2(map.x, map.y); // the hero's badge is in the map group's coordinates
             if (_showCalendar)
             {
                 _heroBadge = Rect.zero;
-                DrawCalendar(map);
+                DrawCalendar(new Rect(MapLeft, strip.yMax + 12f, _w - MapLeft - 24f, _h - 60f - strip.yMax - 12f));
                 return;
             }
-            Pill(map, MapGrass);
             // Each time the map opens, start with the hero in the middle of the view.
             if (Time.frameCount > _mapLastFrame + 2) CentreMapOn(MapPositionOf(Career.Location));
             _mapLastFrame = Time.frameCount;
@@ -1313,7 +1339,7 @@ namespace MusicWorld.UI
             GUI.BeginGroup(map);
             _openListLocal = new Rect(_openList.x - map.x, _openList.y - map.y, _openList.width, _openList.height);
             _mapGroupSize = new Vector2(map.width, map.height);
-            var town = new Rect(-_mapPan.x * map.width + MapMarginX * map.width, -_mapPan.y * map.height + MapMarginY * map.height, map.width, map.height);
+            var town = new Rect((MapMarginX - _mapPan.x) * TownW, (MapMarginY - _mapPan.y) * TownH, TownW, TownH);
             // Roads first (the river and the bridges go over them), so the junctions join up cleanly.
             Road(Sub(town, -MapMarginX, 0.4f, 1f + 2f * MapMarginX, 0.05f));
             Road(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.78f + MapMarginY));  // ends at the river road
@@ -1485,7 +1511,7 @@ namespace MusicWorld.UI
             const float infoW = 450f;
             float blurbH = _small.CalcHeight(new GUIContent(v.Blurb), infoW - 40);
             float statsH = _small.CalcHeight(new GUIContent(VenueInfoStats(v)), infoW - 40);
-            return new Rect(map.x + 16, map.y + 16, infoW, 44 + blurbH + 8 + statsH + 14);
+            return new Rect(map.x + _mapContent.x, map.y + _mapContent.y, infoW, 44 + blurbH + 8 + statsH + 14); // below the controls strip
         }
 
         // ---- Open now: a list down the right of the map ----
@@ -1508,8 +1534,9 @@ namespace MusicWorld.UI
                 if (Venue.All[i].IsOpen(Career.Fans)) _openNow.Add(i); else _openButLocked++;
             }
             float h = 52f + Mathf.Max(1, _openNow.Count) * OpenRowH + (_openButLocked > 0 ? 34f : 8f);
-            h = Mathf.Min(h, map.height - 16f - 60f);
-            _openList = _session.ShowLastSetSummary || _choice != null ? Rect.zero : new Rect(map.xMax - 16f - OpenListW, map.y + 16f, OpenListW, h);
+            float top = _topBarBottom + 10f;
+            h = Mathf.Min(h, map.yMax - 60f - top);
+            _openList = _session.ShowLastSetSummary || _choice != null ? Rect.zero : new Rect(map.xMax - 16f - OpenListW, top, OpenListW, h);
             _openListHover = -1;
             var mouse = Event.current.mousePosition;
             if (_openList.Contains(mouse))
@@ -1590,8 +1617,9 @@ namespace MusicWorld.UI
         /// <summary>Scroll the map so a point (town fractions) is in the middle of the view.</summary>
         void CentreMapOn(Vector2 at)
         {
-            _mapPan.x = Mathf.Clamp(MapMarginX + at.x - 0.5f, 0f, 2f * MapMarginX);
-            _mapPan.y = Mathf.Clamp(MapMarginY + at.y - 0.5f, 0f, 2f * MapMarginY);
+            _mapPan.x = MapMarginX + at.x - 0.5f * _w / TownW;
+            _mapPan.y = MapMarginY + at.y - 0.5f * _h / TownH;
+            ClampMapPan();
         }
         float _mapDragDistance;
         Vector2 _lastMouse;
@@ -1631,8 +1659,8 @@ namespace MusicWorld.UI
                 var delta = e.mousePosition - _lastMouse;
                 _lastMouse = e.mousePosition;
                 _mapDragDistance += delta.magnitude;
-                _mapPan.x -= delta.x / map.width;
-                _mapPan.y -= delta.y / map.height;
+                _mapPan.x -= delta.x / TownW;
+                _mapPan.y -= delta.y / TownH;
             }
             else if (e.type == EventType.ScrollWheel && _mouseInMap)
             {
@@ -1642,8 +1670,15 @@ namespace MusicWorld.UI
                 _mapPan.y += dy * 0.02f;
                 e.Use();
             }
-            _mapPan.x = Mathf.Clamp(_mapPan.x, 0f, 2f * MapMarginX);
-            _mapPan.y = Mathf.Clamp(_mapPan.y, 0f, 2f * MapMarginY);
+            ClampMapPan();
+        }
+
+        /// <summary>Keep the view on the world (or centre the world if the screen is bigger than it).</summary>
+        void ClampMapPan()
+        {
+            float maxX = 1f + 2f * MapMarginX - _w / TownW, maxY = 1f + 2f * MapMarginY - _h / TownH;
+            _mapPan.x = maxX < 0f ? maxX / 2f : Mathf.Clamp(_mapPan.x, 0f, maxX);
+            _mapPan.y = maxY < 0f ? maxY / 2f : Mathf.Clamp(_mapPan.y, 0f, maxY);
         }
 
         void MapLabel(Rect town, Vector2 at, string text)
@@ -3105,12 +3140,17 @@ namespace MusicWorld.UI
         Rect MapPopup(Vector2 at, float width, float height, float above = 30f, float below = 60f)
         {
             const float margin = 10f;
+            // Inside the part of the screen the bars leave free (the map fills the screen; the group starts at 0, 0).
+            var free = _mapContent.width > 0f ? _mapContent : new Rect(margin, margin, _mapGroupSize.x - 2f * margin, _mapGroupSize.y - 2f * margin);
             float y = at.y - above - height;
-            if (y < margin) y = at.y + below;
+            if (y < free.y) y = at.y + below;
             float x = at.x - width / 2f;
-            x = Mathf.Clamp(x, margin, Mathf.Max(margin, _mapGroupSize.x - width - margin));
-            y = Mathf.Clamp(y, margin, Mathf.Max(margin, _mapGroupSize.y - height - margin));
+            x = Mathf.Clamp(x, free.x, Mathf.Max(free.x, free.xMax - width));
+            y = Mathf.Clamp(y, free.y, Mathf.Max(free.y, free.yMax - height));
             var r = new Rect(x, y, width, height);
+            // And clear of the Open now list on the right.
+            if (_openListLocal.width > 0f && r.xMax > _openListLocal.x - margin && r.y < _openListLocal.yMax && r.yMax > _openListLocal.y)
+                r.x = Mathf.Max(free.x, _openListLocal.x - margin - width);
             // Keep clear of the venue info card (top left): below it, or to its right, whichever moves less.
             if (_mapInfoCard.width > 0f && r.x < _mapInfoCard.xMax && r.xMax > _mapInfoCard.x && r.y < _mapInfoCard.yMax && r.yMax > _mapInfoCard.y)
             {
@@ -4190,7 +4230,7 @@ namespace MusicWorld.UI
         void DrawSetSummary(Rect map)
         {
             bool fined = _session.SetFine > 0 || (_session.SetOfficerChecked && _session.PlayingWithoutPermit);
-            var card = new Rect(map.x + 16, map.y + 16, 500, 272 + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
+            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
