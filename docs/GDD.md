@@ -416,14 +416,15 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   hungry (-2), grumpy (-3) or very sleepy (-1) wears it down; with none of those it drifts 1 an hour back
   towards 60. Below 30 you're **feeling low** (powers -10%); from 75 you're **in great spirits** (powers +5%).
   Shown as a bar at home (ticks at 30 and 75), in the profile, on the last-set card ("Happiness +6 (now 76)"),
-  and always on screen in the condition pill (see below).
+  and in the condition pill during a set (see below).
 - **Health** (the busker's, 0-100, starts full). **[Prototype]** Each hour awake: starving -4, hungry -1, very
   sleepy -1; fed and alert, +0.5. Sleep gives +3 an hour, resting at home +2 (resting elsewhere +1), a hot meal
   +3, and playing a whole set worn out costs 5. Below 50 you're **unwell** (powers -10%); below 20 you're **too
   ill** to play (the briefing and map say so). Shown as a bar at home (ticks at 20 and 50) and in the profile.
-- **Condition pill:** little meters for energy, food, sleepiness, happiness ("Happy") and health, always on
-  screen: along the bottom left between sets, under the top-left pill during a set. Labels and bars go coral
-  when low. (Moved out of the top row to make room.) **[Prototype]**
+- **Condition pill:** little meters for energy, food and sleepiness, shown only during a set, under the
+  top-left pill. Labels and bars go coral when low. Off stage there's no condition bar: the needs are meters on
+  the profile and at home, and the map's warning beside its icons says when you're too hungry, ill or tired to
+  play. **[Prototype]**
 - **Market Square food stalls:** instead of the usual £2 snack kiosk, the Market Square's briefing has a row of
   stalls, cheaper than anywhere else: fruit £1 (+10), pastry £1 (+15), market roll £2 (+25) and a hot pie £5
   (+50, 20 minutes; counts as a hot meal for happiness and health). **[Prototype]**
@@ -516,7 +517,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   When you're not playing, the town map fills the whole screen (no panel around it). The town is drawn at a
   fixed size, so a bigger screen just shows more of it. Everything else floats over it and stays visible:
   the top bar (who and where, the timeline, cash and fans, Options), the clock, the newspaper and level-up
-  icons, the condition bar along the bottom and the drag hint. The map's controls (Calendar, Go home, Rest
+  icons and the drag hint. (There's no condition bar on the map: the needs are on the profile.) The map's controls (Calendar, Go home, Rest
   here, and what to do now) sit in a strip under the top bar; the venue card and the last set's summary go
   below that strip on the left, and popups on the map keep inside the free space, clear of the bars.
   An "Open now" list sits at the top right of the map: every venue you can play at this minute, each with
@@ -601,8 +602,9 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     and the police patrol 60% of sets (normally 25%). **[Prototype]**
 - **Hero profile**: click the little hero on the town map (a coral ring and "Click for your profile" show on
   hover) to open their profile page. It shows name, age, job and starting style; fans, sets played, cash, news
-  stories and styles known; condition (energy, food, sleepiness) and any penalties in force (worn out, tired,
-  hungry, grumpy); and a row per style: level and xp, damage per note (including the style's level bonus),
+  stories and styles known; **condition** as a row of five meters with no numbers (energy, food, sleepiness,
+  happiness, health; coral when low, faint ticks where penalties start), with any penalties in force (worn out,
+  tired, hungry, grumpy, unwell, feeling low) beside the heading; and a row per style: level and xp, damage per note (including the style's level bonus),
   notes per second, crit chance, upgrade levels (Amp, Strum, Stage, Chord) and skill points. When a penalty
   applies, each stat shows its best value and, in red, what it would be "now". Shared stats: range, crit
   multiplier and the walking penalty. Unlearned styles say where to learn them. The profile also opens from a

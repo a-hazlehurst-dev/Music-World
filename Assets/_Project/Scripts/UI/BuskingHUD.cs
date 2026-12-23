@@ -210,8 +210,9 @@ namespace MusicWorld.UI
             x = optionsRect.x - 12;
 
             string money = _session.IsPlaying ? $"Tips £{_session.SetTips}   ·   Cash £{Career.Cash}   ·   " : $"Cash £{Career.Cash}   ·   ";
-            // The busker's condition (energy, food, sleepiness, happiness, health) sits in its own pill: under the
-            // left one mid-set, and along the bottom of the screen otherwise (clear of the big panels).
+            // Mid-set, energy, food and sleepiness sit in a small pill under the left one. Off stage they're shown
+            // as meters on the profile (and at home) instead, so the map stays clear.
+            if (_session.IsPlaying)
             {
                 // Energy and food as little meters too, like the rest.
                 float EnergyFood(float ex, float ey, bool draw) =>
@@ -221,8 +222,8 @@ namespace MusicWorld.UI
                         Career.Fullness / Career.MaxFullness, Career.Hungry, Palette.Butter, Career.HungryThreshold / Career.MaxFullness);
                 float textW = EnergyFood(0, 0, false);
                 float condW = textW + SleepySegment(0, 0, 36, _small, false) + 40;
-                float condY = _session.IsPlaying ? 72 : _h - 48;
-                float condX = _session.IsPlaying ? InfoLeft : 16;
+                float condY = 72;
+                float condX = InfoLeft;
                 Pill(new Rect(condX, condY, condW, 36), Palette.Cream);
                 EnergyFood(condX + 20, condY, true);
                 SleepySegment(condX + 20 + textW, condY, 36, _small, true);
@@ -1840,8 +1841,7 @@ namespace MusicWorld.UI
         Rect _mapContent;           // the part of the screen the map's own cards keep inside, clear of the top and bottom bars
 
         /// <summary>
-        /// The town map fills the whole screen when you're not playing. The top bar, the condition bar along the
-        /// bottom, the clock and the icons float over it; the map's own controls sit in a strip under the top bar,
+        /// The town map fills the whole screen when you're not playing. The top bar, the clock and the icons float over it; the map's own controls sit in a strip under the top bar,
         /// the venue card below that on the left and the Open now list on the right.
         /// </summary>
         void DrawMap()
@@ -1865,7 +1865,7 @@ namespace MusicWorld.UI
             var strip = note.Length == 0 ? tray : Rect.MinMaxRect(tray.x, tray.y, _mapStripNoteRect.xMax, Mathf.Max(tray.yMax, _mapStripNoteRect.yMax));
             _mapStrip = strip;
 
-            // Cards on the map keep inside this: below the strip, clear of the condition bar at the bottom.
+            // Cards on the map keep inside this: below the strip, clear of the hint along the bottom.
             _mapContent = Rect.MinMaxRect(MapLeft, strip.yMax + 12f, _w - 16f, _h - 60f);
             _mapOrigin = new Vector2(map.x, map.y); // the hero's badge is in the map group's coordinates
             if (_showCalendar)
@@ -4206,6 +4206,40 @@ namespace MusicWorld.UI
         bool _profileOpen;
 
         /// <summary>The hero's profile: who they are, how they're doing, and each style's powers.</summary>
+        /// <summary>
+        /// The five needs as a row of meters (name above, bar below, no numbers), each with faint ticks where a
+        /// penalty starts. Used on the profile.
+        /// </summary>
+        void DrawNeedMeters(Rect area)
+        {
+            (string name, float fill, Color colour, float[] ticks)[] needs =
+            {
+                ("Energy", Career.Energy / Career.MaxEnergy,
+                    Career.Energy < Career.TiredThreshold ? Palette.Coral : Palette.Leaf, new[] { Career.TiredThreshold / Career.MaxEnergy }),
+                ("Food", Career.Fullness / Career.MaxFullness,
+                    Career.Hungry ? Palette.Coral : Palette.Butter, new[] { Career.HungryThreshold / Career.MaxFullness }),
+                ("Sleepiness", Career.Sleepiness / 100f,
+                    Career.Sleepy ? Palette.Coral : Palette.Lavender, new[] { Career.GrumpyFrom / 100f }),
+                ("Happiness", Career.Happiness / Career.MaxHappiness,
+                    Career.FeelingLow ? Palette.Coral : Career.InGreatSpirits ? Palette.Heart : Palette.Peach, new[] { Career.LowHappiness / 100f, Career.HighHappiness / 100f }),
+                ("Health", Career.Health / Career.MaxHealth,
+                    Career.Unwell ? Palette.Coral : Palette.Teal, new[] { Career.UnwellHealth / 100f, Career.TooIllHealth / 100f }),
+            };
+            const float gap = 24f;
+            float cw = (area.width - gap * (needs.Length - 1)) / needs.Length;
+            for (int i = 0; i < needs.Length; i++)
+            {
+                var n = needs[i];
+                float cx = area.x + i * (cw + gap);
+                GUI.Label(new Rect(cx, area.y, cw, 24), $"<b>{n.name}</b>", _small);
+                var bar = new Rect(cx, area.y + 26, cw, 16);
+                Pill(bar, Card);
+                FillBar(bar, Mathf.Clamp01(n.fill), n.colour);
+                foreach (float t in n.ticks)
+                    Line(new Rect(bar.x + bar.width * t, bar.y - 3, 2, bar.height + 6), Palette.UiTextSoft);
+            }
+        }
+
         void DrawProfile()
         {
             var panel = Panel(1300, 960);
@@ -4237,9 +4271,7 @@ namespace MusicWorld.UI
             }
             y += 92;
 
-            // Condition, and what it does to the powers right now.
-            GUI.Label(new Rect(x, y, w, 34), "<b>Condition</b>", _text);
-            y += 38;
+            // Condition: a meter for each need, and what they do to the powers right now.
             var effects = new List<string>();
             if (Career.WornOut) effects.Add($"worn out: powers -{Mathf.RoundToInt((1f - Career.WornOutFactor) * 100)}%");
             if (Career.Energy < Career.TiredThreshold) effects.Add($"tired: strumming -{Mathf.RoundToInt((1f - Career.TiredFactor) * 100)}%");
@@ -4247,10 +4279,12 @@ namespace MusicWorld.UI
             if (Career.Grumpy) effects.Add($"grumpy: powers -{Mathf.RoundToInt((1f - Career.GrumpyPowerFactor) * 100)}%");
             if (Career.Unwell) effects.Add($"unwell: powers -{Mathf.RoundToInt((1f - Career.UnwellPowerFactor) * 100)}%" + (Career.TooIll ? ", too ill to play" : ""));
             if (Career.FeelingLow) effects.Add($"feeling low: powers -{Mathf.RoundToInt((1f - Career.LowPowerFactor) * 100)}%");
-            GUI.Label(new Rect(x, y, w, 30),
-                $"Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Sleepiness {Career.SleepinessShown}/100   ·   Happiness {Career.HappinessShown}/100   ·   Health {Career.HealthShown}/100" + (Career.InGreatSpirits ? $" (great spirits: powers +{Mathf.RoundToInt((Career.HappyPowerFactor - 1f) * 100)}%)" : "") + "   ·   " +
+            GUI.Label(new Rect(x, y, w, 34), "<b>Condition</b>", _text);
+            GUI.Label(new Rect(x + 170, y + 4, w - 170, 30), (Career.InGreatSpirits ? $"great spirits: powers +{Mathf.RoundToInt((Career.HappyPowerFactor - 1f) * 100)}%   ·   " : "") +
                 (effects.Count == 0 ? "<b>on top form</b>: no penalties" : $"<color=#B03A2E>{string.Join(", ", effects)}</color>"), _small);
-            y += 48;
+            y += 38;
+            DrawNeedMeters(new Rect(x, y, w, 44));
+            y += 58;
 
             // Each style's powers: at best, and right now if different.
             GUI.Label(new Rect(x, y, w, 34), "<b>Powers by style</b>", _text);
@@ -5164,7 +5198,7 @@ namespace MusicWorld.UI
             foreach (var (food, fx) in new[] { (Career.Sandwich, x), (Career.HotMeal, x + fw + 12) })
             {
                 bool canEat = Career.CanBuy(food);
-                string what = $"{food.Name}  {(food.Price == 0 ? "free" : "$" + food.Price)}  +{food.Fills:0}" + (food.Minutes > 0 ? $"  ({food.Minutes} min)" : "");
+                string what = $"{food.Name}  {(food.Price == 0 ? "free" : "£" + food.Price)}  +{food.Fills:0}" + (food.Minutes > 0 ? $"  ({food.Minutes} min)" : "");
                 if (Button(new Rect(fx, y, fw, 52), what, canEat ? Palette.Butter : Disabled, canEat))
                 {
                     var eat = food;
