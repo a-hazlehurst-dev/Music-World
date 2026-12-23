@@ -2829,12 +2829,13 @@ namespace MusicWorld.UI
             Line(new Rect(q.x - 1.5f, q.y - 1.5f, q.width + 3f, q.height + 3f), ink);
             Line(q, deck);
             // Planks across the deck, their joints staggered, and a timber edge along the water side.
+            // (Long boards across: a butt joint only every fifth board, at the joists, so it reads as timber.)
             int row = 0;
             for (float py = q.y + 4f; py < q.yMax - 1f; py += 4f, row++)
             {
                 Line(new Rect(q.x, py, q.width, 0.75f), plank);
-                float jx = q.x + (row % 2 == 0 ? q.width * 0.35f : q.width * 0.7f);
-                Line(new Rect(jx, py - 4f, 0.75f, 4f), plank);
+                if (row % 5 == 2) Line(new Rect(q.x + q.width * 0.5f, py - 4f, 0.75f, 4f), plank);
+                if (row % 3 == 0) Line(new Rect(q.x + 2f + Rand(row, 71) * (q.width - 8f), py - 2.5f, 3f, 0.75f), Color.Lerp(deck, plank, 0.5f)); // grain
             }
             Line(new Rect(q.xMax - 2.5f, q.y, 2.5f, q.height), face);
             // A ladder down the side, about two-thirds of the way along.
@@ -3374,9 +3375,7 @@ namespace MusicWorld.UI
             Tile(new Rect(plot.x + side + 3, plot.y + height + 4, roof.width, roof.height), new Color(0.24f, 0.26f, 0.34f, 0.16f));
             // The walls, outlined: each is a slanted band (a rectangle with a wedge at each end).
             float rw = roof.width, rh = roof.height;
-            WallsOutline(roof.x, roof.y, rw, rh, height, side, ink);
-            RightWall(roof.xMax, roof.y, side, rh, height, right);
-            FrontWall(roof.x, roof.yMax, rw, height, side, front);
+            Walls(roof.x, roof.y, rw, rh, height, side, front, right, ink);
             // Windows along the front wall.
             if (height >= 10f && roof.width > 20f)
             {
@@ -3639,22 +3638,24 @@ namespace MusicWorld.UI
             var right = Color.Lerp(wall, Palette.Ink, 0.32f);
             Tile(new Rect(plot.x + side + 3, plot.y + height + 4, roof.width, roof.height), new Color(0.24f, 0.26f, 0.34f, 0.18f));
             float rw = roof.width, rh = roof.height;
-            WallsOutline(roof.x, roof.y, rw, rh, height, side, ink);
-            RightWall(roof.xMax, roof.y, side, rh, height, right);
-            FrontWall(roof.x, roof.yMax, rw, height, side, front);
+            Walls(roof.x, roof.y, rw, rh, height, side, front, right, ink);
             // Front wall details, following the slant (shift = how far right the wall has moved at that depth).
             // Anything upright on the wall (posts, windows) is drawn under the same shear as the wall, so its edges
             // are smooth and parallel to the wall's ends.
             float Shift(float y) => side * (y - roof.yMax) / height;
             float slant = side / height;
             const float windowStep = 12f, windowW = 4f, firstWindow = 8f;
+            float wl = Mathf.Min(6f, rw * 0.3f); // where the front wall starts (in from the roof's rounded corner; see Walls)
             if (style == 0)
             {
                 // Timber framing: a beam along the top and bottom, and posts between the windows, from beam to beam.
                 float top = roof.yMax + 1f, bottom = roof.yMax + height - 2.5f;
-                Line(new Rect(roof.x + Shift(top), top, rw, 1.5f), OldBeam);
-                Line(new Rect(roof.x + Shift(bottom), bottom, rw, 1.5f), OldBeam);
-                for (float px = firstWindow - 4f; px < rw - 2f; px += windowStep)
+                Line(new Rect(roof.x + wl + Shift(top), top, rw - wl, 1.5f), OldBeam);
+                Line(new Rect(roof.x + wl + Shift(bottom), bottom, rw - wl, 1.5f), OldBeam);
+                // Posts at the wall's left end and midway between each pair of windows.
+                float firstPost = firstWindow + windowW + (windowStep - windowW) / 2f - 0.75f;
+                Sheared(new Rect(roof.x + wl + Shift(top + 1.5f), top + 1.5f, 1.5f, bottom - top - 1.5f), slant, 0f, OldBeam);
+                for (float px = firstPost; px < rw - 2f; px += windowStep)
                     Sheared(new Rect(roof.x + Shift(top + 1.5f) + px, top + 1.5f, 1.5f, bottom - top - 1.5f), slant, 0f, OldBeam);
             }
             else
@@ -3662,7 +3663,7 @@ namespace MusicWorld.UI
                 // Courses of brick or stone.
                 var course = Color.Lerp(front, Palette.Ink, style == 1 ? 0.22f : 0.15f);
                 for (float py = 2.5f; py < height - 1f; py += style == 1 ? 2.5f : 3.5f)
-                    Line(new Rect(roof.x + Shift(roof.yMax + py), roof.yMax + py, rw, 0.75f), course);
+                    Line(new Rect(roof.x + wl + Shift(roof.yMax + py), roof.yMax + py, rw - wl, 0.75f), course);
             }
             // Small leaded windows with pale sills (tall arched ones in the church).
             float wy = roof.yMax + height * (church ? 0.18f : 0.3f);
@@ -3711,6 +3712,20 @@ namespace MusicWorld.UI
 
         /// <summary>A wall below a roof edge from (x, y) of width w, dropping `height` and slanting right by `side`:
         /// one parallelogram, drawn as a single rectangle under a shear, so there are no seams at its ends.</summary>
+        /// <summary>
+        /// A building's two walls under its roof (at rx, ry, rw x rh), outlined. The roof has rounded corners, so the
+        /// side wall starts a corner's radius below the roof's top and the front wall a radius in from its left:
+        /// otherwise their square corners poke out past the roof's rounded ones as little dark spikes.
+        /// </summary>
+        void Walls(float rx, float ry, float rw, float rh, float height, float side, Color front, Color right, Color ink)
+        {
+            const float corner = 6f; // the roof tile's corner radius
+            float inset = Mathf.Min(corner, rh * 0.3f), inX = Mathf.Min(corner, rw * 0.3f);
+            WallsOutline(rx + inX, ry + inset, rw - inX, rh - inset, height, side, ink);
+            RightWall(rx + rw, ry + inset, side, rh - inset, height, right);
+            FrontWall(rx + inX, ry + rh, rw - inX, height, side, front);
+        }
+
         /// <summary>
         /// The outline round a building's two walls (under a roof at rx, ry, rw x rh): the same two slanted shapes,
         /// in ink, nudged 1.5 px each way, so the outline is even all round and never runs past the walls' ends
@@ -4378,12 +4393,14 @@ namespace MusicWorld.UI
         static Vector2 BandstandJoin => TownMap.PathJoin(BandstandIndex);
 
         /// <summary>A point on the bandstand's path (town fractions): t = 0 at the bandstand, 1 at the promenade.
-        /// A gentle S, so it wanders between the trees rather than running dead straight.</summary>
+        /// A gentle curve, so it wanders between the trees rather than running dead straight.</summary>
         static Vector2 BandstandCurve(float t)
         {
             Vector2 a = BandstandPin, d = BandstandJoin;
-            var b = a + new Vector2(0.012f, (d.y - a.y) * 0.35f);
-            var c = d + new Vector2(-0.012f, -(d.y - a.y) * 0.35f);
+            // It swings out to one side and comes back, arriving straight down onto the promenade (so its last
+            // stretch, and the flared entrance, line up).
+            var b = a + new Vector2(0.02f, (d.y - a.y) * 0.4f);
+            var c = d + new Vector2(0f, -(d.y - a.y) * 0.45f);
             float u = 1f - t;
             return u * u * u * a + 3f * u * u * t * b + 3f * u * t * t * c + t * t * t * d;
         }
@@ -4392,6 +4409,8 @@ namespace MusicWorld.UI
         /// The bandstand's path: gravel in soft earthy colours with grassy, uneven edges and no hard outline, curving
         /// down to the promenade and opening out into a round gravel patch under the bandstand.
         /// </summary>
+        const float Flare = 18f; // the bandstand path's straight, flaring last stretch onto the promenade
+
         void DrawBandstandPath(Rect town)
         {
             Vector2 P(Vector2 f) => new Vector2(town.x + f.x * town.width, town.y + f.y * town.height);
@@ -4409,7 +4428,7 @@ namespace MusicWorld.UI
                     var p = P(BandstandCurve(i / (float)steps));
                     float wobble = (Rand(911, i) - 0.5f) * 2.5f;
                     float r = pass == 0 ? 9f + Rand(912, i) * 2f : 6.5f;
-                    if (p.y + r * 0.8f > promenadeTop - (pass == 0 ? 8f : 4f)) break;
+                    if (p.y > promenadeTop - Flare - 2f) break; // the last stretch is the entrance, below
                     Dot(new Rect(p.x - r + wobble, p.y - r * 0.8f, r * 2f, r * 1.6f), pass == 0 ? edge : gravel);
                 }
                 // The round patch under the bandstand, a little ragged at its rim.
@@ -4426,12 +4445,23 @@ namespace MusicWorld.UI
             }
             // The park entrance: the last stretch runs straight down and flares a little, then a stone threshold
             // the colour of the promenade's kerb, with a square end right on the paving's edge.
-            const float flare = 12f;
-            for (float y = promenadeTop - flare; y < promenadeTop; y += 1f)
+            // (Its worn grass edge runs down beside it, widening with it, and stops at the paving.)
+            // It starts where the curve leaves off and eases across to finish centred on the step.
+            float startY = promenadeTop - Flare - 4f, startX = end.x;
+            for (int i = 0; i <= 200; i++)
             {
-                float half = 6.5f + 3.5f * (y - (promenadeTop - flare)) / flare;
-                Line(new Rect(end.x - half, y, half * 2f, 1.01f), gravel);
+                var p = P(BandstandCurve(i / 200f));
+                if (p.y >= startY) { startX = p.x; break; }
             }
+            for (int pass = 0; pass < 2; pass++)
+                for (float y = startY; y < promenadeTop; y += 1f)
+                {
+                    float u = Mathf.Clamp01((y - startY) / (promenadeTop - startY));
+                    float cx = Mathf.Lerp(startX, end.x, Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, u * 1.6f)));
+                    float flare = Mathf.Clamp01((y - (promenadeTop - Flare)) / Flare);
+                    float half = 6.5f + 3.5f * flare * flare + (pass == 0 ? 3f : 0f);
+                    Line(new Rect(cx - half, y, half * 2f, 1.01f), pass == 0 ? edge : gravel);
+                }
             Line(new Rect(end.x - 11f, promenadeTop - 3f, 22f, 3f), FootEdge);
             Line(new Rect(end.x - 11f, promenadeTop - 3f, 22f, 0.75f), Color.Lerp(FootEdge, Palette.Cream, 0.4f));
             // A scatter of darker specks in the gravel.
