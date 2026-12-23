@@ -44,11 +44,21 @@ namespace MusicWorld.World
             "Jess", "Aisha", "Rosie", "Lena", "Freya", "Imani", "Kate", "Yasmin", "Beth", "Ruby"
         };
 
+        /// <summary>Surnames: a mix you'd hear in a British town.</summary>
+        static readonly string[] Surnames =
+        {
+            "Smith", "Jones", "Taylor", "Brown", "Williams", "Wilson", "Evans", "Thomas", "Roberts", "Walker",
+            "Wright", "Hughes", "Green", "Hall", "Wood", "Clarke", "Patel", "Khan", "Ahmed", "Singh",
+            "Shah", "Begum", "Hussain", "Okafor", "Mensah", "Adeyemi", "Campbell", "Murphy", "O'Brien", "Kelly",
+            "MacDonald", "Fraser", "Nowak", "Kowalski", "Rossi", "Silva", "Chen", "Nguyen", "Fletcher", "Baker",
+            "Turner", "Cooper", "Ward", "Morgan", "Price", "Bennett", "Hart", "Lloyd", "Sharma", "Ali"
+        };
+
         public static PersonProfile Random()
         {
             var p = new PersonProfile();
             p.Gender = UnityEngine.Random.value < 0.5f ? Gender.Male : Gender.Female;
-            p.Name = p.Gender == Gender.Male ? Pick(MaleNames) : Pick(FemaleNames);
+            p.Name = (p.Gender == Gender.Male ? Pick(MaleNames) : Pick(FemaleNames)) + " " + Pick(Surnames);
 
             // Mostly adults; a few teens and older folk.
             float a = UnityEngine.Random.value;
