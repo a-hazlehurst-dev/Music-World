@@ -171,12 +171,19 @@ namespace MusicWorld.Core
         {
             // In the picture's own terms: u across (0 left, 1 right), v down (0 top, 1 bottom).
             float u = (x + 1f) * 0.5f, v = (1f - y) * 0.5f;
-            float d = Mathf.Sqrt((u - 0.53f) * (u - 0.53f) + (v - 0.12f) * (v - 0.12f)) - 0.1f; // head
-            d = Mathf.Min(d, Capsule(u, v, 0.54f, 0.28f, 0.49f, 0.56f, 0.075f));   // body, leaning into the stride
-            d = Mathf.Min(d, Capsule(u, v, 0.54f, 0.31f, 0.69f, 0.5f, 0.042f));    // front arm
-            d = Mathf.Min(d, Capsule(u, v, 0.54f, 0.31f, 0.39f, 0.5f, 0.042f));    // back arm
-            d = Mathf.Min(d, Capsule(u, v, 0.49f, 0.56f, 0.67f, 0.92f, 0.052f));   // front leg
-            d = Mathf.Min(d, Capsule(u, v, 0.49f, 0.56f, 0.31f, 0.92f, 0.052f));   // back leg
+            // A pedestrian-sign figure: leaning into the stride, knees and elbows bent, feet flat and on the toe.
+            float d = Mathf.Sqrt((u - 0.575f) * (u - 0.575f) + (v - 0.105f) * (v - 0.105f)) - 0.09f;         // head
+            d = Mathf.Min(d, Capsule(u, v, 0.535f, 0.26f, 0.47f, 0.52f, 0.085f));      // body
+            d = Mathf.Min(d, Capsule(u, v, 0.535f, 0.26f, 0.62f, 0.41f, 0.042f));      // front arm: upper
+            d = Mathf.Min(d, Capsule(u, v, 0.62f, 0.41f, 0.69f, 0.51f, 0.04f));        //   and forearm
+            d = Mathf.Min(d, Capsule(u, v, 0.535f, 0.26f, 0.44f, 0.40f, 0.042f));      // back arm: upper
+            d = Mathf.Min(d, Capsule(u, v, 0.44f, 0.40f, 0.35f, 0.49f, 0.04f));        //   and forearm
+            d = Mathf.Min(d, Capsule(u, v, 0.47f, 0.52f, 0.575f, 0.705f, 0.06f));      // front leg: thigh
+            d = Mathf.Min(d, Capsule(u, v, 0.575f, 0.705f, 0.63f, 0.89f, 0.054f));     //   shin
+            d = Mathf.Min(d, Capsule(u, v, 0.63f, 0.90f, 0.73f, 0.905f, 0.036f));      //   foot, flat
+            d = Mathf.Min(d, Capsule(u, v, 0.47f, 0.52f, 0.42f, 0.715f, 0.06f));       // back leg: thigh
+            d = Mathf.Min(d, Capsule(u, v, 0.42f, 0.715f, 0.31f, 0.87f, 0.054f));      //   shin
+            d = Mathf.Min(d, Capsule(u, v, 0.30f, 0.88f, 0.34f, 0.935f, 0.036f));      //   foot, on the toe
             float pixel = 1f / Res;
             return Mathf.Clamp01(0.5f - d / pixel);
         }
