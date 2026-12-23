@@ -1849,7 +1849,7 @@ namespace MusicWorld.UI
             y = Mathf.Clamp(y, margin, Mathf.Max(margin, _mapGroupSize.y - height - margin));
             var r = new Rect(x, y, width, height);
             // Keep clear of the venue info card (top left): below it, or to its right, whichever moves less.
-            if (_mapInfoCard.width > 0f && r.Overlaps(_mapInfoCard))
+            if (_mapInfoCard.width > 0f && r.x < _mapInfoCard.xMax && r.xMax > _mapInfoCard.x && r.y < _mapInfoCard.yMax && r.yMax > _mapInfoCard.y)
             {
                 float downY = _mapInfoCard.yMax + margin, rightX = _mapInfoCard.xMax + margin;
                 if (downY - r.y <= rightX - r.x && downY + height <= _mapGroupSize.y - margin) r.y = downY;
