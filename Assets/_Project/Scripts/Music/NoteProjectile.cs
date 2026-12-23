@@ -121,6 +121,8 @@ namespace MusicWorld.Music
                 go.transform.localScale *= Mathf.Clamp(Mathf.Pow(power, 0.4f), 0.75f, 1.9f);
             }
             note._landAt = target.transform.position + new Vector3(0f, 0.6f, 0f);
+            // A bomb is thrown ahead of someone walking, to where they'll be when it lands.
+            if (note._isBomb) note._landAt = note.Lead(target, from);
             note._startDist = (note._landAt - from).magnitude;
             if (note._isBomb)
             {
@@ -171,7 +173,7 @@ namespace MusicWorld.Music
 
         /// <summary>A beat bomb bursts where it lands, hitting everyone close by: hardest in the middle,
         /// fading out to the edge. Whoever it was thrown at may have walked out of it by then.</summary>
-        public const float ExplosionRadius = 1.1f, ExplosionCentre = 0.5f, ExplosionEdge = 0.19f; // (was 0.35 / 0.13; raised once the powers went)
+        public const float ExplosionRadius = 1.4f, ExplosionCentre = 0.8f, ExplosionEdge = 0.35f; // (was 1.1 and 0.35 / 0.13; raised once the powers went, so drums keep pace with the guitar)
 
         void Explode()
         {
@@ -190,10 +192,20 @@ namespace MusicWorld.Music
         /// but slower than people walk, so someone walking on can still get clear.</summary>
         const float BombTracking = 0.8f;
 
+        /// <summary>Where someone will be by the time a bomb from `from` reaches them, walking as they are now.</summary>
+        Vector3 Lead(PasserBy target, Vector3 from)
+        {
+            var at = target.transform.position + new Vector3(0f, 0.6f, 0f);
+            var v = target.Velocity; v.z = 0f;
+            float t = (at - from).magnitude / BombSpeed;
+            for (int i = 0; i < 3; i++) t = (at + v * t - from).magnitude / BombSpeed;
+            return at + v * t;
+        }
+
         void UpdateBomb()
         {
             if (_target != null && _target.CanBeHit)
-                _landAt = Vector3.MoveTowards(_landAt, _target.transform.position + new Vector3(0f, 0.6f, 0f) + _landOffset, BombTracking * Time.deltaTime);
+                _landAt = Vector3.MoveTowards(_landAt, Lead(_target, transform.position) + _landOffset, BombTracking * Time.deltaTime);
             Vector3 to = _landAt - transform.position;
             float step = BombSpeed * Time.deltaTime;
             if (to.magnitude <= step + 0.05f)

@@ -53,6 +53,19 @@ namespace MusicWorld.World
 
         float _maxResistance;
         float _speed;
+
+        /// <summary>How they're moving right now (units a second), so a drummer's bomb can be thrown ahead of them.</summary>
+        public Vector3 Velocity { get; private set; }
+        Vector3 _lastPos;
+        bool _hasLastPos;
+
+        void LateUpdate()
+        {
+            var pos = transform.position;
+            if (_hasLastPos && Time.deltaTime > 0f) Velocity = Vector3.Lerp(Velocity, (pos - _lastPos) / Time.deltaTime, 0.5f);
+            _lastPos = pos;
+            _hasLastPos = true;
+        }
         float _direction; // +1 walks right, -1 walks left
 
         // Where they were heading when they came into the scene. They remember it, and if the busker
