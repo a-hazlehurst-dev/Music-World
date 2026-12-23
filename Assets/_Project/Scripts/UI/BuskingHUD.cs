@@ -1894,13 +1894,16 @@ namespace MusicWorld.UI
             Tile(area, MapPavement);
             _roadGap = 0.015f * town.height;
             _oldArea = area;
-            _reserved = seed == 11 ? Sub(town, -0.2f, 0.13f, 0.125f, 0.245f) : default; // the church and its churchyard
+            _reserved = seed == 11 ? ChurchYard(town) : default; // the church and its churchyard
             DistrictArea(area, seed, palette, residential, roadSide);
             if (seed == 11) DrawChurch(_reserved);
             _reserved = default;
         }
 
         Rect _reserved; // a part of the district kept clear for something special
+
+        /// <summary>The Old Quarter's churchyard, below the supermarket and clear of it.</summary>
+        Rect ChurchYard(Rect town) => Sub(town, -0.2f, 0.19f, 0.125f, 0.185f);
 
         /// <summary>Whether a building plot would stand on the church's yard or on a path or square to a place.</summary>
         bool KeptClear(Rect cell)
@@ -3015,8 +3018,14 @@ namespace MusicWorld.UI
             var at = TownMap.PositionOf(place);
             var a = new Vector2(town.x + at.x * town.width, town.y + at.y * town.height);
             var plot = new Rect(a.x - 50f, a.y - 40f, 104f, 96f);
-            // Stand back from any road it would run onto (kerb and a strip of pavement clear).
+            // Stand back from any road it would run onto (kerb and a strip of pavement clear), and off the churchyard.
             const float clear = 7f;
+            var yard = ChurchYard(town);
+            if (Near(plot, yard, clear))
+            {
+                if (yard.center.y > a.y) plot.y = Mathf.Min(plot.y, yard.y - clear - plot.height);
+                else plot.y = Mathf.Max(plot.y, yard.yMax + clear);
+            }
             foreach (var road in _drawnRoads)
             {
                 if (!Near(plot, road, clear)) continue;

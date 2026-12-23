@@ -500,7 +500,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   Inn) are old brick, the docks a warehouse, and the Town Hall, Job Centre, Music Store, Student Union and
   workplaces modern buildings in their own colours (old stone or timber, like their neighbours,
   in the Old Quarter). Workplace buildings are there even before the job is
-  taken; only their path waits. A building never runs onto a road: it stands back behind the pavement. The obvious outdoor spots (Market Square, the underpasses, the bandstand,
+  taken; only their path waits. A building never runs onto a road or the churchyard: it stands back behind the pavement. The obvious outdoor spots (Market Square, the underpasses, the bandstand,
   the riverside and Neon Row) keep their open square.
   Round towers lean like every other building (their top is up and to the left of their base), so their roof
   sits squarely on the body. Everything stays inside
