@@ -3385,8 +3385,9 @@ namespace MusicWorld.UI
                 {
                     float fy = roof.yMax + height * (f + 0.35f) / (floors + 0.2f);
                     float shift = side * (fy - roof.yMax) / height;
-                    for (float wx = plot.x + shift + 5f; wx + 5f < plot.x + shift + roof.width - 4f; wx += 9f)
-                        Line(new Rect(wx, fy, 5f, Mathf.Min(4f, height / floors - 3f)), glass);
+                    var (first, count) = SpreadWindows(Mathf.Min(6f, roof.width * 0.3f), roof.width, 5f, 9f);
+                    for (int k = 0; k < count; k++)
+                        Line(new Rect(plot.x + shift + first + k * 9f, fy, 5f, Mathf.Min(4f, height / floors - 3f)), glass);
                 }
             }
             // The roof.
@@ -3644,19 +3645,21 @@ namespace MusicWorld.UI
             // are smooth and parallel to the wall's ends.
             float Shift(float y) => side * (y - roof.yMax) / height;
             float slant = side / height;
-            const float windowStep = 12f, windowW = 4f, firstWindow = 8f;
+            const float windowStep = 12f, windowW = 4f;
             float wl = Mathf.Min(6f, rw * 0.3f); // where the front wall starts (in from the roof's rounded corner; see Walls)
+            var (firstWindow, windows) = SpreadWindows(wl, rw, windowW, windowStep); // evenly, equal margins each end
             if (style == 0)
             {
                 // Timber framing: a beam along the top and bottom, and posts between the windows, from beam to beam.
                 float top = roof.yMax + 1f, bottom = roof.yMax + height - 2.5f;
                 Line(new Rect(roof.x + wl + Shift(top), top, rw - wl, 1.5f), OldBeam);
                 Line(new Rect(roof.x + wl + Shift(bottom), bottom, rw - wl, 1.5f), OldBeam);
-                // Posts at the wall's left end and midway between each pair of windows.
+                // Posts at both ends of the wall and midway between each pair of windows.
                 float firstPost = firstWindow + windowW + (windowStep - windowW) / 2f - 0.75f;
                 Sheared(new Rect(roof.x + wl + Shift(top + 1.5f), top + 1.5f, 1.5f, bottom - top - 1.5f), slant, 0f, OldBeam);
-                for (float px = firstPost; px < rw - 2f; px += windowStep)
-                    Sheared(new Rect(roof.x + Shift(top + 1.5f) + px, top + 1.5f, 1.5f, bottom - top - 1.5f), slant, 0f, OldBeam);
+                for (int k = 0; k < windows - 1; k++)
+                    Sheared(new Rect(roof.x + Shift(top + 1.5f) + firstPost + k * windowStep, top + 1.5f, 1.5f, bottom - top - 1.5f), slant, 0f, OldBeam);
+                Sheared(new Rect(roof.x + Shift(top + 1.5f) + rw - 1.5f, top + 1.5f, 1.5f, bottom - top - 1.5f), slant, 0f, OldBeam); // and at its right end
             }
             else
             {
@@ -3675,8 +3678,9 @@ namespace MusicWorld.UI
                     Dot(new Rect(x0, wy, 4f, 4f), new Color(0.3f, 0.34f, 0.5f));
                 }
             else
-            for (float wx = firstWindow; wx + windowW < rw - 4f; wx += windowStep)
+            for (int k = 0; k < windows; k++)
             {
+                float wx = firstWindow + k * windowStep;
                 // Each window sits in its own bay, between two posts.
                 float x0 = roof.x + Shift(wy) + wx, wh = Mathf.Max(3f, height * 0.4f);
                 Sheared(new Rect(x0, wy, windowW, wh), slant, 0f, new Color(0.24f, 0.26f, 0.32f));
@@ -3712,6 +3716,17 @@ namespace MusicWorld.UI
 
         /// <summary>A wall below a roof edge from (x, y) of width w, dropping `height` and slanting right by `side`:
         /// one parallelogram, drawn as a single rectangle under a shear, so there are no seams at its ends.</summary>
+        /// <summary>Windows of width w, one every `step`, spread along a wall from `from` to `to` (offsets) with equal
+        /// margins at both ends (at least 3 px): the first one's offset and how many fit.</summary>
+        static (float first, int count) SpreadWindows(float from, float to, float w, float step)
+        {
+            float room = to - from - 6f;
+            if (room < w) return (0f, 0);
+            int count = Mathf.FloorToInt((room - w) / step) + 1;
+            float span = (count - 1) * step + w;
+            return (from + (to - from - span) / 2f, count);
+        }
+
         /// <summary>
         /// A building's two walls under its roof (at rx, ry, rw x rh), outlined. The roof has rounded corners, so the
         /// side wall starts a corner's radius below the roof's top and the front wall a radius in from its left:
