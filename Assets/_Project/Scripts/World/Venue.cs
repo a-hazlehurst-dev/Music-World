@@ -125,7 +125,7 @@ namespace MusicWorld.World
             {
                 Name = "Neon Row", Theme = VenueTheme.NightStrip, FansNeeded = 20,
                 Blurb = "Bars and clubs, busy late. A rowdy crowd that tips well. Likes Rock and Pop.",
-                MapPosition = new Vector2(0.05f, 0.56f), PermitPrice = 12,
+                MapPosition = new Vector2(-0.03f, 0.56f), PermitPrice = 12, // its club, in the block beside the park
                 Hours = new[] { (18, 25), (18, 25), (18, 25), (18, 25), (18, 25), (18, 25), (18, 25) },
                 SpawnMultiplier = 1.2f, SpeedMultiplier = 0.95f, TipMultiplier = 1.4f,
                 FavouredGenres = new[] { Genre.Rock, Genre.Pop }

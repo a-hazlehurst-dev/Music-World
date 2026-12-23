@@ -1664,8 +1664,10 @@ namespace MusicWorld.UI
         /// <summary>
         /// A little crowd at each venue while it's busy, so you can see where's lively: none when it's closed or
         /// normal, one or two when it's a bit busy, up to five at its busiest (from the same busy times as the
-        /// venue card, so the Docks only when a ship is in). Outdoors they stand round the pin, indoors by the
-        /// door; on the quay and the footbridge, along the walkway. Drawn under the pins and take no clicks.
+        /// venue card, so the Docks only when a ship is in). They arrive: each fades in somewhere round the venue
+        /// and walks up. At an outdoor venue they stand about for a while, then fade away for the next; at a
+        /// building they go in at the door; at a station half arrive and half come out and walk off. Drawn under
+        /// the pins and take no clicks.
         /// </summary>
         void DrawVenueCrowds(Rect town)
         {
@@ -1682,88 +1684,169 @@ namespace MusicWorld.UI
                 total += n;
                 var at = TownMap.PositionOf(i);
                 var pin = new Vector2(town.x + at.x * town.width, town.y + at.y * town.height);
-                bool alongWalk = v.Theme == VenueTheme.Docks || v.Theme == VenueTheme.Footbridge;
-                if (v.Theme == VenueTheme.StationUnderpass)
-                {
-                    StationFlow(town, i, pin, n);
-                    continue;
-                }
-                for (int k = 0; k < n; k++)
+                var kind = v.Theme == VenueTheme.StationUnderpass ? CrowdKind.Station : IsBuildingPlace(i) ? CrowdKind.Building : CrowdKind.Outdoor;
+                var trips = CrowdTrips(town, i, pin, n, kind);
+                for (int k = 0; k < trips.Count; k++)
                 {
                     int seed = i * 31 + k * 7;
-                    Vector2 spot;
-                    if (alongWalk)
+                    // Everyone on their own timing, so they don't come and go as a group.
+                    float cycle = 15f * (0.85f + 0.3f * Rand(seed, 6));
+                    float phase = Mathf.Repeat(Time.unscaledTime / cycle + Rand(seed, 4), 1f);
+                    Vector2 from = pin + trips[k].From, to = pin + trips[k].To, spot;
+                    float alpha;
+                    bool walking;
+                    if (kind == CrowdKind.Outdoor)
                     {
-                        // In a line along the quay or the bridge deck, above and below the pin.
-                        float dy = (k % 2 == 0 ? 1f : -1f) * (48f + 16f * (k / 2));
-                        spot = new Vector2(pin.x + (Rand(seed, 1) - 0.5f) * 8f, pin.y + dy + 10f);
-                    }
-                    else if (IsBuildingPlace(i))
-                    {
-                        // By the door: in a little queue in front of the building (its door is under the pin).
-                        float dx = (k - (n - 1) / 2f) * 15f + (Rand(seed, 1) - 0.5f) * 4f;
-                        spot = new Vector2(pin.x + 2f + dx, pin.y + 74f + (k % 2) * 5f);
+                        // Walk up, stand about a while (now and then shifting from foot to foot), then fade away
+                        // so a new arrival can take their place.
+                        const float walkEnd = 0.35f;
+                        spot = Vector2.Lerp(from, to, Mathf.Clamp01(phase / walkEnd));
+                        float t = Time.unscaledTime * 0.7f + seed;
+                        walking = phase < walkEnd || Mathf.Sin(t) > 0.85f;
+                        alpha = Mathf.Clamp01(Mathf.Min(phase / 0.06f, (1f - phase) / 0.1f));
                     }
                     else
                     {
-                        // Round the pin, mostly in front of it and to the sides, clear of the pin itself.
-                        float angle = (200f + k * (140f / Mathf.Max(1, MaxCrowdPerVenue - 1)) + Rand(seed, 2) * 12f) * Mathf.Deg2Rad;
-                        float r = 54f + Rand(seed, 3) * 10f;
-                        spot = new Vector2(pin.x - Mathf.Cos(angle) * r * 1.1f, pin.y - Mathf.Sin(angle) * r * 0.75f + 18f);
+                        // Building: walk to the door and go in. Station: half arrive like that, half come out and
+                        // walk away.
+                        bool leaving = kind == CrowdKind.Station && k % 2 == 1;
+                        float s = Mathf.Clamp01(phase / 0.9f);
+                        spot = leaving ? Vector2.Lerp(to, from, s) : Vector2.Lerp(from, to, s);
+                        walking = phase < 0.9f;
+                        alpha = Mathf.Clamp01(Mathf.Min(phase / 0.08f, (1f - phase) / 0.1f));
                     }
-                    // Standing about: now and then shifting from foot to foot.
-                    float t = Time.unscaledTime * 0.7f + seed;
-                    var look = new MapWalker
+                    var old = GUI.color;
+                    GUI.color = new Color(1f, 1f, 1f, alpha);
+                    MapPerson(spot.x, spot.y, new MapWalker
                     {
-                        Pause = Mathf.Sin(t) > 0.85f ? 0f : 1f, Phase = t * 3f,
+                        Pause = walking ? 0f : 1f, Phase = Time.unscaledTime * 6f + seed,
                         Shirt = Palette.Shirts[seed % Palette.Shirts.Length], Skin = Palette.Skin[(seed / 3) % Palette.Skin.Length],
                         Hair = Palette.Hair[(seed / 5) % Palette.Hair.Length],
-                    };
-                    MapPerson(spot.x, spot.y, look);
+                    });
+                    GUI.color = old;
                 }
             }
         }
 
+        // ---- Where a busy venue's crowd comes from and goes to ----
+
+        enum CrowdKind { Outdoor, Building, Station }
+        struct CrowdTrip { public Vector2 From, To; } // offsets from the venue's pin
+
+        // Each venue's trips for n people. Worked out once (the ground doesn't move with the map, only the view
+        // does), and again when the town changes (a new job's workplace, say).
+        readonly Dictionary<int, List<CrowdTrip>> _crowdTrips = new Dictionary<int, List<CrowdTrip>>();
+        int _crowdLayout = -1;
+
         /// <summary>
-        /// At a busy station underpass, people come and go instead of standing about: half appear along the road a
-        /// little way off, walk along the pavement and up the path, and fade out as they reach the station; the
-        /// others fade in at the station and walk away. Each on their own timing, so they don't move as a group.
+        /// Where each person appears and where they're heading. They head for a spot of open ground round an
+        /// outdoor venue (not on tarmac, water, a building or under the pin, and not on anyone else), a building's
+        /// door, or a station's entrance. They appear at a random point all round that, near or far, from where
+        /// the way there is clear of buildings and water (crossing a road is fine).
         /// </summary>
-        void StationFlow(Rect town, int venue, Vector2 pin, int n)
+        List<CrowdTrip> CrowdTrips(Rect town, int venue, Vector2 pin, int n, CrowdKind kind)
         {
-            const float cycle = 9f, fade = 0.15f;
-            var j = TownMap.PathJoin(venue);
-            var join = new Vector2(town.x + j.x * town.width, town.y + j.y * town.height);
-            var toPin = pin - join;
-            float pathLength = toPin.magnitude;
-            var up = pathLength > 1f ? toPin / pathLength : Vector2.up;
-            var along = new Vector2(-up.y, up.x);                 // along the road
-            var end = pathLength > 40f ? pin - up * 36f : join;   // the station's edge, under the pin
+            int layout = Career.Jobs.Count * 1000 + _crowdBlocked.Count;
+            if (layout != _crowdLayout) { _crowdTrips.Clear(); _crowdLayout = layout; }
+            int key = venue * 16 + n;
+            if (_crowdTrips.TryGetValue(key, out var cached)) return cached;
+            var trips = new List<CrowdTrip>();
+            Vector2 entrance = Vector2.zero;
+            if (kind == CrowdKind.Building)
+            {
+                var plot = PlaceBuildingPlot(town, venue);
+                entrance = new Vector2(plot.x + 50f, plot.yMax + 6f) - pin; // the door's step
+            }
+            else if (kind == CrowdKind.Station)
+            {
+                var j = TownMap.PathJoin(venue);
+                var join = new Vector2(town.x + j.x * town.width, town.y + j.y * town.height);
+                var toPin = pin - join;
+                entrance = toPin.magnitude > 40f ? toPin.normalized * -36f : join - pin; // under the pin, at its edge
+            }
             for (int k = 0; k < n; k++)
             {
-                int seed = venue * 31 + k * 7;
-                float phase = Mathf.Repeat(Time.unscaledTime / (cycle * (0.85f + 0.3f * Rand(seed, 6))) + Rand(seed, 4), 1f);
-                bool arriving = k % 2 == 0;
-                float s = arriving ? phase : 1f - phase;
-                // Their way: along the pavement (on the station's side of the road) to the path, then up it.
-                float sideOfJoin = Rand(seed, 5) < 0.5f ? -1f : 1f;
-                var start = join + along * sideOfJoin * (80f + 40f * Rand(seed, 7)) + up * 30f;
-                var corner = join + up * 30f;
-                float a = (corner - start).magnitude, b = (end - corner).magnitude;
-                var at = s * (a + b) < a ? Vector2.Lerp(start, corner, s * (a + b) / Mathf.Max(1f, a))
-                    : Vector2.Lerp(corner, end, (s * (a + b) - a) / Mathf.Max(1f, b));
-                at += along * (Rand(seed, 8) - 0.5f) * 8f;
-                float alpha = Mathf.Clamp01(Mathf.Min(phase / fade, (1f - phase) / fade));
-                var old = GUI.color;
-                GUI.color = new Color(1f, 1f, 1f, alpha);
-                MapPerson(at.x, at.y + 10f, new MapWalker
+                int seed = venue * 131 + k * 17;
+                Vector2 to = entrance;
+                if (kind == CrowdKind.Outdoor)
                 {
-                    Pause = 0f, Phase = Time.unscaledTime * 6f + seed,
-                    Shirt = Palette.Shirts[seed % Palette.Shirts.Length], Skin = Palette.Skin[(seed / 3) % Palette.Skin.Length],
-                    Hair = Palette.Hair[(seed / 5) % Palette.Hair.Length],
-                });
-                GUI.color = old;
+                    bool found = false;
+                    for (int attempt = 0; attempt < 60 && !found; attempt++)
+                    {
+                        float angle = Rand(seed, 100 + attempt) * Mathf.PI * 2f;
+                        float r = Mathf.Lerp(44f, 115f, Mathf.Sqrt(Rand(seed, 200 + attempt)));
+                        var offset = new Vector2(Mathf.Cos(angle) * r, Mathf.Sin(angle) * r * 0.8f);
+                        if (!CrowdGroundOk(town, pin + offset, pin)) continue;
+                        bool clash = false;
+                        foreach (var o in trips)
+                            if (Mathf.Abs(o.To.x - offset.x) < 13f && Mathf.Abs(o.To.y - offset.y) < 10f) { clash = true; break; }
+                        if (clash) continue;
+                        to = offset;
+                        found = true;
+                    }
+                    if (!found) continue;
+                }
+                // Where they come from: anywhere round it, 70-150 px off, with a clear way in.
+                Vector2 from = to;
+                for (int attempt = 0; attempt < 60; attempt++)
+                {
+                    float angle = Rand(seed, 300 + attempt) * Mathf.PI * 2f;
+                    float r = Mathf.Lerp(70f, 150f, Mathf.Sqrt(Rand(seed, 400 + attempt)));
+                    var offset = to + new Vector2(Mathf.Cos(angle) * r, Mathf.Sin(angle) * r * 0.8f);
+                    if (!CrowdGroundOk(town, pin + offset, pin) || !CrowdWayClear(town, pin + offset, pin + to)) continue;
+                    bool clash = false;
+                    foreach (var o in trips)
+                        if ((o.From - offset).magnitude < 16f) { clash = true; break; }
+                    if (clash) continue;
+                    from = offset;
+                    break;
+                }
+                trips.Add(new CrowdTrip { From = from, To = to });
             }
+            _crowdTrips[key] = trips;
+            return trips;
+        }
+
+        /// <summary>Is the straight way between two points clear of buildings, gardens, car parks and water? (Roads
+        /// are fine: people cross them.) The last few pixels, at a door, are left out.</summary>
+        bool CrowdWayClear(Rect town, Vector2 a, Vector2 b)
+        {
+            float length = (b - a).magnitude;
+            for (float d = 0f; d < length - 8f; d += 5f)
+            {
+                var p = Vector2.Lerp(a, b, d / Mathf.Max(1f, length));
+                var body = new Rect(p.x - 4f, p.y - 3f, 8f, 4f);
+                foreach (var r in _crowdBlocked) if (Near(body, r, 0f)) return false;
+                if (InWater(town, p, body)) return false;
+            }
+            return true;
+        }
+
+        bool InWater(Rect town, Vector2 feet, Rect body)
+        {
+            var deck = Sub(town, FootbridgeX, 0.85f, FootbridgeW, 0.16f);
+            bool onDeck = feet.x > deck.x + 5f && feet.x < deck.xMax - 5f && feet.y > deck.y && feet.y < deck.yMax;
+            var bridge = Sub(town, 0.55f, 0.74f, 0.05f, 0.26f); // the old bridge's road over the river (to cross)
+            bool onBridge = feet.x > bridge.x + 4f && feet.x < bridge.xMax - 4f;
+            var river = Sub(town, -MapMarginX, 0.88f, 1f + 2f * MapMarginX, 0.1f);
+            if (!onDeck && !onBridge && Near(body, river, 2f)) return true;
+            return Near(body, Sub(town, 1.02f, 0.5f, 0.38f, 0.48f), 2f); // the harbour
+        }
+
+        /// <summary>Can someone stand here (their feet) on the map? Not on a road, in the river or harbour (the
+        /// footbridge's deck excepted), on a building, garden or car park, or hidden behind the pin.</summary>
+        bool CrowdGroundOk(Rect town, Vector2 feet, Vector2 pin)
+        {
+            // Under the pin (and its cream ring): the person's middle must be clear of it.
+            if ((new Vector2(feet.x, feet.y - 10f) - pin).magnitude < 48f) return false;
+            // The figure's own footprint, a little wider than its feet.
+            var body = new Rect(feet.x - 6f, feet.y - 4f, 12f, 6f);
+            foreach (var road in _drawnRoads) if (Near(body, road, 3f)) return false;
+            foreach (var r in _crowdBlocked) if (Near(body, r, 1f)) return false;
+            if (InWater(town, feet, body)) return false;
+            // Off the town's edge.
+            if (feet.x < town.x - MapMarginX * town.width + 10f || feet.x > town.xMax + MapMarginX * town.width - 10f) return false;
+            return true;
         }
 
         /// <summary>A little person on the map, standing at (x, y) (their feet): one outlined picture (see PlaceholderArt.MapPerson).</summary>
@@ -1912,12 +1995,14 @@ namespace MusicWorld.UI
             DrawMapCars(town);
             // Keep the way in to each place clear of buildings.
             _keepClear.Clear();
+            _crowdBlocked.Clear();
+            _crowdBlocked.Add(ChurchYard(town));
             foreach (int place in TownMap.Places())
             {
                 bool shown = !Career.IsWorkplace(place) || Career.HasJob(Career.WorkplaceJob(place));
                 bool hasPath = MapPathRects(town, TownMap.PositionOf(place), TownMap.PathJoin(place), out var way, out var plaza);
                 if (shown && hasPath) _keepClear.Add(way);
-                if (IsBuildingPlace(place)) _keepClear.Add(PlaceBuildingPlot(town, place));
+                if (IsBuildingPlace(place)) { _keepClear.Add(PlaceBuildingPlot(town, place)); _crowdBlocked.Add(PlaceBuildingPlot(town, place)); }
                 else if (shown) _keepClear.Add(plaza);
             }
             // The districts in two passes, so people on the streets go between the ground and the buildings:
@@ -1943,7 +2028,8 @@ namespace MusicWorld.UI
                     if (place == 0) from.y = 0.215f + 0.17f;
                     // The footbridge venue is on the bridge itself: no path, no square.
                     bool onBridge = place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.Footbridge;
-                    if (!onBridge) DrawMapPath(town, from, TownMap.PathJoin(place), !IsBuildingPlace(place) && place != 0);
+                    if (place == BandstandIndex) DrawBandstandPath(town);
+                    else if (!onBridge) DrawMapPath(town, from, TownMap.PathJoin(place), !IsBuildingPlace(place) && place != 0);
                 }
                 if (IsBuildingPlace(place)) DrawPlaceBuilding(town, place);
             }
@@ -2919,6 +3005,7 @@ namespace MusicWorld.UI
                         col++;
                         continue; // kept clear
                     }
+                    if (_districtPass != 2) _crowdBlocked.Add(cell); // somewhere nobody stands about on the map
                     float pick = Rand(seed, 3000 + k);
                     var colour = Color.Lerp(palette[(int)(Rand(seed, 4000 + k) * palette.Length) % palette.Length], Palette.Cream, 0.35f + 0.15f * Rand(seed, 5000 + k));
                     if (residential)
@@ -3615,7 +3702,22 @@ namespace MusicWorld.UI
             float start = _legMinutes.Count > 0 ? _legMinutes[_legMinutes.Count - 1] : 0f, walked = 0f;
             for (int i = 0; i < route.Count; i++)
             {
-                if (i > 0) walked += TownMap.Distance(route[i - 1], route[i]);
+                if (i > 0)
+                {
+                    // The bandstand's path curves across the grass: follow it, at the same pace.
+                    bool fromPin = (route[i - 1] - BandstandPin).magnitude < 1e-3f && (route[i] - BandstandJoin).magnitude < 1e-3f;
+                    bool toPin = (route[i] - BandstandPin).magnitude < 1e-3f && (route[i - 1] - BandstandJoin).magnitude < 1e-3f;
+                    if (fromPin || toPin)
+                    {
+                        float leg = TownMap.Distance(route[i - 1], route[i]);
+                        for (int k = 1; k < 8; k++)
+                        {
+                            float t = k / 8f;
+                            AddPoint(BandstandCurve(fromPin ? t : 1f - t), start + (length > 0f ? (walked + leg * t) / length : 1f) * minutes, false);
+                        }
+                    }
+                    walked += TownMap.Distance(route[i - 1], route[i]);
+                }
                 AddPoint(route[i], start + (length > 0f ? walked / length : 1f) * minutes, false);
             }
         }
@@ -3953,9 +4055,12 @@ namespace MusicWorld.UI
         }
 
         /// <summary>Places that are a building of their own on the map: everywhere but the outdoor spots
-        /// (Market Square, the underpasses, the bandstand, the riverside and Neon Row).</summary>
+        /// (Market Square, the underpasses, the bandstand, the riverside, the docks and the footbridge). Neon Row
+        /// is played on the pavement outside its club, so on the map it's the club.</summary>
         static bool IsBuildingPlace(int place) =>
-            place < 0 || place >= Venue.All.Length || Venue.All[place].Indoors;
+            place < 0 || place >= Venue.All.Length || Venue.All[place].Indoors || Venue.All[place].Theme == VenueTheme.NightStrip;
+
+        static bool IsNeonRow(int place) => place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.NightStrip;
 
         /// <summary>The plot of a place's building: the pin sits on its roof, and its front wall and door show below the pin.</summary>
         Rect PlaceBuildingPlot(Rect town, int place)
@@ -4029,7 +4134,24 @@ namespace MusicWorld.UI
             // The front door, centred under the pin, with a step out to the path.
             float doorH = place == Career.Home ? 9f : 11f;
             var door = new Rect(plot.x + 44f, (docks ? plot.yMax - 10f : plot.yMax) - doorH - 1f, 12f, doorH); // under the pin, where a path from the south arrives
-            var doorColour = pub ? new Color(0.45f, 0.29f, 0.2f) : new Color(0.36f, 0.44f, 0.6f);
+            bool club = IsNeonRow(place);
+            var doorColour = pub ? new Color(0.45f, 0.29f, 0.2f) : club ? new Color(0.3f, 0.2f, 0.36f) : new Color(0.36f, 0.44f, 0.6f);
+            if (club)
+            {
+                // A neon sign over the door: a dark board with a pink and a teal tube that glow a little after dark.
+                float glow = GameClock.IsEvening ? 0.35f + 0.1f * Mathf.Sin(Time.unscaledTime * 3f) : 0.12f;
+                var board = new Rect(door.center.x - 24f, door.y - 13f, 48f, 9f);
+                Tile(new Rect(board.x - 4f, board.y - 4f, board.width + 8f, board.height + 8f), new Color(1f, 0.45f, 0.75f, glow));
+                Tile(board, new Color(0.22f, 0.16f, 0.28f));
+                Line(new Rect(board.x + 4f, board.y + 2f, board.width - 8f, 2f), new Color(1f, 0.5f, 0.78f));
+                Line(new Rect(board.x + 8f, board.y + 5.5f, board.width - 16f, 1.5f), new Color(0.45f, 0.95f, 0.95f));
+                // Little lit windows either side of the door.
+                for (int w = 0; w < 2; w++)
+                {
+                    var win = new Rect(w == 0 ? door.x - 26f : door.xMax + 12f, door.y + 1f, 14f, 6f);
+                    Tile(win, Color.Lerp(new Color(1f, 0.55f, 0.8f), Palette.Butter, 0.3f + 0.4f * w));
+                }
+            }
             Line(new Rect(door.x - 2f, door.yMax, door.width + 4f, 2.5f), MapPavement);                          // the step
             Line(new Rect(door.x - 1.5f, door.y - 1.5f, door.width + 3f, door.height + 1.5f), Color.Lerp(doorColour, Palette.Ink, 0.5f));
             Line(door, doorColour);
@@ -4042,12 +4164,74 @@ namespace MusicWorld.UI
             if (place == Career.AtTownHall) return new Color(0.84f, 0.8f, 0.9f);
             if (place == Career.AtJobCentre) return Palette.Teal;
             if (place == Career.AtMusicStore) return Palette.Coral;
+            if (IsNeonRow(place)) return Color.Lerp(Palette.Heart, Palette.Cream, 0.2f); // the club
             if (place >= 0 && place < Venue.All.Length) return Palette.Lavender; // the Student Union
             string w = JobCentre.All[Career.WorkplaceJob(place)].Workplace;
             if (w.Contains("Café")) return Palette.Butter;
             if (w.Contains("Sorting")) return new Color(0.9f, 0.5f, 0.45f);
             if (w.Contains("Library")) return new Color(0.82f, 0.76f, 0.64f);
             return new Color(0.66f, 0.84f, 0.8f); // the supermarket
+        }
+
+        // ---- The bandstand's path: a curving gravel track across the park, not a paved strip ----
+
+        static int BandstandIndex => System.Array.FindIndex(Venue.All, v => v.Theme == VenueTheme.ParkBandstand);
+        static Vector2 BandstandPin => Venue.All[BandstandIndex].MapPosition;
+        static Vector2 BandstandJoin => TownMap.PathJoin(BandstandIndex);
+
+        /// <summary>A point on the bandstand's path (town fractions): t = 0 at the bandstand, 1 at the promenade.
+        /// A gentle S, so it wanders between the trees rather than running dead straight.</summary>
+        static Vector2 BandstandCurve(float t)
+        {
+            Vector2 a = BandstandPin, d = BandstandJoin;
+            var b = a + new Vector2(0.012f, (d.y - a.y) * 0.35f);
+            var c = d + new Vector2(-0.012f, -(d.y - a.y) * 0.35f);
+            float u = 1f - t;
+            return u * u * u * a + 3f * u * u * t * b + 3f * u * t * t * c + t * t * t * d;
+        }
+
+        /// <summary>
+        /// The bandstand's path: gravel in soft earthy colours with grassy, uneven edges and no hard outline, curving
+        /// down to the promenade and opening out into a round gravel patch under the bandstand.
+        /// </summary>
+        void DrawBandstandPath(Rect town)
+        {
+            Vector2 P(Vector2 f) => new Vector2(town.x + f.x * town.width, town.y + f.y * town.height);
+            var edge = new Color(0.55f, 0.72f, 0.48f, 0.45f);   // worn grass at the sides
+            var gravel = new Color(0.86f, 0.79f, 0.62f);
+            var speck = new Color(0.74f, 0.66f, 0.5f);
+            float promenadeTop = town.y + 0.857f * town.height; // the gravel runs just onto the paving, no seam
+            const int steps = 44;
+            // The worn edge first, all the way along, then the gravel over it.
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = 0; i <= steps; i++)
+                {
+                    var p = P(BandstandCurve(i / (float)steps));
+                    if (p.y > promenadeTop + 1f) break;
+                    float wobble = (Rand(911, i) - 0.5f) * 2.5f;
+                    float r = pass == 0 ? 9f + Rand(912, i) * 2f : 6.5f;
+                    Dot(new Rect(p.x - r + wobble, p.y - r * 0.8f, r * 2f, r * 1.6f), pass == 0 ? edge : gravel);
+                }
+                // The round patch under the bandstand, a little ragged at its rim.
+                var pin = P(BandstandPin);
+                // (Wider than the pin, so a ring of it shows round the pin's edge.)
+                float pr = pass == 0 ? 50f : 45f;
+                Dot(new Rect(pin.x - pr, pin.y - pr * 0.88f, pr * 2f, pr * 1.76f), pass == 0 ? edge : gravel);
+                if (pass == 0)
+                    for (int k = 0; k < 12; k++)
+                    {
+                        float ang = k / 12f * Mathf.PI * 2f;
+                        Dot(new Rect(pin.x + Mathf.Cos(ang) * 47f - 6f, pin.y + Mathf.Sin(ang) * 41f - 5f, 12f, 10f), edge);
+                    }
+            }
+            // A scatter of darker specks in the gravel.
+            for (int i = 0; i < 60; i++)
+            {
+                var p = P(BandstandCurve(Rand(913, i)));
+                if (p.y > promenadeTop - 2f) continue;
+                Line(new Rect(p.x + (Rand(914, i) - 0.5f) * 9f, p.y + (Rand(915, i) - 0.5f) * 6f, 1.5f, 1.5f), speck);
+            }
         }
 
         void DrawMapPath(Rect town, Vector2 from, Vector2 to, bool withSquare = true)
@@ -4121,6 +4305,7 @@ namespace MusicWorld.UI
 
         readonly List<Rect> _drawnRoads = new List<Rect>(); // this frame's roads, for paths to meet their edge
         readonly List<Rect> _keepClear = new List<Rect>();   // paths and squares no building may stand on
+        readonly List<Rect> _crowdBlocked = new List<Rect>(); // this frame's buildings, gardens and car parks (no crowds there)
 
         /// <summary>Hovering a place shows the way there along the roads, as a dotted line.</summary>
         void DrawRoutePreview(Rect town)

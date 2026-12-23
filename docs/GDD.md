@@ -535,7 +535,12 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   workplaces modern buildings in their own colours (old stone or timber, like their neighbours,
   in the Old Quarter). Workplace buildings are there even before the job is
   taken; only their path waits. A building never runs onto a road or the churchyard: it stands back behind the pavement. The obvious outdoor spots (Market Square, the underpasses, the bandstand,
-  the riverside and Neon Row) keep their open square.
+  the riverside) keep their open square. **Neon Row** is a club on the map: a pink building in the block just
+  west of the park (its pin on the roof, at -0.03, 0.56), with a neon sign over the door (a pink and a teal tube
+  that glow after dark) and lit windows either side. Its busking is still on the pavement outside, so the scene
+  and rules are unchanged. The **bandstand's path** is a gravel track, not paving: soft earthy colours, worn grassy
+  edges and no outline, curving gently between the trees down to the promenade (joining it with no seam) and
+  opening into a round gravel patch round the bandstand. The hero walks along the curve. **[Prototype]**
   Round towers lean like every other building (their top is up and to the left of their base), so their roof
   sits squarely on the body. Everything stays inside
   its plot, so buildings never spill onto the roads. Houses and terraces have pitched roofs (shaded on one side of the ridge, with
@@ -882,7 +887,7 @@ Just for show: 18 little people (6 late at night, 11pm-6am) stroll slowly along 
 
 **Drawing order.** The districts are drawn in two passes: first their ground (paving), then the street walkers, then the buildings, trees and stalls. A building in front of someone hides them, and someone in front of a building shows. Walkers on the promenades and the footbridge are drawn over those walkways. Place buildings (venues, workplaces, home) are drawn after the walkers too, and pins on top of everything.
 
-**Busy venues.** While a venue is open and busier than normal (crowd x busy factor over about 1), a little crowd stands there on the map: 1-2 when it's a bit busy, up to 5 at its busiest, and 20 at most across the map. Nobody stands at a closed venue or one at normal or quiet times, so the Docks only has a crowd while a ship is in. Outdoors they stand round the pin, mostly in front of it; at a building, in a little queue by the door; on the Docks quay and the footbridge, in a line along the walkway. They shift from foot to foot now and then, are drawn under the pins and take no clicks.
+**Busy venues.** While a venue is open and busier than normal (crowd x busy factor over about 1), a little crowd comes to it on the map: 1-2 when it's a bit busy, up to 5 at its busiest, and 20 at most across the map. Nobody comes to a closed venue or one at normal or quiet times, so the Docks only has a crowd while a ship is in. Everyone **arrives**: each fades in at a random point all round the venue (70-150 px off, near or far, in any direction) and walks up. At an outdoor venue they head for their own spot of open ground anywhere within a circle round the pin (44-115 px out), stand about a while shifting from foot to foot, then fade away so the next can come; at a building (The Local, the Student Union, Neon Row's club) they walk to the door and fade out going in. Every spot is checked: never on tarmac, in the river or harbour (the footbridge deck is fine), on a building, garden or car park, under the pin, or on top of someone else, and the way in is clear of buildings and water (crossing a road is fine). On the footbridge and the quay that leaves the deck, the walkway and the banks, so they spread along them. Each person has their own timing (about 15 s a visit), so they don't move as a group. Drawn under the pins; they take no clicks.
 
 ## Building walls on the map
 
@@ -900,6 +905,6 @@ The town is British: money shows as pounds (£) everywhere (amounts unchanged), 
 
 Just for show: 8 cars by day (3 late at night) drive round the town's roads (the streets and ring roads, not the footbridge or the promenades), in the left-hand lane (DriveOnLeft in BuskingHUD switches it), using the car parks' car turned to face the way it's going. At each junction a car turns at random or carries on, never straight back unless it's a dead end (the edge of the map). Each turn is a smooth curve (a cubic Bézier) from its lane on one road into its lane on the next, starting and ending 22 px either side of the junction; the car faces along the curve and eases down to about half speed for it, then back up. At a dead end it swings round in a wider U-turn into the other lane. Before turning it waits for room on the road it's turning into. They keep a gap behind the car in front and hold back at a junction while another car is pulling out of it, and they wait short of the harbour drawbridge while it's up. Drawn on the roads under everything else, and take no clicks.
 
-**Stations.** At a busy station underpass, the little crowd comes and goes instead of standing about: half fade in along the pavement a little way off, walk to the path and up it, and fade out at the station; the rest fade in at the station and walk away. Each on their own timing. Same numbers and cap as the other venues.
+**Stations.** At a busy station underpass, half arrive the same way (fade in somewhere round it, walk to the entrance under the pin and fade out going in) and half do the opposite: fade in at the entrance and walk off to a spot of their own, fading out there. Same numbers and cap as the other venues.
 
 **Calendar rows.** Each row is labelled by a small copy of the place's map pin (its colour and icon) instead of a name: the venues, the Town Hall (its picture) and your shifts (the Job Centre's briefcase). The four underpasses share the train icon, so each has a little dark tag with its initial (C, O, U, S). Hovering an icon shows the full name and a second line (today's hours, "where you buy permits", or "no job yet"). The day columns take the freed width.
