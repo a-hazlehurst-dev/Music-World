@@ -1617,6 +1617,16 @@ namespace MusicWorld.UI
         /// white railings on posts, a lamp at each end), then a walkway lined with trees and lamps on to the
         /// south ring road.
         /// </summary>
+        /// <summary>The footbridge's walkway across from the west ring road, just above the north promenade.</summary>
+        Rect FootbridgeWalk(Rect town)
+        {
+            const float pw = 0.014f, px = FootbridgeX + (FootbridgeW - pw) / 2f;
+            float ph = pw * town.width / town.height;
+            return Sub(town, -0.22f, 0.84f - ph / 2f, px + pw - (-0.22f), ph);
+        }
+
+        Rect _treeBlock; // where a promenade tree would poke up through the footbridge walkway
+
         void DrawFootbridge(Rect town)
         {
             const float x = FootbridgeX, w = FootbridgeW;
@@ -1625,7 +1635,7 @@ namespace MusicWorld.UI
             const float laneY = 0.84f;
             // Across from the west ring road, then down to the bridge, and on from it to the south ring. All the
             // edges go down first, then the paving, then the joints (none in the corner), so the turn is clean.
-            var across = Sub(town, -0.22f, laneY - ph / 2f, px + pw - (-0.22f), ph);
+            var across = FootbridgeWalk(town);
             // (They stop at the promenades, which run on past the bridge ends.)
             var down = Sub(town, px, laneY - ph / 2f, pw, 0.856f - (laneY - ph / 2f));
             var on = Sub(town, px, 1.006f, pw, 1.16f - 1.006f);
@@ -1751,6 +1761,7 @@ namespace MusicWorld.UI
                         Line(new Rect(fx + 3.5f, footY - 2f, 1.5f, 2f), PlankLine);
                         break;
                     default: // tree: trunk, round crown, shadow
+                        if (Near(new Rect(fx - 8f, footY - 24f, 16f, 24f), _treeBlock, 1f)) break; // no tree under the walkway
                         MapTree(new Vector2(fx, footY), 20f, (int)fx);
                         break;
                 }
@@ -1904,7 +1915,9 @@ namespace MusicWorld.UI
                     var spot = Sub(town, tx, 0.82f, 0.018f, 0.032f);
                     MapTree(new Vector2(spot.center.x, spot.yMax), 24f, (int)(tx * 1000f));
                 }
+            _treeBlock = FootbridgeWalk(town);
             DrawPromenades(town);
+            _treeBlock = default;
             DrawFootbridge(town);
         }
 
