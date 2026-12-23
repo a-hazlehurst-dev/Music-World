@@ -507,7 +507,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   The town map is the game's main screen. A venue's street (its scene, passers-by and all) is only built
   when you go to that venue, and is taken down again when you leave for the map; nothing runs behind the map
   or the buildings' screens (home, Town Hall, Job Centre, Music Store, work), which sit on a plain backdrop.
-  The start screen, where you choose your first style, still plays in front of a street.
+  The start screen, where you choose your first style, still plays in front of a street. The profile (click
+  the hero on the map) is a popup over the map, which stays behind it dimmed and not clickable.
   When you're not playing, the town map fills the whole screen (no panel around it). The town is drawn at a
   fixed size, so a bigger screen just shows more of it. Everything else floats over it and stays visible:
   the top bar (who and where, the timeline, cash and fans, Options), the clock, the newspaper and level-up

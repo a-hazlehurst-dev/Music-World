@@ -119,7 +119,7 @@ namespace MusicWorld.UI
                 return;
             }
             // On the map the top bar goes on after it, as the map fills the screen underneath.
-            bool mapFullScreen = _session.CurrentPhase == BuskingSession.Phase.Map && !_optionsOpen && !_newspaperOpen && !_profileOpen;
+            bool mapFullScreen = _session.CurrentPhase == BuskingSession.Phase.Map && !_optionsOpen && !_newspaperOpen;
             if (!mapFullScreen) DrawTopBar();
             if (_optionsOpen)
             {
@@ -135,6 +135,18 @@ namespace MusicWorld.UI
             }
             if (_profileOpen)
             {
+                if (mapFullScreen)
+                {
+                    // The profile is a popup over the map: the map stays behind it, dimmed and not clickable.
+                    _mapInert = true;
+                    var wasEnabled = GUI.enabled;
+                    GUI.enabled = false;
+                    DrawMap();
+                    GUI.enabled = wasEnabled;
+                    _mapInert = false;
+                    Line(new Rect(0f, 0f, _w, _h), new Color(0.16f, 0.18f, 0.24f, 0.35f));
+                    DrawTopBar();
+                }
                 DrawProfile();
                 DrawCornerClock();
                 return;
@@ -1277,6 +1289,7 @@ namespace MusicWorld.UI
 
         // The town is always drawn at this size (pixels), however big the screen: a bigger screen shows more of it.
         const float TownW = 1420f, TownH = 802f;
+        bool _mapInert; // the map is only a backdrop this frame (a popup such as the profile is over it)
         Rect _mapStrip, _mapStripNoteRect;
         string _mapStripNote;
 
@@ -1552,7 +1565,7 @@ namespace MusicWorld.UI
             _openList = _session.ShowLastSetSummary || _choice != null ? Rect.zero : new Rect(map.xMax - 16f - OpenListW, top, OpenListW, h);
             _openListHover = -1;
             var mouse = Event.current.mousePosition;
-            if (_openList.Contains(mouse))
+            if (!_mapInert && _openList.Contains(mouse))
                 for (int r = 0; r < _openNow.Count; r++)
                     if (OpenRow(r).Contains(mouse)) _openListHover = _openNow[r];
         }
@@ -1597,6 +1610,7 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(row.x + 44f, row.y + 23f, row.width - 48f, 24f), $"<size=16>{closes} · {away}</size>", _small);
                 if (Travelling || Passing || i == Career.Location) continue;
                 int venueIndex = i;
+                if (_mapInert) continue;
                 if (e.type == EventType.MouseDown && e.button == 1 && row.Contains(e.mousePosition))
                 {
                     e.Use();
@@ -1664,7 +1678,8 @@ namespace MusicWorld.UI
         void HandleMapPanning(Rect map)
         {
             var e = Event.current;
-            _mouseInMap = map.Contains(e.mousePosition) && !_openList.Contains(e.mousePosition) && !_mapStrip.Contains(e.mousePosition);
+            _mouseInMap = !_mapInert && map.Contains(e.mousePosition) && !_openList.Contains(e.mousePosition) && !_mapStrip.Contains(e.mousePosition);
+            if (_mapInert) return; // behind a popup: no dragging or scrolling
             if (e.type == EventType.MouseDown && e.button == 0 && _mouseInMap)
             {
                 _mapDragging = true;
