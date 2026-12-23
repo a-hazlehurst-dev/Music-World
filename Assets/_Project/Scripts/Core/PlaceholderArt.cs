@@ -17,7 +17,7 @@ namespace MusicWorld.Core
         static Sprite _thickRing;
         static Sprite _halfCircle;
         static Sprite _heart, _walker;
-        static Texture2D _briefcase, _townHall;
+        static Texture2D _briefcase, _townHall, _car;
         static Sprite _wedgeUpper, _wedgeLower;
         static Sprite _triangle;
         static Texture2D _white;
@@ -60,6 +60,35 @@ namespace MusicWorld.Core
             float u = (x + 1f) * 0.5f, v = (1f - y) * 0.5f;
             float d = (upper ? u - v : v - u) * 64f * 0.7071f;
             return Mathf.Clamp01(d + 0.5f);
+        }
+
+        /// <summary>A car seen from above, nose at the top: white body (tint it with GUI.color), dark outline,
+        /// glass, wheels, headlights and tail lights.</summary>
+        public static Texture2D Car => _car != null ? _car : (_car = MakePicture(32, 64, CarPixel));
+
+        static readonly Color CarTyre = new Color(0.18f, 0.18f, 0.22f), CarOutline = new Color(0.35f, 0.35f, 0.4f),
+            CarRoof = new Color(0.88f, 0.88f, 0.9f), CarGlass = new Color(0.22f, 0.27f, 0.36f),
+            CarLamp = new Color(1f, 0.97f, 0.8f), CarTail = new Color(0.9f, 0.35f, 0.3f);
+
+        static Color CarPixel(float u, float v)
+        {
+            const float px = 1f / 32f;
+            var c = new Color(0f, 0f, 0f, 0f);
+            foreach (float wu in new[] { 0.1f, 0.9f })
+                foreach (float wv in new[] { 0.24f, 0.76f })
+                    c = Over(c, CarTyre, Cover(RoundBox(u, v, wu, wv, 0.09f, 0.1f, 0.04f), px));
+            float body = RoundBox(u, v, 0.5f, 0.5f, 0.4f, 0.47f, 0.2f);
+            c = Over(c, CarOutline, Cover(body, px));
+            c = Over(c, Color.white, Cover(body + 0.045f, px));
+            c = Over(c, CarGlass, Cover(RoundBox(u, v, 0.5f, 0.34f, 0.31f, 0.085f, 0.06f), px));   // windscreen
+            c = Over(c, CarRoof, Cover(RoundBox(u, v, 0.5f, 0.53f, 0.3f, 0.12f, 0.05f), px));      // roof
+            c = Over(c, CarGlass, Cover(RoundBox(u, v, 0.5f, 0.75f, 0.28f, 0.055f, 0.04f), px));   // rear window
+            foreach (float lu in new[] { 0.24f, 0.76f })
+            {
+                c = Over(c, CarLamp, Cover(RoundBox(u, v, lu, 0.07f, 0.07f, 0.025f, 0.02f), px));
+                c = Over(c, CarTail, Cover(RoundBox(u, v, lu, 0.935f, 0.07f, 0.02f, 0.015f), px));
+            }
+            return c;
         }
 
         /// <summary>Downward-pointing triangle (bubble tails, note flags).</summary>

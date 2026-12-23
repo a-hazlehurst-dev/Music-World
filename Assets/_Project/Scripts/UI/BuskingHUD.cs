@@ -1806,7 +1806,7 @@ namespace MusicWorld.UI
             }
         }
 
-        const float CarBay = 12f, CarBayDepth = 15f, CarAisle = 14f;
+        const float CarBay = 14f, CarBayDepth = 22f, CarAisle = 14f;
         const float CarParkHeight = 2f * CarBayDepth + CarAisle;
 
         /// <summary>
@@ -1833,11 +1833,23 @@ namespace MusicWorld.UI
                 for (int i = 0; i <= bays; i++)
                     if (!(roadSideRow && (i == entrance || i == entrance + 1)))
                         Line(new Rect(lot.x + 2f + i * CarBay - 0.75f, side == 0 ? by + 2f : by + 1f, 1.5f, CarBayDepth - 3f), Palette.Cream);
-                // Parked cars, about one bay in three.
+                // Parked cars, about one bay in three, nose in towards the aisle.
                 for (int i = 0; i < bays; i++)
                     if (!(roadSideRow && i == entrance) && Rand(seed, 100 + side * 50 + i) < 0.35f)
-                        Tile(new Rect(lot.x + 2f + i * CarBay + 2f, by + 3f, CarBay - 4f, CarBayDepth - 5f), CarColour(i * 3 + side + seed));
+                        DrawCar(new Rect(lot.x + 2f + i * CarBay + 2f, by + 2f, CarBay - 4f, CarBayDepth - 4f), CarColour(i * 3 + side + seed), side == 0);
             }
+        }
+
+        /// <summary>A parked car from above, in its colour; `noseDown` turns it to face down the map.</summary>
+        static void DrawCar(Rect r, Color colour, bool noseDown)
+        {
+            var old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.18f);
+            GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1.5f, r.width, r.height), PlaceholderArt.Car);
+            GUI.color = colour;
+            if (noseDown) GUI.DrawTextureWithTexCoords(r, PlaceholderArt.Car, new Rect(0f, 1f, 1f, -1f));
+            else GUI.DrawTexture(r, PlaceholderArt.Car);
+            GUI.color = old;
         }
 
         static Color CarColour(int i)
