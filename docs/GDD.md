@@ -469,6 +469,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   A venue with fans has a cream badge at the bottom right of its pin: a heart and how many fans are from there.
   The hover card says it too ("3 fans from here", or "no fans here yet"). (Fans made before fans were tied to
   a venue aren't counted on any pin.)
+  Buildings on the map are drawn from above with outlines and soft shadows: blocks are split into two or three
+  buildings of different shades. Houses and terraces have pitched roofs (shaded on one side of the ridge, with
+  chimneys, solar panels or skylights); big town-centre and University buildings often have flat roofs with a
+  parapet and rooftop air-con units, skylights, water tanks or small roof gardens. Details are fixed per building.
   Roads look modern: dark tarmac with pale kerbs and a dashed white centre line that stops at junctions; the
   footpaths to each place are pale paving, and the hover route is drawn as red dots with a cream outline.
   Wherever a road meets water there's a modern bridge (a dark deck with a dashed centre line and pale steel

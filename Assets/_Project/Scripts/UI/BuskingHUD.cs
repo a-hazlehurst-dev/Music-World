@@ -1333,8 +1333,9 @@ namespace MusicWorld.UI
                 Sub(town, 0.47f, 0.06f, 0.25f, 0.13f), Sub(town, 0.47f, 0.24f, 0.11f, 0.11f), Sub(town, 0.61f, 0.24f, 0.11f, 0.11f),
                 Sub(town, 0.84f, 0.48f, 0.13f, 0.22f), Sub(town, 0.47f, 0.5f, 0.25f, 0.2f), Sub(town, 0.83f, 0.06f, 0.14f, 0.1f),
             };
+            int[] blockParts = { 2, 2, 3, 3, 1, 1, 2, 2, 2 };
             for (int i = 0; i < blockRects.Length; i++)
-                Pill(blockRects[i], Color.Lerp(blocks[i % blocks.Length], Palette.Cream, 0.35f));
+                Block(blockRects[i], Color.Lerp(blocks[i % blocks.Length], Palette.Cream, 0.35f), 100 + i, blockParts[i], true);
             MapLabel(town, new Vector2(0.2f, 0.02f), "Town Centre");
 
             DrawRailway(town);
@@ -1664,7 +1665,10 @@ namespace MusicWorld.UI
             {
                 if (Mathf.Abs(hx - 0.42f) < 0.05f || Mathf.Abs(hx - 0.78f) < 0.05f || Mathf.Abs(hx + 0.24f) < 0.05f || Mathf.Abs(hx - 1.24f) < 0.05f) continue;
                 for (int row = 0; row < 2; row++)
-                    Pill(Sub(town, hx, -0.33f + row * 0.065f, 0.055f, 0.05f), Color.Lerp(roofs[n++ % roofs.Length], Palette.Cream, 0.45f));
+                {
+                    Building(Sub(town, hx, -0.33f + row * 0.065f, 0.055f, 0.05f), Color.Lerp(roofs[n % roofs.Length], Palette.Cream, 0.45f), 300 + n, false);
+                    n++;
+                }
             }
             MapLabel(town, new Vector2(0.6f, -0.12f), "Suburbs");
 
@@ -1675,13 +1679,13 @@ namespace MusicWorld.UI
             MapLabel(town, new Vector2(-0.33f, 0.44f), "Woods");
 
             // Old Quarter to the west of the centre.
-            Pill(Sub(town, -0.2f, 0.06f, 0.16f, 0.14f), Color.Lerp(Palette.Peach, Palette.Cream, 0.35f));
-            Pill(Sub(town, -0.2f, 0.24f, 0.16f, 0.12f), Color.Lerp(Palette.Coral, Palette.Cream, 0.4f));
+            Block(Sub(town, -0.2f, 0.06f, 0.16f, 0.14f), Color.Lerp(Palette.Peach, Palette.Cream, 0.35f), 200, 3, false);
+            Block(Sub(town, -0.2f, 0.24f, 0.16f, 0.12f), Color.Lerp(Palette.Coral, Palette.Cream, 0.4f), 201, 3, false);
             MapLabel(town, new Vector2(-0.12f, 0.02f), "Old Quarter");
 
             // University in the north-east.
-            Pill(Sub(town, 1.03f, 0.04f, 0.16f, 0.28f), Color.Lerp(Palette.Lavender, Palette.Cream, 0.3f));
-            Pill(Sub(town, 1.28f, 0.04f, 0.1f, 0.14f), Color.Lerp(Palette.Lavender, Palette.Cream, 0.45f));
+            Block(Sub(town, 1.03f, 0.04f, 0.16f, 0.28f), Color.Lerp(Palette.Lavender, Palette.Cream, 0.3f), 210, 2, true);
+            Block(Sub(town, 1.28f, 0.04f, 0.1f, 0.14f), Color.Lerp(Palette.Lavender, Palette.Cream, 0.45f), 211, 1, true);
             MapLabel(town, new Vector2(1.18f, 0.0f), "University");
 
             // Harbour where the river meets the sea in the east.
@@ -1700,12 +1704,12 @@ namespace MusicWorld.UI
             for (int i = 0; i < 9; i++)
             {
                 var (hx, hw) = ClearOfRoads(-0.36f + i * 0.15f, 0.11f);
-                if (hw > 0f) Pill(Sub(town, hx, 1.02f, hw, 0.1f), Color.Lerp(roofs[(i + 2) % roofs.Length], Palette.Cream, 0.4f));
+                if (hw > 0f) Block(Sub(town, hx, 1.02f, hw, 0.1f), Color.Lerp(roofs[(i + 2) % roofs.Length], Palette.Cream, 0.4f), 400 + i, hw > 0.08f ? 3 : 2, false);
             }
             for (int i = 0; i < 9; i++)
             {
                 var (hx, hw) = ClearOfRoads(-0.36f + i * 0.15f, 0.11f);
-                if (hw > 0f) Pill(Sub(town, hx, 1.23f, hw, 0.09f), Color.Lerp(roofs[(i + 4) % roofs.Length], Palette.Cream, 0.45f));
+                if (hw > 0f) Block(Sub(town, hx, 1.23f, hw, 0.09f), Color.Lerp(roofs[(i + 4) % roofs.Length], Palette.Cream, 0.45f), 420 + i, hw > 0.08f ? 3 : 2, false);
             }
             MapLabel(town, new Vector2(1.1f, 1.07f), "Southbank");
         }
@@ -1726,6 +1730,157 @@ namespace MusicWorld.UI
                 if (l - a >= b - r) b = Mathf.Min(b, l); else a = Mathf.Max(a, r);
             }
             return b - a >= 0.05f ? (a, b - a) : (a, 0f);
+        }
+
+        // ---------- Buildings on the map ----------
+
+        GUIStyle _tile; // like _box, with small corners: buildings
+
+        void Tile(Rect rect, Color color)
+        {
+            if (rect.width <= 0f || rect.height <= 0f) return;
+            var old = GUI.backgroundColor;
+            GUI.backgroundColor = color;
+            GUI.Box(rect, GUIContent.none, _tile);
+            GUI.backgroundColor = old;
+        }
+
+        /// <summary>A repeatable 0..1 "random" number for a building's details, so they don't change frame to frame.</summary>
+        static float Rand(int seed, int k)
+        {
+            uint h = (uint)(seed * 73856093) ^ (uint)(k * 19349663) ^ 0x9E3779B9u;
+            h ^= h >> 13; h *= 0x5BD1E995u; h ^= h >> 15;
+            return (h & 0xFFFF) / 65535f;
+        }
+
+        static readonly Color RoofSolar = new Color(0.27f, 0.35f, 0.55f);
+        static readonly Color RoofGlass = new Color(0.74f, 0.88f, 0.95f);
+        static readonly Color RoofKit = new Color(0.82f, 0.84f, 0.87f);
+
+        /// <summary>
+        /// A block of buildings seen from above, split along its length into `parts` buildings of slightly
+        /// different widths and shades. Big ones get flat roofs (with rooftop kit) when `flat` allows.
+        /// </summary>
+        void Block(Rect r, Color colour, int seed, int parts, bool flat)
+        {
+            bool wide = r.width >= r.height;
+            float gap = 3f, total = (wide ? r.width : r.height) - gap * (parts - 1);
+            var weights = new float[parts];
+            float sum = 0f;
+            for (int i = 0; i < parts; i++) sum += weights[i] = 0.7f + 0.6f * Rand(seed, 50 + i);
+            float at = wide ? r.x : r.y;
+            for (int i = 0; i < parts; i++)
+            {
+                float len = total * weights[i] / sum;
+                var part = wide ? new Rect(at, r.y, len, r.height) : new Rect(r.x, at, r.width, len);
+                at += len + gap;
+                var c = Color.Lerp(colour, i % 2 == 0 ? Palette.Cream : Palette.Ink, 0.08f + 0.1f * Rand(seed, 60 + i));
+                bool isFlat = flat && Mathf.Min(part.width, part.height) > 42f && Rand(seed, 70 + i) > 0.35f;
+                Building(part, c, seed * 7 + i, isFlat);
+            }
+        }
+
+        /// <summary>One building from above: a soft shadow, an outline, then either a pitched roof (two shades
+        /// either side of the ridge, a chimney, maybe solar panels or a skylight) or a flat roof (a parapet
+        /// round a darker roof with air-con units, skylights, a water tank or a little roof garden).</summary>
+        void Building(Rect r, Color c, int seed, bool flat)
+        {
+            var ink = Color.Lerp(c, Palette.Ink, 0.55f);
+            Tile(new Rect(r.x + 3, r.y + 4, r.width, r.height), new Color(0.24f, 0.26f, 0.34f, 0.16f));
+            Tile(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), ink);
+            Tile(r, c);
+            if (flat) FlatRoof(r, c, ink, seed); else PitchedRoof(r, c, ink, seed);
+        }
+
+        void PitchedRoof(Rect r, Color c, Color ink, int seed)
+        {
+            bool wide = r.width >= r.height;
+            // The far side of the ridge, in shade.
+            var shade = wide ? new Rect(r.x, r.center.y, r.width, r.height / 2f) : new Rect(r.center.x, r.y, r.width / 2f, r.height);
+            Tile(shade, Color.Lerp(c, ink, 0.22f));
+            var ridge = wide ? new Rect(r.x + 3, r.center.y - 1.5f, r.width - 6, 3) : new Rect(r.center.x - 1.5f, r.y + 3, 3, r.height - 6);
+            Line(ridge, Color.Lerp(c, Palette.Cream, 0.55f));
+            float along = wide ? r.width : r.height, across = wide ? r.height : r.width;
+            // Chimney on the sunny side.
+            if (Rand(seed, 1) > 0.3f && across > 22f)
+            {
+                float t = 0.2f + 0.6f * Rand(seed, 2), sz = Mathf.Clamp(across * 0.2f, 6f, 10f);
+                var ch = wide ? new Rect(r.x + t * along - sz / 2, r.y + across * 0.12f, sz, sz) : new Rect(r.x + across * 0.12f, r.y + t * along - sz / 2, sz, sz);
+                Line(new Rect(ch.x + 1, ch.y + 2, ch.width, ch.height), new Color(0f, 0f, 0f, 0.15f));
+                Line(ch, Color.Lerp(ink, Palette.Coral, 0.35f));
+                Line(new Rect(ch.x + 2, ch.y + 2, ch.width - 4, ch.height - 4), Color.Lerp(ink, Palette.Ink, 0.4f));
+            }
+            // Solar panels on the shaded side, on longer roofs.
+            if (Rand(seed, 3) > 0.6f && along > 60f && across > 26f)
+            {
+                int n = along > 110f ? 3 : 2;
+                float pw = Mathf.Min(16f, along * 0.18f), ph = across * 0.26f, start = along * (0.15f + 0.3f * Rand(seed, 4));
+                for (int i = 0; i < n && start + (i + 1) * (pw + 2f) < along - 6f; i++)
+                {
+                    var pn = wide ? new Rect(r.x + start + i * (pw + 2f), r.center.y + across * 0.12f, pw, ph) : new Rect(r.center.x + across * 0.12f, r.y + start + i * (pw + 2f), ph, pw);
+                    Line(pn, RoofSolar);
+                    Line(wide ? new Rect(pn.x, pn.center.y - 0.5f, pn.width, 1) : new Rect(pn.center.x - 0.5f, pn.y, 1, pn.height), Color.Lerp(RoofSolar, Palette.Cream, 0.4f));
+                }
+            }
+            else if (Rand(seed, 5) > 0.55f && across > 24f)
+            {
+                // A skylight.
+                float t = 0.25f + 0.5f * Rand(seed, 6);
+                var sk = wide ? new Rect(r.x + t * along - 5, r.center.y + across * 0.14f, 10, 7) : new Rect(r.center.x + across * 0.14f, r.y + t * along - 5, 7, 10);
+                Line(sk, Color.Lerp(ink, Palette.Ink, 0.2f));
+                Line(new Rect(sk.x + 1, sk.y + 1, sk.width - 2, sk.height - 2), RoofGlass);
+            }
+        }
+
+        void FlatRoof(Rect r, Color c, Color ink, int seed)
+        {
+            // Parapet round the edge, darker roof inside.
+            var inner = new Rect(r.x + 5, r.y + 5, r.width - 10, r.height - 10);
+            Tile(inner, Color.Lerp(c, ink, 0.16f));
+            bool wide = inner.width >= inner.height;
+            float along = wide ? inner.width : inner.height;
+            int cells = Mathf.Clamp(Mathf.RoundToInt(along / 34f), 1, 6);
+            for (int i = 0; i < cells; i++)
+            {
+                float cellLen = along / cells;
+                var cell = wide ? new Rect(inner.x + i * cellLen, inner.y, cellLen, inner.height) : new Rect(inner.x, inner.y + i * cellLen, inner.width, cellLen);
+                float pick = Rand(seed, 10 + i);
+                var at = new Vector2(cell.x + cell.width * (0.35f + 0.3f * Rand(seed, 20 + i)), cell.y + cell.height * (0.35f + 0.3f * Rand(seed, 30 + i)));
+                if (pick < 0.35f)
+                {
+                    // Air-con unit with a fan.
+                    var u = new Rect(at.x - 8, at.y - 6, 16, 12);
+                    Line(new Rect(u.x + 1, u.y + 2, u.width, u.height), new Color(0f, 0f, 0f, 0.15f));
+                    Line(u, RoofKit);
+                    Dot(new Rect(u.x + 4, u.y + 2, 8, 8), Color.Lerp(RoofKit, Palette.Ink, 0.5f));
+                }
+                else if (pick < 0.6f)
+                {
+                    // Skylight strip.
+                    float skLen = Mathf.Clamp((wide ? cell.height : cell.width) - 8f, 8f, 36f);
+                    var sk = wide ? new Rect(at.x - 9, at.y - skLen / 2f, 18, skLen) : new Rect(at.x - skLen / 2f, at.y - 9, skLen, 18);
+                    Line(sk, Color.Lerp(ink, Palette.Ink, 0.2f));
+                    Line(new Rect(sk.x + 1, sk.y + 1, sk.width - 2, sk.height - 2), RoofGlass);
+                    if (wide) Line(new Rect(sk.center.x - 0.5f, sk.y + 1, 1, sk.height - 2), Color.Lerp(RoofGlass, Palette.Ink, 0.25f));
+                    else Line(new Rect(sk.x + 1, sk.center.y - 0.5f, sk.width - 2, 1), Color.Lerp(RoofGlass, Palette.Ink, 0.25f));
+                }
+                else if (pick < 0.78f)
+                {
+                    // Round water tank.
+                    Dot(new Rect(at.x - 7, at.y - 5, 14, 14), new Color(0f, 0f, 0f, 0.15f));
+                    Dot(new Rect(at.x - 8, at.y - 8, 16, 16), Color.Lerp(RoofKit, Palette.Ink, 0.15f));
+                    Dot(new Rect(at.x - 5, at.y - 5, 10, 10), RoofKit);
+                }
+                else if (Mathf.Min(cell.width, cell.height) > 24f)
+                {
+                    // A little roof garden.
+                    float gw = Mathf.Min(cell.width - 8f, 44f), gh = Mathf.Min(cell.height - 8f, 40f);
+                    var g = new Rect(cell.center.x - gw / 2f, cell.center.y - gh / 2f, gw, gh);
+                    Tile(g, Color.Lerp(Palette.Leaf, Palette.Cream, 0.35f));
+                    Dot(new Rect(g.x + 3, g.y + 3, 10, 10), Color.Lerp(Palette.Leaf, Palette.Ink, 0.15f));
+                    Dot(new Rect(g.xMax - 13, g.yMax - 13, 10, 10), Color.Lerp(Palette.Leaf, Palette.Ink, 0.15f));
+                }
+            }
         }
 
         // ---------- The hero on the map ----------
@@ -3817,6 +3972,9 @@ namespace MusicWorld.UI
             _field = new GUIStyle(_text) { fontSize = 26, alignment = TextAnchor.MiddleLeft, wordWrap = false };
             _box = new GUIStyle { border = new RectOffset(18, 18, 18, 18) };
             _box.normal.background = PlaceholderArt.RoundedTexture(48, 18);
+            _tile = new GUIStyle { border = new RectOffset(6, 6, 6, 6) };
+            _tile.normal.background = PlaceholderArt.RoundedTexture(16, 6);
+            Palette.NoHover(_tile);
             // Re-apply after changing colours, so hover/pressed always match the normal look.
             foreach (var st in new[] { _text, _textCentre, _textRight, _small, _bigCentre, _title, _statNumber, _statNumberLeft, _statLabel, _buttonText, _mapLabel, _field, _box })
                 Palette.NoHover(st);
