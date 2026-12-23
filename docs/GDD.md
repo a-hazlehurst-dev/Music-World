@@ -471,10 +471,10 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   a venue aren't counted on any pin.)
   Roads look modern: dark tarmac with pale kerbs and a dashed white centre line that stops at junctions; the
   footpaths to each place are pale paving, and the hover route is drawn as red dots with a cream outline.
-  Wherever a road meets water there's a bridge, each a modern bascule drawbridge seen from above (a dark deck
-  with a dashed centre line and pale steel railings, a seam with yellow warning lines where the two leaves meet
-  mid-span, and a slate tower with a red light on each bank): on the ring roads and the west
-  bridge, the old bridge to Southbank, and a long harbour bridge on the east ring road. The two centre roads
+  Wherever a road meets water there's a modern bridge (a dark deck with a dashed centre line and pale steel
+  railings): on the ring roads and the west bridge, the old bridge to Southbank, and a long harbour bridge on
+  the east ring road. The harbour bridge is also a bascule drawbridge (a seam with yellow warning lines where
+  the two leaves meet mid-span, and a slate tower with a red light on each bank). The two centre roads
   that used to run into the river now end at the bank. **[Prototype]**
   On a venue's briefing, a **Fans here (N)** button lists that venue's fans: name, age, favourite style and
   when they tend to come by (around the hour they became a fan, from an hour before to two after), sorted by

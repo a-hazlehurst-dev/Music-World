@@ -1557,14 +1557,15 @@ namespace MusicWorld.UI
         void DrawBridges(Rect town)
         {
             // (x, road width, top, length), in town fractions: the river runs 0.88-0.98 down, the harbour 0.5-0.98.
-            (float x, float w, float top, float len)[] spans =
+            (float x, float w, float top, float len, bool draw)[] spans =
             {
-                (-0.26f, 0.04f, 0.865f, 0.13f), // west ring road
-                (-0.1f, 0.05f, 0.865f, 0.13f),  // the west bridge
-                (0.55f, 0.05f, 0.865f, 0.13f),  // the old bridge, to Southbank
-                (1.22f, 0.04f, 0.485f, 0.51f),  // the harbour bridge (east ring road)
+                (-0.26f, 0.04f, 0.865f, 0.13f, false), // west ring road
+                (-0.1f, 0.05f, 0.865f, 0.13f, false),  // the west bridge
+                (0.55f, 0.05f, 0.865f, 0.13f, false),  // the old bridge, to Southbank
+                (1.22f, 0.04f, 0.485f, 0.51f, true),   // the harbour bridge (east ring road), a drawbridge
             };
-            // Modern bascule drawbridges, seen from above: a dark asphalt deck with a dashed centre line and pale
+            // All modern bridges: a dark deck with a dashed centre line and pale steel railings. The harbour one is
+            // also a bascule drawbridge, seen from above: a dark asphalt deck with a dashed centre line and pale
             // steel railings, split across the middle where the two leaves meet (a dark seam with yellow warning
             // lines), and a slate tower on each bank, wider than the deck, with a red light on top.
             const float edge = 0.008f, rail = 0.004f;
@@ -1577,6 +1578,7 @@ namespace MusicWorld.UI
                 // Dashed centre line.
                 for (float y = b.top + 0.03f; y < b.top + b.len - 0.035f; y += 0.022f)
                     Line(Sub(town, b.x + b.w / 2f - 0.0015f, y, 0.003f, 0.011f), Palette.Cream);
+                if (!b.draw) continue;
                 // Where the two leaves meet.
                 float mid = b.top + b.len / 2f;
                 Line(Sub(town, dx, mid - 0.0045f, dw, 0.003f), Palette.Butter);
