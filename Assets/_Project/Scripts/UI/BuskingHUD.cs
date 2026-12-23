@@ -1892,6 +1892,7 @@ namespace MusicWorld.UI
         {
             var area = Sub(town, x0, y0, x1 - x0, y1 - y0);
             Tile(area, MapPavement);
+            PaveArea(area, PavingFor(seed, residential));
             _roadGap = 0.015f * town.height;
             _oldArea = area;
             _reserved = seed == 11 ? ChurchYard(town) : default; // the church and its churchyard
@@ -1901,6 +1902,25 @@ namespace MusicWorld.UI
         }
 
         Rect _reserved; // a part of the district kept clear for something special
+
+        /// <summary>Each area's ground in its own finish: cobbles in the Old Quarter, brick at the University,
+        /// concrete in the industrial Southbank, plaza stone in the town centre, flags in the suburbs, slabs elsewhere.</summary>
+        static Paving PavingFor(int seed, bool residential) =>
+            seed == 10 || seed == 11 ? Paving.Cobbles
+            : seed == 15 || seed == 16 ? Paving.Brick
+            : seed >= 30 && seed <= 34 ? Paving.Concrete
+            : seed == 12 || seed == 13 ? Paving.Plaza
+            : residential ? Paving.Flags
+            : Paving.Slabs;
+
+        /// <summary>Lay a paving texture over an area, tiled at one texel to a map pixel, inside its rounded corners.</summary>
+        static void PaveArea(Rect area, Paving kind)
+        {
+            var r = new Rect(area.x + 3f, area.y + 3f, area.width - 6f, area.height - 6f);
+            if (r.width <= 0f || r.height <= 0f) return;
+            var tex = PavingArt.Get(kind);
+            GUI.DrawTextureWithTexCoords(r, tex, new Rect(r.x / tex.width, -r.yMax / tex.height, r.width / tex.width, r.height / tex.height));
+        }
 
         /// <summary>The Old Quarter's churchyard, below the supermarket and clear of it.</summary>
         Rect ChurchYard(Rect town) => Sub(town, -0.2f, 0.19f, 0.125f, 0.185f);
@@ -2009,9 +2029,20 @@ namespace MusicWorld.UI
                     }
                     else if (pick < 0.04f && w > 50f && w < 90f && rowH > 40f)
                     {
-                        // A paved courtyard with a tree or two.
-                        Dot(new Rect(cell.center.x - 9, cell.center.y - 9, 18, 18), Color.Lerp(Palette.Leaf, Palette.Cream, 0.1f));
-                        if (w > 80f) Dot(new Rect(cell.x + 8, cell.y + 8, 14, 14), Color.Lerp(Palette.Leaf, Palette.Cream, 0.2f));
+                        // A small plaza: a border of darker stone, a tree in a round planter and benches either side.
+                        Tile(cell, Color.Lerp(MapPavement, Palette.Ink, 0.12f));
+                        PaveArea(new Rect(cell.x + 1f, cell.y + 1f, cell.width - 2f, cell.height - 2f), Paving.Plaza);
+                        var mid = cell.center;
+                        Dot(new Rect(mid.x - 12, mid.y - 12, 24, 24), Color.Lerp(MapPavement, Palette.Ink, 0.25f));
+                        Dot(new Rect(mid.x - 10, mid.y - 10, 20, 20), new Color(0.55f, 0.45f, 0.35f));
+                        Dot(new Rect(mid.x - 4, mid.y - 2, 14, 8), new Color(0.2f, 0.22f, 0.3f, 0.2f));
+                        Dot(new Rect(mid.x - 9, mid.y - 13, 18, 18), Color.Lerp(Palette.Leaf, Palette.Ink, 0.15f));
+                        Dot(new Rect(mid.x - 6, mid.y - 11, 9, 8), Color.Lerp(Palette.Leaf, Palette.Cream, 0.3f));
+                        foreach (float bx in new[] { cell.x + 5f, cell.xMax - 9f })
+                        {
+                            Line(new Rect(bx, mid.y - 7, 4, 14), new Color(0.6f, 0.44f, 0.3f));
+                            Line(new Rect(bx + 4, mid.y - 7, 1, 14), new Color(0.36f, 0.26f, 0.2f));
+                        }
                     }
                     else if (pick < 0.16f && parkingRow && w >= 4f + 4f * CarBay && rowH >= CarParkHeight && !rowHasCarPark)
                     {

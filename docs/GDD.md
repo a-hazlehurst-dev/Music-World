@@ -492,6 +492,11 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   terracotta tiled roofs with a darker ridge, warm brown outlines, small dark leaded windows with pale sills):
   a long nave between buttresses, a transept with a rose window over the door, a lower chancel at the east end,
   and a west tower with battlements, a clock, belfry openings and a slate spire with a gold cross. It stands in a hedged churchyard with rows of gravestones and yews.
+  The open ground between buildings is paved in each area's own finish, a small repeating texture laid at
+  one texel to a map pixel: cobbles in the Old Quarter, a chequer of big stone squares in the town centre
+  plazas, red brick at the University, big concrete slabs with saw-cut joints in the industrial Southbank,
+  staggered flags in the suburbs and square slabs elsewhere. The odd open plot is a small plaza: a border
+  of darker stone, a tree in a round planter and a bench either side.
   The way in to each place is a narrow path in the local material (gravel in the park, cobbles in the Old
   Quarter, concrete in Southbank's industry, paving elsewhere) from the edge of the road, not its middle, to a
   small square under the place's pin (outdoor spots only). No building stands on a path or square.
