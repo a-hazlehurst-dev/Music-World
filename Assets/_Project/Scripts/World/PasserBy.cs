@@ -353,6 +353,11 @@ namespace MusicWorld.World
             transform.position = Vector3.MoveTowards(transform.position, target, maxStep);
         }
 
+        // Stuck check: someone trying to walk who has hardly moved for a while slips past the props for a moment.
+        Vector3 _stuckFrom;
+        float _stuckTimer, _unstickTimer;
+        const float StuckAfter = 1.5f, StuckDistance = 0.25f, UnstickFor = 1.2f;
+
         void Update()
         {
             var before = transform.position;
@@ -363,9 +368,25 @@ namespace MusicWorld.World
             if (this != null && CurrentState != State.GoingInside)
             {
                 var after = transform.position;
-                if (after.x != before.x || after.y != before.y)
-                    transform.position = Obstacles.Steer(before, after, _hasGoal, _goal);
+                bool trying = after.x != before.x || after.y != before.y;
+                if (_unstickTimer > 0f) _unstickTimer -= Time.deltaTime; // slipping free: no steering
+                else if (trying) transform.position = Obstacles.Steer(before, after, _hasGoal, _goal);
+                TrackStuck(trying);
             }
+        }
+
+        /// <summary>
+        /// A safety net so nobody is ever trapped by scenery: if they've been trying to move for StuckAfter
+        /// seconds but got almost nowhere, they ignore the props for a moment and walk on through.
+        /// </summary>
+        void TrackStuck(bool trying)
+        {
+            if (!trying || _unstickTimer > 0f) { _stuckTimer = 0f; _stuckFrom = transform.position; return; }
+            _stuckTimer += Time.deltaTime;
+            if (_stuckTimer < StuckAfter) return;
+            if ((transform.position - _stuckFrom).sqrMagnitude < StuckDistance * StuckDistance) _unstickTimer = UnstickFor;
+            _stuckTimer = 0f;
+            _stuckFrom = transform.position;
         }
 
         void UpdateMoving()
@@ -1107,7 +1128,7 @@ namespace MusicWorld.World
         {
             int index = Mathf.Max(0, MyGroup.Members.IndexOf(this));
             var offset = new Vector3((index % 2 == 0 ? -0.35f : 0.35f) * (MyGroup.Members.Count > 1 ? 1f : 0f), (index / 2) * -0.45f, 0f);
-            return MyGroup.Spot + offset;
+            return Obstacles.OutOfTheWay(MyGroup.Spot + offset);
         }
 
         int GroupSize()

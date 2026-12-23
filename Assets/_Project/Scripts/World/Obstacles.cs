@@ -109,7 +109,62 @@ namespace MusicWorld.World
                 if (wl > 1e-5f) { dx = wx / wl; dy = wy / wl; }
             }
 
-            return new Vector3(from.x + dx * len, from.y + dy * len, to.z);
+            // 3. Wedged in a corner between two props (sliding along one walks into the other): step straight
+            // out, along the props' outward directions added together, so nobody can get trapped in the gap.
+            float ex = from.x + dx * len, ey = from.y + dy * len;
+            float ox = 0f, oy = 0f;
+            int contacts = 0;
+            bool deeper = false;
+            for (int i = 0; i < All.Count; i++)
+            {
+                var f = All[i];
+                if (hasGoal && InsideRoomy(f, goal.x, goal.y)) continue;
+                float before = Depth(f, from.x, from.y);
+                if (before <= 0f) continue;
+                contacts++;
+                if (Depth(f, ex, ey) > before + 1e-5f) deeper = true;
+                float rx = f.Rx + PersonRadius, ry = f.Ry + PersonRadius;
+                float nx = (from.x - f.X) / (rx * rx), ny = (from.y - f.Y) / (ry * ry), nl = (float)Math.Sqrt(nx * nx + ny * ny);
+                if (nl > 1e-5f) { ox += nx / nl; oy += ny / nl; }
+            }
+            if (contacts >= 2 && deeper)
+            {
+                float ol = (float)Math.Sqrt(ox * ox + oy * oy);
+                if (ol > 1e-4f) { ex = from.x + ox / ol * len; ey = from.y + oy / ol * len; }
+            }
+            return new Vector3(ex, ey, to.z);
+        }
+
+        /// <summary>How far inside a footprint (with a person's room) a point is: 0 outside, up to 1 at its centre.</summary>
+        static float Depth(Footprint f, float px, float py)
+        {
+            float rx = f.Rx + PersonRadius, ry = f.Ry + PersonRadius;
+            float dx = (px - f.X) / rx, dy = (py - f.Y) / ry;
+            return Math.Max(0f, 1f - (float)Math.Sqrt(dx * dx + dy * dy));
+        }
+
+        /// <summary>
+        /// A spot to stand on, moved out of any prop (and out of a gap between two props) if it's in one: for
+        /// places people choose to stand, like a spot in the busker's crowd.
+        /// </summary>
+        public static Vector3 OutOfTheWay(Vector3 spot)
+        {
+            for (int pass = 0; pass < 8; pass++)
+            {
+                bool moved = false;
+                foreach (var f in All)
+                {
+                    float rx = f.Rx + PersonRadius + 0.06f, ry = f.Ry + PersonRadius + 0.06f;
+                    float dx = (spot.x - f.X) / rx, dy = (spot.y - f.Y) / ry, d = (float)Math.Sqrt(dx * dx + dy * dy);
+                    if (d >= 1f) continue;
+                    if (d < 1e-4f) { dx = 0f; dy = -1f; d = 1f; } // dead centre: step in front of it
+                    spot.x = f.X + dx / d * rx;
+                    spot.y = f.Y + dy / d * ry;
+                    moved = true;
+                }
+                if (!moved) break;
+            }
+            return spot;
         }
     }
 }
