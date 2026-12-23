@@ -950,7 +950,7 @@ namespace MusicWorld.World
                 FloatingText.Bubble(transform, Pick(MoanLines), new Color(0.45f, 0.47f, 0.55f), 1.6f, 15);
                 _nextMoan = Time.time + 4f;
             }
-            string label = damage.ToString("0.0"); // one decimal place, so a style level's +10% shows
+            string label = damage.ToString("0.0"); // one decimal place, so a style level's +5% shows
             if (critical) label = "CRIT " + label;
             // Damage numbers: gold for a crit, green when they like the style, red when it's their least favourite, grey otherwise.
             Color color = critical ? DamageGold : liked ? DamageGreen : genre == LeastFavouriteGenre ? HateRed : DamageGrey;

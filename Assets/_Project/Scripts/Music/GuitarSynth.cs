@@ -210,6 +210,18 @@ namespace MusicWorld.Music
         public int DrumHits => _drumHits;
         public int LastDrumHitBeat => _lastHitBeat;
         public int Steps => _steps;
+
+        // ---- Guitar: the busker's attack notes land in time too ----
+        // The game arms a note when the busker is ready; the audio thread plays it on the next sixteenth of the
+        // backing (each eighth step, or halfway through it), so the wait is short, and counts it; the game then
+        // fires the note at the target. Notes that land on an eighth step pick a note of the chord playing.
+        volatile int _armedNote;    // 1 while a note is waiting for the next sixteenth
+        volatile int _guitarNotes;  // attack notes played so far
+        long _midStepAt = -1;       // halfway through the current eighth step (audio thread)
+        int[] _stepChord;           // the chord under the current step
+        public void ArmGuitarNote() => _armedNote = 1;
+        public void DisarmGuitarNote() => _armedNote = 0;
+        public int GuitarNotes => _guitarNotes;
         int _bar;
         int _activeGenre = -1;
         GenreStyle _style;
@@ -420,6 +432,11 @@ namespace MusicWorld.Music
             for (int f = 0; f < frames; f++)
             {
                 if (_sampleClock >= _nextStepTime) SequencerStep(playing);
+                if (_midStepAt >= 0 && _sampleClock >= _midStepAt)
+                {
+                    _midStepAt = -1;
+                    if (playing && _armedNote != 0) GuitarAttackNote(false);
+                }
                 if (_lateHitAt >= 0 && _sampleClock >= _lateHitAt) LateDrumHit();
                 ProcessMelodyRequests(playing);
                 if (_pendingCount > 0) FirePendingNotes();
@@ -549,6 +566,9 @@ namespace MusicWorld.Music
                 {
                     var chord = style.Chords[_bar % style.Chords.Length];
                     if (IsOn(SoundPart.BackingGuitar)) PlayStep(style, chord, style.Pattern[_step % style.Pattern.Length], _step);
+                    _stepChord = chord;
+                    if (_armedNote != 0) GuitarAttackNote(true);
+                    _midStepAt = _sampleClock + (long)(length * 0.5f);
                 }
             }
 
@@ -559,6 +579,34 @@ namespace MusicWorld.Music
                 _step = 0;
                 _bar++;
             }
+        }
+
+        /// <summary>The guitarist's attack note, played now (on a sixteenth of the backing) and counted. It wanders up
+        /// and down the style's scale like a melody; on an eighth step it moves to the nearest note of the chord
+        /// playing, so it never clashes, and between steps it is a little softer (a passing note).</summary>
+        void GuitarAttackNote(bool onStep)
+        {
+            _armedNote = 0;
+            _guitarNotes++;
+            if (!IsOn(SoundPart.AttackNotes) || _style == null) return;
+            var scale = _style.MelodyScale;
+            int move = (int)(NextRandom() * 5f) - 2;
+            _melodyPos = Mathf.Clamp(_melodyPos + (move == 0 ? 1 : move), 0, scale.Length - 1);
+            if (onStep && _stepChord != null && !InChord(scale[_melodyPos], _stepChord))
+            {
+                for (int d = 1; d < scale.Length; d++)
+                {
+                    if (_melodyPos - d >= 0 && InChord(scale[_melodyPos - d], _stepChord)) { _melodyPos -= d; break; }
+                    if (_melodyPos + d < scale.Length && InChord(scale[_melodyPos + d], _stepChord)) { _melodyPos += d; break; }
+                }
+            }
+            Schedule(0, scale[_melodyPos], onStep ? 0.5f : 0.4f, 0.9993f, 0.6f, 0.65f, true);
+        }
+
+        static bool InChord(int midi, int[] chord)
+        {
+            foreach (int c in chord) if ((c - midi) % 12 == 0) return true;
+            return false;
         }
 
         /// <summary>A counted hit's sound: closed hat (1 accented, a snare on 2), open hat on 4, soft hat on an "and".</summary>

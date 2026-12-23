@@ -127,8 +127,12 @@ namespace MusicWorld.Core
             return GenreLevel(genre) - before;
         }
 
-        /// <summary>Each level above 1 makes that style hit 10% harder.</summary>
-        public static float GenreDamageMultiplier(Genre genre) => 1f + 0.1f * UnityEngine.Mathf.Max(0, GenreLevel(genre) - 1);
+        /// <summary>Each level above 1 makes that style hit 5% harder (and play 5% faster: GenreSpeedMultiplier).</summary>
+        public static float GenreDamageMultiplier(Genre genre) => 1f + 0.05f * UnityEngine.Mathf.Max(0, GenreLevel(genre) - 1);
+
+        /// <summary>Each level above 1 makes that style play 5% faster (more notes or bombs a second), so every level
+        /// counts even when it doesn't save a hit.</summary>
+        public static float GenreSpeedMultiplier(Genre genre) => 1f + 0.05f * UnityEngine.Mathf.Max(0, GenreLevel(genre) - 1);
 
         /// <summary>Price of a lesson in a style you already know; goes up with your level.</summary>
         public static int LessonPrice(Genre genre) => 50 + 25 * GenreLevel(genre);

@@ -40,7 +40,7 @@ namespace MusicWorld.Player
         // Powers belong to the style being played: each style has its own skill tree.
         public float Damage => baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, CurrentGenre)) * PowerFactor;
         /// <summary>Faster with the Strumming upgrade; slower when the busker is tired or moving.</summary>
-        public float AttackInterval => baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, CurrentGenre)) / Career.ConditionFactor / PowerFactor;
+        public float AttackInterval => baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, CurrentGenre)) / Career.GenreSpeedMultiplier(CurrentGenre) / Career.ConditionFactor / PowerFactor;
         public float CritChance => Mathf.Min(0.9f, baseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, CurrentGenre)) * PowerFactor;
         public int PowerChordLevel => Career.Level(UpgradeId.PowerChord, CurrentGenre);
         public int ChainChordLevel => Career.Level(UpgradeId.ChainChord, CurrentGenre);
@@ -48,7 +48,7 @@ namespace MusicWorld.Player
         public int FlamLevel => Career.Instrument == Instrument.Drums ? Career.Level(UpgradeId.Flam, CurrentGenre) : 0;
         /// <summary>Seconds between flams, and the accent's share of a hit (plus a bit more per level).</summary>
         /// <summary>Seconds between flams: 5 at level 1, half a second less each level (3 at level 5).</summary>
-        /// <summary>Each flam bomb: a normal bomb's damage at level 1, +10% a level (+40% at level 5).</summary>
+        /// <summary>Each flam bomb: a normal bomb's damage at level 1, +10% a flam level (+40% at level 5).</summary>
         public static float FlamPower(int level) => 1f + 0.1f * Mathf.Max(0, level - 1);
         public static float FlamIntervalFor(int level) => 5f - 0.5f * Mathf.Max(0, level - 1);
         float FlamInterval => FlamIntervalFor(FlamLevel);
@@ -89,7 +89,7 @@ namespace MusicWorld.Player
             float power = withCondition ? Career.GrumpyFactor * Career.WornOutFactor * Career.HappinessFactor * Career.HealthFactor : 1f;
             float condition = withCondition ? Career.ConditionFactor : 1f;
             float damage = baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, genre)) * Career.GenreDamageMultiplier(genre) * power;
-            float interval = baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, genre)) / condition / power;
+            float interval = baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, genre)) / Career.GenreSpeedMultiplier(genre) / condition / power;
             float crit = Mathf.Min(0.9f, baseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, genre)) * power;
             return (damage, interval, crit);
         }
@@ -507,9 +507,11 @@ namespace MusicWorld.Player
             UpdateFlam();
 
             _attackTimer -= Time.deltaTime;
-            if (Career.Instrument == Instrument.Drums && DrumBeatRunning())
+            if (DrumBeatRunning())
             {
-                UpdateDrumBeatHits();
+                // The backing is running: attacks land in time with it.
+                if (Career.Instrument == Instrument.Drums) UpdateDrumBeatHits();
+                else UpdateGuitarBeatNotes();
             }
             else if (_attackTimer <= 0f)
             {
@@ -629,6 +631,29 @@ namespace MusicWorld.Player
         /// sticks bank their speed, so the average rate is the same, only lined up with the beat; sticks faster than
         /// three-quarters of a beat may also hit the "and" between beats.
         /// </summary>
+        /// <summary>
+        /// Guitar: when the busker is ready, a note is armed and plays on the next sixteenth of the backing (a short
+        /// wait), then flies at the target. Like the drums, the timer banks its speed, so the average rate is still the
+        /// profile's notes a second, only lined up with the music.
+        /// </summary>
+        void UpdateGuitarBeatNotes()
+        {
+            var synth = GuitarSynth.Instance;
+            if (_attackTimer < -AttackInterval) _attackTimer = -AttackInterval; // don't bank more than one note
+            if (_attackTimer <= 0f && FindNearestTarget() != null) synth.ArmGuitarNote();
+            else synth.DisarmGuitarNote();
+
+            int notes = synth.GuitarNotes;
+            if (notes == _seenGuitarNotes) return;
+            _seenGuitarNotes = notes;
+            var target = FindNearestTarget();
+            if (target == null) return; // they went: no note flies, and the next one is still to come
+            NoteProjectile.Fire(this, target, CurrentGenre);
+            _attackTimer += AttackInterval;
+            _strumBounce = 1f;
+        }
+        int _seenGuitarNotes;
+
         void UpdateDrumBeatHits()
         {
             var synth = GuitarSynth.Instance;
@@ -642,7 +667,7 @@ namespace MusicWorld.Player
                     _slipDecided = true;
                     _slipSeconds = Random.value < BeatMissChanceNow(Career.GenreLevel(CurrentGenre)) ? Random.Range(0.05f, 0.11f) : 0f;
                 }
-                synth.ArmDrumHit(AttackInterval < beatSeconds * 0.75f, _slipSeconds);
+                synth.ArmDrumHit(AttackInterval < beatSeconds, _slipSeconds); // faster than the beat: the "and"s too, so every level's speed counts
             }
             else synth.DisarmDrumHit();
 

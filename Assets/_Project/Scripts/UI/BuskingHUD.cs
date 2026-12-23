@@ -5110,8 +5110,8 @@ namespace MusicWorld.UI
                     GUI.Label(new Rect(x + cols[c] * w + (c == 0 ? 30 : 0), row.y, (c == 5 ? 0.22f : 0.13f) * w, row.height), cells[c], c == 0 ? _text : _small);
                 y += row.height + 8;
             }
-            GUI.Label(new Rect(x, y + 4, w, 30), (drums ? "A bomb hits everyone in its blast: the first number in the middle, the second at its edge. Includes the style's level bonus."
-                : "Damage per note includes the style's level bonus.") + " A passer-by's favourite style hits harder still." + (Career.PowersRemoved ? "" : " Upgrades are bought at home."), _small);
+            GUI.Label(new Rect(x, y + 4, w, 30), (drums ? "A bomb hits everyone in its blast: the first number in the middle, the second at its edge. Damage and hits a second include the style's level bonus."
+                : "Damage per note and notes a second include the style's level bonus.") + " A passer-by's favourite style hits harder still." + (Career.PowersRemoved ? "" : " Upgrades are bought at home."), _small);
             y += 46;
 
             // Inventory: items in the first slots, then any police fine tickets (these don't use up item slots).
@@ -6064,7 +6064,7 @@ namespace MusicWorld.UI
 
             string sub = !known ? $"{(lesson != null ? lesson.Description : "")}   ·   take a lesson at {MusicStore.Name}, the music store, to learn it"
                 : (level >= Career.MaxGenreLevel ? "Mastered" : $"{have:0}/{need:0} xp to Lv {level + 1}") +
-                  $"   ·   hits +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}% with {g}   ·   practice: 1 hour, -{Career.PracticeEnergy:0} energy";
+                  $"   ·   +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}% damage, +{(Career.GenreSpeedMultiplier(g) - 1f) * 100f:0}% speed with {g}   ·   practice: 1 hour, -{Career.PracticeEnergy:0} energy";
             GUI.Label(new Rect(head.x + 24, head.y + 56, w - 48, 26), sub, _small);
             var bar = new Rect(head.x + 24, head.y + 90, w - 48, 14);
             Pill(bar, Palette.Cream);
