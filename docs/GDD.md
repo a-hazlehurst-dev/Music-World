@@ -111,8 +111,8 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     Presence, Power Chord, Chain Chord) can be had in every style, but is unlocked separately for each style with
     that style's **skill points**: each level a style gains gives it 1 point, and each
     power level costs 1 point and needs the style at a certain level. **Powers are only added and levelled up at the
-    music store, by taking a lesson**: an hour with a teacher, costing a skill point and $20 for the power's first
-    level, $20 more for each level after ($20, $40, $60...). At home the tree is shown but its buttons say "At the music store". Louder Amp and Faster Strumming unlock at Lv 2 (+1 per
+    music store, by taking a lesson**: an hour with a teacher, costing a skill point and cash: cheap to start, each level
+    dearer than the last by $10 more each time ($10, $20, $40, $70, $110, $160, $220, $290). At home the tree is shown but its buttons say "At the music store". Louder Amp and Faster Strumming unlock at Lv 2 (+1 per
     power level), Stage Presence at Lv 3 (+1 per level), Power Chord at Lv 3 (then 5, 6, 8, 9), Chain Chord at Lv 4 (then 6, 7, 9, 10).
     E.g. Rock Lv 3 (2 points) lets you unlock Power Chord for Rock; it then fires only while playing
     Rock. Once Pop reaches Lv 3 you can unlock Power Chord for Pop too. With 19 points per style by

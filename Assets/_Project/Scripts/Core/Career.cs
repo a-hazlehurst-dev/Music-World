@@ -401,8 +401,15 @@ namespace MusicWorld.Core
             return true;
         }
 
-        /// <summary>A power lesson at the music store: $20 for the first level, $20 more for each level after.</summary>
-        public static int PowerLessonPrice(UpgradeDef def, Genre genre) => 20 + 20 * Level(def.Id, genre);
+        /// <summary>
+        /// A power lesson at the music store: cheap to start, each level dearer than the last by $10 more each time:
+        /// $10, $20, $40, $70, $110, $160, $220, $290.
+        /// </summary>
+        public static int PowerLessonPrice(UpgradeDef def, Genre genre)
+        {
+            int owned = Level(def.Id, genre);
+            return 10 + 5 * owned * (owned + 1);
+        }
 
         /// <summary>A newspaper story waiting to be read the morning after a reporter was won over.</summary>
         public static NewspaperArticle PendingArticle;
