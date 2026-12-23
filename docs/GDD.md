@@ -494,7 +494,13 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   with a gold cross. It stands in a hedged churchyard with rows of gravestones and yews.
   The way in to each place is a narrow path in the local material (gravel in the park, cobbles in the Old
   Quarter, concrete in Southbank's industry, paving elsewhere) from the edge of the road, not its middle, to a
-  small square under the place's pin. No building stands on a path or square.
+  small square under the place's pin (outdoor spots only). No building stands on a path or square.
+  Every place that is indoors is a building of its own, in the same view as the rest of the town, with the
+  pin on its roof and a front door (with a step) below it: home is a house, the pubs (The Local, the Ferry
+  Inn) are old brick, the docks a warehouse, and the Town Hall, Job Centre, Music Store, Student Union and
+  workplaces modern buildings in their own colours. Workplace buildings are there even before the job is
+  taken; only their path waits. The obvious outdoor spots (Market Square, the underpasses, the bandstand,
+  the riverside and Neon Row) keep their open square.
   Round towers lean like every other building (their top is up and to the left of their base), so their roof
   sits squarely on the body. Everything stays inside
   its plot, so buildings never spill onto the roads. Houses and terraces have pitched roofs (shaded on one side of the ridge, with

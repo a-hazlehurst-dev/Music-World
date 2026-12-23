@@ -1329,12 +1329,13 @@ namespace MusicWorld.UI
             // Keep the way in to each place clear of buildings.
             _keepClear.Clear();
             foreach (int place in TownMap.Places())
-                if (!Career.IsWorkplace(place) || Career.HasJob(Career.WorkplaceJob(place)))
-                    if (MapPathRects(town, TownMap.PositionOf(place), TownMap.PathJoin(place), out var way, out var plaza))
-                    {
-                        _keepClear.Add(way);
-                        _keepClear.Add(plaza);
-                    }
+            {
+                bool shown = !Career.IsWorkplace(place) || Career.HasJob(Career.WorkplaceJob(place));
+                bool hasPath = MapPathRects(town, TownMap.PositionOf(place), TownMap.PathJoin(place), out var way, out var plaza);
+                if (shown && hasPath) _keepClear.Add(way);
+                if (IsBuildingPlace(place)) _keepClear.Add(PlaceBuildingPlot(town, place));
+                else if (shown) _keepClear.Add(plaza);
+            }
             DrawDistricts(town);
             DrawDistrictLabels(town);
 
@@ -1342,8 +1343,11 @@ namespace MusicWorld.UI
 
             // Paths from each place to its nearest road.
             foreach (int place in TownMap.Places())
+            {
                 if (!Career.IsWorkplace(place) || Career.HasJob(Career.WorkplaceJob(place)))
-                    DrawMapPath(town, TownMap.PositionOf(place), TownMap.PathJoin(place));
+                    DrawMapPath(town, TownMap.PositionOf(place), TownMap.PathJoin(place), !IsBuildingPlace(place));
+                if (IsBuildingPlace(place)) DrawPlaceBuilding(town, place);
+            }
             _hoverPlace = int.MinValue;
 
             // Venue pins.
@@ -3000,7 +3004,61 @@ namespace MusicWorld.UI
             return true;
         }
 
-        void DrawMapPath(Rect town, Vector2 from, Vector2 to)
+        /// <summary>Places that are a building of their own on the map: everywhere but the outdoor spots
+        /// (Market Square, the underpasses, the bandstand, the riverside and Neon Row).</summary>
+        static bool IsBuildingPlace(int place) =>
+            place < 0 || place >= Venue.All.Length || Venue.All[place].Indoors;
+
+        /// <summary>The plot of a place's building: the pin sits on its roof, and its front wall and door show below the pin.</summary>
+        static Rect PlaceBuildingPlot(Rect town, int place)
+        {
+            var at = TownMap.PositionOf(place);
+            var a = new Vector2(town.x + at.x * town.width, town.y + at.y * town.height);
+            return new Rect(a.x - 50f, a.y - 40f, 104f, 96f);
+        }
+
+        /// <summary>
+        /// A place's own building, in the same view as the rest of the town, coloured and shaped for what it is:
+        /// pubs are old brick, the docks a warehouse, home a house with a pitched roof, and the rest modern
+        /// fronts with a flat roof. A door in the front wall, with a step, where the path arrives.
+        /// </summary>
+        void DrawPlaceBuilding(Rect town, int place)
+        {
+            var plot = PlaceBuildingPlot(town, place);
+            int seed = 7100 + place * 13;
+            const float height = 20f;
+            bool wasOld = _oldTown, wasIndustrial = _industrial;
+            _oldTown = false; _industrial = false;
+            bool pub = place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.Pub
+                || Career.IsWorkplace(place) && JobCentre.All[Career.WorkplaceJob(place)].Workplace.Contains("Inn");
+            bool docks = Career.IsWorkplace(place) && JobCentre.All[Career.WorkplaceJob(place)].Workplace.Contains("Dock");
+            if (pub) OldBuilding(plot, seed, 1, height);
+            else if (docks) { _industrial = true; Building(plot, new Color(0.64f, 0.68f, 0.74f), seed, true, height); }
+            else if (place == Career.Home) Building(plot, Palette.Peach, seed, false, 14f);
+            else Building(plot, PlaceBuildingColour(place), seed, true, height);
+            _oldTown = wasOld; _industrial = wasIndustrial;
+            // The front door, centred under the pin, with a step out to the path.
+            float doorH = place == Career.Home ? 9f : 11f;
+            var door = new Rect(plot.x + 44f, plot.yMax - doorH - 1f, 12f, doorH); // under the pin, where a path from the south arrives
+            Tile(new Rect(door.x - 2f, door.yMax - 1f, door.width + 4f, 3f), MapPavement);
+            Tile(new Rect(door.x - 1.5f, door.y - 1.5f, door.width + 3f, door.height + 1.5f), Palette.Ink);
+            Tile(door, pub ? new Color(0.45f, 0.29f, 0.2f) : new Color(0.36f, 0.44f, 0.6f));
+        }
+
+        static Color PlaceBuildingColour(int place)
+        {
+            if (place == Career.AtTownHall) return new Color(0.84f, 0.8f, 0.9f);
+            if (place == Career.AtJobCentre) return Palette.Teal;
+            if (place == Career.AtMusicStore) return Palette.Coral;
+            if (place >= 0 && place < Venue.All.Length) return Palette.Lavender; // the Student Union
+            string w = JobCentre.All[Career.WorkplaceJob(place)].Workplace;
+            if (w.Contains("Café")) return Palette.Butter;
+            if (w.Contains("Sorting")) return new Color(0.9f, 0.5f, 0.45f);
+            if (w.Contains("Library")) return new Color(0.82f, 0.76f, 0.64f);
+            return new Color(0.66f, 0.84f, 0.8f); // the supermarket
+        }
+
+        void DrawMapPath(Rect town, Vector2 from, Vector2 to, bool withSquare = true)
         {
             if (!MapPathRects(town, from, to, out var r, out var square)) return;
             Color fill, edge, joint;
@@ -3012,9 +3070,9 @@ namespace MusicWorld.UI
             else if (industry) { fill = new Color(0.8f, 0.8f, 0.78f); edge = new Color(0.64f, 0.64f, 0.62f); joint = new Color(0.72f, 0.72f, 0.7f); }
             else { fill = MapPavement; edge = new Color(0.78f, 0.77f, 0.73f); joint = new Color(0.86f, 0.85f, 0.81f); }
             Tile(new Rect(r.x - 1.5f, r.y - 1.5f, r.width + 3f, r.height + 3f), edge);
-            Tile(new Rect(square.x - 1.5f, square.y - 1.5f, square.width + 3f, square.height + 3f), edge);
+            if (withSquare) Tile(new Rect(square.x - 1.5f, square.y - 1.5f, square.width + 3f, square.height + 3f), edge);
             Tile(r, fill);
-            Tile(square, fill);
+            if (withSquare) Tile(square, fill);
             bool across = r.width > r.height;
             if (park)
             {
@@ -3027,9 +3085,9 @@ namespace MusicWorld.UI
                 float step = old ? 3.5f : 6f;
                 for (float t = step; t < (across ? r.width : r.height) - 1f; t += step)
                     Line(across ? new Rect(r.x + t, r.y + 1f, 1f, r.height - 2f) : new Rect(r.x + 1f, r.y + t, r.width - 2f, 1f), joint);
-                for (float t = square.x + step; t < square.xMax - 1f; t += step * 2f)
+                for (float t = square.x + step; withSquare && t < square.xMax - 1f; t += step * 2f)
                     Line(new Rect(t, square.y + 2f, 1f, square.height - 4f), joint);
-                for (float t = square.y + step; t < square.yMax - 1f; t += step * 2f)
+                for (float t = square.y + step; withSquare && t < square.yMax - 1f; t += step * 2f)
                     Line(new Rect(square.x + 2f, t, square.width - 4f, 1f), joint);
             }
         }
