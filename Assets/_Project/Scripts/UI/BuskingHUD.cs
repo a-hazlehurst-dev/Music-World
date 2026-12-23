@@ -5903,14 +5903,16 @@ namespace MusicWorld.UI
         }
 
         /// <summary>
-        /// A style's powers as a grid of tiles. Skill points are only spent at the music store (canSpend);
-        /// elsewhere the tree is just shown, with a pointer to the store.
+        /// A style's powers as a grid of tiles. Skill points are spent at the music store (canSpend: a paid
+        /// one-hour lesson) or at home (free, but practising takes 3+ hours); elsewhere the tree is just shown.
         /// </summary>
         void DrawPowerTree(Genre g, float x, float y, float w, float bottom, bool canSpend)
         {
             int points = Career.SkillPoints(g);
+            bool atHome = !canSpend && _session.CurrentPhase == BuskingSession.Phase.Home;
             GUI.Label(new Rect(x, y, w, 36), $"<b>{g} skill tree</b>   ·   <b>{points}</b> skill point{(points == 1 ? "" : "s")} to spend" +
-                (canSpend ? "" : $"   ·   <size=17>add and level up powers at {MusicStore.Name}, the music store</size>"), _text);
+                (canSpend ? "" : atHome ? "   ·   <size=17>practise a power here for free (it takes a few hours), or take a quicker paid lesson at the music store</size>"
+                    : $"   ·   <size=17>add and level up powers at home or at {MusicStore.Name}, the music store</size>"), _text);
             y += 42;
 
             // The powers as a grid of tiles, two across, in a box that scrolls up and down (mouse wheel or the bar)
@@ -5953,14 +5955,20 @@ namespace MusicWorld.UI
                 ty += 50;
 
                 int price = Career.PowerLessonPrice(def, g);
-                string label = maxed ? "Maxed" : !unlocked ? $"Needs Lv {needLvNext}" : points < 1 ? "No points" : !canSpend ? "At the music store"
+                int practice = BuskingSession.PowerPracticeMinutes(def, g);
+                string label = maxed ? "Maxed" : !unlocked ? $"Needs Lv {needLvNext}" : points < 1 ? "No points"
+                    : atHome ? $"Practise (free)\n<size=15>1 pt · {practice / 60} hours</size>"
+                    : !canSpend ? "At home or the store"
                     : Career.Cash < price ? $"Lesson £{price}\n<size=15>not enough cash</size>" : $"Lesson £{price}\n<size=15>1 pt · 1 hour</size>";
-                if (!canSpend || Career.Cash < price) affordable = false;
+                if (!(canSpend || atHome) || (canSpend && Career.Cash < price)) affordable = false;
                 var btn = new Rect(tile.xMax - 20 - 200, tile.yMax - 58, 200, 46);
                 bool canClick = affordable && mouseInView;
                 var lessonDef = def;
                 if (Button(btn, label, affordable ? Genres.ColorOf(g) : Disabled, canClick))
-                    PassTime(60, "In a lesson", () => _session.TakePowerLesson(lessonDef, g));
+                {
+                    if (atHome) PassTime(practice, "Practising", () => _session.PractisePowerAtHome(lessonDef, g));
+                    else PassTime(60, "In a lesson", () => _session.TakePowerLesson(lessonDef, g));
+                }
             }
             GUI.EndScrollView();
         }

@@ -270,6 +270,24 @@ namespace MusicWorld.Core
             return true;
         }
 
+        /// <summary>
+        /// Practising a power at home: free (a skill point, no money), but it takes hours instead of the store's
+        /// one-hour lesson: 3 hours for the first level and an hour more for each level after. (The caller
+        /// shows the hours going by; time passing makes you hungrier and sleepier as usual, but it costs no energy.)
+        /// </summary>
+        public static int PowerPracticeMinutes(UpgradeDef def, Genre genre) => (3 + Career.Level(def.Id, genre)) * 60;
+
+        public bool PractisePowerAtHome(UpgradeDef def, Genre genre)
+        {
+            if (CurrentPhase != Phase.Home) return false;
+            int minutes = PowerPracticeMinutes(def, genre); // (before the level goes up)
+            if (!Career.TryUnlock(def, genre)) return false;
+            GameClock.Advance(minutes);
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+            return true;
+        }
+
         public Venue CurrentVenue => Venue.All[Mathf.Clamp(Career.VenueIndex, 0, Venue.All.Length - 1)];
         public string LocationName => Career.Location == Career.Home ? "Home"
             : Career.Location == Career.AtTownHall ? TownHall.Name
