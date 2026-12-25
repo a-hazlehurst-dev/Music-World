@@ -2650,6 +2650,7 @@ namespace MusicWorld.UI
         void DrawPromenades(Rect town)
         {
             Promenade(town, -0.4f, 1.0f, NorthPromenadeTop, 0.882f, true, NorthBankGaps);
+            QuayLanding(town); // the promenade carries on under the Harbour wharf's foot
             Promenade(town, -0.4f, 0.542f, 0.978f, 1.006f, false, SouthBankWestGaps);
             DrawSouthbankQuay(town); // east of the old bridge, Southbank's waterfront is a working harbour
         }
@@ -2961,7 +2962,7 @@ namespace MusicWorld.UI
         void DrawQuay(Rect town)
         {
             // The deck comes down to the promenade, which carries on under its foot (see QuayLanding).
-            var q = Sub(town, 1.0f, 0.452f, 0.02f, NorthPromenadeTop - 0.452f);
+            var q = QuayRect(town);
             const float side = 5f, drop = 6f;
             var deck = Color.Lerp(Palette.Wood, Palette.Cream, 0.3f);
             var plank = Color.Lerp(Palette.Wood, Palette.Ink, 0.15f);
@@ -2990,7 +2991,6 @@ namespace MusicWorld.UI
                 if (row % 3 == 0) Line(new Rect(q.x + 2f + Rand(row, 71) * (q.width - 8f), py - 2.5f, 3f, 0.75f), Color.Lerp(deck, plank, 0.5f)); // grain
             }
             Line(new Rect(q.xMax - 2.5f, q.y, 2.5f, q.height), face);
-            QuayLanding(town, q, side, drop, ink);
             // A ladder down the side, about two-thirds of the way along.
             float ly = q.y + q.height * 0.78f;
             for (int k = 0; k < 2; k++)
@@ -3026,8 +3026,15 @@ namespace MusicWorld.UI
         /// on east under the quay's foot to its far side, a timber sill marks where deck meets stone, and the
         /// embankment turns the corner into the harbour, so the two read as one waterfront.
         /// </summary>
-        void QuayLanding(Rect town, Rect q, float side, float drop, Color ink)
+        static Rect QuayRect(Rect town) => Sub(town, 1.0f, 0.452f, 0.02f, NorthPromenadeTop - 0.452f);
+
+        /// <summary>(Drawn with the promenades, after the river: the river is painted over the outskirts, quay
+        /// included, so a landing drawn with the quay lost its wall under the water.)</summary>
+        void QuayLanding(Rect town)
         {
+            var q = QuayRect(town);
+            const float side = 5f;
+            var ink = Color.Lerp(Palette.Wood, Palette.Ink, 0.6f);
             var r = new Rect(q.x - 2f, q.yMax, q.width + side + 2f, Sub(town, 0f, NorthPromenadeTop, 0f, 0.882f - NorthPromenadeTop).height);
             var wallColour = Color.Lerp(FootEdge, Palette.Ink, 0.25f);
             // The embankment's corner: its east face down to the water, then the wall along the front.
@@ -3302,16 +3309,16 @@ namespace MusicWorld.UI
             GUI.DrawTexture(pic, ChurchPicture.Texture);
         }
 
-        static readonly Color WallStone = new Color(0.74f, 0.72f, 0.68f), WallTop = new Color(0.84f, 0.82f, 0.78f),
-            WallFace = new Color(0.58f, 0.56f, 0.54f), WallJoint = new Color(0.5f, 0.48f, 0.47f);
+        static readonly Color WallStone = new Color(0.66f, 0.64f, 0.62f), WallTop = new Color(0.86f, 0.84f, 0.8f),
+            WallFace = new Color(0.46f, 0.44f, 0.45f), WallJoint = new Color(0.42f, 0.4f, 0.42f);
 
         /// <summary>A low drystone wall round the churchyard, in the map's 3/4 view: a pale coping on top, its
         /// front face showing below the near side, stone joints along it, and a gap for the gate on the right
         /// (from gateTop to gateBottom) between two square posts.</summary>
         void ChurchyardWall(Rect yard, float gateTop, float gateBottom)
         {
-            const float t = 4f, face = 3f;
-            var ink = Color.Lerp(WallFace, Palette.Ink, 0.4f);
+            const float t = 5f, face = 3f;
+            var ink = Color.Lerp(WallFace, Palette.Ink, 0.6f);
             void Run(Rect r, bool across)
             {
                 Line(new Rect(r.x - 0.75f, r.y - 0.75f, r.width + 1.5f, r.height + 1.5f), ink);
@@ -3321,8 +3328,18 @@ namespace MusicWorld.UI
                 else for (float jy = r.y + 5f; jy < r.yMax - 1f; jy += 6f) Line(new Rect(r.x + 1.5f, jy, r.width - 1.5f, 0.75f), WallJoint);
             }
             float x0 = yard.x - t, x1 = yard.xMax, y0 = yard.y - t, y1 = yard.yMax;
-            // Its shadow on the ground, down and right like the buildings'.
-            Tile(new Rect(x0 + 2f, y1 + t + face, x1 + t - x0, 3f), new Color(0.2f, 0.24f, 0.3f, 0.18f));
+            // Its shadow on the ground, down and right like the buildings': under the near side and beside the east
+            // side, so the wall stands out from the paving round it.
+            var shadow = new Color(0.2f, 0.24f, 0.3f, 0.25f);
+            Tile(new Rect(x0 + 2f, y1 + t + face, x1 + t - x0, 3f), shadow);
+            Line(new Rect(x1 + t + 2.5f, y0 + 3f, 3f, gateTop - y0 - 3f), shadow);
+            Line(new Rect(x1 + t + 2.5f, gateBottom + 2f, 3f, y1 + t + face - gateBottom - 2f), shadow);
+            // The east side's outer face, seen in the 3/4 view (a darker band down its right, like a building's side).
+            foreach (var (a, b) in new[] { (y0, gateTop), (gateBottom, y1 + t) })
+            {
+                RightWall(x1 + t + 0.75f, a - 0.75f, 2.5f, b - a + 1.5f, face, ink);
+                RightWall(x1 + t, a, 2f, b - a, face, WallFace);
+            }
             Run(new Rect(x0, y0, x1 + t - x0, t), true);                 // the far side
             Run(new Rect(x0, y0 + t, t, y1 - y0 - t), false);             // the left
             Run(new Rect(x1, y0 + t, t, gateTop - y0 - t), false);        // the right, above the gate
@@ -3331,11 +3348,12 @@ namespace MusicWorld.UI
             Line(new Rect(x0 - 0.75f, y1 + t, x1 + t - x0 + 1.5f, face + 0.75f), ink);
             Line(new Rect(x0, y1 + t, x1 + t - x0, face), WallFace);      // its face, seen over the top
             // The gate posts: square, a little taller, with pale caps.
-            foreach (float py in new[] { gateTop - 3f, gateBottom - 1f })
+            foreach (float py in new[] { gateTop - 4f, gateBottom - 1f })
             {
-                Line(new Rect(x1 - 1.75f, py - 0.75f, t + 3.5f, 5.5f), ink);
-                Line(new Rect(x1 - 1f, py, t + 2f, 4f), WallStone);
-                Line(new Rect(x1 - 1f, py, t + 2f, 1.5f), WallTop);
+                Line(new Rect(x1 - 2.25f, py - 0.75f, t + 4.5f, 6.5f), ink);
+                Line(new Rect(x1 - 1.5f, py, t + 3f, 5f), WallStone);
+                Line(new Rect(x1 - 1.5f, py, t + 3f, 1.75f), WallTop);
+                Line(new Rect(x1 + t + 1.5f, py + 1f, 2f, 5f), WallFace); // its side
             }
         }
 
