@@ -3320,34 +3320,43 @@ namespace MusicWorld.UI
             // the nave beside it, which hides the tower's side wall where they meet.
             const float depth = 30f, towerH = 36f, naveH = 20f;
             var tower = new Rect(yard.x + 28f, ground - depth, 26f, depth);
+            int litBefore = _litWindows.Count;
             Box(tower, towerH, ChurchStone, 9103, false, true);
+            _litWindows.RemoveRange(litBefore, _litWindows.Count - litBefore); // its front is repainted plain below
             var nave = new Rect(tower.xMax, ground - depth, Mathf.Min(110f, yard.xMax - 12f - tower.xMax), depth);
             Box(nave, naveH, ChurchStone, 9101, false, true);
             ChurchRoof(new Rect(nave.x - naveH * 0.45f, nave.y - naveH, nave.width, nave.height), true);
             var top = new Rect(tower.x - towerH * 0.45f, tower.y - towerH, tower.width, tower.height);
             var ink = Color.Lerp(ChurchStone, Palette.Ink, 0.55f);
-            // A clock high on its front, and an arched door at the foot.
-            float fx = top.x + towerH * 0.45f * 9.5f / towerH; // the front wall leans right as it goes down
-            var clock = new Rect(fx + tower.width * 0.5f - 4.5f, top.yMax + 5f, 9f, 9f);
+            // The tower's front, plain (no rows of windows), with everything on one centre line that leans with
+            // the wall: in the 3/4 view the front wall slopes right as it goes down, and so does the line.
+            float side = towerH * 0.45f;
+            FrontWall(top.x, top.yMax, top.width, towerH, side, Color.Lerp(ChurchStone, Palette.Ink, 0.28f));
+            float Centre(float y) => top.x + side * (y - top.yMax) / towerH + top.width * 0.5f;
+            var clock = new Rect(Centre(top.yMax + 9f) - 4.5f, top.yMax + 4.5f, 9f, 9f);
             Dot(new Rect(clock.x - 1f, clock.y - 1f, 11f, 11f), ink);
             Dot(clock, Palette.Cream);
             Line(new Rect(clock.center.x - 0.5f, clock.y + 1.5f, 1f, 3.5f), Palette.Ink);
             Line(new Rect(clock.center.x - 0.5f, clock.center.y - 0.5f, 3f, 1f), Palette.Ink);
-            var door = new Rect(tower.x + tower.width * 0.5f - 4f, ground - 11f, 8f, 11f);
+            // A narrow arched window between the clock and the door.
+            float wy = top.yMax + 17f;
+            var slit = new Rect(Centre(wy + 3.5f) - 1.5f, wy, 3f, 7f);
+            Dot(new Rect(slit.x, slit.y, 3f, 3f), Color.Lerp(RoofGlass, Palette.Ink, 0.3f));
+            Line(new Rect(slit.x, slit.y + 1.5f, 3f, 5.5f), Color.Lerp(RoofGlass, Palette.Ink, 0.3f));
+            var door = new Rect(Centre(ground - 5.5f) - 4f, ground - 11f, 8f, 11f);
+            var wood = Color.Lerp(Palette.Wood, Palette.Ink, 0.25f);
             Dot(new Rect(door.x - 1f, door.y - 1f, door.width + 2f, door.width + 2f), ink);
             Line(new Rect(door.x - 1f, door.y + door.width * 0.5f, door.width + 2f, door.height - door.width * 0.5f), ink);
-            Dot(new Rect(door.x, door.y, door.width, door.width), Color.Lerp(Palette.Wood, Palette.Ink, 0.25f));
-            Line(new Rect(door.x, door.y + door.width * 0.5f, door.width, door.height - door.width * 0.5f), Color.Lerp(Palette.Wood, Palette.Ink, 0.25f));
-            // The spire: a slate cone on the tower's roof, outlined, shaded on its right, with a gold cross.
-            float spireH = 30f;
-            var spire = new Rect(top.x - 1f, top.center.y - spireH, top.width + 2f, spireH + top.height * 0.3f);
-            Tri(new Rect(spire.x - 1.5f, spire.y - 2f, spire.width + 3f, spire.height + 2f), Color.Lerp(ChurchSlate, Palette.Ink, 0.55f), true);
-            Tri(spire, ChurchSlate, true);
-            GUI.color = Color.Lerp(ChurchSlate, Palette.Ink, 0.25f);
-            GUI.DrawTextureWithTexCoords(new Rect(spire.center.x, spire.y, spire.width * 0.5f, spire.height), PlaceholderArt.Triangle.texture, new Rect(0.5f, 1f, 0.5f, -1f));
-            GUI.color = Color.white;
-            Line(new Rect(spire.center.x - 0.75f, spire.y - 9f, 1.5f, 9f), Palette.Butter);
-            Line(new Rect(spire.center.x - 3f, spire.y - 6.5f, 6f, 1.5f), Palette.Butter);
+            Dot(new Rect(door.x, door.y, door.width, door.width), wood);
+            Line(new Rect(door.x, door.y + door.width * 0.5f, door.width, door.height - door.width * 0.5f), wood);
+            // A pyramid roof in slate, seen from above like the town's other roofs: lit on its far slope, in shade
+            // on its near one, a cap at the point, and a gold cross standing up from it.
+            Tile(top, ChurchSlate);
+            Tri(new Rect(top.x + 1f, top.y + 1f, top.width - 2f, top.height * 0.5f - 1f), Color.Lerp(ChurchSlate, Palette.Cream, 0.3f), false);
+            Tri(new Rect(top.x + 1f, top.center.y, top.width - 2f, top.height * 0.5f - 1f), Color.Lerp(ChurchSlate, Palette.Ink, 0.22f), true);
+            Dot(new Rect(top.center.x - 2.5f, top.center.y - 2.5f, 5f, 5f), Color.Lerp(ChurchSlate, Palette.Ink, 0.45f));
+            Line(new Rect(top.center.x - 0.75f, top.center.y - 11f, 1.5f, 11f), Palette.Butter);
+            Line(new Rect(top.center.x - 3f, top.center.y - 8.5f, 6f, 1.5f), Palette.Butter);
             _oldTown = wasOld; _industrial = wasIndustrial;
         }
 
