@@ -234,36 +234,18 @@ namespace MusicWorld.Core
                     $"{genre} level {Career.GenreLevel(genre)}!", Genres.ColorOf(genre), 24);
         }
 
-        /// <summary>Whole points each attribute went up this set.</summary>
-        public readonly System.Collections.Generic.Dictionary<HeroAttribute, int> SetAttributeGains = new System.Collections.Generic.Dictionary<HeroAttribute, int>();
+        /// <summary>Hero experience earned this set, and how many levels it brought.</summary>
+        public float SetHeroXp { get; private set; }
+        public int SetHeroLevels { get; private set; }
 
-        void Train(HeroAttribute id, float xp)
+        void EarnHeroXp(float xp)
         {
-            int gained = Career.AddAttributeXp(id, xp);
-            if (gained <= 0) return;
-            SetAttributeGains[id] = (SetAttributeGains.TryGetValue(id, out int had) ? had : 0) + gained;
-            // Each attribute's message has its own height, so two at once can both be read.
-            var def = AttributeDef.For(id);
-            FloatingText.Popup(_busker.transform.position + new Vector3(0f, 1.7f + 0.25f * (int)id, 0f),
-                $"{def.Name} {Career.Attribute(id)}", Color.Lerp(def.Color, Palette.Ink, 0.25f), 18);
-        }
-
-        /// <summary>At home: an hour practising an attribute (free, a little energy).</summary>
-        public bool PractiseAttribute(HeroAttribute id)
-        {
-            if (CurrentPhase != Phase.Home || !Career.TryPractiseAttribute(id)) return false;
-            GameClock.Advance(60);
-            RefreshTimeOfDay();
-            return true;
-        }
-
-        /// <summary>At the music store: an hour's paid lesson in an attribute (more points than practice, no energy).</summary>
-        public bool TakeAttributeLesson(HeroAttribute id)
-        {
-            if (CurrentPhase != Phase.MusicStore || !Career.TryTakeAttributeLesson(id)) return false;
-            GameClock.Advance(60);
-            RefreshTimeOfDay();
-            return true;
+            SetHeroXp += xp;
+            int levels = Career.AddHeroXp(xp);
+            if (levels <= 0) return;
+            SetHeroLevels += levels;
+            FloatingText.Popup(_busker.transform.position + new Vector3(0f, 2.9f, 0f),
+                $"LEVEL {Career.HeroLevel}!  +{levels * Career.PointsPerLevel} points", Palette.Coral, 26);
         }
 
         /// <summary>
@@ -968,7 +950,8 @@ namespace MusicWorld.Core
             SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = SetReturningFans = 0;
             _fansSeenThisSet.Clear();
             SetXp.Clear();
-            SetAttributeGains.Clear();
+            SetHeroXp = 0f;
+            SetHeroLevels = 0;
             SetSongGains.Clear();
             System.Array.Clear(_nextSong, 0, _nextSong.Length);
             CurrentSong = null;
@@ -999,31 +982,23 @@ namespace MusicWorld.Core
         }
 
         /// <summary>A passer-by took a hit from this style: a little experience for it, and for the hero.</summary>
-        public void OnHit(Genre genre, bool critical)
+        public void OnHit(Genre genre)
         {
             EarnXp(genre, Career.HitXp);
-            // A drummer's bomb hits a whole group in one frame: only its first hit trains the hero, so both
-            // instruments learn at the same pace.
-            if (_trainedFrame == Time.frameCount) return;
-            _trainedFrame = Time.frameCount;
-            Train(HeroAttribute.Rhythm, Career.RhythmXpPerHit);
-            if (critical) Train(HeroAttribute.Timing, Career.TimingXpPerCrit);
+            // A drummer's bomb hits a whole group in one frame: only its first hit counts for the hero, so both
+            // instruments level up at the same pace.
+            if (_heroHitFrame == Time.frameCount) return;
+            _heroHitFrame = Time.frameCount;
+            EarnHeroXp(Career.HeroXpPerHit);
         }
 
-        int _trainedFrame = -1;
-
-        /// <summary>Someone was won over (the reporter too).</summary>
-        void TrainFromWin()
-        {
-            Train(HeroAttribute.Power, Career.PowerXpPerWin);
-            Train(HeroAttribute.Charisma, Career.CharismaXpPerWin);
-        }
+        int _heroHitFrame = -1;
 
         /// <summary>The reporter has been won over: worth the same as winning over anyone else.</summary>
         public void OnReporterWonOver()
         {
             EarnXp(_busker.CurrentGenre, Career.DefeatXp);
-            TrainFromWin();
+            EarnHeroXp(Career.HeroXpPerWin);
             SpreadCurrentSong(true, true);
         }
 
@@ -1033,8 +1008,7 @@ namespace MusicWorld.Core
             if (!SetStoppedByPolice)
             {
                 EarnXp(_busker.CurrentGenre, Career.SetCompleteXp);
-                foreach (var def in AttributeDef.All)
-                    if (def.GrowsInSets) Train(def.Id, Career.AttributeXpPerSet);
+                EarnHeroXp(Career.HeroXpPerSet);
             }
             Career.SetsPlayed++;
             CurrentSong = null;
@@ -1081,10 +1055,7 @@ namespace MusicWorld.Core
             if (_busker.IsSitting)
                 Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Busker.SittingEnergyPerSet * Time.deltaTime / setDuration);
             else
-            {
                 Career.Energy = Mathf.Max(0f, Career.Energy - Career.GigEnergyCost * Time.deltaTime / setDuration);
-                Train(HeroAttribute.Stamina, Career.StaminaXpPerSecond * Time.deltaTime);
-            }
             if (TimeLeft <= 0f)
             {
                 TimeLeft = 0f;
@@ -1394,10 +1365,10 @@ namespace MusicWorld.Core
             SetListeners++;
             if (likedGenre) SetLikedIt++;
             EarnXp(_busker.CurrentGenre, Career.DefeatXp);
-            TrainFromWin();
+            EarnHeroXp(Career.HeroXpPerWin);
             if (becameFan)
             {
-                Train(HeroAttribute.Charisma, Career.CharismaXpPerFan);
+                EarnHeroXp(Career.HeroXpPerFan);
                 EarnXp(_busker.CurrentGenre, Career.FanXp);
                 SetNewFans++;
                 Career.Fans++;
@@ -1418,7 +1389,6 @@ namespace MusicWorld.Core
         public void OnTipDropped(int tip)
         {
             if (tip <= 0) return;
-            Train(HeroAttribute.Charisma, Career.CharismaXpPerTip);
             SetTips += tip;
             Career.Cash += tip;
             _busker.AddCoin();

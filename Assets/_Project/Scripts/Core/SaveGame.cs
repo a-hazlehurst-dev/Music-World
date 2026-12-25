@@ -44,6 +44,8 @@ namespace MusicWorld.Core
         public List<FanRecord> FanBook = new List<FanRecord>();
         public List<Song> Songs = new List<Song>();
         public List<float> Attributes = new List<float>(); // by HeroAttribute number; empty in a save from before attributes
+        public int HeroLevel, AttributePoints; // level 0: a save from before hero levels
+        public float HeroXp;
     }
 
     /// <summary>One save slot on disk: write the game from the options, load it from the start screen.</summary>
@@ -104,7 +106,7 @@ namespace MusicWorld.Core
                 d.Permits.Add(new SaveData.PermitData { VenueIndex = p.VenueIndex, Day = p.Day, StartHour = p.StartHour, Hours = p.Hours, AllDay = p.AllDay });
             d.FanBook.AddRange(FanBook);
             d.Songs.AddRange(Songs);
-            d.Attributes.AddRange(AttributeValues);
+            SaveHero(d);
             d.HasPendingArticle = PendingArticle != null;
             if (PendingArticle != null) d.PendingArticle = ToData(PendingArticle);
             foreach (var a in Clippings) d.Clippings.Add(ToData(a));
@@ -156,7 +158,7 @@ namespace MusicWorld.Core
             foreach (var a in d.Clippings) Clippings.Add(FromData(a));
             if (d.FanBook != null) FanBook.AddRange(d.FanBook);
             if (d.Songs != null) Songs.AddRange(d.Songs); // (none in a save from before songwriting)
-            LoadAttributes(d.Attributes);
+            LoadHero(d);
             return (Genre)d.CurrentGenre;
         }
     }

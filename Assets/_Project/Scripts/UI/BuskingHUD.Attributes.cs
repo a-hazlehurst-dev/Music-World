@@ -6,20 +6,42 @@ using UnityEngine;
 
 namespace MusicWorld.UI
 {
-    /// <summary>The hero's attributes on the home, music store and profile screens, and in the set summary.</summary>
+    /// <summary>The hero's level and attributes on the home and profile screens, and in the set summary.</summary>
     public partial class BuskingHUD
     {
-        const float AttributeCardH = 160f, AttributeCardButtonH = 172f;
+        const float AttributeCardH = 118f, AttributeCardButtonH = 172f;
 
-        /// <summary>A card's button: its label, whether it can be pressed, and what it does.</summary>
-        delegate (string label, bool ok, System.Action act) AttributeAction(AttributeDef def);
-
-        /// <summary>A card per attribute, side by side: value out of 100, what it gives, and a button if there's an action. Returns the y below.</summary>
-        float DrawAttributeCards(float x, float y, float w, AttributeAction action = null)
+        /// <summary>The hero's level, the way to the next one, and any points to spend. Returns the y below.</summary>
+        float DrawHeroLevel(float x, float y, float w)
         {
+            bool top = Career.HeroLevel >= Career.MaxHeroLevel;
+            float need = Career.HeroXpToNext(Career.HeroLevel);
+            GUI.Label(new Rect(x, y, 150, 40), $"Level {Career.HeroLevel}", _statNumberLeft);
+            var bar = new Rect(x + 150, y + 13, w - 150 - 420, 14);
+            Pill(bar, Card);
+            FillBar(bar, top ? 1f : Career.HeroXp / need, Palette.Butter);
+            GUI.Label(new Rect(bar.xMax + 16, y, 150, 40), top ? "top level" : $"{Mathf.FloorToInt(Career.HeroXp)}/{need:0} xp", _small);
+            int points = Career.AttributePoints;
+            var note = new Rect(x + w - 250, y + 2, 250, 36);
+            if (points > 0)
+            {
+                Pill(note, Palette.ReadableFill(Palette.Butter, Palette.UiText));
+                GUI.Label(note, $"<b>{points} point{(points == 1 ? "" : "s")} to spend</b>", Centred(_small));
+            }
+            else GUI.Label(note, $"+{Career.PointsPerLevel} points each level", new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
+            return y + 46;
+        }
+
+        /// <summary>
+        /// A card per attribute, side by side: value out of 100 and what it gives, with buttons to spend points while
+        /// there are any. Returns the y below.
+        /// </summary>
+        float DrawAttributeCards(float x, float y, float w)
+        {
+            bool spending = Career.AttributePoints > 0;
             const float gap = 8f;
             int n = AttributeDef.All.Length;
-            float cardW = (w - gap * (n - 1)) / n, cardH = action != null ? AttributeCardButtonH : AttributeCardH;
+            float cardW = (w - gap * (n - 1)) / n, cardH = spending ? AttributeCardButtonH : AttributeCardH;
             for (int i = 0; i < n; i++)
             {
                 var def = AttributeDef.All[i];
@@ -29,60 +51,36 @@ namespace MusicWorld.UI
                 float cx = card.x + 10, cw = card.width - 20;
                 GUI.Label(new Rect(cx, card.y + 6, cw, 36), $"<size={(cw > 140f ? 22 : 18)}><b>{def.Name}</b></size>", _text);
 
-                // The bar is the attribute itself, 0 to 100; the thin line under it is the way to the next point.
+                // The bar is the attribute itself, 0 to 100.
                 const float valueW = 44f;
                 GUI.Label(new Rect(cx, card.y + 35, cw, 36), $"<b>{value}</b>", _textRight);
                 var bar = new Rect(cx, card.y + 46, cw - valueW, 14);
                 Pill(bar, Palette.Cream);
-                FillBar(bar, value / Career.MaxAttribute, def.Color);
-                if (!Career.AttributeMaxed(def.Id))
-                    Line(new Rect(cx + 4, bar.yMax + 3, (bar.width - 8) * Career.AttributeProgress(def.Id), 3), Palette.UiTextSoft);
+                FillBar(bar, value / (float)Career.MaxAttribute, def.Color);
                 GUI.Label(new Rect(cx, card.y + 68, cw, 48), def.Effect(value), _small);
 
-                if (action == null)
+                if (!spending) continue;
+                if (Career.AttributeMaxed(def.Id))
                 {
-                    GUI.Label(new Rect(cx, card.y + 116, cw, 40), $"<size=15>Grows by {def.GrowsFrom}</size>", _small);
+                    Button(new Rect(cx, card.y + 120, cw, 42), "<size=18>Mastered</size>", Disabled, false);
                     continue;
                 }
-                var (label, ok, act) = action(def);
-                if (Button(new Rect(cx, card.y + 120, cw, 42), $"<size=18>{label}</size>", ok ? def.Color : Disabled, ok)) act();
+                // One point, or a level's worth (or as many as are left).
+                int more = Mathf.Min(Career.PointsPerLevel, Mathf.Min(Career.AttributePoints, Career.MaxAttribute - value));
+                float bw = more > 1 ? (cw - 6) / 2f : cw;
+                if (Button(new Rect(cx, card.y + 120, bw, 42), "<size=20>+1</size>", def.Color, true))
+                    Career.SpendAttributePoints(def.Id, 1);
+                if (more > 1 && Button(new Rect(cx + bw + 6, card.y + 120, bw, 42), $"<size=20>+{more}</size>", def.Color, true))
+                    Career.SpendAttributePoints(def.Id, more);
             }
             return y + cardH + 12;
-        }
-
-        /// <summary>Home: an hour's free practice for each attribute.</summary>
-        float DrawHomeAttributes(float x, float y, float w)
-        {
-            GUI.Label(new Rect(x, y, 200, 40), "Attributes", _statNumberLeft);
-            GUI.Label(new Rect(x + 190, y + 6, w - 190, 30), $"Out of 100. Practice is free: 1 hour, -{Career.PracticeEnergy:0} energy. They also grow as you play and write songs.", _small);
-            y += 46;
-            return DrawAttributeCards(x, y, w, def => (
-                Career.AttributeMaxed(def.Id) ? "Mastered" : Career.Energy < Career.PracticeEnergy ? "Too tired" : $"Practise  +{Career.AttributePracticePoints}",
-                _session.CanTakeLesson && Career.CanPractiseAttribute(def.Id),
-                () => PassTime(60, "Practising", () => _session.PractiseAttribute(def.Id))));
-        }
-
-        /// <summary>Music store: an hour's paid lesson for each attribute.</summary>
-        float DrawStoreAttributes(float x, float y, float w)
-        {
-            GUI.Label(new Rect(x, y, w, 36), "<b>Attribute lessons</b>   <size=17>an hour with a teacher: twice as much as practising at home, and no energy needed</size>", _text);
-            y += 40;
-            return DrawAttributeCards(x, y, w, def =>
-            {
-                int price = Career.AttributeLessonPrice(def.Id);
-                bool maxed = Career.AttributeMaxed(def.Id);
-                return (maxed ? "Mastered" : $"£{price}  +{Career.AttributeLessonPoints}", !maxed && Career.Cash >= price,
-                    () => PassTime(60, "In a lesson", () => _session.TakeAttributeLesson(def.Id)));
-            });
         }
 
         /// <summary>Profile: the attributes, what they add up to in a set (at best, and now if different), and the styles.</summary>
         float DrawProfileAttributes(float x, float y, float w, bool penalised)
         {
             bool drums = Career.Instrument == Instrument.Drums;
-            GUI.Label(new Rect(x, y, 200, 34), "<b>Attributes</b>", _text);
-            GUI.Label(new Rect(x + 170, y + 4, w - 170, 30), "0 to 100. They grow as you play and write songs; practise at home or take lessons at the music store to raise one faster.", _small);
-            y += 40;
+            y = DrawHeroLevel(x, y, w);
             y = DrawAttributeCards(x, y, w) + 4;
 
             var genre = _busker.CurrentGenre;
@@ -128,17 +126,13 @@ namespace MusicWorld.UI
             return y + 62;
         }
 
-        /// <summary>Up to two attributes fit on a line.</summary>
-        float SummaryAttributesH => 6f + 24f * Mathf.Ceil(_session.SetAttributeGains.Count / 2f);
-        /// <summary>Room the attributes that went up last set need on its summary.</summary>
-        float SummaryAttributesHeight => _session.SetAttributeGains.Count == 0 ? 0f : SummaryAttributesH;
+        const float SummaryHeroHeight = 34f;
 
-        void DrawSummaryAttributes(float x, float y, float w)
+        void DrawSummaryHero(float x, float y, float w)
         {
-            if (_session.SetAttributeGains.Count == 0) return;
-            GUI.Label(new Rect(x, y, w, SummaryAttributesH), string.Join("   ·   ", AttributeDef.All
-                .Where(d => _session.SetAttributeGains.ContainsKey(d.Id))
-                .Select(d => $"<b>{d.Name}</b> +{_session.SetAttributeGains[d.Id]} (now {Career.Attribute(d.Id)})")), _small);
+            int levels = _session.SetHeroLevels;
+            GUI.Label(new Rect(x, y, w, SummaryHeroHeight), $"<b>Hero</b> +{_session.SetHeroXp:0} xp   ·   " + (levels > 0
+                ? $"<b>up to level {Career.HeroLevel}!</b>  +{levels * Career.PointsPerLevel} points to spend" : $"level {Career.HeroLevel}"), _small);
         }
 
         /// <summary>Options: whether style levels also give damage and speed, for comparing the two ways to play.</summary>

@@ -51,6 +51,7 @@ namespace MusicWorld.Core
             if (Cash < price.Value.cost || Fans < price.Value.fans) return false;
             Cash -= price.Value.cost;
             KnownGenres.Add(lesson.Genre);
+            AddHeroXp(HeroLessonXp);
             return true;
         }
 
@@ -139,13 +140,14 @@ namespace MusicWorld.Core
         /// <summary>Price of a lesson in a style you already know; goes up with your level.</summary>
         public static int LessonPrice(Genre genre) => 50 + 25 * GenreLevel(genre);
 
-        /// <summary>A lesson in a known style: costs money, gives a chunk of experience. (The hour is spent by the caller.)</summary>
+        /// <summary>A lesson in a known style: costs money, gives a chunk of experience in the style (until it's mastered) and to the hero. (The hour is spent by the caller.)</summary>
         public static bool TryTakeLesson(Genre genre)
         {
-            if (!Knows(genre) || GenreLevel(genre) >= MaxGenreLevel || Cash < LessonPrice(genre)) return false;
+            if (!Knows(genre) || Cash < LessonPrice(genre)) return false;
             float xp = LessonXp(genre);
             Cash -= LessonPrice(genre);
             AddGenreXp(genre, xp);
+            AddHeroXp(HeroLessonXp);
             return true;
         }
 
@@ -154,12 +156,13 @@ namespace MusicWorld.Core
         /// <summary>Energy an hour's practice uses.</summary>
         public const float PracticeEnergy = 10f;
 
-        /// <summary>A practice session in a known style: free, tires you a little, gives some experience. (The hour is spent by the caller.)</summary>
+        /// <summary>A practice session in a known style: free, tires you a little, gives some experience in the style (until it's mastered) and to the hero. (The hour is spent by the caller.)</summary>
         public static bool TryPractise(Genre genre)
         {
-            if (!Knows(genre) || GenreLevel(genre) >= MaxGenreLevel || Energy < PracticeEnergy) return false;
+            if (!Knows(genre) || Energy < PracticeEnergy) return false;
             Energy -= PracticeEnergy;
             AddGenreXp(genre, PracticeXp(genre));
+            AddHeroXp(HeroPracticeXp);
             return true;
         }
 
@@ -250,7 +253,7 @@ namespace MusicWorld.Core
         public static void GrantTestModeEverything()
         {
             Cash = TestModeCash;
-            SetAllAttributes(MaxAttribute);
+            MaxHero();
             foreach (var g in Genres.All)
             {
                 KnownGenres.Add(g);
@@ -572,7 +575,7 @@ namespace MusicWorld.Core
             Levels.Clear();
             PointsSpent.Clear();
             GenreXp.Clear();
-            SetAllAttributes(StartingAttribute);
+            ResetHero();
             KnownGenres.Clear();
             KnownGenres.Add(Genre.Folk);
             StartingGenre = Genre.Folk;

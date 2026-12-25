@@ -76,17 +76,6 @@ namespace MusicWorld.Core
         /// <summary>An inspired song could be this much bigger a hit than it would have been.</summary>
         const int InspiredLeast = 20, InspiredMost = 40;
 
-        /// <summary>
-        /// Creativity points for a song in this style and mood: some for a different style from the last song written,
-        /// and some for a different mood. A first song is new in both.
-        /// </summary>
-        public static int CreativityFor(Genre genre, SongMood mood)
-        {
-            if (Songs.Count == 0) return 2 * VarietyPoints;
-            var last = Songs[Songs.Count - 1];
-            return (last.Style != genre ? VarietyPoints : 0) + (last.Feel != mood ? VarietyPoints : 0);
-        }
-
         public static readonly SongMood[] SongMoods = { SongMood.Cheerful, SongMood.Rebellious, SongMood.Romantic, SongMood.Wistful };
 
         /// <summary>The hours a mood goes down best (the end can run past midnight).</summary>
@@ -155,9 +144,8 @@ namespace MusicWorld.Core
                 Potential = Mathf.Clamp(quality + catchiness, 5, 100),
                 InSet = SongsInSet < MaxSongsInSet,
             };
-            AddAttributePoints(HeroAttribute.Creativity, CreativityFor(genre, mood)); // (before it joins the others)
             Songs.Add(song);
-            AddAttributePoints(HeroAttribute.Songwriting, WriteSongPoints);
+            AddHeroXp(HeroWriteSongXp);
             return song;
         }
 
@@ -178,7 +166,7 @@ namespace MusicWorld.Core
             song.Quality += gain;
             song.Potential = Mathf.Min(100, song.Potential + gain);
             song.Polishes++;
-            AddAttributePoints(HeroAttribute.Songwriting, PolishSongPoints);
+            AddHeroXp(HeroPolishSongXp);
             return gain;
         }
 

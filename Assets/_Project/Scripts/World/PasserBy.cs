@@ -963,7 +963,7 @@ namespace MusicWorld.World
             _tasteRevealed = true; // the hit shows what they like
             if (genre == LeastFavouriteGenre) _hitByHated = true; // now they look angry (while it keeps playing)
             Resistance -= damage;
-            if (_session != null) _session.OnHit(genre, critical);
+            if (_session != null) _session.OnHit(genre);
             _barRoot.gameObject.SetActive(true);
             _flashTimer = 0.08f;
 

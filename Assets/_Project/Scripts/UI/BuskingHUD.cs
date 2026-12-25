@@ -70,22 +70,14 @@ namespace MusicWorld.UI
             }
             if (!Career.HasNewspaperToRead && _newspaperOpen) SetNewspaperOpen(false);
 
-            // Levelled up with skill points to spend: an icon on the left. Clicking it opens that style's skills
-            // at home (walking home first from the map).
-            Genre? pointsFor = StyleWithPoints();
-            bool levelUpIcon = pointsFor.HasValue && !_optionsOpen && !_newspaperOpen && !_profileOpen &&
-                _session.CurrentPhase != BuskingSession.Phase.ChooseStyle;
+            // Levelled up with points to spend: an icon on the left that opens the profile, where they're spent. (Home
+            // shows them already, and during a set they wait.)
+            bool levelUpIcon = Career.AttributePoints > 0 && !_optionsOpen && !_newspaperOpen && !_profileOpen && !_session.IsPlaying &&
+                _session.CurrentPhase != BuskingSession.Phase.ChooseStyle && _session.CurrentPhase != BuskingSession.Phase.Home;
             if (levelUpIcon && !Passing && !Travelling && Event.current.type == EventType.MouseDown && LevelUpIconRect(paperWaiting).Contains(Event.current.mousePosition))
             {
-                var g = pointsFor.Value;
-                // Powers are bought at the music store: open that style's tree there (going there from the map
-                // if it's open; otherwise the style's page at home shows the tree).
-                if (_session.CurrentPhase == BuskingSession.Phase.MusicStore) _storeGenre = g;
-                else if (_session.CurrentPhase == BuskingSession.Phase.Map && _session.CanVisitMusicStore())
-                    TravelThen(Career.AtMusicStore, () => { _session.VisitMusicStore(); _storeGenre = g; });
-                else if (_session.CurrentPhase == BuskingSession.Phase.Home) _homeGenre = g;
-                else if (_session.CurrentPhase == BuskingSession.Phase.Map)
-                    TravelThen(Career.Home, () => { _session.GoHome(); _homeGenre = g; });
+                _profileOpen = true;
+                levelUpIcon = false;
                 Event.current.Use();
             }
 
@@ -188,7 +180,7 @@ namespace MusicWorld.UI
                     break;
             }
             if (paperWaiting) DrawNewspaperIcon();
-            if (levelUpIcon) DrawLevelUpIcon(paperWaiting, pointsFor.Value);
+            if (levelUpIcon) DrawLevelUpIcon(paperWaiting);
             DrawGrumpyNotice();
             DrawPassing();
             DrawCornerClock();
@@ -5669,11 +5661,9 @@ namespace MusicWorld.UI
             }
             y += Mathf.Ceil(MusicStore.Shelf.Length / 2f) * (ch + gap) + 8;
 
-            y = DrawStoreAttributes(x, y, w);
-
             // Lessons with a teacher: an hour, paid. A style you know: a big chunk of experience (no energy needed).
             // One you don't: learn it, as at home.
-            GUI.Label(new Rect(x, y, w, 36), "<b>Style lessons</b>   <size=17>learn a new style, or get better at writing songs in one you know</size>", _text);
+            GUI.Label(new Rect(x, y, w, 36), "<b>Style lessons</b>   <size=17>an hour with a teacher: twice the experience of practising at home, and no energy needed</size>", _text);
             y += 42;
             for (int i = 0; i < GenreLesson.All.Length; i++)
             {
@@ -5684,11 +5674,11 @@ namespace MusicWorld.UI
                 int level = Career.GenreLevel(g);
                 string what, label;
                 bool ok;
-                if (known && level >= Career.MaxGenreLevel) { what = "Mastered"; label = "Mastered"; ok = false; }
-                else if (known)
+                if (known)
                 {
                     int price = Career.LessonPrice(g);
-                    what = $"Level {level}   ·   +{Career.LessonXp(g):0} xp";
+                    what = level >= Career.MaxGenreLevel ? $"Mastered   ·   hero +{Career.HeroLessonXp:0} xp"
+                        : $"Level {level}   ·   +{Career.LessonXp(g):0} xp, hero +{Career.HeroLessonXp:0}";
                     ok = Career.Cash >= price;
                     label = ok ? $"Lesson £{price}" : $"£{price}\n<size=16>not enough cash</size>";
                 }
@@ -5878,7 +5868,7 @@ namespace MusicWorld.UI
         void DrawSetSummary(Rect map)
         {
             bool fined = _session.SetFine > 0 || (_session.SetOfficerChecked && _session.PlayingWithoutPermit);
-            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + SummaryAttributesHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
+            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + SummaryHeroHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
@@ -5908,8 +5898,8 @@ namespace MusicWorld.UI
             xp.Append(xp.Length == 0 ? "No experience this set" : "").Append($"   ·   Happiness {(dh >= 0f ? "+" : "")}{Mathf.RoundToInt(dh)} (now {Career.HappinessShown})");
             GUI.Label(new Rect(card.x + 22, card.y + 204, card.width - 44, 56), xp.ToString(), _small);
             float noteY = card.y + 262;
-            DrawSummaryAttributes(card.x + 22, noteY, card.width - 44);
-            noteY += SummaryAttributesHeight;
+            DrawSummaryHero(card.x + 22, noteY, card.width - 44);
+            noteY += SummaryHeroHeight;
             DrawSummarySongs(card.x + 22, noteY, card.width - 44);
             noteY += SummarySongsHeight;
             if (_session.SetReporterVisited)
@@ -6190,7 +6180,7 @@ namespace MusicWorld.UI
             y += 44;
 
             if (_homeGenre.HasValue) DrawGenreDetails(_homeGenre.Value, x, y, w, panel.yMax - 28);
-            else DrawSkills(x, DrawHomeAttributes(x, y, w), w);
+            else DrawSkills(x, DrawAttributeCards(x, DrawHeroLevel(x, y, w), w), w);
         }
 
         Genre? _homeGenre;
@@ -6226,10 +6216,9 @@ namespace MusicWorld.UI
             var lesson = GenreLesson.For(g);
             if (known)
             {
-                bool maxed = level >= Career.MaxGenreLevel;
                 bool rested = Career.Energy >= Career.PracticeEnergy;
-                bool ok = atHome && !maxed && rested;
-                string label = maxed ? "Mastered" : rested ? $"Practise  +{Career.PracticeXp(g):0} xp" : "Too tired to practise";
+                bool ok = atHome && rested;
+                string label = rested ? "Practise" : "Too tired to practise";
                 if (Button(act, label, ok ? Genres.ColorOf(g) : Disabled, ok))
                     PassTime(60, "Practising", () => _session.TakeLesson(lesson));
             }
@@ -6243,7 +6232,8 @@ namespace MusicWorld.UI
                 : (level >= Career.MaxGenreLevel ? "Mastered" : $"{have:0}/{need:0} xp to Lv {level + 1}") +
                   $"   ·   new songs: quality {Career.SongQualityRange(g).low}-{Career.SongQualityRange(g).high}" +
                   (Career.StyleBonuses ? $"   ·   +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}% damage, +{(Career.GenreSpeedMultiplier(g) - 1f) * 100f:0}% speed" : "") +
-                  $"   ·   practice: 1 hour, -{Career.PracticeEnergy:0} energy";
+                  $"   ·   practice: 1 hour, -{Career.PracticeEnergy:0} energy, " +
+                  (level >= Career.MaxGenreLevel ? "" : $"{g} +{Career.PracticeXp(g):0} xp, ") + $"hero +{Career.HeroPracticeXp:0} xp";
             GUI.Label(new Rect(head.x + 24, head.y + 56, w - 48, 26), sub, _small);
             var bar = new Rect(head.x + 24, head.y + 90, w - 48, 14);
             Pill(bar, Palette.Cream);
@@ -6552,7 +6542,7 @@ namespace MusicWorld.UI
             }
             int rows = Mathf.CeilToInt(GenreLesson.All.Length / (float)columns);
             y += rows * (cardH + gap) + 2;
-            GUI.Label(new Rect(x, y, w, 30), "Higher levels make for better songs. Click a style to practise it; new ones are learned at the music store.", _small);
+            GUI.Label(new Rect(x, y, w, 30), "Click a style to practise it: it earns experience for the style (better songs) and for you. New ones are learned at the music store.", _small);
             y += 34;
             return y;
         }
@@ -6576,14 +6566,6 @@ namespace MusicWorld.UI
         }
 
         /// <summary>A folded paper with a "NEW" badge, bobbing gently until it's clicked.</summary>
-        /// <summary>The first style (in order) with skill points to spend, or null.</summary>
-        static Genre? StyleWithPoints()
-        {
-            foreach (var g in Genres.All)
-                if (Career.Knows(g) && Career.SkillPoints(g) > 0) return g;
-            return null;
-        }
-
         /// <summary>Under the newspaper when that's showing too.</summary>
         Rect LevelUpIconRect(bool belowPaper)
         {
@@ -6592,7 +6574,7 @@ namespace MusicWorld.UI
         }
 
         /// <summary>"Level up!": a gold badge with an up arrow and the points to spend, bobbing on the left.</summary>
-        void DrawLevelUpIcon(bool belowPaper, Genre first)
+        void DrawLevelUpIcon(bool belowPaper)
         {
             var area = LevelUpIconRect(belowPaper);
             bool hover = area.Contains(Event.current.mousePosition);
@@ -6600,15 +6582,13 @@ namespace MusicWorld.UI
             var badge = new Rect(area.x + 25, area.y + 12 + bob, 100, 100);
             Dot(new Rect(badge.x + 4, badge.y + 7, badge.width, badge.height), PanelShadow);
             Dot(badge, hover ? Color.Lerp(Palette.Butter, Color.white, 0.4f) : Palette.Butter);
-            Dot(new Rect(badge.x + 8, badge.y + 8, badge.width - 16, badge.height - 16), Genres.ColorOf(first));
+            Dot(new Rect(badge.x + 8, badge.y + 8, badge.width - 16, badge.height - 16), Palette.Leaf);
             Tri(new Rect(badge.x + 24, badge.y + 18, 52, 32), Palette.Cream, true);
             Line(new Rect(badge.x + 39, badge.y + 49, 22, 32), Palette.Cream);
-            int points = Genres.All.Where(Career.Knows).Sum(Career.SkillPoints);
             var count = new Rect(badge.xMax - 34, badge.y - 10, 48, 32);
             Pill(count, Palette.Coral);
-            GUI.Label(count, $"<size=17>+{points}</size>", _buttonText);
-            string where = _session.CurrentPhase == BuskingSession.Phase.Home ? "Spend points" : _session.CurrentPhase == BuskingSession.Phase.Map ? "Go spend them" : "Spend at home";
-            GUI.Label(new Rect(area.x - 10, badge.yMax + 10, area.width + 20, 28), hover ? where : "Level up!", Centred(_small));
+            GUI.Label(count, $"<size=17>+{Career.AttributePoints}</size>", _buttonText);
+            GUI.Label(new Rect(area.x - 10, badge.yMax + 10, area.width + 20, 28), hover ? "Spend points" : "Level up!", Centred(_small));
         }
 
         void DrawNewspaperIcon()

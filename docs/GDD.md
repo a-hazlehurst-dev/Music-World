@@ -99,7 +99,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     Every level needs more xp than the one before: 2 x (80 + 40k + 10k²) for level k+1 to k+2, so 160, 260,
     400, 580, 800, 1060, 1360, 1700, 2080 (about 8,400 xp from Lv 1 to Lv 10), then 2500 for Lv 10 to 11, up
     to 8080 for Lv 19 to 20 (about 59,000 xp from Lv 1 to Lv 20). (Doubled from 80 + 40k + 10k², which
-    levelled too fast.) Lessons and practice scale with the requirement, so they double too. (**Trial:** hero attributes replace the damage and speed below unless Options > Style bonuses too is on; see Hero attributes.) Each level above 1 makes that style hit
+    levelled too fast.) Lessons and practice scale with the requirement, so they double too. (**Trial:** hero attributes replace the damage and speed below unless Options > Style bonuses too is on; see Hero level and attributes.) Each level above 1 makes that style hit
     5% harder and play 5% faster (x1.95 each at Lv 20, about x3.8 in all); for drummers it's +3% damage and +5% speed (their bombs hit groups, so they'd race ahead at high levels). The speed half means every level
     counts even when it doesn't save a hit on someone. Powers all unlock by Lv 10; Lv 11-20 add damage and skill points.
     **[Prototype]**
@@ -256,31 +256,37 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - The start screen has an **Exit** button (top right) that closes the game straight away. **[Prototype]**
 - Vocals, more instruments, recorded songs, sound effects. **[Later]**
 
-## Hero attributes (trial)
+## Hero level and attributes (trial)
 
-The hero has seven attributes, each 0 to 100 (100 is best), shared by every style. A new hero starts at 5 in each. They replace the
-damage and speed that style levels gave. Five points are worth one old style level, so a hero gets stronger at about the same pace. **[Prototype]**
+Playing earns the hero experience, experience raises their level, and each level gives **5 points** to spend on seven attributes, each 0 to
+100 (100 is best) and shared by every style. Nothing else raises an attribute. A new hero is level 1 with 5 in each. The attributes replace
+the damage and speed that style levels gave. **[Prototype]**
 
-| Attribute | What it gives | At 5 | At 100 | Grows by |
-|---|---|---|---|---|
-| Timing | Critical chance; for drummers, fewer hits that slip behind the beat (none from 55) | 10% crits, 40% late | 19.5% crits, 0% late | landing crits |
-| Power | Damage: +1% a point (+0.6% for drums, whose bombs hit groups) | x1 | x1.95 (drums x1.57) | winning people over |
-| Rhythm | Speed: +1% a point | x1 | x1.95 | landing notes |
-| Stamina | A set uses less energy (-0.4% a point); nothing else changes, and you're still worn out below 20 energy | 20 energy a set | 12.4 energy a set | time spent playing (not on the chair) |
-| Songwriting | Only songs: +0.3 quality a point on new ones, and +1 on each polish for every 25 points | +1.5 quality | +30 quality, +4 a polish | writing (+4 points) and polishing (+2 points) songs |
-| Creativity | Only songs: the chance a new one is inspired, which raises its hidden potential by 20-40 | 5% | 43% | writing: +2 points for a different style from your last song, +2 for a different mood |
-| Charisma | Bigger tips (+0.5% a point, paid in whole pounds: part of a pound is the chance of one more) and a chance that someone won over without a crit becomes a fan anyway | x1, 0% | x1.48, 9.5% | earning tips and fans |
+| Attribute | What it gives | At 5 | At 100 |
+|---|---|---|---|
+| Timing | Critical chance; for drummers, fewer hits that slip behind the beat (none from 55) | 10% crits, 40% late | 19.5% crits, 0% late |
+| Power | Damage: +1% a point (+0.6% for drums, whose bombs hit groups) | x1 | x1.95 (drums x1.57) |
+| Rhythm | Speed: +1% a point | x1 | x1.95 |
+| Stamina | A set uses less energy (-0.4% a point); nothing else changes, and you're still worn out below 20 energy | 20 energy a set | 12.4 energy a set |
+| Songwriting | Only songs: +0.3 quality a point on new ones, and +1 on each polish for every 25 points | +1.5 quality | +30 quality, +4 a polish |
+| Creativity | Only songs: the chance a new one is inspired, which raises its hidden potential by 20-40 | 5% | 43% |
+| Charisma | Bigger tips (+0.5% a point, paid in whole pounds: part of a pound is the chance of one more) and a chance that someone won over without a crit becomes a fan anyway | x1, 0% | x1.48, 9.5% |
 
-- **Experience:** rhythm 1 a note or bomb that lands; timing 1 / the crit chance for a crit (10 for a new hero); power 20 a win-over; charisma
-  7 a win-over, 11 a tip and 18 a new fan; stamina 1.8 a second on your feet; and 10 to each (but songwriting and creativity) for finishing a set. A bomb that hits several people counts once, so drummers
-  and guitarists learn at the same pace. A point costs a fifth of the matching style level's xp: 32 at 5, 500 at 50, 1,616 at 95.
-- **Practice at home:** +2 points in one attribute, free, an hour and 10 energy. **Lesson at the music store:** +4 points, an hour, £50 + £5 a point.
+- **Experience in a set:** 1 for each note or bomb that lands (less as rhythm speeds the hero up, so rhythm isn't the only way to level quickly;
+  a bomb that hits several people counts once, so both instruments level at the same pace), 8 for each person won over, 5 more if they
+  become a fan, and 20 for playing right to the end. About 110-160 a set.
+- **Experience elsewhere:** practising a style at home 40 + 2 x the hero's level (as well as the style's own xp), a lesson at the music store twice
+  that, writing a song twice that, polishing one once. Mastered styles can still be practised for hero xp.
+- **Levels** need 100 + level² xp: 101 for the first (less than a set), 200 at level 10, 1,000 at level 30. So about a level a set for the first ten sets
+  and level 20 or so after forty. Filling every attribute takes level 134, so a hero has to specialise.
+- **Spending:** +1 or +5 on an attribute's card, at home or on the profile. Unspent points are kept. A "Level up!" badge shows on the left of the
+  screen while there are any (not during a set, or at home where the cards show them), and opens the profile. Points can't be taken back.
 - **Styles** keep their levels, but a level now only makes for better songs (see Songwriting). Crowds still have favourite styles.
 - **Options > Style bonuses too** (off by default): style levels give damage and speed as well, on top of the attributes, to compare the two ways to play.
-- **Old saves** get five points in every attribute for each level of their best style. A save from before a new attribute was added starts it at the average of the others.
-- Adding an attribute: a new HeroAttribute (at the end), its AttributeDef, what it does and where it's trained (Career, Attributes.cs).
-- Test sim (24 sets a level, one style, average win-overs a set, before and after): guitar 4.9 to 5.5 for a new hero and 6.3 to 7.9 at the top;
-  drums 5.4 to 6.4 and 12.2 to 15.2. New fans at the top about double (1.6 to 3.5 and 3.2 to 6.2).
+- **Old saves:** one from before attributes turns all its style xp into hero xp, with the points to spend. One from the attribute trial before levels
+  keeps its attributes, at the level that gives that many points. Attributes added since a save start at 5.
+- **Test mode** starts at the top level with every attribute at 100.
+- Adding an attribute: a new HeroAttribute (at the end), its AttributeDef and what it does (Attributes.cs).
 
 ## Songwriting
 
