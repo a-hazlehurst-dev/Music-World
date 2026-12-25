@@ -258,19 +258,20 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Hero attributes (trial)
 
-The hero has five attributes, each 0 to 100 (100 is best), shared by every style. A new hero starts at 5 in each. They replace the
+The hero has six attributes, each 0 to 100 (100 is best), shared by every style. A new hero starts at 5 in each. They replace the
 damage and speed that style levels gave. Five points are worth one old style level, so a hero gets stronger at about the same pace. **[Prototype]**
 
-| Attribute | What it gives | At 5 | At 100 | Grows in a set by |
+| Attribute | What it gives | At 5 | At 100 | Grows by |
 |---|---|---|---|---|
 | Timing | Critical chance; for drummers, fewer hits that slip behind the beat (none from 55) | 10% crits, 40% late | 19.5% crits, 0% late | landing crits |
 | Power | Damage: +1% a point (+0.6% for drums, whose bombs hit groups) | x1 | x1.95 (drums x1.57) | winning people over |
 | Rhythm | Speed: +1% a point | x1 | x1.95 | landing notes |
 | Stamina | A set uses less energy (-0.4% a point); nothing else changes, and you're still worn out below 20 energy | 20 energy a set | 12.4 energy a set | time spent playing (not on the chair) |
+| Songwriting | Only songs: +0.3 quality a point on new ones, and +1 on each polish for every 25 points | +1.5 quality | +30 quality, +4 a polish | writing (+4 points) and polishing (+2 points) songs |
 | Charisma | Bigger tips (+0.5% a point, paid in whole pounds: part of a pound is the chance of one more) and a chance that someone won over without a crit becomes a fan anyway | x1, 0% | x1.48, 9.5% | earning tips and fans |
 
 - **Experience:** rhythm 1 a note or bomb that lands; timing 1 / the crit chance for a crit (10 for a new hero); power 20 a win-over; charisma
-  7 a win-over, 11 a tip and 18 a new fan; stamina 1.8 a second on your feet; and 10 to each for finishing a set. A bomb that hits several people counts once, so drummers
+  7 a win-over, 11 a tip and 18 a new fan; stamina 1.8 a second on your feet; and 10 to each (but songwriting) for finishing a set. A bomb that hits several people counts once, so drummers
   and guitarists learn at the same pace. A point costs a fifth of the matching style level's xp: 32 at 5, 500 at 50, 1,616 at 95.
 - **Practice at home:** +2 points in one attribute, free, an hour and 10 energy. **Lesson at the music store:** +4 points, an hour, £50 + £5 a point.
 - **Styles** keep their levels, but a level now only makes for better songs (see Songwriting). Crowds still have favourite styles.
@@ -285,8 +286,8 @@ damage and speed that style levels gave. Five points are worth one old style lev
 The busker writes their own songs at home and plays them in sets, which shows which ones are hits.
 
 - **Writing** (Home > Songs): pick a name (typed, or "New idea" for a suggestion that fits), a known style and a mood. It takes
-  3 hours and 15 energy. Quality (1-100) is 20 + 3 x the style's level, give or take 12: 11-35 at level 1, 68-92 at level 20. **[Prototype]**
-- **Polishing:** 2 hours and 10 energy adds 5-9 quality the first time, 2 less each time after, up to three times a song. **[Prototype]**
+  3 hours and 15 energy. Quality (1-100) is 20 + 1.5 x the style's level (up to 30) + 0.3 x the hero's songwriting (up to 30), give or take 12: 11-35 for a new hero, 68-92 with both at the top. **[Prototype]**
+- **Polishing:** 2 hours and 10 energy adds 5-9 quality the first time, 2 less each time after, plus up to 4 from songwriting, up to three times a song. **[Prototype]**
 - **Moods:** Cheerful (best 6am-12pm), Rebellious (12pm-5pm), Romantic (5pm-9pm), Wistful (9pm-6am). At its best time a song's
   popularity grows 1.5x as fast. **[Prototype]**
 - **The set list:** up to 6 songs, over all styles, switched in and out on the Songs page. A new song goes in if there's room. During a

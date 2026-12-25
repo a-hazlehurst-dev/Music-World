@@ -89,8 +89,15 @@ namespace MusicWorld.Core
             return (hour >= from && hour < to) || hour + 24 < to;
         }
 
-        /// <summary>The middle of the range a new song's quality falls in: 23 at style level 1, up to 80 at level 20.</summary>
-        static int SongQualityMiddle(Genre genre) => 20 + 3 * GenreLevel(genre);
+        /// <summary>What a style's level adds to a new song's quality: 1.5 a level, up to 30.</summary>
+        public static float StyleSongQuality(Genre genre) => 1.5f * GenreLevel(genre);
+
+        /// <summary>
+        /// The middle of the range a new song's quality falls in: 20, plus up to 30 from the style's level and up to
+        /// 30 from the hero's songwriting. 23 for a new hero, 80 with both at the top.
+        /// </summary>
+        static int SongQualityMiddle(Genre genre) =>
+            Mathf.RoundToInt(20f + StyleSongQuality(genre) + SongwritingQualityAt(Attribute(HeroAttribute.Songwriting)));
 
         /// <summary>The range a new song in this style would fall in.</summary>
         public static (int low, int high) SongQualityRange(Genre genre)
@@ -116,7 +123,7 @@ namespace MusicWorld.Core
         }
 
         /// <summary>
-        /// Writes a song: quality comes from the style's level plus luck. It goes straight into the set if there's
+        /// Writes a song: quality comes from the style's level, the hero's songwriting and luck. It goes straight into the set if there's
         /// room. (The hours are spent by the caller.) Returns null if it couldn't be written.
         /// </summary>
         public static Song TryWriteSong(string name, Genre genre, SongMood mood)
@@ -132,6 +139,7 @@ namespace MusicWorld.Core
                 InSet = SongsInSet < MaxSongsInSet,
             };
             Songs.Add(song);
+            AddAttributePoints(HeroAttribute.Songwriting, WriteSongPoints);
             return song;
         }
 
@@ -141,15 +149,18 @@ namespace MusicWorld.Core
             : Energy < PolishSongEnergy ? "Too tired"
             : null;
 
-        /// <summary>Works on a song some more: 5-9 better the first time, 2 less each time after. Returns the gain.</summary>
+        /// <summary>Works on a song some more: 5-9 better the first time, 2 less each time after, and up to 4 more
+        /// from songwriting. Returns the gain.</summary>
         public static int TryPolishSong(Song song)
         {
             if (WhyCantPolish(song) != null) return 0;
             Energy -= PolishSongEnergy;
-            int gain = Mathf.Min(100 - song.Quality, UnityEngine.Random.Range(5, 10) - 2 * song.Polishes);
+            int gain = Mathf.Min(100 - song.Quality, UnityEngine.Random.Range(5, 10) - 2 * song.Polishes
+                + SongwritingPolishAt(Attribute(HeroAttribute.Songwriting)));
             song.Quality += gain;
             song.Potential = Mathf.Min(100, song.Potential + gain);
             song.Polishes++;
+            AddAttributePoints(HeroAttribute.Songwriting, PolishSongPoints);
             return gain;
         }
 

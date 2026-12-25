@@ -9,7 +9,7 @@ namespace MusicWorld.UI
     /// <summary>The hero's attributes on the home, music store and profile screens, and in the set summary.</summary>
     public partial class BuskingHUD
     {
-        const float AttributeCardH = 148f, AttributeCardButtonH = 172f;
+        const float AttributeCardH = 160f, AttributeCardButtonH = 172f;
 
         /// <summary>A card's button: its label, whether it can be pressed, and what it does.</summary>
         delegate (string label, bool ok, System.Action act) AttributeAction(AttributeDef def);
@@ -17,7 +17,7 @@ namespace MusicWorld.UI
         /// <summary>A card per attribute, side by side: value out of 100, what it gives, and a button if there's an action. Returns the y below.</summary>
         float DrawAttributeCards(float x, float y, float w, AttributeAction action = null)
         {
-            const float gap = 12f;
+            const float gap = 8f;
             int n = AttributeDef.All.Length;
             float cardW = (w - gap * (n - 1)) / n, cardH = action != null ? AttributeCardButtonH : AttributeCardH;
             for (int i = 0; i < n; i++)
@@ -26,9 +26,9 @@ namespace MusicWorld.UI
                 int value = Career.Attribute(def.Id);
                 var card = new Rect(x + i * (cardW + gap), y, cardW, cardH);
                 Pill(card, Color.Lerp(def.Color, Palette.Cream, 0.62f));
-                float cx = card.x + 14, cw = card.width - 28;
-                GUI.Label(new Rect(cx, card.y + 6, cw, 36), $"<b>{def.Name}</b>", _text);
-                GUI.Label(new Rect(cx, card.y + 6, cw, 36), $"<b>{value}</b>" + (cw > 200f ? "<size=16>/100</size>" : ""), _textRight);
+                float cx = card.x + 10, cw = card.width - 20;
+                GUI.Label(new Rect(cx, card.y + 6, cw, 36), $"<size={(cw > 170f ? 22 : 18)}><b>{def.Name}</b></size>", _text);
+                GUI.Label(new Rect(cx, card.y + 6, cw, 36), $"<b>{value}</b>", _textRight);
 
                 // The bar is the attribute itself, 0 to 100; the thin line under it is the way to the next point.
                 var bar = new Rect(cx, card.y + 46, cw, 14);
@@ -40,7 +40,7 @@ namespace MusicWorld.UI
 
                 if (action == null)
                 {
-                    GUI.Label(new Rect(cx, card.y + 116, cw, 26), $"<size=15>Grows by {def.GrowsFrom}</size>", _small);
+                    GUI.Label(new Rect(cx, card.y + 116, cw, 40), $"<size=15>Grows by {def.GrowsFrom}</size>", _small);
                     continue;
                 }
                 var (label, ok, act) = action(def);
@@ -53,7 +53,7 @@ namespace MusicWorld.UI
         float DrawHomeAttributes(float x, float y, float w)
         {
             GUI.Label(new Rect(x, y, 200, 40), "Attributes", _statNumberLeft);
-            GUI.Label(new Rect(x + 190, y + 6, w - 190, 30), $"Out of 100. Practice is free: 1 hour, -{Career.PracticeEnergy:0} energy. They grow as you play, too.", _small);
+            GUI.Label(new Rect(x + 190, y + 6, w - 190, 30), $"Out of 100. Practice is free: 1 hour, -{Career.PracticeEnergy:0} energy. They also grow as you play and write songs.", _small);
             y += 46;
             return DrawAttributeCards(x, y, w, def => (
                 Career.AttributeMaxed(def.Id) ? "Mastered" : Career.Energy < Career.PracticeEnergy ? "Too tired" : $"Practise  +{Career.AttributePracticePoints}",
@@ -80,7 +80,7 @@ namespace MusicWorld.UI
         {
             bool drums = Career.Instrument == Instrument.Drums;
             GUI.Label(new Rect(x, y, 200, 34), "<b>Attributes</b>", _text);
-            GUI.Label(new Rect(x + 170, y + 4, w - 170, 30), "0 to 100. They grow as you play; practise at home or take lessons at the music store to raise one faster.", _small);
+            GUI.Label(new Rect(x + 170, y + 4, w - 170, 30), "0 to 100. They grow as you play and write songs; practise at home or take lessons at the music store to raise one faster.", _small);
             y += 40;
             y = DrawAttributeCards(x, y, w) + 4;
 

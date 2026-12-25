@@ -1033,7 +1033,8 @@ namespace MusicWorld.Core
             if (!SetStoppedByPolice)
             {
                 EarnXp(_busker.CurrentGenre, Career.SetCompleteXp);
-                foreach (var def in AttributeDef.All) Train(def.Id, Career.AttributeXpPerSet);
+                foreach (var def in AttributeDef.All)
+                    if (def.GrowsInSets) Train(def.Id, Career.AttributeXpPerSet);
             }
             Career.SetsPlayed++;
             CurrentSong = null;

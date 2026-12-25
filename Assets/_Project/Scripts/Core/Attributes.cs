@@ -11,7 +11,8 @@ namespace MusicWorld.Core
         Power,
         Rhythm,
         Charisma,
-        Stamina
+        Stamina,
+        Songwriting
     }
 
     /// <summary>An attribute's name, colour and what it does, for the screens that show it.</summary>
@@ -20,8 +21,10 @@ namespace MusicWorld.Core
         public HeroAttribute Id;
         public string Name;
         public Color Color;
-        /// <summary>What raises it during a set, to follow "grows by".</summary>
+        /// <summary>What raises it, to follow "grows by".</summary>
         public string GrowsFrom;
+        /// <summary>Does finishing a set train it?</summary>
+        public bool GrowsInSets = true;
         /// <summary>What it gives at a value (0..100), e.g. "+12% speed".</summary>
         public Func<int, string> Effect;
 
@@ -57,6 +60,12 @@ namespace MusicWorld.Core
                 Id = HeroAttribute.Stamina, Name = "Stamina", Color = Palette.Leaf,
                 GrowsFrom = "time spent playing",
                 Effect = v => $"{Career.BaseGigEnergyCost * Career.StaminaEnergyAt(v):0.0} energy a set"
+            },
+            new AttributeDef
+            {
+                Id = HeroAttribute.Songwriting, Name = "Songwriting", Color = Palette.Heart, GrowsInSets = false,
+                GrowsFrom = "writing and polishing",
+                Effect = v => $"+{Career.SongwritingQualityAt(v):0} quality\n+{Career.SongwritingPolishAt(v)} a polish"
             },
         };
 
@@ -124,6 +133,11 @@ namespace MusicWorld.Core
         /// <summary>Stamina: a set uses 0.4% less energy a point: 20 for a new hero, down to 12.4 at 100.</summary>
         public static float StaminaEnergyAt(float value) => 1f - 0.004f * Above(value);
 
+        /// <summary>Songwriting: 0.3 a point towards a new song's quality (30 at 100, as much as a style at its top level).</summary>
+        public static float SongwritingQualityAt(float value) => 0.3f * value;
+        /// <summary>Songwriting: each polish adds one more for every 25 points.</summary>
+        public static int SongwritingPolishAt(int value) => value / 25;
+
         /// <summary>A tip with charisma's bonus, in whole pounds: any part of a pound is the chance of one more.</summary>
         public static int CharmedTip(int tip)
         {
@@ -151,7 +165,7 @@ namespace MusicWorld.Core
 
         // ---- How they grow ----
 
-        /// <summary>Experience during a set. The amounts are chosen so they all grow at about the same pace.</summary>
+        /// <summary>Experience during a set. The amounts are chosen so those that grow in sets do it at about the same pace.</summary>
         public const float RhythmXpPerHit = 1f, PowerXpPerWin = 20f,
             CharismaXpPerWin = 7f, CharismaXpPerTip = 11f, CharismaXpPerFan = 18f, AttributeXpPerSet = 10f;
         /// <summary>Stamina's, for each real second of a set spent on your feet (not on the chair).</summary>
@@ -184,6 +198,9 @@ namespace MusicWorld.Core
 
         /// <summary>Points from an hour's practice at home (free, but tiring), and from an hour's lesson (paid).</summary>
         public const int AttributePracticePoints = 2, AttributeLessonPoints = 4;
+
+        /// <summary>Songwriting points from finishing a song (3 hours), and from polishing one (2 hours).</summary>
+        public const int WriteSongPoints = 4, PolishSongPoints = 2;
 
         static void AddAttributePoints(HeroAttribute id, int points) =>
             AttributeValues[(int)id] = Mathf.Min(MaxAttribute, AttributeValues[(int)id] + points);

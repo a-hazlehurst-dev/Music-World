@@ -111,7 +111,7 @@ namespace MusicWorld.UI
             y += 76;
 
             var (low, high) = Career.SongQualityRange(_songStyle);
-            GUI.Label(new Rect(x, y, w - 380, 54), $"Quality will be <b>{low} to {high}</b>. A higher {_songStyle} level writes better songs.", _small);
+            GUI.Label(new Rect(x, y, w - 380, 54), $"Quality will be <b>{low} to {high}</b>. It gets +{Career.StyleSongQuality(_songStyle):0.#} from your {_songStyle} level and +{Career.SongwritingQualityAt(Career.Attribute(HeroAttribute.Songwriting)):0.#} from songwriting.", _small);
             string why = Career.WhyCantWriteSong(_songName, _songStyle);
             string label = why ?? $"Write it\n<size=16>{Career.WriteSongMinutes / 60} hours  ·  -{Career.WriteSongEnergy:0} energy</size>";
             if (Button(new Rect(card.xMax - 24 - 360, y, 360, 58), label, why == null ? Palette.Coral : Disabled, why == null))
@@ -123,7 +123,7 @@ namespace MusicWorld.UI
                 {
                     var song = _session.WriteSong(name, style, mood);
                     if (song == null) return;
-                    _songNote = $"You wrote <b>{Plain(song.Name)}</b>, quality {song.Quality}. " +
+                    _songNote = $"You wrote <b>{Plain(song.Name)}</b>, quality {song.Quality}. Songwriting is now {Career.Attribute(HeroAttribute.Songwriting)}. " +
                         (song.InSet ? "It's in your set: play it and see if it catches on." : "Your set is full, so take a song out to make room for it.");
                     _songScroll = Vector2.zero;
                     NewSongName();
@@ -177,7 +177,7 @@ namespace MusicWorld.UI
                     PassTime(Career.PolishSongMinutes, "Polishing", () =>
                     {
                         int gain = _session.PolishSong(song);
-                        if (gain > 0) _songNote = $"<b>{Plain(song.Name)}</b> is better for it: quality +{gain}, now {song.Quality}.";
+                        if (gain > 0) _songNote = $"<b>{Plain(song.Name)}</b> is better for it: quality +{gain}, now {song.Quality}. Songwriting is now {Career.Attribute(HeroAttribute.Songwriting)}.";
                     });
             }
             GUI.EndScrollView();
