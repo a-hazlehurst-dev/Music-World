@@ -611,14 +611,14 @@ namespace MusicWorld.UI
             y += wh + 10;
             GUI.Label(new Rect(x, y, w, 30), "<b>Game over.</b> Keep an eye on the health and happiness bars at home next time.", Centred(_small));
             y += 50;
-            int best = Genres.All.Select(Career.GenreLevel).Max();
+            var best = Career.BestAttribute;
             (string value, string label)[] stats =
             {
                 ($"{GameClock.DayNumber}", "days"),
                 ($"{Career.SetsPlayed}", "sets played"),
                 ($"{Career.Fans}", "fans"),
                 ($"£{Career.Cash}", "cash"),
-                ($"Lv {best}", "best style"),
+                ($"{Career.Attribute(best)}", $"{AttributeDef.For(best).Name.ToLowerInvariant()} (best)"),
             };
             float gap = 12, cw = (w - gap * (stats.Length - 1)) / stats.Length;
             for (int i = 0; i < stats.Length; i++)
@@ -645,7 +645,7 @@ namespace MusicWorld.UI
 
         void DrawOptions()
         {
-            var panel = Panel(960, 690);
+            var panel = Panel(960, 770);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
             GUI.Label(new Rect(x, y, w, 56), _eachSoundOpen ? "Options: each sound" : "Options", _title);
             if (GuitarSynth.Instance != null &&
@@ -674,6 +674,8 @@ namespace MusicWorld.UI
                 VolumeRow(ref y, x, w, 2, "Sound effects", "Notes, crits, Power Chord  ·  key N", synth.EffectsOn, synth.EffectsVolume, soundOn,
                     on => synth.EffectsOn = on, v => synth.EffectsVolume = v);
             }
+
+            DrawStyleBonusOption(new Rect(x, panel.yMax - 256, w, 62));
 
             // Quitting: back to the start screen (a new game, or load the save), or close the game.
             // Either asks for a second click, since anything not saved is lost.
@@ -5176,7 +5178,7 @@ namespace MusicWorld.UI
         Vector2 _mapOrigin;
         bool _profileOpen;
 
-        /// <summary>The hero's profile: who they are, how they're doing, and each style's powers.</summary>
+        /// <summary>The hero's profile: who they are, how they're doing, their attributes and styles.</summary>
         /// <summary>
         /// The five needs as a row of meters (name above, bar below, no numbers), each with faint ticks where a
         /// penalty starts. Used on the profile.
@@ -5257,63 +5259,7 @@ namespace MusicWorld.UI
             DrawNeedMeters(new Rect(x, y, w, 44));
             y += 58;
 
-            // Each style's powers: at best, and right now if different.
-            bool drums = Career.Instrument == Instrument.Drums;
-            // Drums: a bomb's hit in the middle of its blast, as the set works it out (NoteProjectile.Explode).
-            string DamageText(float d) => drums ? $"{d * NoteProjectile.ExplosionCentre:0.0}  <size=14>edge {d * NoteProjectile.ExplosionEdge:0.0}</size>" : $"{d:0.0}";
-            GUI.Label(new Rect(x, y, w, 34), "<b>Powers by style</b>", _text);
-            GUI.Label(new Rect(x + 300, y + 4, w - 300, 30), $"Range {_busker.range * Busker.InstrumentRangeFactor:0.0} for every style" + (Career.Instrument == Instrument.Drums ? $" (bombs -{Mathf.RoundToInt((1f - Busker.DrumFarDamage) * 100)}% at the edge)" : "") + $"   ·   crits hit x{_busker.critMultiplier:0.0} and make fans" + (drums ? "" : $"   ·   walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%"), _small);
-            y += 40;
-            string[] heads = Career.PowersRemoved ? new[] { "Style", "Level", drums ? "Bomb damage" : "Damage / note", drums ? "Hits / sec" : "Notes / sec", "Crit chance" }
-                : new[] { "Style", "Level", "Damage / note", "Notes / sec", "Crit chance", "Upgrades", "Skill points" };
-            float[] cols = { 0f, 0.15f, 0.28f, 0.43f, 0.57f, 0.70f, 0.92f };
-            for (int c = 0; c < heads.Length; c++)
-                GUI.Label(new Rect(x + cols[c] * w, y, w * 0.16f, 28), $"<b>{heads[c]}</b>", _small);
-            y += 32;
-            bool penalised = effects.Count > 0;
-            foreach (var g in Genres.All)
-            {
-                // Every cell (and the style's dot) is centred vertically in its row.
-                var row = new Rect(x - 12, y, w + 24, Career.Knows(g) ? 78 : 52);
-                Pill(row, Card);
-                Dot(new Rect(row.x + 14, row.y + row.height / 2f - 9f, 18, 18), Genres.ColorOf(g));
-                if (!Career.Knows(g))
-                {
-                    GUI.Label(new Rect(x + 30, row.y, w * 0.15f, row.height), $"<b>{g}</b>", _text);
-                    GUI.Label(new Rect(x + cols[1] * w, row.y, w * 0.8f, row.height), $"Not learned yet: take a {g} lesson at the music store.", _small);
-                    y += row.height + 8;
-                    continue;
-                }
-                var best = _busker.StatsFor(g, false);
-                var now = _busker.StatsFor(g, true);
-                var (have, need) = Career.GenreProgress(g);
-                string Now(string bestText, string nowText) => penalised && nowText != bestText ? $"{bestText}\n<color=#B03A2E>now {nowText}</color>" : bestText;
-                string Up(UpgradeId id) => $"{UpgradeDef.For(id).ShortName} {Career.Level(id, g)}";
-                string ups = $"{Up(UpgradeId.Volume)}  {Up(UpgradeId.Strumming)}  {Up(UpgradeId.StagePresence)}\n{Up(UpgradeId.PowerChord)}  {Up(UpgradeId.ChainChord)}" + (Career.Instrument == Instrument.Drums ? $"  {Up(UpgradeId.Flam)}" : "");
-                string[] cells = Career.PowersRemoved ? new[]
-                {
-                    $"<b>{g}</b>",
-                    need > 0 ? $"Lv {Career.GenreLevel(g)}  ({have:0}/{need:0} xp)" : $"Lv {Career.GenreLevel(g)}  (max)",
-                    Now(DamageText(best.damage), DamageText(now.damage)),
-                    Now($"{1f / best.interval:0.0}", $"{1f / now.interval:0.0}"),
-                    Now($"{best.crit * 100f:0}%", $"{now.crit * 100f:0}%"),
-                } : new[]
-                {
-                    $"<b>{g}</b>",
-                    need > 0 ? $"Lv {Career.GenreLevel(g)}  ({have:0}/{need:0} xp)" : $"Lv {Career.GenreLevel(g)}  (max)",
-                    Now(DamageText(best.damage), DamageText(now.damage)),
-                    Now($"{1f / best.interval:0.0}", $"{1f / now.interval:0.0}"),
-                    Now($"{best.crit * 100f:0}%", $"{now.crit * 100f:0}%"),
-                    ups,
-                    $"{Career.SkillPoints(g)}",
-                };
-                for (int c = 0; c < cells.Length; c++)
-                    GUI.Label(new Rect(x + cols[c] * w + (c == 0 ? 30 : 0), row.y, (c == 5 ? 0.22f : 0.13f) * w, row.height), cells[c], c == 0 ? _text : _small);
-                y += row.height + 8;
-            }
-            GUI.Label(new Rect(x, y + 4, w, 30), (drums ? "A bomb hits everyone in its blast: the first number in the middle, the second at its edge. Damage and hits a second include the style's level bonus."
-                : "Damage per note and notes a second include the style's level bonus.") + " A passer-by's favourite style hits harder still." + (Career.PowersRemoved ? "" : " Upgrades are bought at home."), _small);
-            y += 46;
+            y = DrawProfileAttributes(x, y, w, effects.Count > 0);
 
             // Inventory: items in the first slots, then any police fine tickets (these don't use up item slots).
             GUI.Label(new Rect(x, y, w, 34), $"<b>Equipment</b>", _text);
@@ -5723,9 +5669,11 @@ namespace MusicWorld.UI
             }
             y += Mathf.Ceil(MusicStore.Shelf.Length / 2f) * (ch + gap) + 8;
 
+            y = DrawStoreAttributes(x, y, w);
+
             // Lessons with a teacher: an hour, paid. A style you know: a big chunk of experience (no energy needed).
             // One you don't: learn it, as at home.
-            GUI.Label(new Rect(x, y, w, 36), "<b>Lessons</b>   <size=17>an hour with a teacher: twice the experience of practising at home, and no energy needed</size>", _text);
+            GUI.Label(new Rect(x, y, w, 36), "<b>Style lessons</b>   <size=17>learn a new style, or get better at writing songs in one you know</size>", _text);
             y += 42;
             for (int i = 0; i < GenreLesson.All.Length; i++)
             {
@@ -5930,7 +5878,7 @@ namespace MusicWorld.UI
         void DrawSetSummary(Rect map)
         {
             bool fined = _session.SetFine > 0 || (_session.SetOfficerChecked && _session.PlayingWithoutPermit);
-            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
+            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + SummaryAttributesHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
@@ -5960,6 +5908,8 @@ namespace MusicWorld.UI
             xp.Append(xp.Length == 0 ? "No experience this set" : "").Append($"   ·   Happiness {(dh >= 0f ? "+" : "")}{Mathf.RoundToInt(dh)} (now {Career.HappinessShown})");
             GUI.Label(new Rect(card.x + 22, card.y + 204, card.width - 44, 56), xp.ToString(), _small);
             float noteY = card.y + 262;
+            DrawSummaryAttributes(card.x + 22, noteY, card.width - 44);
+            noteY += SummaryAttributesHeight;
             DrawSummarySongs(card.x + 22, noteY, card.width - 44);
             noteY += SummarySongsHeight;
             if (_session.SetReporterVisited)
@@ -6240,7 +6190,7 @@ namespace MusicWorld.UI
             y += 44;
 
             if (_homeGenre.HasValue) DrawGenreDetails(_homeGenre.Value, x, y, w, panel.yMax - 28);
-            else DrawSkills(x, y, w);
+            else DrawSkills(x, DrawHomeAttributes(x, y, w), w);
         }
 
         Genre? _homeGenre;
@@ -6291,7 +6241,9 @@ namespace MusicWorld.UI
 
             string sub = !known ? $"{(lesson != null ? lesson.Description : "")}   ·   take a lesson at {MusicStore.Name}, the music store, to learn it"
                 : (level >= Career.MaxGenreLevel ? "Mastered" : $"{have:0}/{need:0} xp to Lv {level + 1}") +
-                  $"   ·   +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}% damage, +{(Career.GenreSpeedMultiplier(g) - 1f) * 100f:0}% speed with {g}   ·   practice: 1 hour, -{Career.PracticeEnergy:0} energy";
+                  $"   ·   new songs: quality {Career.SongQualityRange(g).low}-{Career.SongQualityRange(g).high}" +
+                  (Career.StyleBonuses ? $"   ·   +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}% damage, +{(Career.GenreSpeedMultiplier(g) - 1f) * 100f:0}% speed" : "") +
+                  $"   ·   practice: 1 hour, -{Career.PracticeEnergy:0} energy";
             GUI.Label(new Rect(head.x + 24, head.y + 56, w - 48, 26), sub, _small);
             var bar = new Rect(head.x + 24, head.y + 90, w - 48, 14);
             Pill(bar, Palette.Cream);
@@ -6518,7 +6470,7 @@ namespace MusicWorld.UI
                 "Your music does the work (walk with WASD or the arrows, but your powers dip while moving). Notes fly at passers-by and wear down their " +
                 "resistance. At zero they stop, listen and tip. Win someone over with a critical hit and they become a fan.\n" +
                 "Everyone secretly likes one style. The right one hits harder and keeps listeners around; " +
-                "the wrong one makes them wander off. Learn more styles at home.";
+                "the wrong one makes them wander off. Learn more styles at the music store.";
             float hh = _text.CalcHeight(new GUIContent(howTo), w);
             GUI.Label(new Rect(x, y, w, hh), howTo, _text);
             y += hh + 18;
@@ -6555,12 +6507,12 @@ namespace MusicWorld.UI
         }
 
         /// <summary>
-        /// Home's Skills section: a card per style with its level and an xp bar. Click a card to open that style's
+        /// Home's Styles section: a card per style with its level and an xp bar. Click a card to open that style's
         /// page (practise or learn it there, and its skill tree).
         /// </summary>
         float DrawSkills(float x, float y, float w)
         {
-            GUI.Label(new Rect(x, y, w, 40), "Skills", _statNumberLeft);
+            GUI.Label(new Rect(x, y, w, 40), "Styles", _statNumberLeft);
             y += 46;
 
             const int columns = 4;
@@ -6600,7 +6552,7 @@ namespace MusicWorld.UI
             }
             int rows = Mathf.CeilToInt(GenreLesson.All.Length / (float)columns);
             y += rows * (cardH + gap) + 2;
-            GUI.Label(new Rect(x, y, w, 30), "Click a style to practise it, learn it, or see its powers (powers are added and levelled up at the music store).", _small);
+            GUI.Label(new Rect(x, y, w, 30), "Higher levels make for better songs. Click a style to practise it; new ones are learned at the music store.", _small);
             y += 34;
             return y;
         }

@@ -9,7 +9,7 @@ namespace MusicWorld.World
 {
     /// <summary>
     /// Someone walking past the busker. The music wears down their resistance;
-    /// at zero they stop to listen and tip. Beaten with a critical hit, they become a fan.
+    /// at zero they stop to listen and tip. Beaten with a critical hit (or by the busker's charisma), they become a fan.
     /// </summary>
     public class PasserBy : MonoBehaviour
     {
@@ -963,7 +963,7 @@ namespace MusicWorld.World
             _tasteRevealed = true; // the hit shows what they like
             if (genre == LeastFavouriteGenre) _hitByHated = true; // now they look angry (while it keeps playing)
             Resistance -= damage;
-            if (_session != null) _session.OnHit(genre);
+            if (_session != null) _session.OnHit(genre, critical);
             _barRoot.gameObject.SetActive(true);
             _flashTimer = 0.08f;
 
@@ -1000,11 +1000,13 @@ namespace MusicWorld.World
 
             // Most who stop to listen give a small tip. Their favourite style makes them likelier to, and a bit more
             // generous; new fans always tip.
-            float tipChance = critical ? 1f : TipChanceFor(Level, liked);
+            // A crit makes a fan, and now and then the busker's charisma does without one.
+            bool charmed = critical || Random.value < Career.CharmFanChanceAt(Career.Attribute(HeroAttribute.Charisma));
+            float tipChance = charmed ? 1f : TipChanceFor(Level, liked);
             int tipAmount = Random.value < tipChance
-                ? Mathf.Max(1, Mathf.RoundToInt(_tipBase * (liked ? 1.5f : 1f) * (critical ? 1.5f : 1f)))
+                ? Career.CharmedTip(Mathf.Max(1, Mathf.RoundToInt(_tipBase * (liked ? 1.5f : 1f) * (critical ? 1.5f : 1f))))
                 : 0;
-            IsFan = critical && !hated;
+            IsFan = charmed && !hated;
             // Won over in the style they like least: they'll listen, grudgingly, but never tip or become a fan.
             if (hated) { tipAmount = 0; _wonWhileAngry = true; }
 
@@ -1103,7 +1105,7 @@ namespace MusicWorld.World
             _barRoot.gameObject.SetActive(false);
             FloatingText.Bubble(transform, string.Format(Pick(WelcomeBackLines), Career.BuskerName), Palette.Heart, 2.6f, 20, true);
             // Always a tip, and a generous one.
-            _tipToDrop = Mathf.Max(1, Mathf.RoundToInt(_tipBase * 1.5f));
+            _tipToDrop = Career.CharmedTip(Mathf.Max(1, Mathf.RoundToInt(_tipBase * 1.5f)));
             _caseSide = transform.position.x < _busker.CasePosition.x ? -1f : 1f;
             JoinCrowd();
             _listenTimeLeft = 999f; // fans stay to the end of the set

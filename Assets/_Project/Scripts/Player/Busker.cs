@@ -18,7 +18,6 @@ namespace MusicWorld.Player
         public float range = 5.2f;
         public float baseDamage = 6f; // (was 8: cut by a quarter for both instruments)
         public float baseAttackInterval = 0.7f;
-        public float baseCritChance = 0.10f;
         public float critMultiplier = 2.5f;
         public float powerChordInterval = 5f;
 
@@ -40,8 +39,10 @@ namespace MusicWorld.Player
         // Powers belong to the style being played: each style has its own skill tree.
         public float Damage => baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, CurrentGenre)) * PowerFactor;
         /// <summary>Faster with the Strumming upgrade; slower when the busker is tired or moving.</summary>
-        public float AttackInterval => baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, CurrentGenre)) / Career.GenreSpeedMultiplier(CurrentGenre) / Career.ConditionFactor / PowerFactor;
-        public float CritChance => Mathf.Min(0.9f, baseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, CurrentGenre)) * PowerFactor;
+        public float AttackInterval => baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, CurrentGenre)) / Career.SpeedMultiplier(CurrentGenre) / Career.ConditionFactor / PowerFactor;
+        /// <summary>From the hero's timing.</summary>
+        static float BaseCritChance => Career.CritChanceAt(Career.Attribute(HeroAttribute.Timing));
+        public float CritChance => Mathf.Min(0.9f, BaseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, CurrentGenre)) * PowerFactor;
         public int PowerChordLevel => Career.Level(UpgradeId.PowerChord, CurrentGenre);
         public int ChainChordLevel => Career.Level(UpgradeId.ChainChord, CurrentGenre);
         /// <summary>Drums only: the Flam power's level for the style being played.</summary>
@@ -80,7 +81,7 @@ namespace MusicWorld.Player
         float _flamTimer = 1.5f;
 
         /// <summary>
-        /// A style's powers for the profile page, standing still: damage per note (with the style's level bonus),
+        /// A style's powers for the profile page, standing still: damage per note (with the hero's attributes),
         /// seconds between notes and crit chance. With condition, tiredness, hunger, grumpiness and playing worn
         /// out are included (as they would be if a set started now); without, it's the busker at their best.
         /// </summary>
@@ -88,9 +89,9 @@ namespace MusicWorld.Player
         {
             float power = withCondition ? Career.GrumpyFactor * Career.WornOutFactor * Career.HappinessFactor * Career.HealthFactor : 1f;
             float condition = withCondition ? Career.ConditionFactor : 1f;
-            float damage = baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, genre)) * Career.GenreDamageMultiplier(genre) * power;
-            float interval = baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, genre)) / Career.GenreSpeedMultiplier(genre) / condition / power;
-            float crit = Mathf.Min(0.9f, baseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, genre)) * power;
+            float damage = baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, genre)) * Career.DamageMultiplier(genre) * power;
+            float interval = baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, genre)) / Career.SpeedMultiplier(genre) / condition / power;
+            float crit = Mathf.Min(0.9f, BaseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, genre)) * power;
             return (damage, interval, crit);
         }
 
@@ -592,10 +593,8 @@ namespace MusicWorld.Player
         bool _slipDecided;
         float _slipSeconds;
 
-        /// <summary>Chance a drummer's hit slips behind the beat: 40% at style level 1, 4% less each level, never from level 11.</summary>
-        public static float BeatMissChance(int level) => Mathf.Max(0f, 0.4f - 0.04f * (Mathf.Max(1, level) - 1));
         /// <summary>
-        /// Tiredness makes you sloppier, at any level: +15% chance to miss a beat when tired (energy under 40),
+        /// Tiredness makes you sloppier, whatever your timing: +15% chance to miss a beat when tired (energy under 40),
         /// rising to +30% as you run out of energy; +10% more when sleepy.
         /// </summary>
         public static float TiredMissExtra()
@@ -607,8 +606,9 @@ namespace MusicWorld.Player
             return extra;
         }
 
-        /// <summary>The chance to miss this beat: your level's, plus tiredness (at most 75%).</summary>
-        public static float BeatMissChanceNow(int level) => Mathf.Min(0.75f, BeatMissChance(level) + TiredMissExtra());
+        /// <summary>The chance to miss this beat: from the hero's timing, plus tiredness (at most 75%).</summary>
+        public static float BeatMissChanceNow() =>
+            Mathf.Min(0.75f, Career.BeatMissChanceAt(Career.Attribute(HeroAttribute.Timing)) + TiredMissExtra());
         /// <summary>A bomb from a hit that missed the beat does this share of the damage.</summary>
         public const float MissedBeatDamage = 0.6f;
         float _stepsStalledFor;
@@ -661,11 +661,11 @@ namespace MusicWorld.Player
             if (_attackTimer < -AttackInterval) _attackTimer = -AttackInterval; // don't bank more than one hit
             if (_attackTimer <= 0f && FindNearestTarget() != null)
             {
-                // Low-level drummers sometimes slip behind the beat: decided once per hit.
+                // Drummers with low timing sometimes slip behind the beat: decided once per hit.
                 if (!_slipDecided)
                 {
                     _slipDecided = true;
-                    _slipSeconds = Random.value < BeatMissChanceNow(Career.GenreLevel(CurrentGenre)) ? Random.Range(0.05f, 0.11f) : 0f;
+                    _slipSeconds = Random.value < BeatMissChanceNow() ? Random.Range(0.05f, 0.11f) : 0f;
                 }
                 synth.ArmDrumHit(AttackInterval < beatSeconds, _slipSeconds); // faster than the beat: the "and"s too, so every level's speed counts
             }
@@ -963,7 +963,7 @@ namespace MusicWorld.Player
             bool crit = Random.value < CritChance;
             float genreMult = genre == target.PreferredGenre ? Genres.MatchMultiplier
                 : genre == target.LeastFavouriteGenre ? Genres.HatedMultiplier : Genres.MismatchMultiplier;
-            float dmg = Damage * damageScale * genreMult * Career.GenreDamageMultiplier(genre)
+            float dmg = Damage * damageScale * genreMult * Career.DamageMultiplier(genre)
                 * (_session != null ? _session.SongPower(genre) : 1f) * (crit ? critMultiplier : 1f);
             if (extra != 0f) dmg = Mathf.Max(0.5f, dmg + extra);
             target.TakeHit(dmg, crit, genre);
