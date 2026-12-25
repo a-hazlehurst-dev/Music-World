@@ -3266,31 +3266,30 @@ namespace MusicWorld.UI
             b.width > 0f && a.xMax > b.x - m && a.x < b.xMax + m && a.yMax > b.y - m && a.y < b.yMax + m;
 
         /// <summary>
-        /// The Old Quarter's church in its churchyard: grass inside a hedge, rows of gravestones, a couple of
-        /// yews, and a path to the door; the church of old stone under a slate roof, a nave with a transept
+        /// The Old Quarter's church in its churchyard: grass inside a low stone wall (a gate on the town side),
+        /// rows of gravestones, a spreading tree among them and a yew by the church, and a path to the door; the church of old stone under a slate roof, a nave with a transept
         /// across it, and a square west tower with a slate spire and a cross.
         /// </summary>
         void DrawChurch(Rect yard)
         {
-            var hedge = Color.Lerp(Palette.Leaf, Palette.Ink, 0.3f);
-            Tile(new Rect(yard.x - 2f, yard.y - 2f, yard.width + 4f, yard.height + 4f), hedge);
-            Tile(yard, Color.Lerp(Palette.Leaf, Palette.Cream, 0.45f));
+            Line(yard, Color.Lerp(Palette.Leaf, Palette.Cream, 0.45f));
+            // A spreading tree in the bottom-left corner of the yard, the graves leaving room round it.
+            var treeFoot = new Vector2(yard.x + 17f, yard.yMax - 8f);
             // Gravestones in rows across the front of the yard.
             for (float gy = yard.y + yard.height * 0.68f; gy < yard.yMax - 6f; gy += 9f)
                 for (float gx = yard.x + 6f; gx < yard.xMax - 6f; gx += 8f)
-                    if (Rand((int)gx, (int)gy) > 0.25f)
+                    if (Rand((int)gx, (int)gy) > 0.25f && (gx > treeFoot.x + 14f || gy < treeFoot.y - 22f))
                     {
                         Line(new Rect(gx + 1f, gy + 1.5f, 3f, 4f), new Color(0f, 0f, 0f, 0.15f));
                         Line(new Rect(gx, gy, 3f, 4f), new Color(0.78f, 0.78f, 0.8f));
                     }
-            // Yews.
-            foreach (var at in new[] { new Vector2(yard.x + 9f, yard.y + 9f), new Vector2(yard.xMax - 10f, yard.y + yard.height * 0.62f) })
-            {
-                MapTree(new Vector2(at.x, at.y + 4f), 20f, TreeKind.Conifer, new Color(0.62f, 0.72f, 0.66f)); // dark yews
-            }
             // The path from the gate (on the right, towards the town) to the door.
             float pathY = yard.y + yard.height * 0.52f;
-            Line(new Rect(yard.x + yard.width * 0.5f, pathY, yard.width * 0.5f + 2f, 5f), new Color(0.82f, 0.76f, 0.68f));
+            Line(new Rect(yard.x + yard.width * 0.5f, pathY, yard.width * 0.5f + 4f, 5f), new Color(0.82f, 0.76f, 0.68f));
+            ChurchyardWall(yard, pathY - 2f, pathY + 7f);
+            // The trees: the spreading one among the graves, and a dark yew beside the church.
+            MapTree(treeFoot, 30f, TreeKind.Round, new Color(0.9f, 0.97f, 0.86f));
+            MapTree(new Vector2(yard.xMax - 10f, yard.y + yard.height * 0.62f + 4f), 20f, TreeKind.Conifer, new Color(0.62f, 0.72f, 0.66f));
 
             // The church itself: one picture in the map's 3/4 view (nave, transept, chancel, west tower and spire).
             // Drawn at the map's own scale, one picture pixel to one map pixel, so it matches the buildings around it.
@@ -3298,6 +3297,43 @@ namespace MusicWorld.UI
             var pic = new Rect(yard.center.x - ChurchPicture.Width * scale * 0.5f, yard.y + yard.height * 0.62f - ChurchPicture.Ground.y * scale,
                 ChurchPicture.Width * scale, ChurchPicture.Height * scale);
             GUI.DrawTexture(pic, ChurchPicture.Texture);
+        }
+
+        static readonly Color WallStone = new Color(0.74f, 0.72f, 0.68f), WallTop = new Color(0.84f, 0.82f, 0.78f),
+            WallFace = new Color(0.58f, 0.56f, 0.54f), WallJoint = new Color(0.5f, 0.48f, 0.47f);
+
+        /// <summary>A low drystone wall round the churchyard, in the map's 3/4 view: a pale coping on top, its
+        /// front face showing below the near side, stone joints along it, and a gap for the gate on the right
+        /// (from gateTop to gateBottom) between two square posts.</summary>
+        void ChurchyardWall(Rect yard, float gateTop, float gateBottom)
+        {
+            const float t = 4f, face = 3f;
+            var ink = Color.Lerp(WallFace, Palette.Ink, 0.4f);
+            void Run(Rect r, bool across)
+            {
+                Line(new Rect(r.x - 0.75f, r.y - 0.75f, r.width + 1.5f, r.height + 1.5f), ink);
+                Line(r, WallStone);
+                Line(across ? new Rect(r.x, r.y, r.width, 1.25f) : new Rect(r.x, r.y, 1.25f, r.height), WallTop);
+                if (across) for (float jx = r.x + 4f + (r.y % 3f); jx < r.xMax - 1f; jx += 6f) Line(new Rect(jx, r.y + 1.5f, 0.75f, r.height - 1.5f), WallJoint);
+                else for (float jy = r.y + 5f; jy < r.yMax - 1f; jy += 6f) Line(new Rect(r.x + 1.5f, jy, r.width - 1.5f, 0.75f), WallJoint);
+            }
+            float x0 = yard.x - t, x1 = yard.xMax, y0 = yard.y - t, y1 = yard.yMax;
+            // Its shadow on the ground, down and right like the buildings'.
+            Tile(new Rect(x0 + 2f, y1 + t + face, x1 + t - x0, 3f), new Color(0.2f, 0.24f, 0.3f, 0.18f));
+            Run(new Rect(x0, y0, x1 + t - x0, t), true);                 // the far side
+            Run(new Rect(x0, y0 + t, t, y1 - y0 - t), false);             // the left
+            Run(new Rect(x1, y0 + t, t, gateTop - y0 - t), false);        // the right, above the gate
+            Run(new Rect(x1, gateBottom, t, y1 - gateBottom), false);     // and below it
+            Run(new Rect(x0, y1, x1 + t - x0, t), true);                  // the near side
+            Line(new Rect(x0 - 0.75f, y1 + t, x1 + t - x0 + 1.5f, face + 0.75f), ink);
+            Line(new Rect(x0, y1 + t, x1 + t - x0, face), WallFace);      // its face, seen over the top
+            // The gate posts: square, a little taller, with pale caps.
+            foreach (float py in new[] { gateTop - 3f, gateBottom - 1f })
+            {
+                Line(new Rect(x1 - 1.75f, py - 0.75f, t + 3.5f, 5.5f), ink);
+                Line(new Rect(x1 - 1f, py, t + 2f, 4f), WallStone);
+                Line(new Rect(x1 - 1f, py, t + 2f, 1.5f), WallTop);
+            }
         }
 
         float _roadGap; // grass and kerb between a district's edge and the road beside it, in pixels
