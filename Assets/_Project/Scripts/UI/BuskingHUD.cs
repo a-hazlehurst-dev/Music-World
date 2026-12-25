@@ -1449,7 +1449,7 @@ namespace MusicWorld.UI
                 float x = town.x + p.x * town.width + (across ? 0f : w.Side * side);
                 // On the far (lower) side of a street, the person stands a bit further down so their body (drawn
                 // upwards from their feet) clears the road, but not so far that they'd be standing on the plots.
-                float y = town.y + p.y * town.height + (across ? w.Side * side + (w.Side > 0 && side > 10f ? 10f : 0f) : 0f);
+                float y = town.y + RY(p.y) * town.height + (across ? w.Side * side + (w.Side > 0 && side > 10f ? 10f : 0f) : 0f);
                 if (x < -20f || y < -30f || x > _mapGroupSize.x + 20f || y > _mapGroupSize.y + 20f) continue; // off screen
                 if (streets && BehindSomething(x, y) != (which == WalkersBehind)) continue;
                 MapPerson(x, y, w);
@@ -1684,8 +1684,8 @@ namespace MusicWorld.UI
         Vector2 LanePoint(Rect town, int from, int to, int road, float along, out Vector2 dir)
         {
             var a = _carNodes[from]; var b = _carNodes[to];
-            var pa = new Vector2(town.x + a.x * town.width, town.y + a.y * town.height);
-            var pb = new Vector2(town.x + b.x * town.width, town.y + b.y * town.height);
+            var pa = new Vector2(town.x + a.x * town.width, town.y + RY(a.y) * town.height);
+            var pb = new Vector2(town.x + b.x * town.width, town.y + RY(b.y) * town.height);
             var d = pb - pa;
             float len = d.magnitude;
             dir = len > 1e-4f ? d / len : new Vector2(1f, 0f);
@@ -1747,7 +1747,7 @@ namespace MusicWorld.UI
                 if (n <= 0) continue;
                 total += n;
                 var at = TownMap.PositionOf(i);
-                var pin = new Vector2(town.x + at.x * town.width, town.y + at.y * town.height);
+                var pin = new Vector2(town.x + at.x * town.width, town.y + RY(at.y) * town.height);
                 var kind = v.Theme == VenueTheme.StationUnderpass ? CrowdKind.Station : IsBuildingPlace(i) ? CrowdKind.Building : CrowdKind.Outdoor;
                 var trips = CrowdTrips(town, i, pin, n, kind);
                 for (int k = 0; k < trips.Count; k++)
@@ -1824,7 +1824,7 @@ namespace MusicWorld.UI
             else if (kind == CrowdKind.Station)
             {
                 var j = TownMap.PathJoin(venue);
-                var join = new Vector2(town.x + j.x * town.width, town.y + j.y * town.height);
+                var join = new Vector2(town.x + j.x * town.width, town.y + RY(j.y) * town.height);
                 var toPin = pin - join;
                 entrance = toPin.magnitude > 40f ? toPin.normalized * -36f : join - pin; // under the pin, at its edge
             }
@@ -2055,6 +2055,7 @@ namespace MusicWorld.UI
             _mapGroupSize = new Vector2(map.width, map.height);
             var town = new Rect((MapMarginX - _mapPan.x) * TownW, (MapMarginY - _mapPan.y) * TownH, TownW, TownH);
             _town = town;
+            _townStatic = town;
             // Roads first (the river and the bridges go over them), so the junctions join up cleanly.
             Road(Sub(town, -MapMarginX, 0.4f, 1f + 2f * MapMarginX, 0.05f));
             Road(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.78f + MapMarginY));  // ends at the river road
@@ -2144,7 +2145,7 @@ namespace MusicWorld.UI
             for (int i = 0; i < Venue.All.Length; i++)
             {
                 var v = Venue.All[i];
-                var centre = new Vector2(town.x + v.MapPosition.x * town.width, town.y + v.MapPosition.y * town.height);
+                var centre = new Vector2(town.x + v.MapPosition.x * town.width, town.y + RY(v.MapPosition.y) * town.height);
                 bool hover = _mouseInMap && new Rect(centre.x - 90, centre.y - 50, 180, 120).Contains(Event.current.mousePosition);
                 if (hover) { hovered = v; _hoverPlace = i; }
                 bool locked = !v.IsOpen(Career.Fans);
@@ -2375,7 +2376,7 @@ namespace MusicWorld.UI
         void CentreMapOn(Vector2 at)
         {
             _mapPan.x = MapMarginX + at.x - 0.5f * _w / TownW;
-            _mapPan.y = MapMarginY + at.y - 0.5f * _h / TownH;
+            _mapPan.y = MapMarginY + RY(at.y) - 0.5f * _h / TownH;
             ClampMapPan();
         }
         float _mapDragDistance;
@@ -2506,14 +2507,14 @@ namespace MusicWorld.UI
         /// <summary>Keep the view on the world (or centre the world if the screen is bigger than it).</summary>
         void ClampMapPan()
         {
-            float maxX = 1f + 2f * MapMarginX - _w / TownW, maxY = 1f + 2f * MapMarginY - _h / TownH;
+            float maxX = 1f + 2f * MapMarginX - _w / TownW, maxY = 1f + 2f * MapMarginY + RiverExtra - _h / TownH;
             _mapPan.x = maxX < 0f ? maxX / 2f : Mathf.Clamp(_mapPan.x, 0f, maxX);
             _mapPan.y = maxY < 0f ? maxY / 2f : Mathf.Clamp(_mapPan.y, 0f, maxY);
         }
 
         void MapLabel(Rect town, Vector2 at, string text)
         {
-            var r = new Rect(town.x + at.x * town.width - 120, town.y + at.y * town.height - 16, 240, 32);
+            var r = new Rect(town.x + at.x * town.width - 120, town.y + RY(at.y) * town.height - 16, 240, 32);
             GUI.Label(r, $"<b>{text}</b>", Centred(_mapLabel));
         }
 
@@ -2687,9 +2688,9 @@ namespace MusicWorld.UI
                 }
             }
             // A barge tied up in the river, and its mooring lines.
-            var barge = Sub(town, 0.73f, 0.945f, 0f, 0f); // (its cabin clear of the crane, which reaches over its containers)
+            var barge = Sub(town, 0.73f, 0.9525f, 0f, 0f); // (its cabin clear of the crane, which reaches over its containers)
             MapBoat(new Vector2(barge.x, barge.y), 120f, BoatKind.Cargo, false);
-            float quayTop = town.y + 0.978f * town.height;
+            float quayTop = town.y + RY(0.978f) * town.height;
             foreach (float off in new[] { -48f, 48f })
             {
                 var a = new Vector2(barge.x + off, barge.y + 6f);
@@ -2704,7 +2705,7 @@ namespace MusicWorld.UI
             // east crane over its deck, its lines run out to the quay's bollards.
             if (Harbour.ShipInNow)
             {
-                var berth = Sub(town, ShipBerthX, 0.94f, 0f, 0f);
+                var berth = Sub(town, ShipBerthX, 0.95f, 0f, 0f);
                 MapBoat(new Vector2(berth.x, berth.y), 190f, BoatKind.Cargo, false);
                 foreach (float off in new[] { -80f, 76f })
                 {
@@ -2792,7 +2793,7 @@ namespace MusicWorld.UI
             foreach (int place in TownMap.Places())
             {
                 var j = TownMap.PathJoin(place);
-                float jx = _town.x + j.x * _town.width, jy = _town.y + j.y * _town.height;
+                float jx = _town.x + j.x * _town.width, jy = _town.y + RY(j.y) * _town.height;
                 if (jy >= r.y - 6f && jy <= r.yMax + 6f && Mathf.Abs(x - jx) < 22f) return true;
             }
             return false;
@@ -2956,7 +2957,8 @@ namespace MusicWorld.UI
         /// </summary>
         void DrawQuay(Rect town)
         {
-            var q = Sub(town, 1.0f, 0.452f, 0.02f, NorthPromenadeTop - 0.452f + 0.026f);
+            // The deck comes down to the promenade, which carries on under its foot (see QuayLanding).
+            var q = Sub(town, 1.0f, 0.452f, 0.02f, NorthPromenadeTop - 0.452f);
             const float side = 5f, drop = 6f;
             var deck = Color.Lerp(Palette.Wood, Palette.Cream, 0.3f);
             var plank = Color.Lerp(Palette.Wood, Palette.Ink, 0.15f);
@@ -2970,11 +2972,10 @@ namespace MusicWorld.UI
                 Line(new Rect(q.xMax + 1f, py, 4.5f, 10f), ink);
                 Line(new Rect(q.xMax + 1.5f, py, 3.5f, 9f), face);
             }
-            // The side over the water and the end over the promenade, outlined, then the deck.
-            WallsOutline(q.x, q.y, q.width, q.height, drop, side, ink);
+            // The side over the water, outlined, then the deck; its foot meets the promenade at the same level.
+            RightWall(q.xMax + 1.5f, q.y - 1.5f, side, q.height + 1.5f, drop, ink);
             RightWall(q.xMax, q.y, side, q.height, drop, face);
-            FrontWall(q.x, q.yMax, q.width, drop, side, Color.Lerp(Palette.Wood, Palette.Ink, 0.22f));
-            Line(new Rect(q.x - 1.5f, q.y - 1.5f, q.width + 3f, q.height + 3f), ink);
+            Line(new Rect(q.x - 1.5f, q.y - 1.5f, q.width + 3f, q.height + 1.5f), ink);
             Line(q, deck);
             // Planks across the deck, their joints staggered, and a timber edge along the water side.
             // (Long boards across: a butt joint only every fifth board, at the joists, so it reads as timber.)
@@ -2986,6 +2987,7 @@ namespace MusicWorld.UI
                 if (row % 3 == 0) Line(new Rect(q.x + 2f + Rand(row, 71) * (q.width - 8f), py - 2.5f, 3f, 0.75f), Color.Lerp(deck, plank, 0.5f)); // grain
             }
             Line(new Rect(q.xMax - 2.5f, q.y, 2.5f, q.height), face);
+            QuayLanding(town, q, side, drop, ink);
             // A ladder down the side, about two-thirds of the way along.
             float ly = q.y + q.height * 0.78f;
             for (int k = 0; k < 2; k++)
@@ -3014,6 +3016,38 @@ namespace MusicWorld.UI
                 Dot(new Rect(q.x + 14.75f, cy + 1.75f, 5.5f, 5.5f), new Color(0.55f, 0.36f, 0.24f));
                 Line(new Rect(q.x + 14.75f, cy + 4f, 5.5f, 0.75f), ink);
             }
+        }
+
+        /// <summary>
+        /// Where the quay meets the north promenade: the promenade's paving, kerb, embankment wall and railing carry
+        /// on east under the quay's foot to its far side, a timber sill marks where deck meets stone, and the
+        /// embankment turns the corner into the harbour, so the two read as one waterfront.
+        /// </summary>
+        void QuayLanding(Rect town, Rect q, float side, float drop, Color ink)
+        {
+            var r = new Rect(q.x - 2f, q.yMax, q.width + side + 2f, Sub(town, 0f, NorthPromenadeTop, 0f, 0.882f - NorthPromenadeTop).height);
+            var wallColour = Color.Lerp(FootEdge, Palette.Ink, 0.25f);
+            // The embankment's corner: its east face down to the water, then the wall along the front.
+            RightWall(r.xMax, r.y, 4f, r.height + 8f, 4f, Color.Lerp(FootEdge, Palette.Ink, 0.4f));
+            var wall = new Rect(r.x, r.yMax, r.width, 8f);
+            Line(wall, wallColour);
+            Line(new Rect(wall.x, wall.y + 3f, wall.width, 1f), Color.Lerp(FootEdge, Palette.Ink, 0.4f));
+            Line(new Rect(wall.x, wall.yMax, wall.width + 4f, 3f), new Color(0.2f, 0.3f, 0.4f, 0.2f));
+            // The paving, with its joints, and the kerb along the water.
+            Line(r, FootPaving);
+            for (float jx = r.x + 8f; jx < r.xMax; jx += 10f) Line(new Rect(jx, r.y, 1f, r.height), FootJoint);
+            Line(new Rect(r.x, r.yMax - 3f, r.width, 3f), FootEdge);
+            Line(new Rect(r.xMax - 2f, r.y, 2f, r.height), FootEdge); // the kerb turning the corner
+            // A timber sill where the deck comes down onto the stone.
+            Line(new Rect(q.x - 1.5f, q.yMax - 1f, q.width + 3f, 2.5f), ink);
+            Line(new Rect(q.x, q.yMax - 0.5f, q.width, 1.5f), Color.Lerp(Palette.Wood, Palette.Ink, 0.22f));
+            // The railing runs on round the corner and ends at a post.
+            float railY = r.yMax - 4f;
+            var postColour = Color.Lerp(Palette.Cream, Palette.Ink, 0.4f);
+            Line(new Rect(r.x, railY - 4f, r.width - 1f, 1.5f), Palette.Cream);
+            Line(new Rect(r.xMax - 2f, r.y + 1f, 1.5f, railY - r.y - 2.5f), Palette.Cream);
+            for (float px = r.x + 6f; px < r.xMax; px += 12f) Line(new Rect(px, railY - 4f, 1.5f, 5f), postColour);
+            Line(new Rect(r.xMax - 2.5f, railY - 4f, 2f, 5f), postColour);
         }
 
         /// <summary>A boat on the water, centred at `at`, `length` pixels long, bow to the right: its shadow and a
@@ -3390,7 +3424,7 @@ namespace MusicWorld.UI
         {
             for (kind = 0; kind < TallSpots.Length; kind++)
             {
-                var p = new Vector2(_town.x + TallSpots[kind].x * _town.width, _town.y + TallSpots[kind].y * _town.height);
+                var p = new Vector2(_town.x + TallSpots[kind].x * _town.width, _town.y + RY(TallSpots[kind].y) * _town.height);
                 if (cell.Contains(p) && cell.width >= 60f && cell.height >= 50f) { kind = TallKinds[kind]; return true; }
             }
             return false;
@@ -3514,7 +3548,7 @@ namespace MusicWorld.UI
         void PlateLabel(Rect town, Vector2 at, string text)
         {
             var size = _mapLabel.CalcSize(new GUIContent($"<b>{text}</b>"));
-            var c = new Vector2(town.x + at.x * town.width, town.y + at.y * town.height);
+            var c = new Vector2(town.x + at.x * town.width, town.y + RY(at.y) * town.height);
             Tile(new Rect(c.x - size.x / 2f - 8, c.y - 13, size.x + 16, 26), new Color(0.98f, 0.96f, 0.92f, 0.85f));
             MapLabel(town, at, text);
         }
@@ -4286,7 +4320,7 @@ namespace MusicWorld.UI
                 if (_legTrain[i]) { rideStart = i; break; }
             if (rideStart < 0) return;
             float moveFrom = _legMinutes[rideStart];
-            Vector2 ToScreen(Vector2 p) => new Vector2(town.x + p.x * town.width, town.y + p.y * town.height);
+            Vector2 ToScreen(Vector2 p) => new Vector2(town.x + p.x * town.width, town.y + RY(p.y) * town.height);
 
             var cars = new List<Vector2>();
             const float carGap = 46f;
@@ -4409,7 +4443,7 @@ namespace MusicWorld.UI
             if (_choice == null) return;
             var (location, arrive, trip) = _choice.Value;
             var p = TownMap.PositionOf(location);
-            var at = new Vector2(town.x + p.x * town.width, town.y + p.y * town.height);
+            var at = new Vector2(town.x + p.x * town.width, town.y + RY(p.y) * town.height);
             var card = MapPopup(at, 420, 140, 54, 70);
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
@@ -4473,8 +4507,8 @@ namespace MusicWorld.UI
             foreach (var (a, b) in Rail.Tracks)
             {
                 var pa = TownMap.PositionOf(a); var pb = TownMap.PositionOf(b);
-                var sa = new Vector2(town.x + pa.x * town.width, town.y + pa.y * town.height);
-                var sb = new Vector2(town.x + pb.x * town.width, town.y + pb.y * town.height);
+                var sa = new Vector2(town.x + pa.x * town.width, town.y + RY(pa.y) * town.height);
+                var sb = new Vector2(town.x + pb.x * town.width, town.y + RY(pb.y) * town.height);
                 float len = (sb - sa).magnitude;
                 for (float d = 0f; d <= len; d += 9f)
                 {
@@ -4498,8 +4532,8 @@ namespace MusicWorld.UI
         bool MapPathRects(Rect town, Vector2 from, Vector2 to, out Rect path, out Rect square)
         {
             const float w = 9f, kerb = 2.5f;
-            var a = new Vector2(town.x + from.x * town.width, town.y + from.y * town.height);
-            var b = new Vector2(town.x + to.x * town.width, town.y + to.y * town.height);
+            var a = new Vector2(town.x + from.x * town.width, town.y + RY(from.y) * town.height);
+            var b = new Vector2(town.x + to.x * town.width, town.y + RY(to.y) * town.height);
             square = new Rect(a.x - 26f, a.y - 26f, 52f, 52f);
             path = default;
             if ((a - b).magnitude < 2f) return false;
@@ -4558,7 +4592,7 @@ namespace MusicWorld.UI
         Rect PlaceBuildingPlot(Rect town, int place)
         {
             var at = TownMap.PositionOf(place);
-            var a = new Vector2(town.x + at.x * town.width, town.y + at.y * town.height);
+            var a = new Vector2(town.x + at.x * town.width, town.y + RY(at.y) * town.height);
             var plot = new Rect(a.x - 50f, a.y - 40f, 104f, 96f);
             // Stand back from any road it would run onto (the kerb, the verge and a strip of pavement clear, the same
             // gap as the ordinary buildings), and off the churchyard. Places are positioned so this rarely moves them.
@@ -4701,11 +4735,11 @@ namespace MusicWorld.UI
 
         void DrawBandstandPath(Rect town)
         {
-            Vector2 P(Vector2 f) => new Vector2(town.x + f.x * town.width, town.y + f.y * town.height);
+            Vector2 P(Vector2 f) => new Vector2(town.x + f.x * town.width, town.y + RY(f.y) * town.height);
             var edge = new Color(0.55f, 0.72f, 0.48f, 0.45f);   // worn grass at the sides
             var gravel = new Color(0.86f, 0.79f, 0.62f);
             var speck = new Color(0.74f, 0.66f, 0.5f);
-            float promenadeTop = town.y + NorthPromenadeTop * town.height; // the path ends exactly at the paving
+            float promenadeTop = town.y + RY(NorthPromenadeTop) * town.height; // the path ends exactly at the paving
             const int steps = 44;
             var end = P(BandstandCurve(1f));
             // The worn edge first, all the way along, then the gravel over it; neither goes onto the stone.
@@ -4808,7 +4842,7 @@ namespace MusicWorld.UI
             // Roads that reach the edge of the map run on past it (their rounded ends out of sight), so they look
             // like they carry on out of town.
             float left = _town.x - MapMarginX * TownW, right = _town.xMax + MapMarginX * TownW;
-            float top = _town.y - MapMarginY * TownH, bottom = _town.yMax + MapMarginY * TownH;
+            float top = _town.y - MapMarginY * TownH, bottom = _town.yMax + (MapMarginY + RiverExtra) * TownH;
             const float beyond = 80f;
             for (int i = 0; i < _roads.Count; i++)
             {
@@ -4856,8 +4890,8 @@ namespace MusicWorld.UI
             for (float d = 0.03f; d < length - 0.03f; d += 0.025f)
             {
                 var p = TownMap.PointAlong(route, d);
-                Dot(new Rect(town.x + p.x * town.width - 7, town.y + p.y * town.height - 7, 14, 14), Palette.Cream);
-                Dot(new Rect(town.x + p.x * town.width - 5, town.y + p.y * town.height - 5, 10, 10), TitleColor);
+                Dot(new Rect(town.x + p.x * town.width - 7, town.y + RY(p.y) * town.height - 7, 14, 14), Palette.Cream);
+                Dot(new Rect(town.x + p.x * town.width - 5, town.y + RY(p.y) * town.height - 5, 10, 10), TitleColor);
             }
 
             // (Just the dotted route: the pin's label already says how far it is.)
@@ -5327,8 +5361,28 @@ namespace MusicWorld.UI
             }
         }
 
-        static Rect Sub(Rect r, float x, float y, float w, float h) =>
-            new Rect(r.x + x * r.width, r.y + y * r.height, w * r.width, h * r.height);
+        static Rect Sub(Rect r, float x, float y, float w, float h)
+        {
+            // On the town map, heights go through the river's stretch (RY), so the river is wider than the
+            // fractions say and everything south of it moves down to make room.
+            if (r.Equals(_townStatic))
+            {
+                float y0 = RY(y), y1 = RY(y + h);
+                return new Rect(r.x + x * r.width, r.y + y0 * r.height, w * r.width, (y1 - y0) * r.height);
+            }
+            return new Rect(r.x + x * r.width, r.y + y * r.height, w * r.width, h * r.height);
+        }
+
+        /// <summary>How much wider the river is drawn than its fractions (of the town's height), so two boats fit.</summary>
+        public const float RiverExtra = 0.06f;
+        const float RiverStretchTop = 0.9f, RiverStretchBottom = 0.96f; // open water between the two embankments
+        /// <summary>A town fraction down the map to where it's drawn: unchanged north of the river, stretched across
+        /// the open water, and moved down by RiverExtra south of it.</summary>
+        public static float RY(float y) =>
+            y <= RiverStretchTop ? y
+            : y >= RiverStretchBottom ? y + RiverExtra
+            : y + RiverExtra * (y - RiverStretchTop) / (RiverStretchBottom - RiverStretchTop);
+        static Rect _townStatic; // this frame's town rectangle, for Sub
 
         void Dot(Rect rect, Color color)
         {
