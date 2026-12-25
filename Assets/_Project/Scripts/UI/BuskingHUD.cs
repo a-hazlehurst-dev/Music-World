@@ -1996,6 +1996,7 @@ namespace MusicWorld.UI
         /// </summary>
         /// <summary>Windows to light up over the dark, gathered while the buildings are drawn this frame.</summary>
         readonly List<Rect> _litWindows = new List<Rect>();
+        readonly List<(Rect pane, float slope)> _litSheared = new List<(Rect, float)>(); // slanting ones (the church's)
         static readonly Color MapNightShade = new Color(0.1f, 0.08f, 0.26f, 0.5f); // dusky blue-purple, like the scenes' evening light
         static readonly Color MapLitWindow = new Color(1f, 0.85f, 0.45f);
 
@@ -2007,13 +2008,16 @@ namespace MusicWorld.UI
             {
                 Line(new Rect(-10f, -10f, _w + 20f, _h + 20f), MapNightShade);
                 foreach (var pane in _litWindows) Line(pane, MapLitWindow);
+                foreach (var (pane, slope) in _litSheared) Sheared(pane, slope, 0f, MapLitWindow);
             }
             _litWindows.Clear();
+            _litSheared.Clear();
         }
 
         void DrawMap()
         {
             _litWindows.Clear();
+            _litSheared.Clear();
             var map = new Rect(0f, 0f, _w, _h);
             Line(map, MapGrass);
 
@@ -3332,13 +3336,15 @@ namespace MusicWorld.UI
             // One row of tall church windows along the nave (its front repainted without the usual two rows).
             FrontWall(naveTop.x, naveTop.yMax, naveTop.width, naveH, naveH * 0.45f, Color.Lerp(ChurchStone, Palette.Ink, 0.28f));
             {
-                float nwy = naveTop.yMax + 6f, shift = naveH * 0.45f * (nwy + 4f - naveTop.yMax) / naveH;
-                var (first, count) = SpreadWindows(8f, naveTop.width, 4f, 11f);
+                // Centred along the wall at their height, and slanting with it like the tower's door.
+                const float lean = 0.45f; // the wall's lean: across per pixel down
+                float nwy = naveTop.yMax + 6f, shift = lean * (nwy - naveTop.yMax);
+                var (first, count) = SpreadWindows(0f, naveTop.width, 4f, 11f);
                 for (int k = 0; k < count; k++)
                 {
                     var pane = new Rect(naveTop.x + shift + first + k * 11f, nwy, 4f, 8f);
-                    Line(pane, Color.Lerp(RoofGlass, Color.Lerp(ChurchStone, Palette.Ink, 0.28f), 0.25f));
-                    if (GameClock.IsEvening && (k * 5 & 7) < 5) _litWindows.Add(pane);
+                    Sheared(pane, lean, 0f, Color.Lerp(RoofGlass, Color.Lerp(ChurchStone, Palette.Ink, 0.28f), 0.25f));
+                    if (GameClock.IsEvening && (k * 5 & 7) < 5) _litSheared.Add((pane, lean));
                 }
             }
             var top = new Rect(tower.x - towerH * 0.45f, tower.y - towerH, tower.width, tower.height);
