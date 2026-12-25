@@ -12,7 +12,8 @@ namespace MusicWorld.Core
         Rhythm,
         Charisma,
         Stamina,
-        Songwriting
+        Songwriting,
+        Creativity
     }
 
     /// <summary>An attribute's name, colour and what it does, for the screens that show it.</summary>
@@ -66,6 +67,12 @@ namespace MusicWorld.Core
                 Id = HeroAttribute.Songwriting, Name = "Songwriting", Color = Palette.Heart, GrowsInSets = false,
                 GrowsFrom = "writing and polishing",
                 Effect = v => $"+{Career.SongwritingQualityAt(v):0} quality\n+{Career.SongwritingPolishAt(v)} a polish"
+            },
+            new AttributeDef
+            {
+                Id = HeroAttribute.Creativity, Name = "Creativity", Color = Palette.Wood, GrowsInSets = false,
+                GrowsFrom = "writing varied songs",
+                Effect = v => $"{Career.InspiredChanceAt(v) * 100f:0}% inspired songs"
             },
         };
 
@@ -138,6 +145,9 @@ namespace MusicWorld.Core
         /// <summary>Songwriting: each polish adds one more for every 25 points.</summary>
         public static int SongwritingPolishAt(int value) => value / 25;
 
+        /// <summary>Creativity: the chance a new song is inspired (see TryWriteSong), 5% for a new hero up to 43% at 100.</summary>
+        public static float InspiredChanceAt(float value) => 0.05f + 0.004f * Above(value);
+
         /// <summary>A tip with charisma's bonus, in whole pounds: any part of a pound is the chance of one more.</summary>
         public static int CharmedTip(int tip)
         {
@@ -201,6 +211,9 @@ namespace MusicWorld.Core
 
         /// <summary>Songwriting points from finishing a song (3 hours), and from polishing one (2 hours).</summary>
         public const int WriteSongPoints = 4, PolishSongPoints = 2;
+
+        /// <summary>Creativity points for writing in a different style from the last song, and the same for a different mood.</summary>
+        public const int VarietyPoints = 2;
 
         static void AddAttributePoints(HeroAttribute id, int points) =>
             AttributeValues[(int)id] = Mathf.Min(MaxAttribute, AttributeValues[(int)id] + points);

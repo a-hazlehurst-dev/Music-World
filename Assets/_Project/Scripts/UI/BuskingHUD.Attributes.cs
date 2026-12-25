@@ -27,15 +27,16 @@ namespace MusicWorld.UI
                 var card = new Rect(x + i * (cardW + gap), y, cardW, cardH);
                 Pill(card, Color.Lerp(def.Color, Palette.Cream, 0.62f));
                 float cx = card.x + 10, cw = card.width - 20;
-                GUI.Label(new Rect(cx, card.y + 6, cw, 36), $"<size={(cw > 170f ? 22 : 18)}><b>{def.Name}</b></size>", _text);
-                GUI.Label(new Rect(cx, card.y + 6, cw, 36), $"<b>{value}</b>", _textRight);
+                GUI.Label(new Rect(cx, card.y + 6, cw, 36), $"<size={(cw > 140f ? 22 : 18)}><b>{def.Name}</b></size>", _text);
 
                 // The bar is the attribute itself, 0 to 100; the thin line under it is the way to the next point.
-                var bar = new Rect(cx, card.y + 46, cw, 14);
+                const float valueW = 44f;
+                GUI.Label(new Rect(cx, card.y + 35, cw, 36), $"<b>{value}</b>", _textRight);
+                var bar = new Rect(cx, card.y + 46, cw - valueW, 14);
                 Pill(bar, Palette.Cream);
                 FillBar(bar, value / Career.MaxAttribute, def.Color);
                 if (!Career.AttributeMaxed(def.Id))
-                    Line(new Rect(cx + 4, bar.yMax + 3, (cw - 8) * Career.AttributeProgress(def.Id), 3), Palette.UiTextSoft);
+                    Line(new Rect(cx + 4, bar.yMax + 3, (bar.width - 8) * Career.AttributeProgress(def.Id), 3), Palette.UiTextSoft);
                 GUI.Label(new Rect(cx, card.y + 68, cw, 48), def.Effect(value), _small);
 
                 if (action == null)

@@ -73,6 +73,19 @@ namespace MusicWorld.Core
         public const int SongLuck = 12;
         /// <summary>A song can turn out this much more or less catchy than it is well written.</summary>
         const int CatchinessLuck = 25;
+        /// <summary>An inspired song could be this much bigger a hit than it would have been.</summary>
+        const int InspiredLeast = 20, InspiredMost = 40;
+
+        /// <summary>
+        /// Creativity points for a song in this style and mood: some for a different style from the last song written,
+        /// and some for a different mood. A first song is new in both.
+        /// </summary>
+        public static int CreativityFor(Genre genre, SongMood mood)
+        {
+            if (Songs.Count == 0) return 2 * VarietyPoints;
+            var last = Songs[Songs.Count - 1];
+            return (last.Style != genre ? VarietyPoints : 0) + (last.Feel != mood ? VarietyPoints : 0);
+        }
 
         public static readonly SongMood[] SongMoods = { SongMood.Cheerful, SongMood.Rebellious, SongMood.Romantic, SongMood.Wistful };
 
@@ -124,7 +137,8 @@ namespace MusicWorld.Core
 
         /// <summary>
         /// Writes a song: quality comes from the style's level, the hero's songwriting and luck. It goes straight into the set if there's
-        /// room. (The hours are spent by the caller.) Returns null if it couldn't be written.
+        /// room. An inspired one (creativity makes it likelier) could be a much bigger hit, but the player isn't told:
+        /// playing it is how they find out. (The hours are spent by the caller.) Returns null if it couldn't be written.
         /// </summary>
         public static Song TryWriteSong(string name, Genre genre, SongMood mood)
         {
@@ -132,12 +146,16 @@ namespace MusicWorld.Core
             Energy -= WriteSongEnergy;
             var (low, high) = SongQualityRange(genre);
             int quality = UnityEngine.Random.Range(low, high + 1);
+            int catchiness = UnityEngine.Random.Range(-CatchinessLuck, CatchinessLuck + 1);
+            if (UnityEngine.Random.value < InspiredChanceAt(Attribute(HeroAttribute.Creativity)))
+                catchiness += UnityEngine.Random.Range(InspiredLeast, InspiredMost + 1);
             var song = new Song
             {
                 Name = name.Trim(), Genre = (int)genre, Mood = (int)mood, Quality = quality,
-                Potential = Mathf.Clamp(quality + UnityEngine.Random.Range(-CatchinessLuck, CatchinessLuck + 1), 5, 100),
+                Potential = Mathf.Clamp(quality + catchiness, 5, 100),
                 InSet = SongsInSet < MaxSongsInSet,
             };
+            AddAttributePoints(HeroAttribute.Creativity, CreativityFor(genre, mood)); // (before it joins the others)
             Songs.Add(song);
             AddAttributePoints(HeroAttribute.Songwriting, WriteSongPoints);
             return song;

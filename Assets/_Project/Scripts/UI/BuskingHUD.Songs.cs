@@ -111,7 +111,8 @@ namespace MusicWorld.UI
             y += 76;
 
             var (low, high) = Career.SongQualityRange(_songStyle);
-            GUI.Label(new Rect(x, y, w - 380, 54), $"Quality will be <b>{low} to {high}</b>. It gets +{Career.StyleSongQuality(_songStyle):0.#} from your {_songStyle} level and +{Career.SongwritingQualityAt(Career.Attribute(HeroAttribute.Songwriting)):0.#} from songwriting.", _small);
+            GUI.Label(new Rect(x, y, w - 380, 54), $"Quality <b>{low} to {high}</b>: +{Career.StyleSongQuality(_songStyle):0.#} from your {_songStyle} level, +{Career.SongwritingQualityAt(Career.Attribute(HeroAttribute.Songwriting)):0.#} from songwriting.\n" +
+                VarietyNote(Career.CreativityFor(_songStyle, _songMood)), _small);
             string why = Career.WhyCantWriteSong(_songName, _songStyle);
             string label = why ?? $"Write it\n<size=16>{Career.WriteSongMinutes / 60} hours  ·  -{Career.WriteSongEnergy:0} energy</size>";
             if (Button(new Rect(card.xMax - 24 - 360, y, 360, 58), label, why == null ? Palette.Coral : Disabled, why == null))
@@ -130,6 +131,13 @@ namespace MusicWorld.UI
                 });
             }
         }
+
+        /// <summary>What writing the chosen style and mood does for the hero's creativity.</summary>
+        static string VarietyNote(int points) =>
+            Career.AttributeMaxed(HeroAttribute.Creativity) ? "Creativity is mastered."
+            : points == 0 ? "Creativity +0: the same style and mood as your last song."
+            : points > Career.VarietyPoints ? $"Creativity +{points}: a new style and mood."
+            : $"Creativity +{points}: change the style and the mood for more.";
 
         /// <summary>One of a row of choices: the picked one has a dark edge and its full colour.</summary>
         bool ChoiceButton(Rect r, string label, Color color, bool picked, bool enabled)
