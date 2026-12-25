@@ -1080,7 +1080,10 @@ namespace MusicWorld.Core
             if (_busker.IsSitting)
                 Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Busker.SittingEnergyPerSet * Time.deltaTime / setDuration);
             else
+            {
                 Career.Energy = Mathf.Max(0f, Career.Energy - Career.GigEnergyCost * Time.deltaTime / setDuration);
+                Train(HeroAttribute.Stamina, Career.StaminaXpPerSecond * Time.deltaTime);
+            }
             if (TimeLeft <= 0f)
             {
                 TimeLeft = 0f;

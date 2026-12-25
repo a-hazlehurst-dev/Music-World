@@ -258,7 +258,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 
 ## Hero attributes (trial)
 
-The hero has four attributes, each 0 to 100 (100 is best), shared by every style. A new hero starts at 5 in each. They replace the
+The hero has five attributes, each 0 to 100 (100 is best), shared by every style. A new hero starts at 5 in each. They replace the
 damage and speed that style levels gave. Five points are worth one old style level, so a hero gets stronger at about the same pace. **[Prototype]**
 
 | Attribute | What it gives | At 5 | At 100 | Grows in a set by |
@@ -266,15 +266,16 @@ damage and speed that style levels gave. Five points are worth one old style lev
 | Timing | Critical chance; for drummers, fewer hits that slip behind the beat (none from 55) | 10% crits, 40% late | 19.5% crits, 0% late | landing crits |
 | Power | Damage: +1% a point (+0.6% for drums, whose bombs hit groups) | x1 | x1.95 (drums x1.57) | winning people over |
 | Rhythm | Speed: +1% a point | x1 | x1.95 | landing notes |
+| Stamina | A set uses less energy (-0.4% a point), and you're only worn out below what a set uses | 20 energy a set | 12.4 energy a set | time spent playing (not on the chair) |
 | Charisma | Bigger tips (+0.5% a point, paid in whole pounds: part of a pound is the chance of one more) and a chance that someone won over without a crit becomes a fan anyway | x1, 0% | x1.48, 9.5% | earning tips and fans |
 
 - **Experience:** rhythm 1 a note or bomb that lands; timing 1 / the crit chance for a crit (10 for a new hero); power 20 a win-over; charisma
-  7 a win-over, 11 a tip and 18 a new fan; and 10 to each for finishing a set. A bomb that hits several people counts once, so drummers
+  7 a win-over, 11 a tip and 18 a new fan; stamina 1.8 a second on your feet; and 10 to each for finishing a set. A bomb that hits several people counts once, so drummers
   and guitarists learn at the same pace. A point costs a fifth of the matching style level's xp: 32 at 5, 500 at 50, 1,616 at 95.
 - **Practice at home:** +2 points in one attribute, free, an hour and 10 energy. **Lesson at the music store:** +4 points, an hour, £50 + £5 a point.
 - **Styles** keep their levels, but a level now only makes for better songs (see Songwriting). Crowds still have favourite styles.
 - **Options > Style bonuses too** (off by default): style levels give damage and speed as well, on top of the attributes, to compare the two ways to play.
-- **Old saves** get five points in every attribute for each level of their best style.
+- **Old saves** get five points in every attribute for each level of their best style. A save from before a new attribute was added starts it at the average of the others.
 - Adding an attribute: a new HeroAttribute (at the end), its AttributeDef, what it does and where it's trained (Career, Attributes.cs).
 - Test sim (24 sets a level, one style, average win-overs a set, before and after): guitar 4.9 to 5.5 for a new hero and 6.3 to 7.9 at the top;
   drums 5.4 to 6.4 and 12.2 to 15.2. New fans at the top about double (1.6 to 3.5 and 3.2 to 6.2).

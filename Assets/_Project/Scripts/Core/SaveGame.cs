@@ -156,10 +156,7 @@ namespace MusicWorld.Core
             foreach (var a in d.Clippings) Clippings.Add(FromData(a));
             if (d.FanBook != null) FanBook.AddRange(d.FanBook);
             if (d.Songs != null) Songs.AddRange(d.Songs); // (none in a save from before songwriting)
-            if (d.Attributes == null || d.Attributes.Count == 0) AttributesFromStyles();
-            else
-                for (int i = 0; i < Mathf.Min(d.Attributes.Count, AttributeValues.Length); i++)
-                    AttributeValues[i] = Mathf.Clamp(d.Attributes[i], 0f, MaxAttribute);
+            LoadAttributes(d.Attributes);
             return (Genre)d.CurrentGenre;
         }
     }

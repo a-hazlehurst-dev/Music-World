@@ -10,7 +10,8 @@ namespace MusicWorld.Core
         Timing,
         Power,
         Rhythm,
-        Charisma
+        Charisma,
+        Stamina
     }
 
     /// <summary>An attribute's name, colour and what it does, for the screens that show it.</summary>
@@ -31,7 +32,7 @@ namespace MusicWorld.Core
                 Id = HeroAttribute.Timing, Name = "Timing", Color = Palette.Teal,
                 GrowsFrom = "landing crits",
                 Effect = v => $"{Career.CritChanceAt(v) * 100f:0.0}% crits" +
-                    (Career.Instrument == Instrument.Drums ? $", {Career.BeatMissChanceAt(v) * 100f:0}% late" : "")
+                    (Career.Instrument == Instrument.Drums ? $"\n{Career.BeatMissChanceAt(v) * 100f:0}% late" : "")
             },
             new AttributeDef
             {
@@ -49,7 +50,13 @@ namespace MusicWorld.Core
             {
                 Id = HeroAttribute.Charisma, Name = "Charisma", Color = Palette.Butter,
                 GrowsFrom = "tips and fans",
-                Effect = v => $"+{(Career.CharismaTipsAt(v) - 1f) * 100f:0.#}% tips, {Career.CharmFanChanceAt(v) * 100f:0.0}% fans"
+                Effect = v => $"+{(Career.CharismaTipsAt(v) - 1f) * 100f:0.#}% tips\n{Career.CharmFanChanceAt(v) * 100f:0.0}% fans"
+            },
+            new AttributeDef
+            {
+                Id = HeroAttribute.Stamina, Name = "Stamina", Color = Palette.Leaf,
+                GrowsFrom = "time spent playing",
+                Effect = v => $"{Career.BaseGigEnergyCost * Career.StaminaEnergyAt(v):0.0} energy a set"
             },
         };
 
@@ -114,6 +121,9 @@ namespace MusicWorld.Core
         /// <summary>Charisma: the chance someone won over without a crit becomes a fan anyway, up to 9.5% at 100.</summary>
         public static float CharmFanChanceAt(float value) => Mathf.Max(0f, 0.001f * Above(value));
 
+        /// <summary>Stamina: a set uses 0.4% less energy a point: 20 for a new hero, down to 12.4 at 100.</summary>
+        public static float StaminaEnergyAt(float value) => 1f - 0.004f * Above(value);
+
         /// <summary>A tip with charisma's bonus, in whole pounds: any part of a pound is the chance of one more.</summary>
         public static int CharmedTip(int tip)
         {
@@ -141,9 +151,11 @@ namespace MusicWorld.Core
 
         // ---- How they grow ----
 
-        /// <summary>Experience during a set. The amounts are chosen so all four grow at about the same pace.</summary>
+        /// <summary>Experience during a set. The amounts are chosen so they all grow at about the same pace.</summary>
         public const float RhythmXpPerHit = 1f, PowerXpPerWin = 20f,
             CharismaXpPerWin = 7f, CharismaXpPerTip = 11f, CharismaXpPerFan = 18f, AttributeXpPerSet = 10f;
+        /// <summary>Stamina's, for each real second of a set spent on your feet (not on the chair).</summary>
+        public const float StaminaXpPerSecond = 1.8f;
         /// <summary>A crit teaches more the rarer it is (10 for a new hero, about 5 at 100), so timing keeps pace with rhythm.</summary>
         public static float TimingXpPerCrit => 1f / CritChanceAt(Attribute(HeroAttribute.Timing));
 
@@ -198,6 +210,20 @@ namespace MusicWorld.Core
             Cash -= price;
             AddAttributePoints(id, AttributeLessonPoints);
             return true;
+        }
+
+        /// <summary>
+        /// The attributes in a save. Any added to the game since it was made start at the average of the others,
+        /// so a well-trained hero isn't a beginner at the new one.
+        /// </summary>
+        static void LoadAttributes(System.Collections.Generic.List<float> saved)
+        {
+            if (saved == null || saved.Count == 0) { AttributesFromStyles(); return; }
+            float total = 0f;
+            foreach (float v in saved) total += v;
+            SetAllAttributes(total / saved.Count);
+            for (int i = 0; i < Mathf.Min(saved.Count, AttributeValues.Length); i++)
+                AttributeValues[i] = Mathf.Clamp(saved[i], 0f, MaxAttribute);
         }
 
         /// <summary>For a save from before attributes: five points for each level of the best style (and part of a level).</summary>
