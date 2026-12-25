@@ -1032,7 +1032,7 @@ namespace MusicWorld.World
             JoinCrowd();
             _listenTimeLeft = Random.Range(6f, 10f) * (IsFan ? 1.5f : 1f) * (liked ? 1.5f : 1f);
 
-            _session.OnDefeated(0, IsFan, liked); // the tip counts once it's in the case
+            _session.OnDefeated(0, IsFan, liked, hated); // the tip counts once it's in the case
         }
 
         /// <summary>

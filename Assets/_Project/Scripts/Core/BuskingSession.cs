@@ -297,6 +297,73 @@ namespace MusicWorld.Core
             return true;
         }
 
+        /// <summary>At home: write a song. It takes a few hours and some energy. Returns it, or null if it couldn't be written.</summary>
+        public Song WriteSong(string name, Genre genre, SongMood mood)
+        {
+            if (CurrentPhase != Phase.Home) return null;
+            var song = Career.TryWriteSong(name, genre, mood);
+            if (song != null) SpendTimeAtHome(Career.WriteSongMinutes);
+            return song;
+        }
+
+        /// <summary>At home: spend more time on a song to make it better. Returns how much its quality went up.</summary>
+        public int PolishSong(Song song)
+        {
+            if (CurrentPhase != Phase.Home) return 0;
+            int gain = Career.TryPolishSong(song);
+            if (gain > 0) SpendTimeAtHome(Career.PolishSongMinutes);
+            return gain;
+        }
+
+        void SpendTimeAtHome(int minutes)
+        {
+            GameClock.Advance(minutes);
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+        }
+
+        // ---- The busker's own songs, during a set ----
+
+        /// <summary>Real seconds each song lasts in a set (a full set is five songs).</summary>
+        public const float SongSeconds = 12f;
+        /// <summary>The song of the busker's own being played, or null while it's a cover (or there's no set on).</summary>
+        public Song CurrentSong { get; private set; }
+        /// <summary>The busker's songs played this set, and how much popularity each gained.</summary>
+        public readonly System.Collections.Generic.Dictionary<Song, float> SetSongGains = new System.Collections.Generic.Dictionary<Song, float>();
+        float _songTimeLeft;
+        Genre _songGenre;
+        readonly int[] _nextSong = new int[Genres.All.Length]; // each style's place in its songs, so switching back carries on
+
+        /// <summary>
+        /// Moves on to the next song when one ends or the style changes: the style's songs in the set take turns.
+        /// With only one, it takes turns with a cover; with none it's all covers.
+        /// </summary>
+        void UpdateSong(float dt)
+        {
+            _songTimeLeft -= dt;
+            if (_songTimeLeft > 0f && _songGenre == _busker.CurrentGenre) return;
+            _songGenre = _busker.CurrentGenre;
+            _songTimeLeft = SongSeconds;
+            var songs = Career.SetSongsFor(_songGenre);
+            int turn = _nextSong[(int)_songGenre]++ % Mathf.Max(2, songs.Count);
+            CurrentSong = turn < songs.Count ? songs[turn] : null;
+            if (CurrentSong != null && !SetSongGains.ContainsKey(CurrentSong)) SetSongGains[CurrentSong] = 0f;
+        }
+
+        /// <summary>The small lift to hits in this style from the song being played (1 for a cover).</summary>
+        public float SongPower(Genre genre) => CurrentSong != null && CurrentSong.Style == genre ? CurrentSong.PowerFactor : 1f;
+
+        /// <summary>Someone was won over: the song playing gets better known.</summary>
+        void SpreadCurrentSong(bool lovedStyle, bool newFan)
+        {
+            var song = CurrentSong;
+            if (song == null || song.Style != _busker.CurrentGenre) return;
+            int fame = song.FameLevel;
+            SetSongGains[song] += Career.SpreadSong(song, lovedStyle, newFan, Mathf.FloorToInt(ClockMinuteOfDay / 60f) % 24);
+            if (song.FameLevel > fame)
+                FloatingText.Popup(_busker.transform.position + new Vector3(0f, 2.6f, 0f), $"\"{song.Name}\": {song.FameName}!", Genres.ColorOf(song.Style), 24);
+        }
+
         public Venue CurrentVenue => Venue.All[Mathf.Clamp(Career.VenueIndex, 0, Venue.All.Length - 1)];
         public string LocationName => Career.Location == Career.Home ? "Home"
             : Career.Location == Career.AtTownHall ? TownHall.Name
@@ -779,6 +846,7 @@ namespace MusicWorld.Core
             _busker.ShowFineTicket(false);
             _busker.SetChairOut(false);
             ActivePermit = null;
+            CurrentSong = null;
             ShowLastSetSummary = false;
             Career.Reset();
             _busker.RebuildLook();
@@ -868,6 +936,10 @@ namespace MusicWorld.Core
             SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = SetReturningFans = 0;
             _fansSeenThisSet.Clear();
             SetXp.Clear();
+            SetSongGains.Clear();
+            System.Array.Clear(_nextSong, 0, _nextSong.Length);
+            CurrentSong = null;
+            _songTimeLeft = 0f; // the first song starts straight away
             SetReporterVisited = SetReporterWon = false;
             _setMinutes = permit != null ? permit.SetMinutesAt(GameClock.Minutes) : GameClock.SetMinutes;
             SetFine = 0;
@@ -897,13 +969,18 @@ namespace MusicWorld.Core
         public void OnHit(Genre genre) => EarnXp(genre, Career.HitXp);
 
         /// <summary>The reporter has been won over: worth the same as winning over anyone else.</summary>
-        public void OnReporterWonOver() => EarnXp(_busker.CurrentGenre, Career.DefeatXp);
+        public void OnReporterWonOver()
+        {
+            EarnXp(_busker.CurrentGenre, Career.DefeatXp);
+            SpreadCurrentSong(true, true);
+        }
 
         void EndSet()
         {
             // Playing a set right through is worth some experience (not when the police cut it short).
             if (!SetStoppedByPolice) EarnXp(_busker.CurrentGenre, Career.SetCompleteXp);
             Career.SetsPlayed++;
+            CurrentSong = null;
             GameClock.Advance(_setMinutes);
             Career.GetHungry(Career.GigHunger * _setMinutes / GameClock.SetMinutes);
             ActivePermit = null;
@@ -954,6 +1031,8 @@ namespace MusicWorld.Core
                 EndSet();
                 return;
             }
+
+            UpdateSong(Time.deltaTime);
 
             if (_reporterAt > 0f && TimeLeft <= _reporterAt)
             {
@@ -1245,8 +1324,10 @@ namespace MusicWorld.Core
         }
 
         // Called by passers-by.
-        public void OnDefeated(int tip, bool becameFan, bool likedGenre)
+        /// <param name="grudging">Won over in the style they like least: they won't be humming the song.</param>
+        public void OnDefeated(int tip, bool becameFan, bool likedGenre, bool grudging = false)
         {
+            if (!grudging) SpreadCurrentSong(likedGenre, becameFan);
             if (tip > 0) _busker.AddCoin();
             SetTips += tip;
             Career.Cash += tip;
