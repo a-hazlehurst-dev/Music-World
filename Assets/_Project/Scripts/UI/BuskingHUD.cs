@@ -3301,13 +3301,73 @@ namespace MusicWorld.UI
             MapTree(treeFoot, 30f, TreeKind.Round, new Color(0.9f, 0.97f, 0.86f));
             MapTree(new Vector2(yard.xMax - 10f, yard.y + yard.height * 0.62f + 4f), 20f, TreeKind.Conifer, new Color(0.62f, 0.72f, 0.66f));
 
-            // The church itself: one picture in the map's 3/4 view (nave, transept, chancel, west tower and spire).
-            // Drawn at the map's own scale, one picture pixel to one map pixel, so it matches the buildings around it.
-            float scale = Mathf.Min(1f, (yard.width - 6f) / ChurchPicture.Width);
-            var pic = new Rect(yard.center.x - ChurchPicture.Width * scale * 0.5f, yard.y + yard.height * 0.62f - ChurchPicture.Ground.y * scale,
-                ChurchPicture.Width * scale, ChurchPicture.Height * scale);
-            GUI.DrawTexture(pic, ChurchPicture.Texture);
+            ChurchBuilding(yard);
         }
+
+        static readonly Color ChurchStone = new Color(0.86f, 0.82f, 0.74f), ChurchSlate = new Color(0.6f, 0.63f, 0.76f);
+
+        /// <summary>
+        /// The church, built from the same rounded blocks as the town's other buildings (outlined walls in the 3/4
+        /// view, rows of windows, a soft shadow): a long nave with a pitched slate roof, a transept crossing it
+        /// towards the front, and a square west tower with a clock, a door, a slate spire and a gold cross.
+        /// </summary>
+        void ChurchBuilding(Rect yard)
+        {
+            bool wasOld = _oldTown, wasIndustrial = _industrial;
+            _oldTown = false; _industrial = false; // the plain building style, not the Old Quarter's
+            float ground = yard.y + yard.height * 0.62f; // where the front walls stand
+            float left = yard.x + 22f;
+            // The nave (drawn first: the tower and the transept stand in front of its ends).
+            var nave = new Rect(left + 26f, ground - 30f, Mathf.Min(96f, yard.xMax - 14f - (left + 26f)), 30f);
+            const float naveH = 20f;
+            Box(nave, naveH, ChurchStone, 9101, false, true);
+            ChurchRoof(new Rect(nave.x - naveH * 0.45f, nave.y - naveH, nave.width, nave.height), true);
+            // The transept, crossing it two-thirds of the way along and reaching a little further forward.
+            var trans = new Rect(nave.x + nave.width * 0.62f, ground - 38f, 22f, 42f);
+            Box(trans, naveH, ChurchStone, 9102, false, true);
+            ChurchRoof(new Rect(trans.x - naveH * 0.45f, trans.y - naveH, trans.width, trans.height), false);
+            // The west tower.
+            var tower = new Rect(left, ground - 24f, 24f, 24f);
+            const float towerH = 34f;
+            Box(tower, towerH, ChurchStone, 9103, false, true);
+            var top = new Rect(tower.x - towerH * 0.45f, tower.y - towerH, tower.width, tower.height);
+            var ink = Color.Lerp(ChurchStone, Palette.Ink, 0.55f);
+            // A clock high on its front, and an arched door at the foot.
+            float fx = top.x + towerH * 0.45f * 9.5f / towerH; // the front wall leans right as it goes down
+            var clock = new Rect(fx + tower.width * 0.5f - 4.5f, top.yMax + 5f, 9f, 9f);
+            Dot(new Rect(clock.x - 1f, clock.y - 1f, 11f, 11f), ink);
+            Dot(clock, Palette.Cream);
+            Line(new Rect(clock.center.x - 0.5f, clock.y + 1.5f, 1f, 3.5f), Palette.Ink);
+            Line(new Rect(clock.center.x - 0.5f, clock.center.y - 0.5f, 3f, 1f), Palette.Ink);
+            var door = new Rect(tower.x - 2f + tower.width * 0.5f - 4f, ground - 11f, 8f, 11f);
+            Dot(new Rect(door.x - 1f, door.y - 1f, door.width + 2f, door.width + 2f), ink);
+            Line(new Rect(door.x - 1f, door.y + door.width * 0.5f, door.width + 2f, door.height - door.width * 0.5f), ink);
+            Dot(new Rect(door.x, door.y, door.width, door.width), Color.Lerp(Palette.Wood, Palette.Ink, 0.25f));
+            Line(new Rect(door.x, door.y + door.width * 0.5f, door.width, door.height - door.width * 0.5f), Color.Lerp(Palette.Wood, Palette.Ink, 0.25f));
+            // The spire: a slate cone on the tower's roof, outlined, shaded on its right, with a gold cross.
+            float spireH = 30f;
+            var spire = new Rect(top.x - 1f, top.center.y - spireH, top.width + 2f, spireH + top.height * 0.3f);
+            Tri(new Rect(spire.x - 1.5f, spire.y - 2f, spire.width + 3f, spire.height + 2f), Color.Lerp(ChurchSlate, Palette.Ink, 0.55f), true);
+            Tri(spire, ChurchSlate, true);
+            GUI.color = Color.Lerp(ChurchSlate, Palette.Ink, 0.25f);
+            GUI.DrawTextureWithTexCoords(new Rect(spire.center.x, spire.y, spire.width * 0.5f, spire.height), PlaceholderArt.Triangle.texture, new Rect(0.5f, 1f, 0.5f, -1f));
+            GUI.color = Color.white;
+            Line(new Rect(spire.center.x - 0.75f, spire.y - 9f, 1.5f, 9f), Palette.Butter);
+            Line(new Rect(spire.center.x - 3f, spire.y - 6.5f, 6f, 1.5f), Palette.Butter);
+            _oldTown = wasOld; _industrial = wasIndustrial;
+        }
+
+        /// <summary>A pitched slate roof over a church block's roof: the far slope in shade, a pale ridge along the
+        /// middle (the long way), and a darker edge, inside the outline the block already drew.</summary>
+        void ChurchRoof(Rect roof, bool wide)
+        {
+            Tile(roof, ChurchSlate);
+            var shade = wide ? new Rect(roof.x, roof.center.y, roof.width, roof.height / 2f) : new Rect(roof.center.x, roof.y, roof.width / 2f, roof.height);
+            Tile(shade, Color.Lerp(ChurchSlate, Palette.Ink, 0.2f));
+            var ridge = wide ? new Rect(roof.x + 3f, roof.center.y - 1.5f, roof.width - 6f, 3f) : new Rect(roof.center.x - 1.5f, roof.y + 3f, 3f, roof.height - 6f);
+            Line(ridge, Color.Lerp(ChurchSlate, Palette.Cream, 0.55f));
+        }
+
 
         static readonly Color WallStone = new Color(0.66f, 0.64f, 0.62f), WallTop = new Color(0.86f, 0.84f, 0.8f),
             WallFace = new Color(0.46f, 0.44f, 0.45f), WallJoint = new Color(0.42f, 0.4f, 0.42f);
