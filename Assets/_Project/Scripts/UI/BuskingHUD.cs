@@ -3308,28 +3308,22 @@ namespace MusicWorld.UI
 
         /// <summary>
         /// The church, built from the same rounded blocks as the town's other buildings (outlined walls in the 3/4
-        /// view, rows of windows, a soft shadow): a long nave with a pitched slate roof, a transept crossing it
-        /// towards the front, and a square west tower with a clock, a door, a slate spire and a gold cross.
+        /// view, rows of windows, a soft shadow): a long nave with a pitched slate roof and, joined to its west end
+        /// on the same front line, a square tower with a clock, a door, a slate spire and a gold cross.
         /// </summary>
         void ChurchBuilding(Rect yard)
         {
             bool wasOld = _oldTown, wasIndustrial = _industrial;
             _oldTown = false; _industrial = false; // the plain building style, not the Old Quarter's
             float ground = yard.y + yard.height * 0.62f; // where the front walls stand
-            float left = yard.x + 22f;
-            // The nave (drawn first: the tower and the transept stand in front of its ends).
-            var nave = new Rect(left + 26f, ground - 30f, Mathf.Min(96f, yard.xMax - 14f - (left + 26f)), 30f);
-            const float naveH = 20f;
+            // Two blocks the same depth on one front line, so they join cleanly: the tall west tower first, then
+            // the nave beside it, which hides the tower's side wall where they meet.
+            const float depth = 30f, towerH = 36f, naveH = 20f;
+            var tower = new Rect(yard.x + 28f, ground - depth, 26f, depth);
+            Box(tower, towerH, ChurchStone, 9103, false, true);
+            var nave = new Rect(tower.xMax, ground - depth, Mathf.Min(110f, yard.xMax - 12f - tower.xMax), depth);
             Box(nave, naveH, ChurchStone, 9101, false, true);
             ChurchRoof(new Rect(nave.x - naveH * 0.45f, nave.y - naveH, nave.width, nave.height), true);
-            // The transept, crossing it two-thirds of the way along and reaching a little further forward.
-            var trans = new Rect(nave.x + nave.width * 0.62f, ground - 38f, 22f, 42f);
-            Box(trans, naveH, ChurchStone, 9102, false, true);
-            ChurchRoof(new Rect(trans.x - naveH * 0.45f, trans.y - naveH, trans.width, trans.height), false);
-            // The west tower.
-            var tower = new Rect(left, ground - 24f, 24f, 24f);
-            const float towerH = 34f;
-            Box(tower, towerH, ChurchStone, 9103, false, true);
             var top = new Rect(tower.x - towerH * 0.45f, tower.y - towerH, tower.width, tower.height);
             var ink = Color.Lerp(ChurchStone, Palette.Ink, 0.55f);
             // A clock high on its front, and an arched door at the foot.
@@ -3339,7 +3333,7 @@ namespace MusicWorld.UI
             Dot(clock, Palette.Cream);
             Line(new Rect(clock.center.x - 0.5f, clock.y + 1.5f, 1f, 3.5f), Palette.Ink);
             Line(new Rect(clock.center.x - 0.5f, clock.center.y - 0.5f, 3f, 1f), Palette.Ink);
-            var door = new Rect(tower.x - 2f + tower.width * 0.5f - 4f, ground - 11f, 8f, 11f);
+            var door = new Rect(tower.x + tower.width * 0.5f - 4f, ground - 11f, 8f, 11f);
             Dot(new Rect(door.x - 1f, door.y - 1f, door.width + 2f, door.width + 2f), ink);
             Line(new Rect(door.x - 1f, door.y + door.width * 0.5f, door.width + 2f, door.height - door.width * 0.5f), ink);
             Dot(new Rect(door.x, door.y, door.width, door.width), Color.Lerp(Palette.Wood, Palette.Ink, 0.25f));
