@@ -3324,8 +3324,23 @@ namespace MusicWorld.UI
             Box(tower, towerH, ChurchStone, 9103, false, true);
             _litWindows.RemoveRange(litBefore, _litWindows.Count - litBefore); // its front is repainted plain below
             var nave = new Rect(tower.xMax, ground - depth, Mathf.Min(110f, yard.xMax - 12f - tower.xMax), depth);
+            litBefore = _litWindows.Count;
             Box(nave, naveH, ChurchStone, 9101, false, true);
-            ChurchRoof(new Rect(nave.x - naveH * 0.45f, nave.y - naveH, nave.width, nave.height), true);
+            _litWindows.RemoveRange(litBefore, _litWindows.Count - litBefore);
+            var naveTop = new Rect(nave.x - naveH * 0.45f, nave.y - naveH, nave.width, nave.height);
+            ChurchRoof(naveTop, true);
+            // One row of tall church windows along the nave (its front repainted without the usual two rows).
+            FrontWall(naveTop.x, naveTop.yMax, naveTop.width, naveH, naveH * 0.45f, Color.Lerp(ChurchStone, Palette.Ink, 0.28f));
+            {
+                float nwy = naveTop.yMax + 6f, shift = naveH * 0.45f * (nwy + 4f - naveTop.yMax) / naveH;
+                var (first, count) = SpreadWindows(8f, naveTop.width, 4f, 11f);
+                for (int k = 0; k < count; k++)
+                {
+                    var pane = new Rect(naveTop.x + shift + first + k * 11f, nwy, 4f, 8f);
+                    Line(pane, Color.Lerp(RoofGlass, Color.Lerp(ChurchStone, Palette.Ink, 0.28f), 0.25f));
+                    if (GameClock.IsEvening && (k * 5 & 7) < 5) _litWindows.Add(pane);
+                }
+            }
             var top = new Rect(tower.x - towerH * 0.45f, tower.y - towerH, tower.width, tower.height);
             var ink = Color.Lerp(ChurchStone, Palette.Ink, 0.55f);
             // The tower's front, plain (no rows of windows), with everything on one centre line that leans with
@@ -3340,15 +3355,17 @@ namespace MusicWorld.UI
             Line(new Rect(clock.center.x - 0.5f, clock.center.y - 0.5f, 3f, 1f), Palette.Ink);
             // A narrow arched window between the clock and the door.
             float wy = top.yMax + 17f;
-            var slit = new Rect(Centre(wy + 3.5f) - 1.5f, wy, 3f, 7f);
+            var slit = new Rect(Centre(wy) - 1.5f, wy, 3f, 7f);
             Dot(new Rect(slit.x, slit.y, 3f, 3f), Color.Lerp(RoofGlass, Palette.Ink, 0.3f));
-            Line(new Rect(slit.x, slit.y + 1.5f, 3f, 5.5f), Color.Lerp(RoofGlass, Palette.Ink, 0.3f));
-            var door = new Rect(Centre(ground - 5.5f) - 4f, ground - 11f, 8f, 11f);
+            Sheared(new Rect(slit.x, slit.y + 1.5f, 3f, 5.5f), side / towerH, 0f, Color.Lerp(RoofGlass, Palette.Ink, 0.3f));
+            // The door, slanting with the wall: its sides sheared the same way (its arched top on the line).
+            float slope = side / towerH;
+            var door = new Rect(Centre(ground - 11f) - 4f, ground - 11f, 8f, 11f);
             var wood = Color.Lerp(Palette.Wood, Palette.Ink, 0.25f);
             Dot(new Rect(door.x - 1f, door.y - 1f, door.width + 2f, door.width + 2f), ink);
-            Line(new Rect(door.x - 1f, door.y + door.width * 0.5f, door.width + 2f, door.height - door.width * 0.5f), ink);
+            Sheared(new Rect(door.x - 1f, door.y + door.width * 0.5f, door.width + 2f, door.height - door.width * 0.5f), slope, 0f, ink);
             Dot(new Rect(door.x, door.y, door.width, door.width), wood);
-            Line(new Rect(door.x, door.y + door.width * 0.5f, door.width, door.height - door.width * 0.5f), wood);
+            Sheared(new Rect(door.x, door.y + door.width * 0.5f, door.width, door.height - door.width * 0.5f), slope, 0f, wood);
             // A pyramid roof in slate, seen from above like the town's other roofs: lit on its far slope, in shade
             // on its near one, a cap at the point, and a gold cross standing up from it.
             Tile(top, ChurchSlate);
