@@ -6107,7 +6107,7 @@ namespace MusicWorld.UI
             }
             y += 62;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>" +
-                (Career.NearRetiring ? $"   ·   <color=#B03A2E>careful: below {Career.RetireBelow:0} health or happiness and you'll retire</color>" : Career.Starving ? "   ·   starving: eat before you play" : Career.TooIll ? "   ·   too ill to play: eat, rest and sleep" : !Career.CanGig ? "   ·   too tired to play" : Career.WornOut ? $"   ·   worn out: you'll play weaker (a set uses {Career.GigEnergyCost:0})" : ""), _text);
+                (Career.NearRetiring ? $"   ·   <color=#B03A2E>careful: below {Career.RetireBelow:0} health or happiness and you'll retire</color>" : Career.Starving ? "   ·   starving: eat before you play" : Career.TooIll ? "   ·   too ill to play: eat, rest and sleep" : !Career.CanGig ? "   ·   too tired to play" : Career.WornOut ? $"   ·   worn out: you'll play weaker (below {Career.WornOutBelow:0} energy)" : ""), _text);
             y += 38;
             // Three labelled bars: name on the left, value on the right.
             const float labelW = 130f, valueW = 90f;
@@ -6386,7 +6386,7 @@ namespace MusicWorld.UI
                 : tooTired
                 ? $"<color=#B03A2E><b>Too tired to play.</b></color> Energy {Career.EnergyShown}. Rest here (+{Career.RestEnergyHere:0}), or go home where resting does more."
                 : Career.WornOut
-                ? $"<color=#B03A2E><b>Worn out:</b></color> energy {Career.EnergyShown}, less than a set's {Career.GigEnergyCost:0}. You can still play, but your powers are down {Mathf.RoundToInt((1f - Career.WornOutFactor) * 100)}% and get weaker as you tire. Resting first helps."
+                ? $"<color=#B03A2E><b>Worn out:</b></color> energy {Career.EnergyShown}, below {Career.WornOutBelow:0}. You can still play, but your powers are down {Mathf.RoundToInt((1f - Career.WornOutFactor) * 100)}% and get weaker as you tire. Resting first helps."
                 : $"Energy {Career.EnergyShown}: this set will use about {Career.GigEnergyCost:0}." +
                   (Career.Energy < Career.TiredThreshold ? " You're tired, so you'll strum more slowly." : "") +
                   (Career.Hungry ? " You're hungry, which slows you down too." : ""), _small);

@@ -283,10 +283,12 @@ namespace MusicWorld.Core
         /// <summary>You can still play with less than a set's worth of energy, just less well: only completely spent stops you.</summary>
         public const float MinGigEnergy = 5f;
         public static bool CanGig => Energy >= MinGigEnergy && !Starving && !TooIll;
-        /// <summary>Playing with less energy than a set needs: powers weaken (down to WornOutPowerMin at 0 energy).</summary>
-        public static bool WornOut => Energy < GigEnergyCost;
+        /// <summary>Playing with little energy left: powers weaken (down to WornOutPowerMin at 0 energy).</summary>
+        public static bool WornOut => Energy < WornOutBelow;
+        /// <summary>The same for every hero: stamina only changes how fast energy drains.</summary>
+        public const float WornOutBelow = 20f;
         public const float WornOutPowerMin = 0.6f;
-        public static float WornOutFactor => WornOut ? UnityEngine.Mathf.Lerp(WornOutPowerMin, 1f, Energy / GigEnergyCost) : 1f;
+        public static float WornOutFactor => WornOut ? UnityEngine.Mathf.Lerp(WornOutPowerMin, 1f, Energy / WornOutBelow) : 1f;
 
         // Hunger: fullness drops as time passes (more while playing); food is bought with tips.
         public const float MaxFullness = 100f;

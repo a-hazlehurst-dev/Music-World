@@ -35,7 +35,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - Static: stands on a pitch and cannot move. **[Prototype]**
 - **Energy (fatigue):** the busker has 100 energy. It goes up and down quickly (the slow, sleep-driven
   tiredness is **sleepiness**, below). A set uses 20 (down from 45, so energy doesn't drop so quickly), drained over the set. You can still start a set with less
-  (anything from 5 up): you're **worn out** while below 20 (less than a set's worth), and your powers (damage, strum speed, crits, Power
+  (anything from 5 up): you're **worn out** while below 20, and your powers (damage, strum speed, crits, Power
   Chord charge) drop by up to 40% at 0 energy, getting weaker as the set drains you. A "Worn out: powers -N%"
   badge shows during the set, and the permit screen warns before you start. A fresh busker manages four full-power gigs.
   Below 40 energy they're tired and strum more slowly (down to 70% speed when empty).
@@ -266,7 +266,7 @@ damage and speed that style levels gave. Five points are worth one old style lev
 | Timing | Critical chance; for drummers, fewer hits that slip behind the beat (none from 55) | 10% crits, 40% late | 19.5% crits, 0% late | landing crits |
 | Power | Damage: +1% a point (+0.6% for drums, whose bombs hit groups) | x1 | x1.95 (drums x1.57) | winning people over |
 | Rhythm | Speed: +1% a point | x1 | x1.95 | landing notes |
-| Stamina | A set uses less energy (-0.4% a point), and you're only worn out below what a set uses | 20 energy a set | 12.4 energy a set | time spent playing (not on the chair) |
+| Stamina | A set uses less energy (-0.4% a point); nothing else changes, and you're still worn out below 20 energy | 20 energy a set | 12.4 energy a set | time spent playing (not on the chair) |
 | Charisma | Bigger tips (+0.5% a point, paid in whole pounds: part of a pound is the chance of one more) and a chance that someone won over without a crit becomes a fan anyway | x1, 0% | x1.48, 9.5% | earning tips and fans |
 
 - **Experience:** rhythm 1 a note or bomb that lands; timing 1 / the crit chance for a crit (10 for a new hero); power 20 a win-over; charisma
