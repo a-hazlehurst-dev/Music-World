@@ -13,7 +13,7 @@ namespace MusicWorld.UI
     /// cream rounded pills and panels, ink text, pastel buttons. Covers the in-set HUD, genre
     /// buttons, town map, Town Hall permit desk, permit briefing, last-set summary and upgrade shop.
     /// </summary>
-    public class BuskingHUD : MonoBehaviour
+    public partial class BuskingHUD : MonoBehaviour
     {
         const float RefHeight = 1080f;
 
@@ -45,6 +45,8 @@ namespace MusicWorld.UI
         {
             if (_session == null || Screen.height <= 0) return; // (a zero-height window would give a zero GUI scale)
             EnsureStyles();
+            if (_session.CurrentPhase != BuskingSession.Phase.Home) _songsOpen = false;
+            Busker.TypingName = _songsOpen || _session.CurrentPhase == BuskingSession.Phase.ChooseStyle;
 
             _scale = Screen.height / RefHeight;
             GUI.matrix = Matrix4x4.identity;
@@ -155,6 +157,7 @@ namespace MusicWorld.UI
             {
                 case BuskingSession.Phase.Playing:
                     DrawGenreButtons();
+                    DrawNowPlaying();
                     DrawReporterBar();
                     break;
                 case BuskingSession.Phase.ChooseStyle:
@@ -5733,7 +5736,7 @@ namespace MusicWorld.UI
         void DrawSetSummary(Rect map)
         {
             bool fined = _session.SetFine > 0 || (_session.SetOfficerChecked && _session.PlayingWithoutPermit);
-            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
+            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
@@ -5762,11 +5765,14 @@ namespace MusicWorld.UI
             float dh = _session.SetHappinessChange;
             xp.Append(xp.Length == 0 ? "No experience this set" : "").Append($"   ·   Happiness {(dh >= 0f ? "+" : "")}{Mathf.RoundToInt(dh)} (now {Career.HappinessShown})");
             GUI.Label(new Rect(card.x + 22, card.y + 204, card.width - 44, 56), xp.ToString(), _small);
+            float noteY = card.y + 262;
+            DrawSummarySongs(card.x + 22, noteY, card.width - 44);
+            noteY += SummarySongsHeight;
             if (_session.SetReporterVisited)
-                GUI.Label(new Rect(card.x + 22, card.y + 262, card.width - 44, 34), _session.SetReporterWon
+                GUI.Label(new Rect(card.x + 22, noteY, card.width - 44, 34), _session.SetReporterWon
                     ? "<b>A news reporter</b> loved your set! Look out for tomorrow's paper."
                     : "<b>A news reporter</b> wasn't won over and left disappointed.", _small);
-            float noteY = card.y + 262 + (_session.SetReporterVisited ? 34 : 0);
+            if (_session.SetReporterVisited) noteY += 34;
             if (fined)
             {
                 GUI.Label(new Rect(card.x + 22, noteY, card.width - 44, 34),
@@ -5940,10 +5946,13 @@ namespace MusicWorld.UI
         /// <summary>Home: rest for an hour, sleep until morning, and learn skills.</summary>
         void DrawHome()
         {
+            if (_songsOpen) { DrawSongs(); return; }
             var panel = Panel(1120, 970);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
 
             GUI.Label(new Rect(x, y, w, 56), "Home", _title);
+            if (Button(new Rect(panel.xMax - 44 - 200 * 3 - 12 * 2, y + 2, 200, 52), "Songs", Palette.Butter, true))
+                OpenSongs();
             if (Button(new Rect(panel.xMax - 44 - 200, y + 2, 200, 52), "Profile", Palette.Lavender, true))
                 _profileOpen = true;
             // There's no bedtime: sleeping is always the player's choice, and you can head out at any hour.
@@ -6320,7 +6329,7 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, hh), howTo, _text);
             y += hh + 18;
 
-            GUI.Label(new Rect(x, y, w - 300, 30), "Practise styles and unlock skills at home.", _small);
+            GUI.Label(new Rect(x, y, w - 300, 30), SetListNote(), _small);
             int fansHere = Career.FansAt(Career.VenueIndex);
             if (Button(new Rect(x + w - 280, y - 8, 280, 44), $"Fans here ({fansHere})", Palette.Butter, true))
                 _showVenueFans = true;

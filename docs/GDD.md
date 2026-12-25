@@ -256,6 +256,27 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - The start screen has an **Exit** button (top right) that closes the game straight away. **[Prototype]**
 - Vocals, more instruments, recorded songs, sound effects. **[Later]**
 
+## Songwriting
+
+The busker writes their own songs at home and plays them in sets, which shows which ones are hits.
+
+- **Writing** (Home > Songs): pick a name (typed, or "New idea" for a suggestion that fits), a known style and a mood. It takes
+  3 hours and 15 energy. Quality (1-100) is 20 + 3 x the style's level, give or take 12: 11-35 at level 1, 68-92 at level 20. **[Prototype]**
+- **Polishing:** 2 hours and 10 energy adds 5-9 quality the first time, 2 less each time after, up to three times a song. **[Prototype]**
+- **Moods:** Cheerful (best 6am-12pm), Rebellious (12pm-5pm), Romantic (5pm-9pm), Wistful (9pm-6am). At its best time a song's
+  popularity grows 1.5x as fast. **[Prototype]**
+- **The set list:** up to 6 songs, over all styles, switched in and out on the Songs page. A new song goes in if there's room. During a
+  set the current style's songs take turns, 12 seconds each (five to a full set). With one song it takes turns with a cover;
+  with none it's all covers. A pill under the meters shows what's playing. **[Prototype]**
+- **Popularity** (0-100): each person won over while a song plays adds 0.4 + quality/100, x1.5 if they love the style, x2 if they
+  become a fan, x1.5 at the mood's best time. People won over grudgingly add nothing; the reporter counts as a new fan who loves it. Growth slows as the song nears its hidden
+  **potential** (quality give or take 25), so only playing it shows how big it can get. Steps: Unknown, Getting noticed (10),
+  Local favourite (30), Hit (55), Classic (80); reaching one pops up over the busker. The last-set summary lists each song's gain. **[Prototype]**
+- **Bonus:** while a song plays, hits do up to 5% more for its quality and up to 5% more for its popularity. It's the same for guitar
+  and drums, so their balance doesn't change. Covers get nothing. **[Prototype]**
+- Songs are kept in the save. The music itself still comes from the style, so songs in one style sound alike for now. **[Prototype]**
+- Recording at a studio, albums of 4-8 songs, selling CDs at sets and in the music store, reviews in the paper. **[Later]**
+
 ## Passers-by
 
 - Walk along the street past the busker. Each has a resistance bar (their "defence") that only shows above their head once your music first hits them. **[Prototype]**

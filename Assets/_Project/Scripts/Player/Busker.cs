@@ -863,8 +863,12 @@ namespace MusicWorld.Player
             _rangeRing.enabled = _rangeFill.enabled = !VenueScene.Indoors;
         }
 
+        /// <summary>Set while the player is typing a name, so letters and numbers don't switch the style, music or effects.</summary>
+        public static bool TypingName;
+
         void ReadGenreKeys()
         {
+            if (TypingName) return;
             var kb = Keyboard.current;
             if (kb == null) return;
             if (kb.digit1Key.wasPressedThisFrame) SetGenre(Genre.Folk);
@@ -959,7 +963,8 @@ namespace MusicWorld.Player
             bool crit = Random.value < CritChance;
             float genreMult = genre == target.PreferredGenre ? Genres.MatchMultiplier
                 : genre == target.LeastFavouriteGenre ? Genres.HatedMultiplier : Genres.MismatchMultiplier;
-            float dmg = Damage * damageScale * genreMult * Career.GenreDamageMultiplier(genre) * (crit ? critMultiplier : 1f);
+            float dmg = Damage * damageScale * genreMult * Career.GenreDamageMultiplier(genre)
+                * (_session != null ? _session.SongPower(genre) : 1f) * (crit ? critMultiplier : 1f);
             if (extra != 0f) dmg = Mathf.Max(0.5f, dmg + extra);
             target.TakeHit(dmg, crit, genre);
             if (crit && GuitarSynth.Instance != null) GuitarSynth.Instance.PlayCritAccent();
