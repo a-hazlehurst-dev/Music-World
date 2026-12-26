@@ -561,7 +561,7 @@ namespace MusicWorld.Core
 
         public static float GrumpyFactor => Grumpy ? GrumpyPowerFactor : 1f;
 
-        /// <summary>Guitar or drums, picked at the start.</summary>
+        /// <summary>Guitar, drums or bass, picked at the start.</summary>
         public static Instrument Instrument = Instrument.Guitar;
 
         public static void Reset()

@@ -37,9 +37,9 @@ namespace MusicWorld.Player
         float PowerFactor => (IsMoving ? movingPowerFactor : 1f) * Career.GrumpyFactor * Career.WornOutFactor * Career.HappinessFactor * Career.HealthFactor; // walking, grumpy from too little sleep, and playing worn out
 
         // Powers belong to the style being played: each style has its own skill tree.
-        public float Damage => baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, CurrentGenre)) * PowerFactor;
+        public float Damage => baseDamage * Instruments.DamageFactor * (1f + 0.25f * Career.Level(UpgradeId.Volume, CurrentGenre)) * PowerFactor;
         /// <summary>Faster with the Strumming upgrade; slower when the busker is tired or moving.</summary>
-        public float AttackInterval => baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, CurrentGenre)) / Career.SpeedMultiplier(CurrentGenre) / Career.ConditionFactor / PowerFactor;
+        public float AttackInterval => baseAttackInterval * Instruments.IntervalFactor * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, CurrentGenre)) / Career.SpeedMultiplier(CurrentGenre) / Career.ConditionFactor / PowerFactor;
         /// <summary>From the hero's timing.</summary>
         static float BaseCritChance => Career.CritChanceAt(Career.Attribute(HeroAttribute.Timing));
         public float CritChance => Mathf.Min(0.9f, BaseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, CurrentGenre)) * PowerFactor;
@@ -87,8 +87,8 @@ namespace MusicWorld.Player
         {
             float power = withCondition ? Career.GrumpyFactor * Career.WornOutFactor * Career.HappinessFactor * Career.HealthFactor : 1f;
             float condition = withCondition ? Career.ConditionFactor : 1f;
-            float damage = baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, genre)) * Career.DamageMultiplier(genre) * power;
-            float interval = baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, genre)) / Career.SpeedMultiplier(genre) / condition / power;
+            float damage = baseDamage * Instruments.DamageFactor * (1f + 0.25f * Career.Level(UpgradeId.Volume, genre)) * Career.DamageMultiplier(genre) * power;
+            float interval = baseAttackInterval * Instruments.IntervalFactor * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, genre)) / Career.SpeedMultiplier(genre) / condition / power;
             float crit = Mathf.Min(0.9f, BaseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, genre)) * power;
             return (damage, interval, crit);
         }
@@ -123,6 +123,7 @@ namespace MusicWorld.Player
             {
                 case SetStat.Damage:
                     start = baseDamage;
+                    if (Instruments.DamageFactor != 1f) Times(Instruments.DamageReason, Instruments.DamageFactor);
                     value = Career.Attribute(HeroAttribute.Power);
                     Times($"Power {value}", Career.PowerDamageAt(value));
                     if (Career.StyleBonuses) Times($"{genre} level {Career.GenreLevel(genre)}", Career.GenreDamageMultiplier(genre));
@@ -130,6 +131,7 @@ namespace MusicWorld.Player
                     break;
                 case SetStat.Speed:
                     start = 1f / baseAttackInterval;
+                    if (Instruments.IntervalFactor != 1f) Times(Instruments.SpeedReason, 1f / Instruments.IntervalFactor);
                     value = Career.Attribute(HeroAttribute.Rhythm);
                     Times($"Rhythm {value}", Career.RhythmSpeedAt(value));
                     if (Career.StyleBonuses) Times($"{genre} level {Career.GenreLevel(genre)}", Career.GenreSpeedMultiplier(genre));
@@ -270,7 +272,7 @@ namespace MusicWorld.Player
         public const float DrumRangeFactor = 1.4f;
         /// <summary>A beat bomb thrown to the very edge of the range hits this hard (full strength up close).</summary>
         public const float DrumFarDamage = 0.8f;
-        public static float InstrumentRangeFactor => Career.Instrument == Instrument.Drums ? DrumRangeFactor : 1f;
+        public static float InstrumentRangeFactor => Instruments.RangeFactor;
 
         /// <summary>Drums: the further the bomb is thrown, the softer it lands (1 up close, DrumFarDamage at the edge).</summary>
         public float DrumDistanceFactor(Vector3 at)
@@ -427,6 +429,29 @@ namespace MusicWorld.Player
             _stickR.localRotation = Quaternion.Euler(0f, 0f, -StickStrikeAngle + liftR);
         }
 
+        /// <summary>An electric bass across the body: a solid body with two horns, a long neck and a headstock with four tuners.</summary>
+        void BuildBass(CharacterRig rig)
+        {
+            // All in one tilted group, so everything lines up along the neck (which points to our left, like the guitar's).
+            _guitar = new GameObject("Bass").transform;
+            _guitar.SetParent(rig.Body, false);
+            _guitar.localPosition = new Vector3(0.14f, 0.43f, 0f);
+            _guitar.localRotation = Quaternion.Euler(0f, 0f, -28f);
+            var edge = Color.Lerp(Palette.Bass, Palette.Ink, 0.45f);
+            foreach (var (grow, color, order) in new[] { (0.035f, edge, 8), (0f, Palette.Bass, 9) })
+            {
+                PlaceholderArt.CreateRounded("Body", 0.1f, color, _guitar, new Vector3(0.02f, 0f, 0f), new Vector2(0.36f + grow, 0.24f + grow), order);
+                PlaceholderArt.CreateRounded("TopHorn", 0.04f, color, _guitar, new Vector3(-0.15f, 0.09f, 0f), new Vector2(0.22f + grow, 0.08f + grow), order);
+                PlaceholderArt.CreateRounded("LowHorn", 0.04f, color, _guitar, new Vector3(-0.13f, -0.09f, 0f), new Vector2(0.16f + grow, 0.08f + grow), order);
+            }
+            PlaceholderArt.CreateRounded("Neck", 0.02f, Palette.GuitarNeck, _guitar, new Vector3(-0.42f, 0f, 0f), new Vector2(0.72f, 0.06f), 10);
+            PlaceholderArt.CreateRounded("Headstock", 0.03f, Palette.GuitarNeck, _guitar, new Vector3(-0.83f, 0.01f, 0f), new Vector2(0.17f, 0.1f), 10);
+            for (int i = 0; i < 4; i++)
+                PlaceholderArt.CreateShape("Tuner", PlaceholderArt.Circle, Palette.Coin, _guitar, new Vector3(-0.89f + i * 0.042f, 0.075f, 0f), Vector2.one * 0.035f, 9);
+            PlaceholderArt.CreateRounded("Pickup", 0.01f, Palette.Ink, _guitar, new Vector3(0.02f, 0f, 0f), new Vector2(0.05f, 0.13f), 10);
+            PlaceholderArt.CreateRounded("Bridge", 0.01f, Palette.Cream, _guitar, new Vector3(0.13f, 0f, 0f), new Vector2(0.05f, 0.1f), 10);
+        }
+
         /// <summary>Rebuilds the busker's body and instrument, e.g. after the player picks a gender or instrument.</summary>
         public void RebuildLook()
         {
@@ -440,6 +465,7 @@ namespace MusicWorld.Player
             _rig = rig;
 
             if (Career.Instrument == Instrument.Drums) BuildDrumKit(rig);
+            else if (Career.Instrument == Instrument.Bass) BuildBass(rig);
             else
             {
                 // Acoustic guitar held across the body.

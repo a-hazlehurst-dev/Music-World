@@ -130,7 +130,7 @@ namespace MusicWorld.Music
 
         // ---- Shared with the audio thread ----
         volatile int _requestedGenre;
-        volatile int _instrument; // Instrument: guitar or drums
+        volatile int _instrument; // Instrument: guitar, drums or bass
         volatile bool _playing;
         readonly ConcurrentQueue<int> _melodyRequests = new ConcurrentQueue<int>(); // 0 note, 1 crit, 2 power chord
 
@@ -141,7 +141,7 @@ namespace MusicWorld.Music
         const float ReleaseSeconds = 0.03f;
         const float MaxRingSeconds = 2.5f;
         const int MaxPending = 64;
-        const int MaxDelay = 2048;
+        const int MaxDelay = 4096;    // (long enough for a bass's lowest string at 96 kHz)
 
         sealed class Voice
         {
@@ -176,6 +176,7 @@ namespace MusicWorld.Music
         int _sampleRate = 48000;
         DrumKit _drums;
         bool Drums => _instrument == (int)Instrument.Drums;
+        bool Bass => _instrument == (int)Instrument.Bass;
         long _sampleClock;
         long _nextStepTime;
         int _step;
@@ -330,7 +331,7 @@ namespace MusicWorld.Music
         // ---- Main-thread API ----
 
         public void SetGenre(Genre genre) => _requestedGenre = (int)genre;
-        /// <summary>Guitar or drums: the backing beat and the attack sounds follow it.</summary>
+        /// <summary>Guitar, drums or bass: the backing beat and the attack sounds follow it.</summary>
         public void SetInstrument(Instrument instrument) => _instrument = (int)instrument;
         public void SetPlaying(bool playing) => _playing = playing;
         public void PlayAttackNote() { if (IsOn(SoundPart.AttackNotes)) _melodyRequests.Enqueue(0); }
@@ -566,7 +567,11 @@ namespace MusicWorld.Music
                 else
                 {
                     var chord = style.Chords[_bar % style.Chords.Length];
-                    if (IsOn(SoundPart.BackingGuitar)) PlayStep(style, chord, style.Pattern[_step % style.Pattern.Length], _step);
+                    if (IsOn(SoundPart.BackingGuitar))
+                    {
+                        if (Bass) PlayBassStep(chord, _step);
+                        else PlayStep(style, chord, style.Pattern[_step % style.Pattern.Length], _step);
+                    }
                     _stepChord = chord;
                     if (_armedNote != 0) GuitarAttackNote(true);
                     _midStepAt = _sampleClock + (long)(length * 0.5f);
@@ -601,7 +606,8 @@ namespace MusicWorld.Music
                     if (_melodyPos + d < scale.Length && InChord(scale[_melodyPos + d], _stepChord)) { _melodyPos += d; break; }
                 }
             }
-            Schedule(0, scale[_melodyPos], onStep ? 0.5f : 0.4f, 0.9993f, 0.6f, 0.65f, true);
+            if (Bass) BassNote(scale[_melodyPos] - BassMelodyDrop, onStep ? 0.85f : 0.7f, true);
+            else Schedule(0, scale[_melodyPos], onStep ? 0.5f : 0.4f, 0.9993f, 0.6f, 0.65f, true);
         }
 
         static bool InChord(int midi, int[] chord)
@@ -630,6 +636,26 @@ namespace MusicWorld.Music
             _lastHitBeat = _lateHitBeat;
             _lastHitLate = 1;
             _drumHits++;
+        }
+
+        /// <summary>How far below the guitar's melody the bass plays its own: two octaves, high up its neck, so it stands
+        /// out from the line underneath.</summary>
+        const int BassMelodyDrop = 24;
+
+        /// <summary>One step of the style's bass line, with the first beat of the bar leaned on.</summary>
+        void PlayBassStep(int[] chord, int step)
+        {
+            int note = BassGuitar.NoteAt((Genre)_activeGenre, step, LowestNote(chord));
+            if (note >= 0) BassNote(note, step == 0 ? 0.8f : step % 2 == 0 ? 0.68f : 0.58f, false);
+        }
+
+        /// <summary>A finger-plucked bass string: rounder than the guitar, in the middle of the mix. Only one of the line's
+        /// notes sounds at a time (and one of the melody's), as low notes ringing over each other turn to mud.</summary>
+        void BassNote(int midi, float velocity, bool isEffect)
+        {
+            foreach (var v in _voices)
+                if (v.Active && v.IsEffect == isEffect) v.Releasing = true;
+            Schedule(0, midi, velocity, 0.996f, isEffect ? -0.06f : -0.14f, 0.5f, isEffect);
         }
 
         void PlayStep(GenreStyle style, int[] chord, StepAction action, int step)
@@ -704,6 +730,11 @@ namespace MusicWorld.Music
                     continue;
                 }
                 var scale = _style.MelodyScale;
+                if (Bass)
+                {
+                    BassEffect(kind, scale);
+                    continue;
+                }
                 switch (kind)
                 {
                     case 0:
@@ -723,6 +754,21 @@ namespace MusicWorld.Music
                         break;
                 }
             }
+        }
+
+        /// <summary>The bass's sounds off the beat: a melody note (when the backing isn't running), and a crit's high octave pop.</summary>
+        void BassEffect(int kind, int[] scale)
+        {
+            if (kind == 1)
+            {
+                // Plucked straight on top of the note that landed it, so without cutting that off.
+                Schedule(0, scale[scale.Length - 1] - BassMelodyDrop, 0.75f, 0.997f, 0.05f, 0.55f, true);
+                Schedule((long)(_sampleRate * 0.07f), scale[scale.Length - 1] - BassMelodyDrop + 12, 0.7f, 0.997f, 0.3f, 0.45f, true);
+                return;
+            }
+            int move = (int)(NextRandom() * 5f) - 2;
+            _melodyPos = Mathf.Clamp(_melodyPos + (move == 0 ? 1 : move), 0, scale.Length - 1);
+            BassNote(scale[_melodyPos] - BassMelodyDrop, 0.85f, true);
         }
 
         /// <summary>Drummer's attacks: tom and snare hits that wander round the kit, a crash for a crit,
@@ -902,7 +948,7 @@ namespace MusicWorld.Music
 
             // Fill the string with a burst of noise, softened by a two-pole low-pass so the
             // pluck sounds like a finger or pick rather than a hiss. Brightness sets the tone.
-            float smooth = Mathf.Lerp(0.9f, 0.55f, note.Brightness);
+            float smooth = Mathf.LerpUnclamped(0.9f, 0.55f, note.Brightness); // (below 0 for a bass: rounder still)
             float p1 = 0f, p2 = 0f, sum = 0f, peak = 0f;
             for (int i = 0; i < length; i++)
             {

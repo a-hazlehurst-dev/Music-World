@@ -116,6 +116,7 @@ namespace MusicWorld.Music
             note._art = new GameObject("Art").transform;
             note._art.SetParent(go.transform, false);
             note._isBomb = !note._isChain && Career.Instrument == Instrument.Drums;
+            if (!note._isChain) go.transform.localScale *= Instruments.NoteSize;
             if (note._isBomb)
             {
                 // Stronger bombs look bigger: Bigger Drums, the hero's power and the power's own scale all show.

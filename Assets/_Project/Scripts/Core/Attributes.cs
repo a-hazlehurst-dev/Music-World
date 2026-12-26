@@ -178,7 +178,7 @@ namespace MusicWorld.Core
         /// </summary>
         public const float HeroXpPerWin = 8f, HeroXpPerFan = 5f, HeroXpPerSet = 20f;
         /// <summary>1 for a new hero. A faster player lands more, each worth less, so rhythm isn't the only way to level up quickly.</summary>
-        public static float HeroXpPerHit => 1f / RhythmSpeedAt(Attribute(HeroAttribute.Rhythm));
+        public static float HeroXpPerHit => Music.Instruments.XpPerHit / RhythmSpeedAt(Attribute(HeroAttribute.Rhythm));
 
         /// <summary>Experience from an hour's practice at home. It rises with the level, but a set always gives more.</summary>
         public static float HeroPracticeXp => 40f + 2f * HeroLevel;

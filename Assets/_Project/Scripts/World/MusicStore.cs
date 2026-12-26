@@ -40,7 +40,7 @@ namespace MusicWorld.World
         public static int PriceNow(int price) => FreeForTesting ? 0 : price;
 
         /// <summary>
-        /// What's on the shelves: gear for one instrument is on its own tab, the rest (no instrument) on both. Only items
+        /// What's on the shelves: gear for one instrument is on its own tab, the rest (no instrument) on all of them. Only items
         /// marked for sale can be bought; the rest are coming later.
         /// </summary>
         public static readonly (string name, int price, string blurb, bool forSale, Instrument? instrument)[] Shelf =
@@ -51,6 +51,10 @@ namespace MusicWorld.World
             ("Guitar picks", 2, "A handful of plectrums", false, Instrument.Guitar),
             ("Capo", 12, "Play in any key", false, Instrument.Guitar),
             ("Small amp", 90, "Louder, so your music reaches further", false, Instrument.Guitar),
+            ("Bass strings", 18, "Four thick ones, wound for a deep, round sound", false, Instrument.Bass),
+            ("Padded strap", 14, "A bass is heavy by the end of a set", false, Instrument.Bass),
+            ("Headphone amp", 25, "Practise at home without shaking the walls", false, Instrument.Bass),
+            ("Bass amp", 120, "Low notes that reach right across the street", false, Instrument.Bass),
             ("Drumsticks", 8, "A spare pair for when one splits", false, Instrument.Drums),
             ("Drum key", 4, "Keeps every skin in tune", false, Instrument.Drums),
             ("Practice pad", 20, "Drum at home without waking the street", false, Instrument.Drums),

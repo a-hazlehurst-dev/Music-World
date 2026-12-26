@@ -172,10 +172,17 @@ Between a venue's briefing and the set, the player sets up. **[Prototype]**
   Rock palm-muted power chords, Blues twelve-bar shuffle. **[Prototype]**
 - Every note attack plays a melody note from the genre's scale; crits add a bright double-stop and
   Power Chord plays a big strum. **[Prototype]**
-- **Instrument: Guitar or Drums**, picked on the start screen ("What do you play?" has Guitar / Drums buttons on
+- **Instrument: Guitar, Bass or Drums**, picked on the start screen ("What do you play?" has a button for each on
   the right). It changes the busker's look (a small street kit in front of them: red bass drum, snare, brass
   hi-hat, sticks in hand; on the map a drum at the waist with two sticks), the backing music, the attack sounds
   and the style cards' blurbs. The profile says which they play. **[Prototype]**
+  - **The bass guitar:** played like the guitar (one note at one person, and you can walk about), but with **slower,
+    heavier notes**: 45% more damage each, 40% longer between them, a 15% larger range (6.0), and notes drawn bigger.
+    A landed note gives 40% more experience, so it levels at the same pace. It has a bass line for each style (Folk
+    roots and fifths, Pop bouncing octaves, Rock driving eighths, Blues a walking line), an octave below the guitar
+    and in a rounder tone; its attack notes are a melody high up the neck. The hero holds a blue electric bass, on the
+    map too, and the music store has a Bass tab. No skill of its own yet, like the guitar. Sim (40 sets x 4): about
+    the guitarist's win-overs a set. **[Prototype]**
   - **The drummer plays with their sticks:** each stick turns about its grip, snapping down onto its drum (left:
     snare, right: hi-hat) on a stroke and bouncing back up. They follow the backing beat stroke by stroke (snare,
     toms and fills on the left; hats, ride, shaker and crashes on the right), strike the hat on every counted hit
@@ -745,7 +752,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 - **Music store** ("Riff Raff Music"): a lavender shopfront pin with a striped, scalloped awning and a music note in the window, in
   the Old Quarter, just north of the Old Quarter Underpass (see the town layout under Trains). Open Mon-Wed 10-6,
   Thu-Fri 10-8, Sat 9-6, Sun 11-4; greyed out when closed, like the other pins. Inside, the gear is on
-  two tabs, **Guitar** then **Drums**, opening on the hero's own instrument (the other can be looked at too); the style lessons stay below both. **[Prototype]**
+  a tab for each instrument (**Guitar**, **Drums**, **Bass**), opening on the hero's own instrument (the others can be looked at too); the style lessons stay below both. **[Prototype]**
   - **Both tabs:** folding chair £30 (for sale), busking sign £15.
   - **Guitar:** spare strings £6, guitar picks £2, capo £12, small amp £90.
   - **Drums:** drumsticks £8, drum key £4, practice pad £20, drum stool £35.

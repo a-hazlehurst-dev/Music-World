@@ -16,6 +16,7 @@ namespace MusicWorld.UI
         {
             (Instrument.Guitar, "Guitar", Palette.Butter),
             (Instrument.Drums, "Drums", Palette.Teal),
+            (Instrument.Bass, "Bass", Palette.Lavender),
         };
 
         /// <summary>The tabs, and under them the gear on the one that's open. Returns the y below.</summary>

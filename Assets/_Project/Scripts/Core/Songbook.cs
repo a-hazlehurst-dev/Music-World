@@ -56,7 +56,7 @@ namespace MusicWorld.Core
         /// <summary>
         /// The small lift the busker's hits get while this song plays: up to +5% each for quality, popularity
         /// and being well rehearsed.
-        /// It's the same for guitar and drums, so it doesn't change the balance between them.
+        /// It's the same for every instrument, so it doesn't change the balance between them.
         /// </summary>
         public float PowerFactor => 1f + 0.05f * Quality / 100f + 0.05f * Popularity / 100f + RehearsedBonus;
         /// <summary>The part of that lift that comes from rehearsing.</summary>
