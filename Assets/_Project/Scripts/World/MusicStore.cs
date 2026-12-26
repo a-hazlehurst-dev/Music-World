@@ -5,8 +5,8 @@ using UnityEngine;
 namespace MusicWorld.World
 {
     /// <summary>
-    /// The music store: a shop on the town map with its own opening hours. For now its shelves show what's
-    /// coming (gear for the inventory); buying comes when items are added.
+    /// The music store: a shop on the town map with its own opening hours. It sells second-hand instruments and gear; the
+    /// rest of its shelves show what's coming.
     /// </summary>
     public static class MusicStore
     {
@@ -45,6 +45,10 @@ namespace MusicWorld.World
         /// </summary>
         public static readonly (string name, int price, string blurb, bool forSale, Instrument? instrument)[] Shelf =
         {
+            (Instruments.ItemOf(Instrument.Guitar), 80, "Second-hand acoustic: one note at one person", true, Instrument.Guitar),
+            (Instruments.ItemOf(Instrument.Bass), 110, "Second-hand, with a little amp: a cone of sound", true, Instrument.Bass),
+            (Instruments.ItemOf(Instrument.Keyboard), 130, "Second-hand, on a stand: notes that bounce", true, Instrument.Keyboard),
+            (Instruments.ItemOf(Instrument.Drums), 150, "Second-hand street kit: beats that hit a group", true, Instrument.Drums),
             (Player.Busker.ChairItem, 30, "Sit at your pitch (press C by it): rest a little, but range -25%", true, null),
             ("Busking sign", 15, "\"Tips welcome!\" by your tips case", false, null),
             ("Spare strings", 6, "A fresh set for when one snaps mid-song", false, Instrument.Guitar),

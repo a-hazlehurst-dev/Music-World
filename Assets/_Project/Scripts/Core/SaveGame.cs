@@ -165,6 +165,7 @@ namespace MusicWorld.Core
             foreach (var s in d.Shifts) ShiftWorkedDay[s.Job] = s.Day;
             foreach (var f in d.Fines) Fines.Add(new Fine { Base = f.Base, Day = f.Day, Venue = f.Venue });
             Inventory.AddRange(d.Inventory);
+            OwnInstrument();
             if (d.Spots != null) Spots.AddRange(d.Spots);
             foreach (var p in d.Permits)
                 Permits.Add(new Permit { VenueIndex = p.VenueIndex, Day = p.Day, StartHour = p.StartHour, Hours = p.Hours, AllDay = p.AllDay });

@@ -1087,8 +1087,8 @@ namespace MusicWorld.UI
             }
             y += 62;
             GUI.Label(new Rect(x, y, w, 60),
-                "Pick the style your busker knows at the start. You can learn the others later with lessons at the music store. " +
-                "Click a style to hear it.", _text);
+                "Pick the instrument your busker owns and the style they know at the start. You can buy the other instruments and learn the " +
+                "other styles later at the music store. Click a style to hear it.", _text);
             y += 84;
 
             const float gap = 20;
@@ -5428,7 +5428,7 @@ namespace MusicWorld.UI
             // Inventory: items in the first slots, then any police fine tickets (these don't use up item slots).
             GUI.Label(new Rect(x, y, w, 34), $"<b>Equipment</b>", _text);
             string finesText = Career.Fines.Count == 0 ? "" : $"   ·   {Career.Fines.Count} fine ticket{(Career.Fines.Count == 1 ? "" : "s")}, £{Career.FinesOwed}: pay at the Town Hall";
-            GUI.Label(new Rect(x + 160, y + 2, w - 160, 30), (Career.Inventory.Count == 0 ? "Nothing yet: buy gear at the music store." :
+            GUI.Label(new Rect(x + 160, y + 2, w - 160, 30), (Career.Inventory.Count == 0 ? "Nothing yet: buy instruments and gear at the music store." :
                 $"{Career.Inventory.Count}/{Career.InventorySlots} slots used" + (Career.Owns(Busker.ChairItem) ? $"   ·   Folding chair: press C by it to sit (range -{Mathf.RoundToInt((1f - Busker.SittingRangeFactor) * 100)}%, +{Busker.SittingEnergyPerSet:0} energy a set)" : "")) + finesText, _small);
             y += 40;
             float sg = 10, sw = Mathf.Min(120f, (w - sg * (Career.InventorySlots - 1)) / Career.InventorySlots);
@@ -5440,8 +5440,19 @@ namespace MusicWorld.UI
                 int fine = i - Career.Inventory.Count;
                 if (i < Career.Inventory.Count)
                 {
+                    string item = Career.Inventory[i];
+                    if (Instruments.FromItem(item) is Instrument inst)
+                    {
+                        // An instrument: the one being played is outlined, and a click plays another.
+                        bool playing = inst == Career.Instrument;
+                        if (playing) Pill(new Rect(slot.x - 4, slot.y - 4, slot.width + 8, slot.height + 8), Palette.Ink);
+                        bool can = !playing && _session.CanSwitchInstrument;
+                        if (Button(slot, $"<size=17>{item}</size>\n<size=14>{(playing ? "playing" : can ? "play this" : "after the set")}</size>", playing ? Palette.Butter : Card, can))
+                            _session.SwitchInstrument(inst);
+                        continue;
+                    }
                     Pill(slot, Card);
-                    GUI.Label(slot, Career.Inventory[i], Centred(_small));
+                    GUI.Label(slot, item, Centred(_small));
                 }
                 else if (fine >= 0 && fine < Career.Fines.Count)
                 {

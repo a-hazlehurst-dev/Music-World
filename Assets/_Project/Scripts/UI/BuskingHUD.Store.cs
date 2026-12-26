@@ -52,6 +52,12 @@ namespace MusicWorld.UI
                 var buyRect = new Rect(card.xMax - 164, card.y + (cardH - 56) / 2f, 150, 56);
                 if (!forSale)
                     Button(buyRect, $"£{price}\n<size=16>coming soon</size>", Disabled, false);
+                else if (Career.Owns(name) && Instruments.FromItem(name) is Instrument own)
+                {
+                    bool playing = own == Career.Instrument;
+                    if (Button(buyRect, playing ? "Playing\n<size=16>owned</size>" : "Play it\n<size=16>owned</size>", playing ? Disabled : Palette.Butter, !playing))
+                        _session.SwitchInstrument(own);
+                }
                 else if (Career.Owns(name))
                     Button(buyRect, "Owned", Disabled, false);
                 else

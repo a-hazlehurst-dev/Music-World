@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MusicWorld.Core;
 
 namespace MusicWorld.Music
@@ -18,6 +19,39 @@ namespace MusicWorld.Music
                 case Instrument.Bass: return "bass guitar";
                 case Instrument.Keyboard: return "keyboard";
                 default: return "guitar";
+            }
+        }
+
+        /// <summary>Every instrument, in the order they're shown.</summary>
+        public static readonly Instrument[] All = { Instrument.Guitar, Instrument.Bass, Instrument.Keyboard, Instrument.Drums };
+
+        /// <summary>What it's called in the hero's equipment and at the music store. (Saved by this name: don't change them.)</summary>
+        public static string ItemOf(Instrument instrument)
+        {
+            switch (instrument)
+            {
+                case Instrument.Drums: return "Drum kit";
+                case Instrument.Bass: return "Bass guitar";
+                case Instrument.Keyboard: return "Keyboard";
+                default: return "Guitar";
+            }
+        }
+
+        /// <summary>The instrument an item is, or null if it's something else.</summary>
+        public static Instrument? FromItem(string item)
+        {
+            foreach (var i in All)
+                if (ItemOf(i) == item) return i;
+            return null;
+        }
+
+        /// <summary>The ones the hero owns, so can play.</summary>
+        public static IEnumerable<Instrument> Owned
+        {
+            get
+            {
+                foreach (var i in All)
+                    if (Career.Owns(ItemOf(i))) yield return i;
             }
         }
 

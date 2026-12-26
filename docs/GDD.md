@@ -176,6 +176,12 @@ Between a venue's briefing and the set, the player sets up. **[Prototype]**
   the right). It changes the busker's look (a small street kit in front of them: red bass drum, snare, brass
   hi-hat, sticks in hand; on the map a drum at the waist with two sticks), the backing music, the attack sounds
   and the style cards' blurbs. The profile says which they play. **[Prototype]**
+  - **Play any instrument you own:** the one picked at the start goes in the hero's equipment, and it isn't for life. The
+    others are for sale second-hand, first on their own tab at the music store (guitar £80, bass £110, keyboard £130, drum
+    kit £150), and then the hero can switch between any they own: from the instrument in the profile's equipment, from its card at
+    the store, or while setting up for a set (a "Playing" row above the tray, once they own two). Never in the middle of
+    a set. Hero level, attributes, styles and songs carry over; a skill like the Drum Roll only shows with its own
+    instrument, and how good they are at it is kept. Old saves get the instrument they were playing. **[Prototype]**
   - **The bass guitar:** each note is a **cone of sound** that spreads out from the hero towards their target and hits
     **everyone inside it**, 18 degrees either side of its middle line. The nearer someone is to that line, the harder
     the hit: full on the line, down to 30% at the edge. It also **gets weaker the further it goes**, down to 40% at the
@@ -784,7 +790,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
     usual drain of 20 energy, they get back **15 energy per set**. You can't walk while sitting: the movement keys
     do nothing until you press C again to stand. A "Sitting: range -25%, resting" badge shows, and the hint says
     "C: sit on your chair" when you're next to it. Sim: 10 s sitting took energy 50 to 52.5; 10 s standing 52.5 to 49.2 (with the 20-a-set drain).
-  - Everything but the chair is marked "coming soon" and does nothing yet. **[Later]**
+  - Everything but the instruments and the chair is marked "coming soon" and does nothing yet. **[Later]**
 - **Test mode**: a tick box on the start screen, left of the Start button ("Test mode: all open, chain chord,
   £1000"). Off by default. When ticked:
   - **Everywhere is open all the time**: every venue, the Town Hall, the Job Centre and the music store (pins and
@@ -805,9 +811,9 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   for 1 second lists what goes into the number (starting value, attribute, mood, energy, hunger, sleep, health), and
   says when low energy isn't affecting it yet (speed drops under 40 energy, everything else under 20). Shared stats: range, crit
   multiplier and the walking penalty. Unlearned styles say where to learn them. The profile also opens from a
-  "Profile" button on the Home screen, and has an **Inventory** section: 8 empty slots for now
-  ("Nothing yet: items are coming later"). Each style row's cells and coloured dot are centred in the row. **[Prototype]**
-  - Items for the inventory (what they are, how you get them and what they do). **[Later]**
+  "Profile" button on the Home screen, and has an **Equipment** section: 8 slots, with what the hero owns, instruments
+  first in line (the one being played outlined; click another to play it). Each style row's cells and coloured dot are centred in the row. **[Prototype]**
+  - More items for the equipment (what they are and what they do). **[Later]**
 - Going home (the Home pin or the Go home button) opens the **Home screen**: five labelled bars (Energy, Food, Sleepiness, Happiness, Health, each with its name on the left and value on the right), Rest 1 hour
   (+35 energy; works even with full energy, to pass the time), Sleep till rested (until energy is full and the
   sleep pressure has drained, up to 8 hours; shows how long and when you'll wake; greyed out when fully rested;

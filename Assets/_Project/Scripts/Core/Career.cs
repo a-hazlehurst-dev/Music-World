@@ -231,7 +231,7 @@ namespace MusicWorld.Core
             return true;
         }
 
-        /// <summary>The hero's inventory (items come later): names of what they carry, in InventorySlots slots.</summary>
+        /// <summary>The hero's inventory, instruments too: names of what they carry, in InventorySlots slots.</summary>
         public static readonly List<string> Inventory = new List<string>();
         public const int InventorySlots = 8;
         public static bool Owns(string item) => Inventory.Contains(item);
@@ -561,8 +561,16 @@ namespace MusicWorld.Core
 
         public static float GrumpyFactor => Grumpy ? GrumpyPowerFactor : 1f;
 
-        /// <summary>Guitar, drums or bass, picked at the start.</summary>
+        /// <summary>What the hero is playing: picked at the start, and then any instrument they own.</summary>
         public static Instrument Instrument = Instrument.Guitar;
+
+        /// <summary>The hero always owns what they play: it goes first in their equipment if it isn't there (a new game, or a save
+        /// from before instruments were items).</summary>
+        public static void OwnInstrument()
+        {
+            string item = Music.Instruments.ItemOf(Instrument);
+            if (!Owns(item)) Inventory.Insert(0, item);
+        }
 
         public static void Reset()
         {

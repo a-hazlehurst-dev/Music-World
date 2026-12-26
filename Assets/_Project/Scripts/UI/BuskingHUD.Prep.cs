@@ -1,4 +1,6 @@
+using System.Linq;
 using MusicWorld.Core;
+using MusicWorld.Music;
 using MusicWorld.Player;
 using MusicWorld.World;
 using UnityEngine;
@@ -18,6 +20,8 @@ namespace MusicWorld.UI
             if (tray.x < 20f) { tray.x = 20f; tray.width = _w - 40f; }
             Pill(new Rect(tray.x + 6f, tray.y + 10f, tray.width, tray.height), PanelShadow);
             Pill(tray, Palette.Cream);
+
+            var choice = InstrumentChoice(tray);
 
             // What there is to place: the busker always, and the chair once they own one.
             float x = tray.x + 28f, y = tray.y + 22f;
@@ -66,7 +70,7 @@ namespace MusicWorld.UI
 
             // Where the mouse is, on the ground: the marker there, and a click to place.
             var mouse = Event.current.mousePosition;
-            bool onGround = !Passing && !tray.Contains(mouse) && mouse.y > _topBarBottom + 64f;
+            bool onGround = !Passing && !tray.Contains(mouse) && !choice.Contains(mouse) && mouse.y > _topBarBottom + 64f;
             Vector3 at = GroundAt(mouse);
             string whyNot = onGround ? _session.WhyNotHere(_session.Placing, at) : null;
             if (_session.Markers != null) _session.Markers.Aim(onGround ? at : (Vector3?)null, whyNot);
@@ -81,6 +85,28 @@ namespace MusicWorld.UI
                 : venue.Indoors ? $"Click on the stage to choose where {name} plays" : $"Click where {name} will play. The ring shows how far the music reaches")
                 + "   ·   WASD or right-drag: look around   ·   Wheel: zoom", Palette.Cream);
             if (whyNot != null) PrepNote(mouse + new Vector2(0f, -34f), $"<b>{whyNot}</b>", Palette.ReadableFill(Palette.Peach, Palette.UiText));
+        }
+
+        /// <summary>With more than one instrument to their name: which to play this set, above the tray. Returns the ground it covers.</summary>
+        Rect InstrumentChoice(Rect tray)
+        {
+            var owned = Instruments.Owned.ToArray();
+            if (owned.Length < 2) return default;
+            const float bw = 170f, bh = 46f, gap = 12f, labelW = 130f, pad = 14f;
+            float w = labelW + owned.Length * (bw + gap) - gap + pad * 2f;
+            var r = new Rect(tray.x, tray.y - bh - pad * 2f - 10f, w, bh + pad * 2f);
+            Pill(new Rect(r.x + 5f, r.y + 7f, r.width, r.height), PanelShadow);
+            Pill(r, Palette.Cream);
+            GUI.Label(new Rect(r.x + pad + 10f, r.y + pad + 6f, labelW, 34f), "<b>Playing</b>", _text);
+            for (int i = 0; i < owned.Length; i++)
+            {
+                var b = new Rect(r.x + pad + labelW + i * (bw + gap), r.y + pad, bw, bh);
+                bool on = owned[i] == Career.Instrument;
+                if (on) Pill(new Rect(b.x - 4f, b.y - 4f, b.width + 8f, b.height + 8f), Palette.Ink);
+                if (Button(b, $"<size=20>{Instruments.ItemOf(owned[i])}</size>", on ? Palette.Butter : Card, true) && !on)
+                    _session.SwitchInstrument(owned[i]);
+            }
+            return r;
         }
 
         /// <summary>What stops the set from starting once everything's set up (a button label), or null.</summary>

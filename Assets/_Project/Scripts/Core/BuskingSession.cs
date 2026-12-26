@@ -901,12 +901,25 @@ namespace MusicWorld.Core
             }
         }
 
+        /// <summary>Play another instrument the hero owns from now on. Not in the middle of a set.</summary>
+        public bool SwitchInstrument(Instrument instrument)
+        {
+            if (!CanSwitchInstrument || instrument == Career.Instrument || !Career.Owns(Instruments.ItemOf(instrument))) return false;
+            Career.Instrument = instrument;
+            _busker.RebuildLook();
+            if (CurrentPhase == Phase.Prep) _busker.SetPitch(_busker.Pitch); // the range goes with the instrument
+            return true;
+        }
+
+        public bool CanSwitchInstrument => !IsPlaying && CurrentPhase != Phase.ChooseStyle;
+
         public Genre PreviewGenre { get; private set; } = Genre.Folk;
 
         /// <summary>Locks in the style the busker knows at the start.</summary>
         public void ChooseStartingStyle(Genre genre)
         {
             Career.ChooseStartingGenre(genre);
+            Career.OwnInstrument();
             if (Career.TestMode) Career.GrantTestModeEverything(); // (after: choosing a style resets the known styles)
             _busker.SetGenre(genre);
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
