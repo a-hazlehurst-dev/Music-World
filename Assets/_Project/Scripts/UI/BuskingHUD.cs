@@ -2321,9 +2321,16 @@ namespace MusicWorld.UI
 
         Rect _openList, _openListLocal;
         int _openListHover = -1;
-        readonly List<int> _openNow = new List<int>();
+        readonly List<int> _openNow = new List<int>(), _openBefore = new List<int>();
         int _openButLocked;
         const float OpenListW = 340f, OpenRowH = 52f;
+
+        /// <summary>Where a venue goes in the open-now list: the higher the nearer the top.</summary>
+        static float OpenRank(int venue)
+        {
+            float busy = BuskingSession.BusyNow(Venue.All[venue]);
+            return busy >= BuskingSession.BusyFrom ? 1f + busy : Venue.All[venue].IsPeakAt(GameClock.Minutes) ? 1f : 0f;
+        }
 
         /// <summary>Which venues are open this minute (and unlocked), and where the list sits: top right of the
         /// map, as tall as its rows, clear of the drag hint at the bottom. Also which row the mouse is over.</summary>
@@ -2331,13 +2338,25 @@ namespace MusicWorld.UI
         {
             _openNow.Clear();
             _openButLocked = 0;
-            // The busy ones first, then those that are off peak.
-            for (int pass = 0; pass < 2; pass++)
+            // Busy ones at the top (the busiest first), then the others at their peak, then those that are off peak.
             for (int i = 0; i < Venue.All.Length; i++)
             {
-                if (!Venue.All[i].IsOpenAt(GameClock.Minutes) || Venue.All[i].IsPeakAt(GameClock.Minutes) != (pass == 0)) continue;
-                if (Venue.All[i].IsOpen(Career.Fans)) _openNow.Add(i); else _openButLocked++;
+                if (!Venue.All[i].IsOpenAt(GameClock.Minutes)) continue;
+                if (!Venue.All[i].IsOpen(Career.Fans)) { _openButLocked++; continue; }
+                int at = _openNow.Count;
+                while (at > 0 && OpenRank(i) > OpenRank(_openNow[at - 1])) at--;
+                _openNow.Insert(at, i);
             }
+            // Not while they're pointing at it: the rows stay where they were, less any that have closed.
+            if (_openList.Contains(Event.current.mousePosition))
+            {
+                _openBefore.RemoveAll(v => !_openNow.Contains(v));
+                foreach (int v in _openNow) if (!_openBefore.Contains(v)) _openBefore.Add(v);
+                _openNow.Clear();
+                _openNow.AddRange(_openBefore);
+            }
+            _openBefore.Clear();
+            _openBefore.AddRange(_openNow);
             float h = 52f + Mathf.Max(1, _openNow.Count) * OpenRowH + (_openButLocked > 0 ? 34f : 8f);
             float top = _topBarBottom + 10f;
             h = Mathf.Min(h, map.yMax - 60f - top);
