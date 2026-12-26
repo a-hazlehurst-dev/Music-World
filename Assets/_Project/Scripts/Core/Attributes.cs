@@ -166,8 +166,9 @@ namespace MusicWorld.Core
         /// <summary>The level that has given enough points to fill every attribute.</summary>
         public static int MaxHeroLevel => 1 + AttributeValues.Length * (MaxAttribute - StartingAttribute) / PointsPerLevel;
 
-        /// <summary>Experience from this level to the next: 101 at first (less than a set), 200 at level 10, 1,000 at level 30.</summary>
-        public static float HeroXpToNext(int level) => 100f + level * level;
+        /// <summary>Experience from this level to the next: 140 at first (a set or so), 500 at level 5, 950 at level 10. About
+        /// level 5 after 10 sets and 10 or 11 after 40.</summary>
+        public static float HeroXpToNext(int level) => 50f + 90f * level;
 
         /// <summary>
         /// Experience during a set: for each note or bomb that lands, each person won over, more if they become a fan,

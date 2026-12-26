@@ -277,8 +277,8 @@ the damage and speed that style levels gave. **[Prototype]**
   become a fan, and 20 for playing right to the end. About 110-160 a set.
 - **Experience elsewhere:** practising a style at home 40 + 2 x the hero's level (as well as the style's own xp), a lesson at the music store twice
   that, writing a song twice that, polishing one once. Mastered styles can still be practised for hero xp.
-- **Levels** need 100 + level² xp: 101 for the first (less than a set), 200 at level 10, 1,000 at level 30. So about a level a set for the first ten sets
-  and level 20 or so after forty. Filling every attribute takes level 134, so a hero has to specialise.
+- **Levels** need 50 + 90 x level xp: 140 for the first (a set or so), 500 at level 5, 950 at level 10. So about level 5 after ten sets and level 10 or 11 after
+  forty (half the earlier speed, which felt too quick). That's about 50 points in forty sets, so a hero has to specialise.
 - **Spending:** one **Practise** button on each attribute's card, at home or on the profile. A press spends one point, takes **30 minutes** of the hero's day (shown on the
   button) and adds 1. It costs no energy, but hunger and sleepiness build as usual and permits can run out. It can run on past midnight. If the Town Hall, Job Centre or music store shuts meanwhile, you're back on the map. Unspent points are kept. A "Level up!" badge shows on the left of the
   screen while there are any (not during a set, or at home where the cards show them), and opens the profile. Points can't be taken back.
@@ -322,7 +322,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   anything in the way, on the side they're already on, and slide along its edge rather than into it. The prop
   they're going to sit at (a bench, a stool) doesn't count. Other people are not obstacles. **[Prototype]**
 - Each has a level, 1-20, shown above their head ("LV 3", hidden once they're won over; police and returning fans have none). **[Prototype]**
-  - Level = 1 + half the sets you've played + 1 per 5 fans the venue needed to open, give or take 1, rounded and capped at 20. The Market Square is the easy starting spot: its people are never above level 3.
+  - Level = 1 + a fifth of the sets you've played (was half: they climb slower now the hero does too) + 1 per 5 fans the venue needed to open, give or take 1, rounded and capped at 20. The Market Square is the easy starting spot: its people are never above level 3.
   - Their resistance ("hit points") = 18-30 x (1 + 0.45 per level above 1) x the venue's resistance multiplier (the reporter's x their toughness on top).
     On top of that, your hits do 20% less for each level they are above the hero (x0.8 each: about half at 3 levels, a third at 5). At the hero's level or below, nothing changes.
     This replaces the old +35% per set played, so the crowd stops getting tougher at level 20.
