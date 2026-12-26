@@ -108,7 +108,7 @@ namespace MusicWorld.UI
             // Clicking the hero on the map opens their profile (checked first, so the pin under them doesn't take it). It
             // opens on release, and only if the map wasn't dragged: they start in the middle, right where a drag begins.
             if (_session.CurrentPhase == BuskingSession.Phase.Map && !PopupOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling &&
-                Event.current.type == EventType.MouseDown && Event.current.button == 0 && _heroBadge.Contains(Event.current.mousePosition - _mapOrigin) &&
+                Event.current.type == EventType.MouseDown && Event.current.button == 0 && OverHero(Event.current.mousePosition - _mapOrigin) &&
                 !OnMapPanel(Event.current.mousePosition))
             {
                 StartMapDrag(Event.current.mousePosition);
@@ -1521,11 +1521,15 @@ namespace MusicWorld.UI
             public int Next, NextRoad;   // the node it'll head for after To (chosen early, so it can turn smoothly)
             public float At;             // pixels along the way (past the stretch's length while turning at its end)
             public float Speed;          // eased towards the speed it wants
+            public bool GoneIn;          // past the give-way line for the junction ahead, so it carries on through
             public Color Colour;
         }
 
         /// <summary>How far before and after a junction a car's turn starts and ends (pixels), and how fast it takes it.</summary>
         const float CarTurnRadius = 22f, CarTurnSpeed = 0.55f;
+        /// <summary>How far short of the middle of a junction a car gives way to one crossing it, and how far past the
+        /// middle a car is when it's out of everyone's way (pixels).</summary>
+        const float CarGiveWay = 36f, CarClear = 32f;
 
         List<Vector2> _carNodes;
         List<List<(int to, int road)>> _carLinks;
@@ -1558,6 +1562,9 @@ namespace MusicWorld.UI
                 {
                     int n0 = CarNodeAt(points[i]), n1 = CarNodeAt(points[i + 1]);
                     if (n0 == n1) continue;
+                    // The rings' short stubs past the south ring go nowhere: cars don't bother with them.
+                    bool stub = CarLinkLength(n0, n1) < 40f && !IsEdgeNode(n0) && !IsEdgeNode(n1) && (i == 0 || i + 2 == points.Count);
+                    if (stub) continue;
                     _carLinks[n0].Add((n1, r));
                     _carLinks[n1].Add((n0, r));
                 }
@@ -1575,8 +1582,9 @@ namespace MusicWorld.UI
 
         float CarLinkLength(int from, int to)
         {
-            var d = _carNodes[to] - _carNodes[from];
-            return Mathf.Sqrt(d.x * TownW * d.x * TownW + d.y * TownH * d.y * TownH);
+            // (As drawn: the river takes up a little more room on the map than in the town's own measure.)
+            float dx = (_carNodes[to].x - _carNodes[from].x) * TownW, dy = (RY(_carNodes[to].y) - RY(_carNodes[from].y)) * TownH;
+            return Mathf.Sqrt(dx * dx + dy * dy);
         }
 
         /// <summary>
@@ -1635,7 +1643,34 @@ namespace MusicWorld.UI
                     }
                     // The drawbridge: stop short of it while it's up.
                     float stopAt = DrawbridgeStop(car.From, car.To);
-                    if (stopAt >= 0f && TownMap.DrawbridgeUp && car.At <= stopAt) step = Mathf.Min(step, stopAt - car.At);
+                    if (stopAt >= 0f && DrawbridgeUp)
+                    {
+                        float across = stopAt + 2f * CarLength + (RY(TownMap.DrawbridgeBottom) - RY(TownMap.DrawbridgeTop)) * TownH, over = across;
+                        if (car.At <= stopAt) step = Mathf.Min(step, stopAt - car.At);
+                        // On it as it goes up (time can jump): it had just got across, behind anyone already there; or
+                        // if they're queuing back to the bridge, it hadn't set off yet.
+                        else if (car.At < across)
+                        {
+                            float back = stopAt;
+                            for (int j = 0; j < count; j++)
+                            {
+                                var o = _mapCars[j];
+                                if (j == i || o.From != car.From || o.To != car.To) continue;
+                                if (o.At >= across) over = Mathf.Min(over, o.At - CarGap);
+                                else if (o.At <= stopAt) back = Mathf.Min(back, o.At - CarGap);
+                            }
+                            if (over < across) over = Mathf.Max(0f, back);
+                            car.At = over;
+                            step = 0f;
+                        }
+                    }
+                    // Give way: short of a junction, wait for anyone going across it.
+                    float giveWay = length - CarGiveWay;
+                    if (car.Next >= 0 && !car.GoneIn && car.At <= giveWay && car.At + step > giveWay)
+                    {
+                        if (JunctionBusy(i, count)) step = Mathf.Max(0f, giveWay - car.At);
+                        else car.GoneIn = true;
+                    }
                     if (step <= 0f) car.Speed = 0f;
                     car.At += step;
                     // Off the edge of the map: a new car comes in along another road from the edge (the same
@@ -1645,7 +1680,11 @@ namespace MusicWorld.UI
                         var entries = EdgeNodes();
                         int e = entries[UnityEngine.Random.Range(0, entries.Count)];
                         var link = _carLinks[e][0];
-                        car.From = e; car.To = link.to; car.Road = link.road; car.At = -50f;
+                        // (Not on top of one just setting off from there: wait, and try again.)
+                        bool room = true;
+                        for (int j = 0; j < count; j++) if (j != i && _mapCars[j].From == e && _mapCars[j].At < CarGap - 50f) room = false;
+                        if (!room) continue;
+                        car.From = e; car.To = link.to; car.Road = link.road; car.At = -50f; car.GoneIn = false;
                         PickNextTurn(ref car);
                         length = CarLinkLength(car.From, car.To);
                         r = CarR(car);
@@ -1654,7 +1693,7 @@ namespace MusicWorld.UI
                     else if (car.Next >= 0 && car.At >= length + r)
                     {
                         float over = car.At - length;
-                        car.From = car.To; car.To = car.Next; car.Road = car.NextRoad; car.At = over;
+                        car.From = car.To; car.To = car.Next; car.Road = car.NextRoad; car.At = over; car.GoneIn = false;
                         PickNextTurn(ref car);
                         length = CarLinkLength(car.From, car.To);
                         r = CarR(car);
@@ -1684,8 +1723,28 @@ namespace MusicWorld.UI
             }
         }
 
-        /// <summary>At the end of its stretch, where the car goes next: another road at random (or straight on), never
-        /// straight back unless it's a dead end.</summary>
+        /// <summary>Is another car on its way across the junction ahead of this one? (Not one just in front going straight
+        /// on, one coming out into the other lane of this car's own road, or one coming straight the other way while
+        /// this car goes straight on too. Making room on the road it's heading into is seen to separately.)</summary>
+        bool JunctionBusy(int me, int count)
+        {
+            var car = _mapCars[me];
+            bool straight = Straight(car.From, car.To, car.Next);
+            for (int j = 0; j < count; j++)
+            {
+                if (j == me) continue;
+                var o = _mapCars[j];
+                if (o.To == car.To && o.From != car.From && o.GoneIn)
+                {
+                    if (straight && o.Next == car.From && Straight(o.From, o.To, o.Next)) continue;
+                    return true;
+                }
+                if (o.To == car.To && o.From == car.From && o.GoneIn && !Straight(o.From, o.To, o.Next)) return true; // turning, just in front
+                if (o.From == car.To && o.To != car.From && o.At < CarClear) return true;
+            }
+            return false;
+        }
+
         /// <summary>Car.Next for a car driving off the edge of the map.</summary>
         const int OffTheMap = -2;
 
@@ -1707,6 +1766,8 @@ namespace MusicWorld.UI
             return _edgeNodes;
         }
 
+        /// <summary>At the end of its stretch, where the car goes next: another road at random (or straight on), never
+        /// straight back unless it's a dead end.</summary>
         void PickNextTurn(ref MapCar car)
         {
             if (IsEdgeNode(car.To)) { car.Next = OffTheMap; return; } // drive on out of town
@@ -1748,7 +1809,7 @@ namespace MusicWorld.UI
             float lo = Mathf.Min(a.y, b.y), hi = Mathf.Max(a.y, b.y);
             if (lo > TownMap.DrawbridgeTop || hi < TownMap.DrawbridgeBottom) return -1f;
             float edge = a.y < b.y ? TownMap.DrawbridgeTop : TownMap.DrawbridgeBottom;
-            return Mathf.Max(0f, Mathf.Abs(edge - a.y) * TownH - CarLength);
+            return Mathf.Max(0f, Mathf.Abs(RY(edge) - RY(a.y)) * TownH - CarLength);
         }
 
         /// <summary>A car from above (the car parks' car), centred at `centre` and turned clockwise by `degrees` from nose-up.</summary>
@@ -1898,7 +1959,8 @@ namespace MusicWorld.UI
                 }
                 // Where they come from: anywhere round it, 70-150 px off, with a clear way in.
                 Vector2 from = to;
-                for (int attempt = 0; attempt < 60; attempt++)
+                bool way = false;
+                for (int attempt = 0; attempt < 400 && !way; attempt++)
                 {
                     float angle = Rand(seed, 300 + attempt) * Mathf.PI * 2f;
                     float r = Mathf.Lerp(70f, 150f, Mathf.Sqrt(Rand(seed, 400 + attempt)));
@@ -1909,8 +1971,9 @@ namespace MusicWorld.UI
                         if ((o.From - offset).magnitude < 16f) { clash = true; break; }
                     if (clash) continue;
                     from = offset;
-                    break;
+                    way = true;
                 }
+                if (!way) continue; // nowhere to come from: better one fewer than somebody who doesn't walk
                 trips.Add(new CrowdTrip { From = from, To = to });
             }
             _crowdTrips[key] = trips;
@@ -2136,32 +2199,11 @@ namespace MusicWorld.UI
                 Dot(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), c);
                 DrawVenueIcon(v, new Rect(centre.x - size * 0.36f, centre.y - size * 0.36f, size * 0.72f, size * 0.72f));
 
-                // Open now? A green dot if so, amber if it's off peak, red if closed (top right of the pin).
                 bool openNow = v.IsOpenAt(GameClock.Minutes);
-                var dot = new Rect(centre.x + size / 2 - 18, centre.y - size / 2 - 6, 24, 24);
-                Dot(dot, Palette.Cream);
-                Dot(new Rect(dot.x + 4, dot.y + 4, 16, 16), !openNow ? ClosedRed : v.IsPeakAt(GameClock.Minutes) ? OpenGreen : OffPeakAmber);
-
-                // Fans from here: a little heart badge with the count, bottom right of the pin.
-                int fansHere = Career.FansAt(i);
-                if (fansHere > 0)
-                {
-                    string n = fansHere.ToString();
-                    float bw = 38 + _small.CalcSize(new GUIContent(n)).x;
-                    var badge = new Rect(centre.x + size / 2 - 26, centre.y + size / 2 - 24, bw, 30);
-                    Pill(badge, Palette.Cream);
-                    var oldC = GUI.color;
-                    GUI.color = Palette.Heart;
-                    GUI.DrawTexture(new Rect(badge.x + 7, badge.y + 5, 20, 20), _heart);
-                    GUI.color = oldC;
-                    GUI.Label(new Rect(badge.x + 30, badge.y, bw - 32, 30), $"<b>{n}</b>", _small);
-                }
-
-                // Permit: a ticket on the top left, in colour if it's running now, greyed out if it's for later.
+                // (Where the hero is, they're drawn over the hero.)
+                if (Travelling || i != Career.Location) DrawPinBadges(i, centre, size);
                 var current = BuskingSession.CurrentPermit(i);
                 var next = current == null ? BuskingSession.NextPermit(i) : null;
-                if (current != null || next != null)
-                    DrawPermitTicket(new Rect(centre.x - size / 2 - 14, centre.y - size / 2 - 10, 38, 28), current != null);
 
                 string away = i == Career.Location ? "here" : $"{_session.TravelTo(i)} min";
                 string status = locked ? $"Locked · needs {v.FansNeeded} fans ({v.FansNeeded - Career.Fans} more)"
@@ -2231,6 +2273,38 @@ namespace MusicWorld.UI
             }
         }
 
+        /// <summary>The little marks round a venue's pin: open or not, the fans there and a permit.</summary>
+        void DrawPinBadges(int i, Vector2 centre, float size)
+        {
+            var v = Venue.All[i];
+            // Open now? A green dot if so, amber if it's off peak, red if closed (top right of the pin).
+            bool openNow = v.IsOpenAt(GameClock.Minutes);
+            var dot = new Rect(centre.x + size / 2 - 18, centre.y - size / 2 - 6, 24, 24);
+            Dot(dot, Palette.Cream);
+            Dot(new Rect(dot.x + 4, dot.y + 4, 16, 16), !openNow ? ClosedRed : v.IsPeakAt(GameClock.Minutes) ? OpenGreen : OffPeakAmber);
+
+            // Fans from here: a little heart badge with the count, bottom right of the pin.
+            int fansHere = Career.FansAt(i);
+            if (fansHere > 0)
+            {
+                string n = fansHere.ToString();
+                float bw = 38 + _small.CalcSize(new GUIContent(n)).x;
+                var badge = new Rect(centre.x + size / 2 - 26, centre.y + size / 2 - 24, bw, 30);
+                Pill(badge, Palette.Cream);
+                var oldC = GUI.color;
+                GUI.color = Palette.Heart;
+                GUI.DrawTexture(new Rect(badge.x + 7, badge.y + 5, 20, 20), _heart);
+                GUI.color = oldC;
+                GUI.Label(new Rect(badge.x + 30, badge.y, bw - 32, 30), $"<b>{n}</b>", _small);
+            }
+
+            // Permit: a ticket on the top left, in colour if it's running now, greyed out if it's for later.
+            var current = BuskingSession.CurrentPermit(i);
+            var next = current == null ? BuskingSession.NextPermit(i) : null;
+            if (current != null || next != null)
+                DrawPermitTicket(new Rect(centre.x - size / 2 - 14, centre.y - size / 2 - 10, 38, 28), current != null);
+        }
+
         /// <summary>The venue info card's text under its name: hours, prices, crowd, tips and fans.</summary>
         string VenueInfoStats(Venue v) =>
             (v.AlwaysOpen ? $"Open any time, {v.HoursLabel(GameClock.Weekday).ToLower()} today" : $"Today {v.HoursText(GameClock.Weekday)}") + "   ·   " + (v.Theme == VenueTheme.Docks ? $"{char.ToUpper(Harbour.StatusText()[0])}{Harbour.StatusText().Substring(1)}   ·   " : "") + (v.NeedsPermit ? $"Permit from £{v.PermitPrice}/h" : $"£{v.EntryFee} to play, no permit") + $"   ·   Crowd x{v.SpawnMultiplier * v.CrowdAt(GameClock.Hour):0.##}   ·   Tips x{v.TipMultiplier:0.#}" +
@@ -2250,9 +2324,16 @@ namespace MusicWorld.UI
 
         Rect _openList, _openListLocal;
         int _openListHover = -1;
-        readonly List<int> _openNow = new List<int>();
+        readonly List<int> _openNow = new List<int>(), _openBefore = new List<int>();
         int _openButLocked;
         const float OpenListW = 340f, OpenRowH = 52f;
+
+        /// <summary>Where a venue goes in the open-now list: the higher the nearer the top.</summary>
+        static float OpenRank(int venue)
+        {
+            float busy = BuskingSession.BusyNow(Venue.All[venue]);
+            return busy >= BuskingSession.BusyFrom ? 1f + busy : Venue.All[venue].IsPeakAt(GameClock.Minutes) ? 1f : 0f;
+        }
 
         /// <summary>Which venues are open this minute (and unlocked), and where the list sits: top right of the
         /// map, as tall as its rows, clear of the drag hint at the bottom. Also which row the mouse is over.</summary>
@@ -2260,13 +2341,25 @@ namespace MusicWorld.UI
         {
             _openNow.Clear();
             _openButLocked = 0;
-            // The busy ones first, then those that are off peak.
-            for (int pass = 0; pass < 2; pass++)
+            // Busy ones at the top (the busiest first), then the others at their peak, then those that are off peak.
             for (int i = 0; i < Venue.All.Length; i++)
             {
-                if (!Venue.All[i].IsOpenAt(GameClock.Minutes) || Venue.All[i].IsPeakAt(GameClock.Minutes) != (pass == 0)) continue;
-                if (Venue.All[i].IsOpen(Career.Fans)) _openNow.Add(i); else _openButLocked++;
+                if (!Venue.All[i].IsOpenAt(GameClock.Minutes)) continue;
+                if (!Venue.All[i].IsOpen(Career.Fans)) { _openButLocked++; continue; }
+                int at = _openNow.Count;
+                while (at > 0 && OpenRank(i) > OpenRank(_openNow[at - 1])) at--;
+                _openNow.Insert(at, i);
             }
+            // Not while they're pointing at it: the rows stay where they were, less any that have closed.
+            if (_openList.Contains(Event.current.mousePosition))
+            {
+                _openBefore.RemoveAll(v => !_openNow.Contains(v));
+                foreach (int v in _openNow) if (!_openBefore.Contains(v)) _openBefore.Add(v);
+                _openNow.Clear();
+                _openNow.AddRange(_openBefore);
+            }
+            _openBefore.Clear();
+            _openBefore.AddRange(_openNow);
             float h = 52f + Mathf.Max(1, _openNow.Count) * OpenRowH + (_openButLocked > 0 ? 34f : 8f);
             float top = _topBarBottom + 10f;
             h = Mathf.Min(h, map.yMax - 60f - top);
@@ -2537,6 +2630,10 @@ namespace MusicWorld.UI
         /// <summary>The drawbridge, drawn live as it opens and shuts.</summary>
         void DrawHarbourBridge(Rect town) => DrawBridges(town, true);
 
+        /// <summary>The time of day the map is showing: the clock, plus how far into a walk or a wait we are.</summary>
+        int MinuteShown => (GameClock.MinuteOfDay + Mathf.FloorToInt(PendingMinutes)) % GameClock.MinutesPerDay;
+        bool DrawbridgeUp => TownMap.DrawbridgeDownAt(MinuteShown) >= 0;
+
         void DrawBridges(Rect town, bool drawbridge)
         {
             // (x, road width, top, length), in town fractions: the river runs 0.88-0.98 down, the harbour 0.5-0.98.
@@ -2555,7 +2652,7 @@ namespace MusicWorld.UI
             {
                 if (b.draw != drawbridge) continue;
                 float dx = b.x - edge, dw = b.w + 2f * edge;
-                if (b.draw && TownMap.DrawbridgeUp)
+                if (b.draw && DrawbridgeUp)
                 {
                     DrawRaisedDrawbridge(town, b.x, b.w, b.top, b.len, dx, dw);
                     continue;
@@ -2921,7 +3018,7 @@ namespace MusicWorld.UI
             var boat = Sub(town, x + w / 2f - 0.035f + drift, mid - 0.018f, 0.07f, 0.036f);
             MapBoat(new Vector2(boat.center.x, boat.center.y), boat.width, BoatKind.Sail, true);
             DrawBridgeTowers(town, top, len, dx, dw, true);
-            int down = TownMap.DrawbridgeDownAt(GameClock.MinuteOfDay);
+            int down = TownMap.DrawbridgeDownAt(MinuteShown);
             MapLabel(town, new Vector2(1.12f, 0.9f), $"Bridge up till {GameClock.Format(down % (24 * 60))}");
         }
 
@@ -4350,29 +4447,38 @@ namespace MusicWorld.UI
         void AddWalk(int from, int to)
         {
             if (from == to) return;
-            var route = TownMap.Route(from, to);
-            float length = TownMap.RouteLength(route), minutes = TownMap.TravelMinutes(from, to);
             float start = _legMinutes.Count > 0 ? _legMinutes[_legMinutes.Count - 1] : 0f, walked = 0f;
+            int later = Mathf.RoundToInt(start); // after a train ride, the drawbridge may have moved
+            var route = TownMap.Route(from, to, later);
+            float length = TownMap.RouteLength(route), minutes = TownMap.TravelMinutes(from, to, later);
             for (int i = 0; i < route.Count; i++)
             {
                 if (i > 0)
                 {
                     // The bandstand's path curves across the grass: follow it, at the same pace.
-                    bool fromPin = (route[i - 1] - BandstandPin).magnitude < 1e-3f && (route[i] - BandstandJoin).magnitude < 1e-3f;
-                    bool toPin = (route[i] - BandstandPin).magnitude < 1e-3f && (route[i - 1] - BandstandJoin).magnitude < 1e-3f;
-                    if (fromPin || toPin)
+                    if (OnBandstandPath(route[i - 1], route[i], out bool fromPin, out bool north))
                     {
                         float leg = TownMap.Distance(route[i - 1], route[i]);
                         for (int k = 1; k < 8; k++)
                         {
                             float t = k / 8f;
-                            AddPoint(BandstandCurve(fromPin ? t : 1f - t), start + (length > 0f ? (walked + leg * t) / length : 1f) * minutes, false);
+                            AddPoint(BandstandCurve(fromPin ? t : 1f - t, north), start + (length > 0f ? (walked + leg * t) / length : 1f) * minutes, false);
                         }
                     }
                     walked += TownMap.Distance(route[i - 1], route[i]);
                 }
                 AddPoint(route[i], start + (length > 0f ? walked / length : 1f) * minutes, false);
             }
+        }
+
+        /// <summary>Is this stretch of a route one of the bandstand's paths (which curve)? Which one, and does it start at the
+        /// bandstand?</summary>
+        static bool OnBandstandPath(Vector2 a, Vector2 b, out bool fromPin, out bool north)
+        {
+            fromPin = (a - BandstandPin).magnitude < 1e-3f;
+            var end = fromPin ? b : a;
+            north = (end - TownMap.ParkGate).magnitude < 1e-3f;
+            return (fromPin || (b - BandstandPin).magnitude < 1e-3f) && (north || (end - BandstandJoin).magnitude < 1e-3f);
         }
 
         void AddRide(TrainTrip trip)
@@ -4885,25 +4991,43 @@ namespace MusicWorld.UI
         static Vector2 BandstandPin => Venue.All[BandstandIndex].MapPosition;
         static Vector2 BandstandJoin => TownMap.PathJoin(BandstandIndex);
 
-        /// <summary>A point on the bandstand's path (town fractions): t = 0 at the bandstand, 1 at the promenade.
+        /// <summary>A point on one of the bandstand's paths (town fractions): t = 0 at the bandstand, 1 at the promenade, or
+        /// at the park's north gate.
         /// A gentle curve, so it wanders between the trees rather than running dead straight.</summary>
-        static Vector2 BandstandCurve(float t)
+        static Vector2 BandstandCurve(float t, bool north = false)
         {
-            Vector2 a = BandstandPin, d = BandstandJoin;
+            Vector2 a = BandstandPin, d = north ? TownMap.ParkGate : BandstandJoin;
             // It swings out to one side and comes back, arriving straight down onto the promenade (so its last
             // stretch, and the flared entrance, line up).
-            var b = a + new Vector2(0.02f, (d.y - a.y) * 0.4f);
+            var b = a + new Vector2(north ? -0.012f : 0.02f, (d.y - a.y) * 0.4f);
             var c = d + new Vector2(0f, -(d.y - a.y) * 0.45f);
             float u = 1f - t;
             return u * u * u * a + 3f * u * u * t * b + 3f * u * t * t * c + t * t * t * d;
         }
 
-        /// <summary>
-        /// The bandstand's path: gravel in soft earthy colours with grassy, uneven edges and no hard outline, curving
-        /// down to the promenade and opening out into a round gravel patch under the bandstand.
-        /// </summary>
+        /// <summary>The park's north gate, where its path meets the way through to the high street.</summary>
+        void DrawParkGate(Rect town)
+        {
+            // The park's north gate: a stone step across the path and a post with a cap either side.
+            var at = new Vector2(town.x + TownMap.ParkGate.x * town.width, town.y + RY(TownMap.ParkGate.y) * town.height);
+            Line(new Rect(at.x - 8f, at.y - 2f, 16f, 4f), FootEdge);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var post = new Rect(at.x + side * 11f - 2.5f, at.y - 9f, 5f, 12f);
+                Line(new Rect(post.x + 2f, post.yMax - 1f, post.width + 2f, 3f), new Color(0.2f, 0.22f, 0.3f, 0.25f));
+                Line(new Rect(post.x - 1f, post.y - 1f, post.width + 2f, post.height + 2f), Color.Lerp(FootEdge, Palette.Ink, 0.5f));
+                Line(post, FootPaving);
+                Line(new Rect(post.x - 1.5f, post.y - 2f, post.width + 3f, 3f), Color.Lerp(FootEdge, Palette.Ink, 0.25f));
+            }
+        }
+
         const float Flare = 18f; // the bandstand path's straight, flaring last stretch onto the promenade
 
+        /// <summary>
+        /// The bandstand's paths: gravel in soft earthy colours with grassy, uneven edges and no hard outline, curving
+        /// down to the promenade and up to the park's north gate, and opening out into a round gravel patch under the
+        /// bandstand.
+        /// </summary>
         void DrawBandstandPath(Rect town)
         {
             Vector2 P(Vector2 f) => new Vector2(town.x + f.x * town.width, town.y + RY(f.y) * town.height);
@@ -4923,6 +5047,15 @@ namespace MusicWorld.UI
                     float r = pass == 0 ? 9f + Rand(912, i) * 2f : 6.5f;
                     if (p.y > promenadeTop - Flare - 2f) break; // the last stretch is the entrance, below
                     Dot(new Rect(p.x - r + wobble, p.y - r * 0.8f, r * 2f, r * 1.6f), pass == 0 ? edge : gravel);
+                }
+                for (int i = 0; i <= steps; i++)
+                {
+                    // The other way, up to the gate (stopping at its step).
+                    var p = P(BandstandCurve(i / (float)steps, true));
+                    float wobble = (Rand(921, i) - 0.5f) * 2.5f * (1f - i / (float)steps);
+                    float r = pass == 0 ? 9f + Rand(922, i) * 2f : 6.5f;
+                    float top = Mathf.Max(p.y - r * 0.8f, P(TownMap.ParkGate).y);
+                    if (p.y + r * 0.8f > top) Dot(Rect.MinMaxRect(p.x - r + wobble, top, p.x + r + wobble, p.y + r * 0.8f), pass == 0 ? edge : gravel);
                 }
                 // The round patch under the bandstand, a little ragged at its rim.
                 var pin = P(BandstandPin);
@@ -5055,7 +5188,15 @@ namespace MusicWorld.UI
         void DrawRoutePreview(Rect town)
         {
             if (Travelling || _choice != null || _hoverPlace == int.MinValue || _hoverPlace == Career.Location) return;
-            var route = TownMap.Route(Career.Location, _hoverPlace);
+            var way = TownMap.Route(Career.Location, _hoverPlace);
+            // The same way the hero will go, round the curve of the bandstand's path.
+            var route = new List<Vector2> { way[0] };
+            for (int i = 1; i < way.Count; i++)
+            {
+                if (OnBandstandPath(way[i - 1], way[i], out bool fromPin, out bool north))
+                    for (int k = 1; k < 8; k++) route.Add(BandstandCurve(fromPin ? k / 8f : 1f - k / 8f, north));
+                route.Add(way[i]);
+            }
             float length = TownMap.RouteLength(route);
             for (float d = 0.03f; d < length - 0.03f; d += 0.025f)
             {
@@ -5070,7 +5211,7 @@ namespace MusicWorld.UI
         /// <summary>A small house pin for home (not clickable: use Rest or Sleep).</summary>
         void DrawHomePin(Rect map)
         {
-            var centre = new Vector2(map.x + HomeMapPosition.x * map.width, map.y + HomeMapPosition.y * map.height);
+            var centre = new Vector2(map.x + HomeMapPosition.x * map.width, map.y + RY(HomeMapPosition.y) * map.height);
             const float size = 56;
             var body = new Rect(centre.x - size / 2, centre.y - size / 2 + 8, size, size - 8);
             Pill(new Rect(body.x + 3, body.y + 6, body.width, body.height), new Color(0.24f, 0.26f, 0.34f, 0.2f));
@@ -5093,11 +5234,16 @@ namespace MusicWorld.UI
                 TravelThen(Career.Home, _session.GoHome, _mapClick == 2);
         }
 
-        /// <summary>The busker as a little figure standing above the pin where they are, walking when travelling.</summary>
+        /// <summary>How far the hero's feet are above a place's pin when they're there: below its middle, so their badge sits
+        /// right over its icon (standing above it put them in the river at The Docks).</summary>
+        const float OverPin = -32f;
+
+        /// <summary>The busker as a little figure over the pin where they are, walking when travelling. The venue's icon
+        /// peeps out beside them, so you can still see which it is.</summary>
         void DrawHero(Rect map)
         {
             Vector2 at;
-            float bob = 0f, lift = 46f, minute = 0f;
+            float bob = 0f, lift = OverPin, minute = 0f;
             bool arrived = false, onTrain = false;
             if (Travelling)
             {
@@ -5107,9 +5253,9 @@ namespace MusicWorld.UI
                 at = JourneyAt(minute, out onTrain);
                 bob = onTrain ? 0f : Mathf.Abs(Mathf.Sin((Time.unscaledTime - _travelStart) * 16f)) * 6f;
                 arrived = t >= 1f;
-                // Stand above the pin at each end; walk on the road in between.
+                // Over the pin at each end; feet on the road in between.
                 float fromEnd = Mathf.Min(minute, _travelMinutes - minute);
-                lift = Mathf.Lerp(46f, 12f, Mathf.Clamp01(fromEnd / 4f));
+                lift = Mathf.Lerp(OverPin, 12f, Mathf.Clamp01(fromEnd / 4f));
             }
             else
             {
@@ -5118,11 +5264,10 @@ namespace MusicWorld.UI
 
             if (onTrain) DrawTrain(map, minute);
 
-            // Feet just above the pin.
-            var feet = new Vector2(map.x + at.x * map.width, map.y + at.y * map.height - lift - bob);
+            var feet = new Vector2(map.x + at.x * map.width, map.y + RY(at.y) * map.height - lift - bob);
             Dot(new Rect(feet.x - 22, feet.y + bob - 6, 44, 12), new Color(0.24f, 0.26f, 0.34f, 0.25f)); // shadow
             _heroBadge = Travelling ? Rect.zero : new Rect(feet.x - 30, feet.y - 62, 60, 62);
-            bool hover = _heroBadge.Contains(Event.current.mousePosition) && !Passing;
+            bool hover = OverHero(Event.current.mousePosition) && !Passing;
             if (hover) Dot(new Rect(feet.x - 34, feet.y - 66, 68, 68), Palette.Coral);                // hover ring: click for profile
             Dot(new Rect(feet.x - 30, feet.y - 62, 60, 60), Palette.Cream);                              // badge
             // The busker with their guitar, from dots and plain rectangles only (a 9-sliced pill gets squashed
@@ -5170,6 +5315,15 @@ namespace MusicWorld.UI
                 Dot(new Rect(fx + 11.5f, fy - 51, 6, 7), Palette.GuitarNeck);         // headstock
                 Dot(new Rect(fx - 8.6f, fy - 25.6f, 5.2f, 5.2f), Palette.UiText);      // sound hole
             }
+            if (!Travelling && Career.Location >= 0 && Career.Location < Venue.All.Length)
+            {
+                var venue = Venue.All[Career.Location];
+                DrawPinBadges(Career.Location, new Vector2(feet.x, feet.y - 32f), 68f);
+                var badge = HeroVenueIcon(feet);
+                Dot(new Rect(badge.x - 3f, badge.y - 3f, badge.width + 6f, badge.height + 6f), Palette.Cream);
+                Dot(badge, VenueColor(venue.Theme));
+                DrawVenueIcon(venue, new Rect(badge.x + 4f, badge.y + 4f, badge.width - 8f, badge.height - 8f));
+            }
             if (hover)
             {
                 const string tip = "Click for your profile";
@@ -5191,6 +5345,12 @@ namespace MusicWorld.UI
         static string OpenTill(int closeHour) => Career.TestMode ? "Open 24h" : $"Open till {GameClock.FormatHour(closeHour)}";
 
         Rect _heroBadge;
+        /// <summary>The small copy of the venue's icon beside the hero, from where their feet are.</summary>
+        static Rect HeroVenueIcon(Vector2 feet) => new Rect(feet.x - 42f, feet.y - 22f, 30f, 30f);
+        /// <summary>On the hero's round badge, but not the venue's icon beside them (that opens the venue, as the rest of the pin does).</summary>
+        bool OverHero(Vector2 at) =>
+            _heroBadge.width > 0f && Vector2.Distance(at, new Vector2(_heroBadge.center.x, _heroBadge.y + 30f)) <= 30f &&
+            !(Career.Location >= 0 && Career.Location < Venue.All.Length && HeroVenueIcon(new Vector2(_heroBadge.center.x, _heroBadge.yMax)).Contains(at));
         Vector2 _mapOrigin;
         bool _profileOpen;
 
@@ -5519,7 +5679,7 @@ namespace MusicWorld.UI
         void DrawTownHallPin(Rect map)
         {
             bool canGo = _session.CanVisitTownHall();
-            var centre = new Vector2(map.x + TownHall.MapPosition.x * map.width, map.y + TownHall.MapPosition.y * map.height);
+            var centre = new Vector2(map.x + TownHall.MapPosition.x * map.width, map.y + RY(TownHall.MapPosition.y) * map.height);
             var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
             bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
             if (hover) _hoverPlace = Career.AtTownHall;
@@ -5551,7 +5711,7 @@ namespace MusicWorld.UI
         void DrawJobCentrePin(Rect map)
         {
             bool canGo = _session.CanVisitJobCentre();
-            var centre = new Vector2(map.x + JobCentre.MapPosition.x * map.width, map.y + JobCentre.MapPosition.y * map.height);
+            var centre = new Vector2(map.x + JobCentre.MapPosition.x * map.width, map.y + RY(JobCentre.MapPosition.y) * map.height);
             var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
             bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
             if (hover) _hoverPlace = Career.AtJobCentre;
@@ -5585,7 +5745,7 @@ namespace MusicWorld.UI
         void DrawMusicStorePin(Rect map)
         {
             bool canGo = _session.CanVisitMusicStore();
-            var centre = new Vector2(map.x + MusicStore.MapPosition.x * map.width, map.y + MusicStore.MapPosition.y * map.height);
+            var centre = new Vector2(map.x + MusicStore.MapPosition.x * map.width, map.y + RY(MusicStore.MapPosition.y) * map.height);
             var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
             bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
             if (hover) _hoverPlace = Career.AtMusicStore;
@@ -5750,7 +5910,7 @@ namespace MusicWorld.UI
             foreach (int id in Career.Jobs)
             {
                 var job = JobCentre.All[id];
-                var centre = new Vector2(map.x + job.MapPosition.x * map.width, map.y + job.MapPosition.y * map.height);
+                var centre = new Vector2(map.x + job.MapPosition.x * map.width, map.y + RY(job.MapPosition.y) * map.height);
                 var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
                 bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
                 if (hover) _hoverPlace = job.Location;

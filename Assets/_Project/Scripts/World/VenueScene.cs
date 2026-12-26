@@ -376,6 +376,53 @@ namespace MusicWorld.World
         public bool BehindRailing(float laneY, Vector3 spot) =>
             HasTicketGates && spot.x > GateX + 0.6f && (laneY > FenceY) != (spot.y > FenceY);
 
+        /// <summary>How far either side of the gates' middle the cabinets reach, with room for a person.</summary>
+        const float GateReach = 0.75f;
+
+        /// <summary>On the paid side: past the gates and behind the railing.</summary>
+        static bool PaidSide(Vector3 p) => p.x > GateX && p.y > FenceY;
+
+        /// <summary>
+        /// Where to walk next on the way from one spot to another: straight there, unless this is a station and the
+        /// gates or their railing are between them. Then it's to the nearest gate, through the middle of it, or round
+        /// the end of the railing.
+        /// </summary>
+        public Vector3 Way(Vector3 from, Vector3 to)
+        {
+            if (!HasTicketGates) return to;
+            bool paid = PaidSide(from), wantsPaid = PaidSide(to);
+            bool inGate = Mathf.Abs(from.x - GateX) < GateReach - 0.02f && from.y > BuskingSession.StreetMinY - 0.1f;
+            if (paid == wantsPaid && !inGate) return paid ? to : RoundTheRailing(from, to);
+            // In through the gates, or out; anyone already between the cabinets carries on (or steps back out).
+            float dir = paid == wantsPaid ? (paid ? 1f : -1f) : wantsPaid ? 1f : -1f;
+            float lane = TicketGates.LaneMiddle(from.y);
+            var before = new Vector3(GateX - dir * GateReach, lane, 0f);
+            var after = new Vector3(GateX + dir * GateReach, lane, 0f);
+            if (inGate || (from - before).sqrMagnitude < 0.0025f) return after;
+            return paid ? before : RoundTheRailing(from, before);
+        }
+
+        /// <summary>Between two spots on the unpaid side: by the end of the railing, if it's in the way.</summary>
+        static Vector3 RoundTheRailing(Vector3 from, Vector3 to)
+        {
+            const float x = GateX - GateReach, y = FenceY - 0.3f;
+            if ((from.x > x) == (to.x > x)) return to;
+            float crossing = Mathf.Lerp(from.y, to.y, (x - from.x) / (to.x - from.x));
+            // (Only when one of them is beyond the end of the railing, so has to come round it.)
+            return crossing > y + 0.05f && Mathf.Min(from.y, to.y) < FenceY ? new Vector3(x, y, 0f) : to;
+        }
+
+        /// <summary>A place to stand near the busker, moved clear of the ticket gates and the railing, on the busker's side.</summary>
+        public Vector3 ClearOfGates(Vector3 spot, Vector3 busker)
+        {
+            if (!HasTicketGates) return spot;
+            if (Mathf.Abs(spot.x - GateX) < GateReach && spot.y > BuskingSession.StreetMinY - 0.15f)
+                spot.x = GateX + (busker.x > GateX ? GateReach : -GateReach);
+            else if (spot.x > GateX && Mathf.Abs(spot.y - FenceY) < 0.2f)
+                spot.y = FenceY + (busker.y > FenceY ? 0.2f : -0.2f);
+            return spot;
+        }
+
         /// <summary>The station's name on a dark board with a roundel, in the middle of the wall.</summary>
         void StationNameSign(Transform wall, StationLook look)
         {
@@ -546,6 +593,23 @@ namespace MusicWorld.World
 
         // ================= Park Bandstand =================
 
+        /// <summary>The park's north gate, off to the right of the bandstand: people going that way have passed the busker.</summary>
+        const float ParkGateX = 9f;
+
+        /// <summary>A gap in the hedge with a stone post either side, and the gravel path up to the high street. Some of
+        /// the people strolling by leave that way.</summary>
+        void BuildParkGate()
+        {
+            Shape(transform, PlaceholderArt.Square, Hex("#EEDDBA"), new Vector3(ParkGateX, KerbY + 1.4f, 0f), new Vector2(1.7f, 3.2f), BackdropOrder + 1);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float x = ParkGateX + side * 1.05f;
+                PlaceholderArt.CreateRounded("GatePost", 0.05f, Hex("#C9BBA0"), transform, new Vector3(x, KerbY + 0.6f, 0f), new Vector2(0.4f, 1.3f), BackdropOrder + 2);
+                PlaceholderArt.CreateRounded("GateCap", 0.05f, Hex("#A8987C"), transform, new Vector3(x, KerbY + 1.28f, 0f), new Vector2(0.54f, 0.16f), BackdropOrder + 3);
+            }
+            Doors.Add(new Vector3(ParkGateX, KerbY, 0f));
+        }
+
         void BuildPark(Vector3 busker)
         {
             var grass = Hex("#B5DDA4");
@@ -570,9 +634,11 @@ namespace MusicWorld.World
             {
                 float r = Rand(0.75f, 1.05f);
                 var green = Color.Lerp(Palette.Leaf, Hex("#4FA873"), Rand(0f, 1f));
-                Shape(transform, PlaceholderArt.Circle, green, new Vector3(x + Rand(-0.3f, 0.3f), KerbY + 1.6f + Rand(0f, 0.6f), 0f),
-                    Vector2.one * r * 2f, BackdropOrder - 1);
+                var at = new Vector3(x + Rand(-0.3f, 0.3f), KerbY + 1.6f + Rand(0f, 0.6f), 0f);
+                if (Mathf.Abs(at.x - ParkGateX) < 1.9f) continue; // the way out through the north gate
+                Shape(transform, PlaceholderArt.Circle, green, at, Vector2.one * r * 2f, BackdropOrder - 1);
             }
+            BuildParkGate();
 
             // The bandstand: a round stage with posts and a striped roof edge behind the busker.
             var stage = Group("Bandstand", busker + new Vector3(0f, -0.3f, 0f));
