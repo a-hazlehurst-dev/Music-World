@@ -330,6 +330,10 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   - Higher-level people tip more: about 50p at level 1, 70p at level 3, £1 at level 5, £1.90 at level 10 and £4.50 at level 20 (£0.50 + £0.10 a level + £0.006 x levels squared, above level 1), times the venue's tips.
 - **Countdown:** big numbers near the top of the screen count down a set's last five seconds: 5, 4, 3, 2, 1. They wait while the game is paused and go if
   the set ends early. **[Prototype]**
+- **Falling asleep:** if energy reaches 0 during a set, the busker nods off where they stand: the music stops, Zs drift up from their head for 4 seconds, and
+  the set ends early. They keep the tips, fans and experience earned so far (not the bonus for finishing a set), the clock moves on by the time played,
+  and the last-set card says they ran out of energy. A set needs 5 energy to start and uses about 20, so it can happen to anyone who starts tired. Sitting on
+  the folding chair gives energy back, so sitting down in time keeps the set going. **[Prototype]**
 - **Already about when a set starts** (outdoors): the street isn't empty while you wait. Groups are already part-way along it, walking, as many as would be about at this venue and hour: the start-of-set arrival rate times how long it takes to walk past (about 2 groups, 3-4 people, at a quiet venue; up to 6 groups, about 12 people, at a busy one; a quiet Docks with no ship has 0-1). They're spread evenly along the street, never on top of the busker, and none is listening or tipping yet; new arrivals follow as usual. Indoors, the regulars are already in (see the pub). **[Prototype]**
 - Walk by in groups of 1 to 4 (mostly singles and pairs). A group walks together and usually shares a
   taste: each member has a 75% chance of leaning towards the group's style. They walk at the pace of the

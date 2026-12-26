@@ -174,7 +174,7 @@ namespace MusicWorld.UI
             {
                 case BuskingSession.Phase.Playing:
                     DrawGenreButtons();
-                    DrawNowPlaying();
+                    if (!_session.Asleep) DrawNowPlaying();
                     DrawReporterBar();
                     DrawCountdown();
                     break;
@@ -5904,7 +5904,7 @@ namespace MusicWorld.UI
         void DrawSetSummary(Rect map)
         {
             bool fined = _session.SetFine > 0 || (_session.SetOfficerChecked && _session.PlayingWithoutPermit);
-            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + SummaryHeroHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
+            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + SummaryHeroHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetFellAsleep ? 60 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
@@ -5948,6 +5948,12 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(card.x + 22, noteY, card.width - 44, 34),
                     $"<color=#B03A2E><b>£{_session.SetFine} fine ticket</b></color> for busking without a permit: pay at the Town Hall within {Career.FineDays} days.", _small);
                 noteY += 34;
+            }
+            if (_session.SetFellAsleep)
+            {
+                GUI.Label(new Rect(card.x + 22, noteY, card.width - 44, 60),
+                    "<color=#B03A2E><b>You ran out of energy</b></color> and fell asleep, so the set ended early. Rest or sleep before the next one.", _small);
+                noteY += 60;
             }
             if (_session.SetStoppedByPolice)
                 GUI.Label(new Rect(card.x + 22, noteY, card.width - 44, 60),

@@ -15,7 +15,7 @@ namespace MusicWorld.UI
         void DrawCountdown()
         {
             float left = _session.TimeLeft;
-            if (NothingToDraw || left <= 0f || left > CountdownFrom) return;
+            if (NothingToDraw || _session.Asleep || left <= 0f || left > CountdownFrom) return;
             int number = Mathf.CeilToInt(left);
             float since = number - left; // seconds this number's been up
 

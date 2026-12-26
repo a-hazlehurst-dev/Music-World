@@ -941,10 +941,33 @@ namespace MusicWorld.Core
         /// <summary>The police found an overdue fine and ended this set early.</summary>
         public bool SetStoppedByPolice { get; private set; }
 
-        /// <summary>The officer ends the set: the clock only moves on by the time actually played.</summary>
+        /// <summary>The officer ends the set.</summary>
         public void StopSetByPolice()
         {
-            if (!IsPlaying) return;
+            if (IsPlaying) EndSetEarly();
+        }
+
+        /// <summary>The busker ran out of energy and fell asleep, which ends this set early.</summary>
+        public bool SetFellAsleep { get; private set; }
+        /// <summary>Asleep on the pitch now: no music, till the set ends.</summary>
+        public bool Asleep => IsPlaying && SetFellAsleep;
+        /// <summary>There's music to hear (they're playing, and awake).</summary>
+        public bool MusicPlaying => IsPlaying && !SetFellAsleep;
+        /// <summary>How long they doze (the Zs) before the set ends.</summary>
+        public const float DozeSeconds = 4f;
+        float _dozeLeft;
+
+        void FallAsleep()
+        {
+            SetFellAsleep = true;
+            _dozeLeft = DozeSeconds;
+            CurrentSong = null;
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
+        }
+
+        /// <summary>Ends the set now: the clock only moves on by the time actually played.</summary>
+        void EndSetEarly()
+        {
             float played = SetLength > 0f ? 1f - TimeLeft / SetLength : 1f;
             _setMinutes = Mathf.Max(5, Mathf.RoundToInt(played * _setMinutes / 5f) * 5);
             TimeLeft = 0f;
@@ -1000,7 +1023,7 @@ namespace MusicWorld.Core
             SetReporterVisited = SetReporterWon = false;
             _setMinutes = permit != null ? permit.SetMinutesAt(GameClock.Minutes) : GameClock.SetMinutes;
             SetFine = 0;
-            SetStoppedByPolice = false;
+            SetStoppedByPolice = SetFellAsleep = false;
             TimeLeft = SetLength;
             // Now and then the local paper sends someone along to listen.
             bool reporterDone = Career.ReporterWonDay == GameClock.DayIndex; // one story a day
@@ -1045,8 +1068,8 @@ namespace MusicWorld.Core
 
         void EndSet()
         {
-            // Playing a set right through is worth some experience (not when the police cut it short).
-            if (!SetStoppedByPolice)
+            // Playing a set right through is worth some experience (not when it was cut short).
+            if (!SetStoppedByPolice && !SetFellAsleep)
             {
                 EarnXp(_busker.CurrentGenre, Career.SetCompleteXp);
                 EarnHeroXp(Career.HeroXpPerSet);
@@ -1089,6 +1112,13 @@ namespace MusicWorld.Core
         {
             FloatingText.Tick(Time.deltaTime);
             if (!IsPlaying) return;
+            if (Asleep)
+            {
+                // The set's clock stops while they doze, and nobody new comes along.
+                _dozeLeft -= Time.deltaTime;
+                if (_dozeLeft <= 0f) EndSetEarly();
+                return;
+            }
 
             TimeLeft -= Time.deltaTime;
             // Playing is tiring: a full set uses up GigEnergyCost.
@@ -1101,6 +1131,12 @@ namespace MusicWorld.Core
             {
                 TimeLeft = 0f;
                 EndSet();
+                return;
+            }
+            // Nothing left: they nod off where they stand. (Sitting on the chair gives energy back, so it never comes to that.)
+            if (Career.Energy <= 0f)
+            {
+                FallAsleep();
                 return;
             }
 

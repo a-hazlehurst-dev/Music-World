@@ -566,6 +566,8 @@ namespace MusicWorld.Player
             UpdatePulse();
 
             if (_session == null || !_session.IsPlaying) return;
+            if (_session.Asleep) { UpdateAsleep(); return; }
+            _nextZ = 0f;
 
             ReadMovement();
             UpdateDrumRoll();
@@ -624,6 +626,21 @@ namespace MusicWorld.Player
                     }
                 }
             }
+        }
+
+        float _nextZ;
+        int _zs;
+
+        /// <summary>Out of energy: no playing or walking, just slow breathing and Zs drifting up from their head ("z", "zz", "z").</summary>
+        void UpdateAsleep()
+        {
+            _movingFor = 0f;
+            if (_look != null) _look.localPosition = new Vector3(0f, (Mathf.Sin(Time.time * 2.5f) - 1f) * 0.02f, 0f);
+            _nextZ -= Time.deltaTime;
+            if (_nextZ > 0f) return;
+            _nextZ = 0.55f;
+            bool two = _zs++ % 3 == 1;
+            FloatingText.Zs(transform.position + new Vector3(0.25f, 0.7f, 0f), two ? "zz" : "z", two ? 34 : 28);
         }
 
         /// <summary>Flam: two silver-edged bombs, one from each stick a moment apart, at the target (or nearest person).</summary>

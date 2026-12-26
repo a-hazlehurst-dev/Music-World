@@ -332,7 +332,7 @@ namespace MusicWorld.World
         /// like it, black if they dislike it, none in between (fading in and out).</summary>
         void UpdateBorder(float dt)
         {
-            bool active = _tasteRevealed && _busker != null && _session != null && _session.IsPlaying && CurrentState != State.GoingInside;
+            bool active = _tasteRevealed && _busker != null && _session != null && _session.MusicPlaying && CurrentState != State.GoingInside;
             bool loves = active && LikesThis;
             bool hates = active && DislikesThis;
             if (loves || hates) _borderColor = hates ? DislikeBorder : LikeBorder;
@@ -938,7 +938,7 @@ namespace MusicWorld.World
 
         /// <summary>Angry: they've been hit this set with a style they dislike, and it's still playing.
         /// An angry person can still be won over, but never tips or becomes a fan.</summary>
-        public bool IsAngry => _hitWith != 0 && _busker != null && _session != null && _session.IsPlaying && CanBeHit
+        public bool IsAngry => _hitWith != 0 && _busker != null && _session != null && _session.MusicPlaying && CanBeHit
             && (_hitWith & 1 << (int)_busker.CurrentGenre) != 0 && DislikesThis;
         int _hitWith; // the styles they've been hit with this set, a bit for each
         bool _wonWhileAngry;
