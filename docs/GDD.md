@@ -44,8 +44,8 @@ Between a venue's briefing and the set, the player sets up. **[Prototype]**
 - **Where:** not on the paths people walk along or just below them (the crowd needs room), on props, in a ticket queue, or by and
   behind a station's gates. Indoors it's anywhere on the stage.
 - **Next time:** each venue remembers the last set-up (saved with the game), so starting again is one click. "Usual pitch" goes back to the middle.
-- **Balance** (simulated at the Market Square, 30 to 40 sets a spot): a guitarist wins over about 8 to 9 people wherever they set up.
-  A drummer wins about 11 at the usual pitch and up to 18 at the best spot, below the lower path (tips up about a third).
+- **Balance** (simulated at the Market Square; 25 to 30 sets a spot for a guitarist, 160 for a drummer): a guitarist wins over about 8 people wherever they set up.
+  A drummer wins about 11 at the usual pitch and about 16 at the best spot tried, below the lower path (tips up by about half).
 - A guitarist can still walk about during the set. A drummer can't, so the spot matters more for them.
 
 ## The busker (hero)
