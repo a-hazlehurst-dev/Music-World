@@ -613,7 +613,8 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   the top bar (who and where, the timeline, cash and fans, Options), the clock, the newspaper and level-up
   icons and the drag hint. (There's no condition bar on the map: the needs are on the profile.) The map's controls (Calendar, Go home, Rest
   here) sit in a tray under the top bar, joined by the fine ticket while you owe one and by a **red tile for each thing
-  stopping you playing**: an empty plate (starving), a medical cross (too ill) or a flat battery (too tired). Rest the
+  stopping you playing**: an empty plate (starving), a medical cross (too ill) or a flat battery (too tired). Below 30 food the empty plate comes up
+  first in **amber**, as a warning (you can still play, but slower, and happiness and health drop faster), and turns red at 0. Rest the
   mouse on one for 1 second, or click it, to see what's wrong and what to do; the venue card and the last set's summary go
   below that strip on the left, and popups on the map keep inside the free space, clear of the bars.
   An "Open now" list sits at the top right of the map: every venue you can play at this minute, each with
@@ -1033,7 +1034,7 @@ Each building's front and right-hand walls are single parallelograms, drawn as o
 
 ## Map controls
 
-Under the top bar, a small tray with three icon buttons (no words): Calendar (a wall calendar; it turns butter and says "Back to the map" while the calendar is open), Go home (a little house) and Rest here for an hour (a crescent moon and a "z"). Each shows its name on hover, the rest one with the energy you'd get back. Beside the tray, only when it matters, a short warning: a fine to pay at the Town Hall, or that you're too starving, ill or tired to play. The date is in the top bar, and the no-permit fine is on the set briefing when you're about to play without a permit.
+Under the top bar, a small tray with three icon buttons (no words): Calendar (a wall calendar; it turns butter and says "Back to the map" while the calendar is open), Go home (a little house) and Rest here for an hour (a crescent moon and a "z"). Each shows its name on hover, the rest one with the energy you'd get back. Beside the tray, only when it matters, a short warning: a fine to pay at the Town Hall, that food is low, or that you're too starving, ill or tired to play. The date is in the top bar, and the no-permit fine is on the set briefing when you're about to play without a permit.
 
 ## Money
 

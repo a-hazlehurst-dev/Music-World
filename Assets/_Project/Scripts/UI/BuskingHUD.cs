@@ -2061,8 +2061,8 @@ namespace MusicWorld.UI
             var map = new Rect(0f, 0f, _w, _h);
             Line(map, MapGrass);
 
-            // The controls: a tray of three icon buttons under the top bar, then a fine ticket while any are owed and a red
-            // tile for each thing that stops you playing.
+            // The controls: a tray of three icon buttons under the top bar, then a fine ticket while any are owed, a red
+            // tile for each thing that stops you playing, and an amber one when food is low.
             float y = _topBarBottom + 10f;
             FindCantPlay();
             int icons = 3 + (Career.Fines.Count > 0 ? 1 : 0) + _cantPlay.Count;
