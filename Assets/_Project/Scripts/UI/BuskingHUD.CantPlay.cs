@@ -56,7 +56,7 @@ namespace MusicWorld.UI
                 if (GUI.Button(r, GUIContent.none, GUIStyle.none) && !Passing)
                 {
                     _cantPlayTipOn = (int)why;
-                    _cantPlayTipSince = Time.unscaledTime - FineTipDelay;
+                    _cantPlayTipSince = Time.unscaledTime - MapTipDelay;
                 }
                 x += MapIconSize + MapIconGap;
             }
@@ -104,14 +104,9 @@ namespace MusicWorld.UI
             if (on != _cantPlayTipOn || Time.unscaledTime - _cantPlayTipSeen > 0.5f) _cantPlayTipSince = Time.unscaledTime;
             _cantPlayTipOn = on;
             _cantPlayTipSeen = Time.unscaledTime;
-            if (on < 0 || Time.unscaledTime - _cantPlayTipSince < FineTipDelay) return;
+            if (on < 0 || Time.unscaledTime - _cantPlayTipSince < MapTipDelay) return;
 
-            string text = CantPlayText((CantPlay)on);
-            float width = _small.CalcSize(new GUIContent(text)).x + 40f;
-            var box = new Rect(Mathf.Clamp(_cantPlayTiles[at].center.x - width / 2f, MapLeft, Mathf.Max(MapLeft, _w - width - 10f)), _mapStrip.yMax + 8f, width, 44f);
-            Pill(new Rect(box.x + 2f, box.y + 4f, box.width, box.height), new Color(0.24f, 0.26f, 0.34f, 0.3f));
-            Pill(box, Palette.Cream);
-            GUI.Label(box, text, Centred(_small));
+            DrawTrayTip(_cantPlayTiles[at], CantPlayText((CantPlay)on));
         }
     }
 }

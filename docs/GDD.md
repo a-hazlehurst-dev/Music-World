@@ -583,7 +583,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   (Market Square), a train head on (all four station underpasses), a bandstand (Park), a sailing boat with
   its sails on the mast (Riverside), a neon cocktail glass (Neon Row) and a pint (The Local).
   A venue with fans has a cream badge at the bottom right of its pin: a heart and how many fans are from there.
-  The hover card says it too ("3 fans from here", or "no fans here yet"). (Fans made before fans were tied to
+  Its tooltip says it too ("3 fans from here", or "no fans here yet"). (Fans made before fans were tied to
   a venue aren't counted on any pin.)
   The University takes up only the east side of its block (beside the east ring road and past it); the
   rest of that block is ordinary town. Southbank's riverside (between the river and the south ring road) is
@@ -642,7 +642,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   An "Open now" list sits at the top right of the map: every venue you can play at this minute, each with
   a small copy of its pin (colour and icon), when it closes or its peak ends ("peak till 6pm", or "off peak") and how far away it is (or "you're here"), updating as the clock moves. A venue that's busy now has a gold border round its icon: 1.4x or more of an ordinary crowd (its size x the hour x any news story, the same number that sets how many people turn up). Busy venues go to the top, then the rest, with the shortest walk from the hero first in each group; the rows hold still while the mouse is over the list. Venues
   that are open but still locked are left out, with one line at the bottom saying how many. Long names step down a size to fit on one line. Hovering a row
-  shows that venue's card and the way there, as hovering its pin does; clicking goes there, and
+  shows the way there, and after a second that venue's tooltip, as hovering its pin does; clicking goes there, and
   right-clicking offers walking or the train. The list hides while the walk-or-train choice or a set's
   summary is up, and pins under it can't be clicked through it (drag the map to reach them).
   The way in to each place is a narrow path in the local material (gravel in the park, cobbles in the Old
@@ -962,14 +962,17 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   - Train time = 5 min wait + track length x 12 min per map-width (walking is 45). Fare £2 + £1 per stop. **[Prototype]**
   - A journey can walk to a station, ride, and walk on from the station at the other end. Only the walking
     legs cost energy and extra food; the ride just takes time. **[Prototype]**
-  - Place labels (name, open/closed, minutes away, permits, "Locked · needs N fans") only show while the mouse
-    is over that place's pin, drawn on top of the other pins. **[Prototype]**
+  - **Tooltips:** resting the mouse for 1 second on any place on the map (venues, Home, the Town Hall, the Job Centre, the
+    music store and workplaces) or on a row of the Open now list shows one small box beside it. It gives the name, when it's
+    open or at its peak (or your next shift), and the walk. Venues add what they cost or why they're locked, any
+    permit you hold, the crowd and tips, your fans there and the styles they like; the Docks add the next ship. On the hero it also says a click opens
+    their profile. The box goes under the icon if there's room, else over it or beside it, never off the screen, over the
+    icon or over the panels. The tray's icons use the same 1 second. A venue's longer description is on its own screen. **[Prototype]**
   - **Left click** a place on the map: you just walk there. **Right click** it: a popup asks "Walk or take the train?" with two simple
     side-by-side buttons, each a picture (someone walking, or the stations' head-on train) with the time and cost: "50 min / free" and "31 min / £3" (greyed out without the fare, or "no train this way" when no train saves at least 5 minutes). Hovering a place just draws the dotted
-    route (no card; its pin label says how many minutes away it is). Map popups
+    route straight away (its tooltip says how long the walk is). Map popups
     (this one) sit above the place if there's room, else below, and are kept inside the
-    map's edges. They also keep clear of the venue info card (top left), moving below it or to its right, and
-    the info card is hidden while the walk-or-train choice is up. E.g. Home to the Town Hall: walk 50 min free, or train 31 min for £3. **[Prototype]**
+    map's edges. No tooltip shows while the walk-or-train choice is up. E.g. Home to the Town Hall: walk 50 min free, or train 31 min for £3. **[Prototype]**
   - **Town layout built around the stations** (so the train is worth taking): each district has its station
     with its places clustered nearby. **Home** is in Southbank, across the river (15 min walk to the Southbank
     Underpass; the Ferry Inn is nearby too). **Central** (by Central Station): Town Hall, Job Centre, Corner Café,
@@ -1062,7 +1065,7 @@ Each building's front and right-hand walls are single parallelograms, drawn as o
 
 ## Map controls
 
-Under the top bar, a small tray with three icon buttons (no words): Calendar (a wall calendar; it turns butter and says "Back to the map" while the calendar is open), Go home (a little house) and Rest here for an hour (a crescent moon and a "z"). Each shows its name on hover, the rest one with the energy you'd get back. Beside the tray, only when it matters, a short warning: a fine to pay at the Town Hall, that food is low, or that you're too starving, ill or tired to play. The date is in the top bar, and the no-permit fine is on the set briefing when you're about to play without a permit.
+Under the top bar, a small tray with three icon buttons (no words): Calendar (a wall calendar; it turns butter and says "Back to the map" while the calendar is open), Go home (a little house) and Rest here for an hour (a crescent moon and a "z"). Each shows its name after a second on hover, the rest one with the energy you'd get back. Beside the tray, only when it matters, a short warning: a fine to pay at the Town Hall, that food is low, or that you're too starving, ill or tired to play. The date is in the top bar, and the no-permit fine is on the set briefing when you're about to play without a permit.
 
 ## Money
 

@@ -7,7 +7,6 @@ namespace MusicWorld.UI
     public partial class BuskingHUD
     {
         const float FineIconW = 38f, FineIconH = 28f;
-        const float FineTipDelay = 1f;
         /// <summary>Most fines listed one by one; any more are counted underneath.</summary>
         const int FineTipMost = 8;
         Rect _fineIcon;      // the ticket's tile on the map (last drawn)
@@ -27,7 +26,7 @@ namespace MusicWorld.UI
             Pill(body, hover ? Color.Lerp(color, Color.white, 0.25f) : color);
             const float size = 1.25f;
             DrawTicket(new Rect(body.center.x - FineIconW * size / 2f, body.center.y - FineIconH * size / 2f, FineIconW * size, FineIconH * size));
-            if (GUI.Button(r, GUIContent.none, GUIStyle.none) && !Passing) _fineTipSince = Time.unscaledTime - FineTipDelay;
+            if (GUI.Button(r, GUIContent.none, GUIStyle.none) && !Passing) _fineTipSince = Time.unscaledTime - MapTipDelay;
         }
 
         /// <summary>A little yellow ticket with a red band, like the one the police leave by the guitar case.</summary>
@@ -61,14 +60,13 @@ namespace MusicWorld.UI
             if (!over) _fineTipSince = -1f;
             else if (_fineTipSince < 0f || Time.unscaledTime - _fineTipSeen > 0.5f) _fineTipSince = Time.unscaledTime;
             _fineTipSeen = Time.unscaledTime;
-            if (!over || Time.unscaledTime - _fineTipSince < FineTipDelay) return;
+            if (!over || Time.unscaledTime - _fineTipSince < MapTipDelay) return;
 
             int listed = Mathf.Min(Career.Fines.Count, FineTipMost), more = Career.Fines.Count - listed;
             const float width = 500f, pad = 20f, fineH = 58f, rowH = 28f;
             var box = new Rect(Mathf.Clamp(_fineIcon.x - 16f, 10f, _w - width - 10f), _mapStrip.yMax + 8f, width,
                 pad * 2f + 38f + listed * fineH + (more > 0 ? rowH : 0f) + 12f + rowH * 2f);
-            Pill(new Rect(box.x - 3f, box.y - 3f, box.width + 6f, box.height + 10f), new Color(0.24f, 0.26f, 0.34f, 0.35f));
-            Pill(box, Palette.Cream);
+            TipBox(box);
             float x = box.x + pad, w = box.width - pad * 2f, y = box.y + pad;
             GUI.Label(new Rect(x, y, w, 30f), Career.Fines.Count == 1 ? "<b>Your fine</b>" : $"<b>Your {Career.Fines.Count} fines</b>", _text);
             y += 38f;

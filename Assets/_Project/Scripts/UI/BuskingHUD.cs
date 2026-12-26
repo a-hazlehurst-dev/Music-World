@@ -185,6 +185,8 @@ namespace MusicWorld.UI
                     _showVenueFans = false;
                     DrawMap();
                     DrawTopBar();
+                    DrawPlaceTip();
+                    DrawMapButtonTip();
                     DrawFineTip();
                     DrawCantPlayTip();
                     break;
@@ -2065,29 +2067,16 @@ namespace MusicWorld.UI
                 x += MapIconSize + MapIconGap;
             }
             DrawCantPlayTiles(x, tray.y + MapIconPad);
-            // The hovered button's name, under it.
-            if (_mapIconTip != null)
-            {
-                var size = _small.CalcSize(new GUIContent(_mapIconTip));
-                var tip = new Rect(_mapIconTipAt.x - size.x / 2f - 14f, tray.yMax + 8f, size.x + 28f, 38f);
-                tip.x = Mathf.Max(8f, tip.x);
-                Pill(new Rect(tip.x + 2f, tip.y + 4f, tip.width, tip.height), new Color(0.24f, 0.26f, 0.34f, 0.14f));
-                Pill(tip, Palette.Cream);
-                GUI.Label(tip, _mapIconTip, Centred(_small));
-                _mapIconTip = null;
-            }
         }
 
         const float MapIconSize = 64f, MapIconGap = 10f, MapIconPad = 8f;
         Rect _mapIconTray;
-        string _mapIconTip;
-        Vector2 _mapIconTipAt;
 
         /// <summary>A square icon button in the style of the map's pins: a cream rim, a coloured square and a picture.</summary>
         bool MapIconButton(Rect r, Texture2D icon, Color color, string tip)
         {
             bool hover = r.Contains(Event.current.mousePosition) && !Passing;
-            if (hover) { _mapIconTip = tip; _mapIconTipAt = new Vector2(r.center.x, r.yMax); }
+            if (hover) { _mapButtonTip = tip; _mapButtonTipAt = r; }
             var body = hover ? new Rect(r.x - 3f, r.y - 3f, r.width + 6f, r.height + 6f) : r;
             Pill(new Rect(body.x + 2f, body.y + 4f, body.width, body.height), new Color(0.24f, 0.26f, 0.34f, 0.2f));
             Pill(body, hover ? Color.Lerp(color, Color.white, 0.25f) : color);
@@ -2143,6 +2132,8 @@ namespace MusicWorld.UI
             // Cards on the map keep inside this: below the strip, clear of the hint along the bottom.
             _mapContent = Rect.MinMaxRect(MapLeft, strip.yMax + 12f, _w - 16f, _h - 60f);
             _visitRect = VisitButtonRect();
+            _placeTip = int.MinValue;
+            _mapButtonTip = null;
             _mapOrigin = new Vector2(map.x, map.y); // the hero's badge is in the map group's coordinates
             if (_showCalendar)
             {
@@ -2193,13 +2184,12 @@ namespace MusicWorld.UI
             DrawMapNight(); // evening and night: the town goes dark like the outdoor scenes (pins and labels stay bright)
 
             // Venue pins.
-            Venue hovered = null;
             for (int i = 0; i < Venue.All.Length; i++)
             {
                 var v = Venue.All[i];
                 var centre = new Vector2(town.x + v.MapPosition.x * town.width, town.y + RY(v.MapPosition.y) * town.height);
                 bool hover = _mouseInMap && new Rect(centre.x - 90, centre.y - 50, 180, 120).Contains(Event.current.mousePosition);
-                if (hover) { hovered = v; _hoverPlace = i; }
+                if (hover) _hoverPlace = i;
                 bool locked = !v.IsOpen(Career.Fans);
                 float size = hover && !locked ? 80 : 68;
                 Color c = locked ? Disabled : VenueColor(v.Theme);
@@ -2209,23 +2199,9 @@ namespace MusicWorld.UI
                 Dot(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), c);
                 DrawVenueIcon(v, new Rect(centre.x - size * 0.36f, centre.y - size * 0.36f, size * 0.72f, size * 0.72f));
 
-                bool openNow = v.IsOpenAt(GameClock.Minutes);
                 // (Where the hero is, they're drawn over the hero.)
                 if (Travelling || i != Career.Location) DrawPinBadges(i, centre, size);
-                var current = BuskingSession.CurrentPermit(i);
-                var next = current == null ? BuskingSession.NextPermit(i) : null;
-
-                string away = i == Career.Location ? "here" : $"{_session.TravelTo(i)} min";
-                string status = locked ? $"Locked · needs {v.FansNeeded} fans ({v.FansNeeded - Career.Fans} more)"
-                    : !v.NeedsPermit ? (openNow ? $"Open mic · £{v.EntryFee} to play · {away}" : $"Closed · {v.HoursText(GameClock.Weekday)} · {away}")
-                    : current != null ? $"Permit now, till {GameClock.FormatHour(current.StartHour + current.Hours)} · {away}"
-                    : next != null ? $"Permit {next.DayText} {next.SlotText} · {away}"
-                    : v.IsPeakAt(GameClock.Minutes) || v.IsOffPeakAllDay(GameClock.Weekday) ? $"{v.HoursLabel(GameClock.Weekday)} · {away}"
-                    : $"Off peak · {v.HoursLabel(GameClock.Weekday).ToLower()} · {away}";
-                string label = $"<b>{v.Name}</b>\n<size=17>{status}</size>";
-                float lw = Mathf.Max(Mathf.Max(_text.CalcSize(new GUIContent(v.Name)).x, _small.CalcSize(new GUIContent(status)).x) + 40, 170);
-                var labelRect = new Rect(centre.x - lw / 2, centre.y + size / 2 + 10, lw, 62);
-                if (hover) ShowPinLabel(labelRect, label);
+                if (hover) PointAtVenue(i, new Rect(centre.x + _mapOrigin.x - 52f, centre.y + _mapOrigin.y - 52f, 104f, 104f), false);
 
                 if (!locked && !Travelling && _choice == null && (_mapClick = MapClick(new Rect(centre.x - 90, centre.y - 50, 180, 130))) != 0)
                 {
@@ -2234,18 +2210,19 @@ namespace MusicWorld.UI
                 }
             }
 
-            // Hovering a row of the open-now list shows that venue as if its pin were hovered: card and route.
-            if (_openListHover >= 0 && _choice == null) { hovered = Venue.All[_openListHover]; _hoverPlace = _openListHover; }
+            // Hovering a row of the open-now list shows that venue as if its pin were hovered: tooltip and route.
+            if (_openListHover >= 0 && _choice == null)
+            {
+                _hoverPlace = _openListHover;
+                PointAtVenue(_openListHover, OpenRow(_openNow.IndexOf(_openListHover)), true);
+            }
 
-            // Where the venue info card will sit (top left), so the other popups keep clear of it.
-            _mapInfoCard = hovered != null && _choice == null ? VenueInfoRect(hovered, new Rect(0, 0, map.width, map.height)) : Rect.zero;
             DrawTownHallPin(town);
             DrawJobCentrePin(town);
             DrawMusicStorePin(town);
             DrawWorkplacePins(town);
             DrawHomePin(town);
             DrawRoutePreview(town);
-            DrawPinLabel();
             DrawHero(town);
             DrawTravelChoice(town);
             GUI.EndGroup();
@@ -2263,23 +2240,6 @@ namespace MusicWorld.UI
             if (_session.ShowLastSetSummary)
             {
                 DrawSetSummary(map);
-                return;
-            }
-
-            // Info card for the venue under the mouse.
-            // (Not while the walk-or-train choice is up: that's what you're looking at.)
-            if (hovered != null && _choice == null)
-            {
-                string stats = VenueInfoStats(hovered);
-                // The card grows to fit the blurb and the stats, however long they are.
-                const float infoW = 450f;
-                float blurbH = _small.CalcHeight(new GUIContent(hovered.Blurb), infoW - 40);
-                float statsH = _small.CalcHeight(new GUIContent(stats), infoW - 40);
-                var info = VenueInfoRect(hovered, map);
-                Pill(info, Palette.Cream);
-                GUI.Label(new Rect(info.x + 20, info.y + 10, info.width - 40, 36), $"<b>{hovered.Name}</b>", _text);
-                GUI.Label(new Rect(info.x + 20, info.y + 44, info.width - 40, blurbH), hovered.Blurb, _small);
-                GUI.Label(new Rect(info.x + 20, info.y + 44 + blurbH + 8, info.width - 40, statsH), stats, _small);
             }
         }
 
@@ -2313,21 +2273,6 @@ namespace MusicWorld.UI
             var next = current == null ? BuskingSession.NextPermit(i) : null;
             if (current != null || next != null)
                 DrawPermitTicket(new Rect(centre.x - size / 2 - 14, centre.y - size / 2 - 10, 38, 28), current != null);
-        }
-
-        /// <summary>The venue info card's text under its name: hours, prices, crowd, tips and fans.</summary>
-        string VenueInfoStats(Venue v) =>
-            (v.AlwaysOpen ? $"Open any time, {v.HoursLabel(GameClock.Weekday).ToLower()} today" : $"Today {v.HoursText(GameClock.Weekday)}") + "   ·   " + (v.Theme == VenueTheme.Docks ? $"{char.ToUpper(Harbour.StatusText()[0])}{Harbour.StatusText().Substring(1)}   ·   " : "") + (v.NeedsPermit ? $"Permit from £{v.PermitPrice}/h" : $"£{v.EntryFee} to play, no permit") + $"   ·   Crowd x{v.SpawnMultiplier * v.CrowdAt(GameClock.Hour):0.##}   ·   Tips x{v.TipMultiplier:0.#}" +
-            $"   ·   {FansHereText(Career.FansAt(System.Array.IndexOf(Venue.All, v)))}" +
-            (v.IsOpen(Career.Fans) ? "" : $"   ·   {v.FansNeeded - Career.Fans} more fans");
-
-        /// <summary>The venue info card (top left of the map): it grows to fit the blurb and the stats.</summary>
-        Rect VenueInfoRect(Venue v, Rect map)
-        {
-            const float infoW = 450f;
-            float blurbH = _small.CalcHeight(new GUIContent(v.Blurb), infoW - 40);
-            float statsH = _small.CalcHeight(new GUIContent(VenueInfoStats(v)), infoW - 40);
-            return new Rect(map.x + _mapContent.x, map.y + _mapContent.y, infoW, 44 + blurbH + 8 + statsH + 14); // below the controls strip
         }
 
         // ---- Open now: a list down the right of the map ----
@@ -2455,7 +2400,6 @@ namespace MusicWorld.UI
         }
 
         /// <summary>The info card's place on the map this frame (map-local), for other popups to avoid.</summary>
-        Rect _mapInfoCard;
 
         bool _showCalendar;
         /// <summary>Calendar filter: only venues you hold permits for, and your shifts.</summary>
@@ -4672,32 +4616,6 @@ namespace MusicWorld.UI
         }
 
         /// <summary>The walk-or-train card, by the place that was clicked.</summary>
-        // A place's name and status, shown only while the mouse is over its pin; drawn after all the pins so
-        // none of them covers it.
-        Rect _pinLabelRect;
-        string _pinLabel;
-
-        void ShowPinLabel(Rect rect, string label)
-        {
-            _pinLabelRect = rect;
-            _pinLabel = label;
-        }
-
-        void DrawPinLabel()
-        {
-            if (_pinLabel == null) return;
-            if (_choice == null)
-            {
-                // Clear of the venue info card in the top left.
-                var c = _mapInfoCard;
-                var r = _pinLabelRect;
-                if (c.width > 0f && r.x < c.xMax && r.xMax > c.x && r.y < c.yMax && r.yMax > c.y) _pinLabelRect.x = c.xMax + 10f;
-                Pill(_pinLabelRect, Palette.Cream);
-                GUI.Label(_pinLabelRect, _pinLabel, _textCentre);
-            }
-            _pinLabel = null;
-        }
-
         /// <summary>The map's visible box (inside its scrolling group): popups are kept inside it.</summary>
         Vector2 _mapGroupSize;
 
@@ -4716,13 +4634,6 @@ namespace MusicWorld.UI
             // And clear of the Open now list on the right.
             if (_openListLocal.width > 0f && r.xMax > _openListLocal.x - margin && r.y < _openListLocal.yMax && r.yMax > _openListLocal.y)
                 r.x = Mathf.Max(free.x, _openListLocal.x - margin - width);
-            // Keep clear of the venue info card (top left): below it, or to its right, whichever moves less.
-            if (_mapInfoCard.width > 0f && r.x < _mapInfoCard.xMax && r.xMax > _mapInfoCard.x && r.y < _mapInfoCard.yMax && r.yMax > _mapInfoCard.y)
-            {
-                float downY = _mapInfoCard.yMax + margin, rightX = _mapInfoCard.xMax + margin;
-                if (downY - r.y <= rightX - r.x && downY + height <= _mapGroupSize.y - margin) r.y = downY;
-                else r.x = Mathf.Min(rightX, _mapGroupSize.x - width - margin);
-            }
             return r;
         }
 
@@ -5229,7 +5140,7 @@ namespace MusicWorld.UI
                 Dot(new Rect(town.x + p.x * town.width - 5, town.y + RY(p.y) * town.height - 5, 10, 10), TitleColor);
             }
 
-            // (Just the dotted route: the pin's label already says how far it is.)
+            // (Just the dotted route: the place's tooltip says how far it is.)
         }
 
         /// <summary>A small house pin for home (not clickable: use Rest or Sleep).</summary>
@@ -5248,11 +5159,10 @@ namespace MusicWorld.UI
             GUI.color = old;
             Pill(new Rect(centre.x - 9, body.yMax - 24, 18, 24), Palette.Ink); // door
 
-            string status = Career.Location == Career.Home ? "You're here" : $"{_session.TravelTo(Career.Home)} min walk";
+            string status = Career.Location == Career.Home ? "You're here" : WalkText(Career.Home);
             bool hover = _mouseInMap && new Rect(centre.x - 80, centre.y - 50, 160, 160).Contains(Event.current.mousePosition);
             if (hover) _hoverPlace = Career.Home;
-            var labelRect = new Rect(centre.x - 80, body.yMax + 12, 160, 56);
-            if (hover) ShowPinLabel(labelRect, $"<b>Home</b>\n<size=17>{status}</size>");
+            if (hover) PointAtPlace(Career.Home, centre, size, "Home", status);
 
             if (!Travelling && _choice == null && (_mapClick = MapClick(new Rect(centre.x - 80, centre.y - 50, 160, 160))) != 0)
                 TravelThen(Career.Home, _session.GoHome, _mapClick == 2);
@@ -5383,15 +5293,6 @@ namespace MusicWorld.UI
                 Dot(badge, VenueColor(venue.Theme));
                 DrawVenueIcon(venue, new Rect(badge.x + 4f, badge.y + 4f, badge.width - 8f, badge.height - 8f));
             }
-            if (hover)
-            {
-                const string tip = "Click for your profile";
-                float tw = _small.CalcSize(new GUIContent(tip)).x + 24;
-                var tipRect = new Rect(feet.x - tw / 2f, feet.y - 104, tw, 34);
-                Pill(tipRect, Palette.UiText);
-                GUI.Label(tipRect, $"<color=#FFFFFF>{tip}</color>", Centred(_small));
-            }
-
             if (arrived)
             {
                 var arrive = _travelArrive;
@@ -5758,11 +5659,9 @@ namespace MusicWorld.UI
 
             int weekday = GameClock.Weekday;
             string status = canGo
-                ? (Career.Location == Career.AtTownHall ? "Open · you're here" : $"{OpenTill(TownHall.Hours[weekday].close)} · {_session.TravelTo(Career.AtTownHall)} min")
-                : TownHall.Hours[weekday].open == TownHall.Hours[weekday].close ? "Closed today" : $"Closed · today {TownHall.HoursText(weekday)}";
-            string label = $"<b>{TownHall.Name}</b>\n<size=17>{status}</size>";
-            var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
-            if (hover) ShowPinLabel(labelRect, label);
+                ? OpenTill(TownHall.Hours[weekday].close)
+                : TownHall.Hours[weekday].open == TownHall.Hours[weekday].close ? "Closed today" : $"Closed now, open {TownHall.HoursText(weekday)} today";
+            if (hover) PointAtPlace(Career.AtTownHall, centre, size, TownHall.Name, $"{status} · {WalkText(Career.AtTownHall)}");
 
             if (canGo && !Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
                 TravelThen(Career.AtTownHall, _session.VisitTownHall, _mapClick == 2);
@@ -5792,11 +5691,9 @@ namespace MusicWorld.UI
             int weekday = GameClock.Weekday;
             var (open, close) = JobCentre.Hours[weekday];
             string status = canGo
-                ? (Career.Location == Career.AtJobCentre ? "Open · you're here" : $"{OpenTill(close)} · {_session.TravelTo(Career.AtJobCentre)} min")
-                : open == close ? "Closed today" : $"Closed · today {JobCentre.HoursText(weekday)}";
-            string label = $"<b>{JobCentre.Name}</b>\n<size=17>{status}</size>";
-            var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
-            if (hover) ShowPinLabel(labelRect, label);
+                ? OpenTill(close)
+                : open == close ? "Closed today" : $"Closed now, open {JobCentre.HoursText(weekday)} today";
+            if (hover) PointAtPlace(Career.AtJobCentre, centre, size, JobCentre.Name, $"{status} · {WalkText(Career.AtJobCentre)}");
 
             if (canGo && !Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
                 TravelThen(Career.AtJobCentre, _session.VisitJobCentre, _mapClick == 2);
@@ -5837,11 +5734,9 @@ namespace MusicWorld.UI
             int weekday = GameClock.Weekday;
             var (open, close) = MusicStore.Hours[weekday];
             string status = canGo
-                ? (Career.Location == Career.AtMusicStore ? "Open · you're here" : $"{OpenTill(close)} · {_session.TravelTo(Career.AtMusicStore)} min")
-                : open == close ? "Closed today" : $"Closed · today {MusicStore.HoursText(weekday)}";
-            string label = $"<b>Music store</b>\n<size=17>{status}</size>";
-            var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
-            if (hover) ShowPinLabel(labelRect, label);
+                ? OpenTill(close)
+                : open == close ? "Closed today" : $"Closed now, open {MusicStore.HoursText(weekday)} today";
+            if (hover) PointAtPlace(Career.AtMusicStore, centre, size, "Music store", $"{status} · {WalkText(Career.AtMusicStore)}");
 
             if (canGo && !Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
                 TravelThen(Career.AtMusicStore, _session.VisitMusicStore, _mapClick == 2);
@@ -5993,17 +5888,12 @@ namespace MusicWorld.UI
                     Dot(new Rect(dot.x + 4, dot.y + 4, 16, 16), OpenGreen);
                 }
 
-                string away = Career.Location == job.Location ? "here" : $"{_session.TravelTo(job.Location)} min";
                 int next = job.NextShiftStart(GameClock.Minutes);
                 string when = shiftToday
                     ? (GameClock.MinuteOfDay >= job.StartHour * 60 ? $"Shift now, till {GameClock.FormatHour(job.EndHour)}" : $"Shift today {job.HoursText}")
                     : next == int.MaxValue ? job.ScheduleText
                     : $"Next shift {GameClock.ShortDayNames[(next / GameClock.MinutesPerDay) % 7]} {GameClock.FormatHour(job.StartHour)}";
-                string status = $"{when} · {away}";
-                string label = $"<b>{job.Workplace}</b>\n<size=17>{status}</size>";
-                float lw = Mathf.Max(Mathf.Max(_text.CalcSize(new GUIContent(job.Workplace)).x, _small.CalcSize(new GUIContent(status)).x) + 40, 170);
-                var labelRect = new Rect(centre.x - lw / 2, centre.y + size / 2 + 10, lw, 62);
-                if (hover) ShowPinLabel(labelRect, label);
+                if (hover) PointAtPlace(job.Location, centre, size, job.Workplace, $"{when} · {WalkText(job.Location)}");
 
                 if (!Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
                 {
