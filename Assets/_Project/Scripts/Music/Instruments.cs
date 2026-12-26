@@ -3,8 +3,8 @@ using MusicWorld.Core;
 namespace MusicWorld.Music
 {
     /// <summary>
-    /// How each instrument plays in a set, against the guitar's 1. The bass plays slow, heavy notes; the keyboard quick,
-    /// light ones. The drums and their bombs have more of their own numbers in Busker and NoteProjectile.
+    /// How each instrument plays in a set, against the guitar's 1. The bass plays slow notes that each hit everyone in a cone
+    /// (see SoundCone); the keyboard quick, light ones. The drums and their bombs have more of their own numbers in Busker and NoteProjectile.
     /// </summary>
     public static class Instruments
     {
@@ -23,17 +23,17 @@ namespace MusicWorld.Music
         static float Pick(float bass, float keyboard, float drums = 1f) =>
             Career.Instrument == Instrument.Bass ? bass : Career.Instrument == Instrument.Keyboard ? keyboard : Career.Instrument == Instrument.Drums ? drums : 1f;
 
-        /// <summary>How hard a note hits, and how long there is between notes. (The bass gains a little more than it loses, as
-        /// more of a heavy last note is wasted.)</summary>
-        public static float DamageFactor => Pick(1.45f, 0.7f);
+        /// <summary>How hard a note hits, and how long there is between notes. (Each bass note is
+        /// softer as well as slower, as it can hit several people at once.)</summary>
+        public static float DamageFactor => Pick(0.85f, 0.7f);
         public static float IntervalFactor => Pick(1.4f, 0.7f);
         /// <summary>Why, for the breakdowns on the profile.</summary>
-        public static string DamageReason => Career.Instrument == Instrument.Bass ? "Bass guitar (heavy notes)" : "Keyboard (light notes)";
+        public static string DamageReason => Career.Instrument == Instrument.Bass ? "Bass guitar (spread over a cone)" : "Keyboard (light notes)";
         public static string SpeedReason => Career.Instrument == Instrument.Bass ? "Bass guitar (slow notes)" : "Keyboard (quick notes)";
         /// <summary>How far the music carries: furthest for the two that can't be walked about with.</summary>
         public static float RangeFactor => Pick(1.15f, 1.25f, Player.Busker.DrumRangeFactor);
-        /// <summary>How big a note is drawn.</summary>
-        public static float NoteSize => Pick(1.3f, 0.85f);
+        /// <summary>How big a note is drawn. (The bass's are cones of sound.)</summary>
+        public static float NoteSize => Pick(1f, 0.85f);
         /// <summary>Experience for a note that lands: more for slow notes and less for quick ones, so every instrument learns at
         /// the same pace.</summary>
         public static float XpPerHit => IntervalFactor;

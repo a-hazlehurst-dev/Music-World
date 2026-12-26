@@ -19,7 +19,7 @@ namespace MusicWorld.Core
         static Sprite _heart, _walker, _beard, _sideHair;
         static Texture2D _briefcase, _townHall, _car, _calendarIcon, _homeIcon, _restIcon;
         static Sprite _wedgeUpper, _wedgeLower;
-        static Sprite _triangle;
+        static Sprite _triangle, _coneFill, _coneWave;
         static Texture2D _white;
         static Material _unlit;
         static readonly Dictionary<float, Sprite> RoundedByRadius = new Dictionary<float, Sprite>();
@@ -36,6 +36,19 @@ namespace MusicWorld.Core
         /// <summary>Top half of a circle, flat edge at the bottom (hair, awning scallops).</summary>
         public static Sprite HalfCircle => _halfCircle != null ? _halfCircle
             : (_halfCircle = MakeShape(Res, Res / 2, (x, y) => Disc(x, y * 0.5f + 0.5f, 0f), new Vector2(0.5f, 0f)));
+
+        /// <summary>A bass note's cone of sound pointing right, its tip in the middle of the picture and its reach half the width:
+        /// solid along the middle, fading out to either side as the hit does.</summary>
+        public static Sprite ConeFill => _coneFill != null ? _coneFill : (_coneFill = MakeShape(256, 256, (x, y) => Cone(x, y, 0f)));
+        /// <summary>One wave of that sound: the curved strip at the front of the cone.</summary>
+        public static Sprite ConeWave => _coneWave != null ? _coneWave : (_coneWave = MakeShape(256, 256, (x, y) => Cone(x, y, 0.94f)));
+
+        static float Cone(float x, float y, float inner)
+        {
+            if (x <= 0f) return 0f;
+            float off = Mathf.Atan2(Mathf.Abs(y), x) * Mathf.Rad2Deg / Music.SoundCone.HalfAngle;
+            return off >= 1f ? 0f : Disc(x, y, inner) * Mathf.Lerp(1f, 0.25f, off) * Mathf.Clamp01((1f - off) * 12f);
+        }
 
         public static Sprite Heart => _heart != null ? _heart : (_heart = MakeShape(Res, Res, HeartShape));
 

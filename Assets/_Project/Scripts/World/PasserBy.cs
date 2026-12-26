@@ -982,7 +982,7 @@ namespace MusicWorld.World
             _rig.Tick(Time.deltaTime);
         }
 
-        public void TakeHit(float damage, bool critical, Genre genre)
+        public void TakeHit(float damage, bool critical, Genre genre, bool sameNote = false)
         {
             if (!CanBeHit) return;
 
@@ -992,7 +992,7 @@ namespace MusicWorld.World
             _tasteRevealed = true; // the hit shows what they like
             _hitWith |= 1 << (int)genre; // if they dislike it they look angry (while it keeps playing)
             Resistance -= damage;
-            if (_session != null) _session.OnHit(genre);
+            if (_session != null) _session.OnHit(genre, sameNote);
             _barRoot.gameObject.SetActive(true);
             _flashTimer = 0.08f;
 

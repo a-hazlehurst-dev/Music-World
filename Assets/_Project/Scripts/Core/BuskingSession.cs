@@ -1076,12 +1076,13 @@ namespace MusicWorld.Core
         }
 
         /// <summary>A passer-by took a hit from this style: a little experience for it, and for the hero.</summary>
-        public void OnHit(Genre genre)
+        /// <param name="sameNote">The note has already hit someone else (a bass's cone of sound).</param>
+        public void OnHit(Genre genre, bool sameNote = false)
         {
             EarnXp(genre, Career.HitXp * Instruments.XpPerHit);
-            // A drummer's bomb hits a whole group in one frame: only its first hit counts for the hero, so every
+            // A drummer's bomb hits a whole group in one frame, and a cone of sound one after another: only the first hit counts for the hero, so every
             // instrument levels up at the same pace.
-            if (_heroHitFrame == Time.frameCount) return;
+            if (sameNote || _heroHitFrame == Time.frameCount) return;
             _heroHitFrame = Time.frameCount;
             EarnHeroXp(Career.HeroXpPerHit);
         }

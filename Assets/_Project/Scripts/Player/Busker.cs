@@ -683,7 +683,7 @@ namespace MusicWorld.Player
                 var target = FindNearestTarget();
                 if (target != null)
                 {
-                    NoteProjectile.Fire(this, target, CurrentGenre);
+                    Attack(target);
                     if (Career.Instrument == Instrument.Drums)
                     {
                         // Drummers count each hit as part of a four-beat bar: hat, hat, hat, open hat.
@@ -830,12 +830,19 @@ namespace MusicWorld.Player
             _seenGuitarNotes = notes;
             var target = FindNearestTarget();
             if (target == null) return; // they went: no note flies, and the next one is still to come
-            NoteProjectile.Fire(this, target, CurrentGenre);
+            Attack(target);
             PressKey();
             _attackTimer += AttackInterval;
             _strumBounce = 1f;
         }
         int _seenGuitarNotes;
+
+        /// <summary>Plays one ordinary note at someone: a cone of sound from the bass, or a note (or beat bomb) that flies to them.</summary>
+        void Attack(PasserBy target)
+        {
+            if (Career.Instrument == Instrument.Bass) SoundCone.Fire(this, target, CurrentGenre);
+            else NoteProjectile.Fire(this, target, CurrentGenre);
+        }
 
         void UpdateDrumBeatHits()
         {
@@ -1207,7 +1214,8 @@ namespace MusicWorld.Player
 
         /// <summary>Works out crit and genre bonus, then damages the target.</summary>
         /// <param name="extra">Flat damage added (or taken off) after everything else, e.g. a flam bomb's +/- 1.</param>
-        public void ResolveHit(PasserBy target, float damageScale, Genre genre, float extra = 0f)
+        /// <param name="sameNote">The same note has already hit someone else: no more experience for the hero.</param>
+        public void ResolveHit(PasserBy target, float damageScale, Genre genre, float extra = 0f, bool sameNote = false)
         {
             if (target == null || !target.CanBeHit) return;
             bool crit = Random.value < CritChance;
@@ -1216,7 +1224,7 @@ namespace MusicWorld.Player
             float dmg = Damage * damageScale * genreMult * Career.DamageMultiplier(genre) * Career.LevelGapFactor(target.Level)
                 * (_session != null ? _session.SongPower(genre) : 1f) * (crit ? critMultiplier : 1f);
             if (extra != 0f) dmg = Mathf.Max(0.5f, dmg + extra);
-            target.TakeHit(dmg, crit, genre);
+            target.TakeHit(dmg, crit, genre, sameNote);
             if (crit && GuitarSynth.Instance != null) GuitarSynth.Instance.PlayCritAccent();
         }
 
