@@ -425,7 +425,7 @@ namespace MusicWorld.World
                 case State.Walking:
                     if (MyGroup.Patrons) { UpdatePatron(dt); break; }
                     bool hurrying = GroupUpset;
-                    float speed = GroupWalkSpeed() * (hurrying ? HurryFactor : 1f);
+                    float speed = GroupWalkSpeed() * (hurrying ? HurryFactor : GroupLikesThis ? LikesItFactor : 1f);
                     // A stop on the way: a bench, a tree, a bin, a shop window...
                     if (!hurrying && MyGroup.HasVisit && !MyGroup.VisitDone && (MyGroup.Visit.Stand.x - transform.position.x) * _direction < VisitTurnDistance)
                     {
@@ -1218,6 +1218,22 @@ namespace MusicWorld.World
             get
             {
                 foreach (var m in MyGroup.Members) if (m != null && m.IsAngry) return true;
+                return false;
+            }
+        }
+
+        /// <summary>Walking past music they like, someone slows down a little to hear more, and their group with them.</summary>
+        const float LikesItFactor = 0.8f;
+
+        /// <summary>The style playing is the favourite of someone walking in the group, and they've heard it (the gold
+        /// border). Anyone who can't stand it wins: see GroupUpset.</summary>
+        bool GroupLikesThis
+        {
+            get
+            {
+                if (_session == null || !_session.IsPlaying) return false;
+                foreach (var m in MyGroup.Members)
+                    if (m != null && m.CurrentState == State.Walking && m._tasteRevealed && m.PreferredGenre == _busker.CurrentGenre) return true;
                 return false;
             }
         }

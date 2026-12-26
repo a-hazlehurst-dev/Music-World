@@ -337,6 +337,8 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 - **Leaving together:** a group stays or goes as one, at the pace of its slowest member. Friends who have heard enough wait for those still listening. A listener
   who gets bored with the style takes the whole group with them ("I've had enough", "Let's go"), unless a friend who stopped to listen loves what's playing: then
   they wait for that friend. Only fans stay behind, to the end of the set. **[Prototype]**
+- **Music they like:** walking past their favourite style (the gold border), someone slows down a little (x0.8) and their group with them. If anyone in the group
+  can't stand it, that wins. **[Prototype]**
 - **Music they can't stand:** hit with their least favourite style, someone on their own hurries on at x1.6 speed. In a group, everyone drops what they're doing
   and speeds up a little together (x1.3). If the group is already with the busker they all go, unless a friend listening loves the style. A listener
   gives up on their least favourite style three times as fast. Switch style and walkers calm down to a normal pace. They can still be won over. Not in the pub,
