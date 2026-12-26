@@ -345,7 +345,8 @@ namespace MusicWorld.Core
         public void TrainAttribute(HeroAttribute id, int minutes)
         {
             if (IsPlaying || CurrentPhase == Phase.ChooseStyle || minutes <= 0 || Career.TooTiredToPractise) return;
-            Career.SpendAttributePoints(id, minutes / Career.MinutesPerAttributePoint);
+            int points = Career.SpendAttributePoints(id, minutes / Career.MinutesPerAttributePoint);
+            Career.Energy = Mathf.Max(0f, Career.Energy - points * Career.AttributePracticeEnergy);
             GameClock.Advance(minutes);
             DropExpiredPermits();
             RefreshTimeOfDay();

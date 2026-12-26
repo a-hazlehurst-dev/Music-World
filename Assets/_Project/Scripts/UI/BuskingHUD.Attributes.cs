@@ -35,7 +35,7 @@ namespace MusicWorld.UI
 
         /// <summary>
         /// A card per attribute, side by side: value out of 100 and what it gives, with a Practise button to spend
-        /// a point (and the time it takes) while there are any. Returns the y below.
+        /// a point (and the time and energy it takes) while there are any. Returns the y below.
         /// </summary>
         float DrawAttributeCards(float x, float y, float w)
         {
@@ -73,7 +73,7 @@ namespace MusicWorld.UI
                     Button(button, "<size=18>Too tired</size>\n<size=15>rest first</size>", Disabled, false);
                     continue;
                 }
-                if (Button(button, $"<size=18>Practise</size>\n<size=15>{Career.MinutesPerAttributePoint} min</size>", def.Color, true)) PractiseAttribute(def);
+                if (Button(button, $"<size=18>Practise</size>\n<size={(cw > 140f ? 15 : 13)}>{Career.MinutesPerAttributePoint} min, -{Career.AttributePracticeEnergy:0} energy</size>", def.Color, true)) PractiseAttribute(def);
             }
             return y + cardH + 12;
         }

@@ -203,8 +203,11 @@ namespace MusicWorld.Core
 
         /// <summary>Each point takes half an hour of the hero's day to put into an attribute.</summary>
         public const int MinutesPerAttributePoint = 30;
+        /// <summary>The energy that takes: less in the comfort of home than anywhere else.</summary>
+        public const float AttributePracticeEnergyHome = 3f, AttributePracticeEnergyAway = 5f;
+        public static float AttributePracticeEnergy => Location == Home ? AttributePracticeEnergyHome : AttributePracticeEnergyAway;
 
-        /// <summary>Spends up to this many points on an attribute, without the time it takes (see BuskingSession.TrainAttribute; fewer if there aren't as many, or it reaches 100). Returns how many.</summary>
+        /// <summary>Spends up to this many points on an attribute, without the time and energy it takes (see BuskingSession.TrainAttribute; fewer if there aren't as many, or it reaches 100). Returns how many.</summary>
         public static int SpendAttributePoints(HeroAttribute id, int points)
         {
             int spent = Mathf.Min(points, Mathf.Min(AttributePoints, MaxAttribute - Attribute(id)));
