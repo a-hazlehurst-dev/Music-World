@@ -32,9 +32,11 @@ namespace MusicWorld.UI
             _frames = 0;
         }
 
-        void OnGUI()
+        /// <summary>Called by the HUD at the very end of its drawing, on its own canvas (this high), so the counter's on
+        /// top of every screen.</summary>
+        public void Draw(float canvasHeight)
         {
-            if (Event.current.type != EventType.Repaint || _text == "" || Screen.height <= 0 || !Shown) return;
+            if (Event.current.type != EventType.Repaint || _text == "" || !Shown) return;
             if (_box == null)
             {
                 _box = new GUIStyle { border = new RectOffset(6, 6, 6, 6) };
@@ -43,11 +45,7 @@ namespace MusicWorld.UI
                 _label.normal.textColor = Color.white;
                 Palette.NoHover(_label);
             }
-            // On top of the rest, on the same 1080-high canvas.
-            GUI.depth = -10;
-            float scale = Screen.height / 1080f;
-            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
-            var rect = new Rect(12f, 1080f - 42f, 84f, 30f);
+            var rect = new Rect(12f, canvasHeight - 42f, 84f, 30f);
             var old = GUI.backgroundColor;
             GUI.backgroundColor = new Color(0.16f, 0.17f, 0.22f, 0.8f);
             GUI.Box(rect, GUIContent.none, _box);

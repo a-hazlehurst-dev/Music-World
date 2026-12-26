@@ -44,6 +44,16 @@ namespace MusicWorld.UI
         void OnGUI()
         {
             if (_session == null || Screen.height <= 0) return; // (a zero-height window would give a zero GUI scale)
+            DrawScreen();
+            // Last, so nothing covers it (the map fills the whole screen).
+            if (_fps == null) _fps = FindAnyObjectByType<FpsCounter>();
+            if (_fps != null) _fps.Draw(_h);
+        }
+
+        FpsCounter _fps;
+
+        void DrawScreen()
+        {
             EnsureStyles();
             if (_session.CurrentPhase != BuskingSession.Phase.Home) _songsOpen = false;
             Busker.TypingName = _songsOpen || _session.CurrentPhase == BuskingSession.Phase.ChooseStyle;
