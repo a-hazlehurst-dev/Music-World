@@ -328,6 +328,8 @@ The busker writes their own songs at home and plays them in sets, which shows wh
     On top of that, your hits do 20% less for each level they are above the hero (x0.8 each: about half at 3 levels, a third at 5). At the hero's level or below, nothing changes.
     This replaces the old +35% per set played, so the crowd stops getting tougher at level 20.
   - Higher-level people tip more: about 50p at level 1, 70p at level 3, £1 at level 5, £1.90 at level 10 and £4.50 at level 20 (£0.50 + £0.10 a level + £0.006 x levels squared, above level 1), times the venue's tips.
+- **Countdown:** big numbers near the top of the screen count down a set's last five seconds: 5, 4, 3, 2, 1. They wait while the game is paused and go if
+  the set ends early. **[Prototype]**
 - **Already about when a set starts** (outdoors): the street isn't empty while you wait. Groups are already part-way along it, walking, as many as would be about at this venue and hour: the start-of-set arrival rate times how long it takes to walk past (about 2 groups, 3-4 people, at a quiet venue; up to 6 groups, about 12 people, at a busy one; a quiet Docks with no ship has 0-1). They're spread evenly along the street, never on top of the busker, and none is listening or tipping yet; new arrivals follow as usual. Indoors, the regulars are already in (see the pub). **[Prototype]**
 - Walk by in groups of 1 to 4 (mostly singles and pairs). A group walks together and usually shares a
   taste: each member has a 75% chance of leaning towards the group's style. They walk at the pace of the

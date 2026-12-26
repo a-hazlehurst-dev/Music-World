@@ -177,6 +177,7 @@ namespace MusicWorld.UI
                     DrawNowPlaying();
                     DrawReporterBar();
                     DrawTasteCard();
+                    DrawCountdown();
                     break;
                 case BuskingSession.Phase.ChooseStyle:
                     DrawChooseStyle();
