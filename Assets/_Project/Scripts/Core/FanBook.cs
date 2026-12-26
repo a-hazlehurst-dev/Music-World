@@ -17,7 +17,8 @@ namespace MusicWorld.Core
         public string Name;
         public int Age, Gender, Agenda, Genre, Seed;
         public int Level;          // theirs when they became a fan (0 in saves from before it was kept: set the next time they come)
-        public int Hated = -1;     // their least favourite style (-1: not recorded)
+        public int Hated = -1;     // the style they disliked most, in saves from before Tastes (-1: not recorded)
+        public float[] Tastes;     // what they think of each style, 0-100 (see Taste; missing in older saves)
         public float Scale;
         public Color Shirt, Skin, Hair;
     }

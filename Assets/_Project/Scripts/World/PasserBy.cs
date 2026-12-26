@@ -39,9 +39,29 @@ namespace MusicWorld.World
         static readonly string[] HappyLeaveLines = { "Cheers!", "Lovely, thanks!", "Keep it up!" };
 
         // Hidden from the player: they find out by watching the hits.
-        public Genre PreferredGenre { get; private set; }
-        /// <summary>The style they like least: it hits them for much less, and they moan about it.</summary>
-        public Genre LeastFavouriteGenre { get; private set; }
+        /// <summary>What they think of each style. It can be changed during a set: their border, pace and mood keep up.</summary>
+        public Taste Taste { get; private set; }
+        /// <summary>The player has seen their taste: the music's hit them, or they're a returning fan.</summary>
+        public bool TasteKnown => _tasteRevealed;
+        /// <summary>They like, or can't stand, the style being played.</summary>
+        bool LikesThis => Taste.Likes(_busker.CurrentGenre);
+        bool DislikesThis => Taste.Dislikes(_busker.CurrentGenre);
+
+        /// <summary>Whoever's body is at (or near) this spot, or null.</summary>
+        public static PasserBy At(Vector3 world)
+        {
+            PasserBy best = null;
+            float bestSqr = 0.65f * 0.65f;
+            foreach (var p in All)
+            {
+                if (p == null || p.CurrentState == State.GoingInside) continue;
+                float dx = p.transform.position.x - world.x, dy = (p.transform.position.y + 0.55f - world.y) * 0.8f;
+                float sqr = dx * dx + dy * dy;
+                if (sqr < bestSqr) { bestSqr = sqr; best = p; }
+            }
+            return best;
+        }
+
         float _nextMoan;
         static readonly string[] MoanLines = { "Ugh, not this...", "Turn it off!", "I hate this stuff", "Make it stop!", "Seriously?", "*groans*", "My ears!" };
         public State CurrentState { get; private set; } = State.Walking;
@@ -226,7 +246,7 @@ namespace MusicWorld.World
             return p;
         }
 
-        void Init(Busker busker, BuskingSession session, float direction, float resistance, float speed, float tipBase, Genre preferredGenre)
+        void Init(Busker busker, BuskingSession session, float direction, float resistance, float speed, float tipBase, Genre leaning)
         {
             _busker = busker;
             _session = session;
@@ -255,16 +275,8 @@ namespace MusicWorld.World
             gameObject.name = $"PasserBy: {Profile}";
             _speed = speed * Profile.SpeedFactor;
             _tipBase = tipBase;
-            PreferredGenre = preferredGenre;
-            // Least favourite: any other style (a returning fan's is remembered).
-            if (_spawningFan != null && _spawningFan.Hated >= 0 && (Genre)_spawningFan.Hated != preferredGenre)
-                LeastFavouriteGenre = (Genre)_spawningFan.Hated;
-            else
-            {
-                var others = new List<Genre>(Genres.All);
-                others.Remove(preferredGenre);
-                LeastFavouriteGenre = others[Random.Range(0, others.Count)];
-            }
+            // A returning fan's taste is remembered. (A reporter is won over with the one style they like, so they always have one.)
+            Taste = fan != null ? Taste.Of(fan) : Taste.Roll(leaning, _spawningReporter);
             _patience = Random.Range(1.5f, 3f) * Profile.PatienceFactor;
 
             // Clothes and looks are random and say nothing about their taste.
@@ -333,13 +345,13 @@ namespace MusicWorld.World
         /// <summary>Their taste is only shown once the music has hit them (a returning fan's is already known).</summary>
         bool _tasteRevealed;
 
-        /// <summary>A border round them that shows what they think of the style being played: gold for their
-        /// favourite, black for their least favourite, none for the rest (fading in and out).</summary>
+        /// <summary>A border round them that shows what they think of the style being played: gold if they
+        /// like it, black if they dislike it, none in between (fading in and out).</summary>
         void UpdateBorder(float dt)
         {
             bool active = _tasteRevealed && _busker != null && _session != null && _session.IsPlaying && CurrentState != State.GoingInside;
-            bool loves = active && _busker.CurrentGenre == PreferredGenre;
-            bool hates = active && _busker.CurrentGenre == LeastFavouriteGenre;
+            bool loves = active && LikesThis;
+            bool hates = active && DislikesThis;
             if (loves || hates) _borderColor = hates ? DislikeBorder : LikeBorder;
             float was = _border;
             _border = Mathf.MoveTowards(_border, loves || hates ? 1f : 0f, dt * 5f);
@@ -481,8 +493,8 @@ namespace MusicWorld.World
                         _rig.StandStill();
                         _rig.Sway(Time.time + _patience);
                     }
-                    // Enjoying their favourite style: they stay much longer.
-                    bool enjoying = _busker.CurrentGenre == PreferredGenre;
+                    // Enjoying a style they like: they stay much longer.
+                    bool enjoying = LikesThis;
                     // Fans stay until the end of the set, whatever is playing.
                     if (!IsFan) _listenTimeLeft -= dt * (enjoying ? EnjoyingTimeRate : 1f);
                     if (enjoying) _enjoyedTime += dt;
@@ -490,7 +502,7 @@ namespace MusicWorld.World
                     // Listeners who don't like the current style get bored and drift off.
                     if (!enjoying && !IsFan)
                     {
-                        bool dislikes = _busker.CurrentGenre == LeastFavouriteGenre;
+                        bool dislikes = DislikesThis;
                         _boredom += dt * (dislikes ? DislikeBoredomRate : 1f);
                         // The group goes as one, unless a friend is loving this: then they wait for them.
                         if (_boredom > _patience && !FriendWantsToStay())
@@ -941,14 +953,14 @@ namespace MusicWorld.World
             : IsOfficer ? CurrentState == State.Patrolling && !OfficerWon && !_officerVerdict
             : !_wonOver && (CurrentState == State.Walking || CurrentState == State.Following || CurrentState == State.Visiting);
 
-        /// <summary>Angry: they've been hit this set with the style they like least, and it's still playing.
+        /// <summary>Angry: they've been hit this set with a style they dislike, and it's still playing.
         /// An angry person can still be won over, but never tips or becomes a fan.</summary>
-        public bool IsAngry => _hitByHated && _busker != null && _session != null && _session.IsPlaying && CanBeHit
-            && _busker.CurrentGenre == LeastFavouriteGenre;
-        bool _hitByHated;
+        public bool IsAngry => _hitWith != 0 && _busker != null && _session != null && _session.IsPlaying && CanBeHit
+            && (_hitWith & 1 << (int)_busker.CurrentGenre) != 0 && DislikesThis;
+        int _hitWith; // the styles they've been hit with this set, a bit for each
         bool _wonWhileAngry;
 
-        /// <summary>The face shows the mood: angry (red cheeks, scowl, frown) while their least favourite style is
+        /// <summary>The face shows the mood: angry (red cheeks, scowl, frown) while a style they dislike is
         /// playing and they can hear it; a smile once won over (not if they were won over grudgingly, while angry).</summary>
         void UpdateMood()
         {
@@ -962,27 +974,27 @@ namespace MusicWorld.World
         {
             if (!CanBeHit) return;
 
-            // The reporter is a mini boss: hard to impress, and only their favourite style really gets through.
-            if (IsReporter && genre != PreferredGenre) damage *= ReporterOffStyleFactor;
+            // The reporter is a mini boss: hard to impress, and only a style they like really gets through.
+            if (IsReporter && !Taste.Likes(genre)) damage *= ReporterOffStyleFactor;
             _lastHitTime = Time.time;
             _tasteRevealed = true; // the hit shows what they like
-            if (genre == LeastFavouriteGenre) _hitByHated = true; // now they look angry (while it keeps playing)
+            _hitWith |= 1 << (int)genre; // if they dislike it they look angry (while it keeps playing)
             Resistance -= damage;
             if (_session != null) _session.OnHit(genre);
             _barRoot.gameObject.SetActive(true);
             _flashTimer = 0.08f;
 
-            bool liked = genre == PreferredGenre;
-            // Their least favourite style: a moan (not every hit).
-            if (genre == LeastFavouriteGenre && Time.time >= _nextMoan && Resistance > 0f)
+            bool liked = Taste.Likes(genre), hated = Taste.Dislikes(genre);
+            // A style they dislike: a moan (not every hit).
+            if (hated && Time.time >= _nextMoan && Resistance > 0f)
             {
                 FloatingText.Bubble(transform, Pick(MoanLines), new Color(0.45f, 0.47f, 0.55f), 1.6f, 15);
                 _nextMoan = Time.time + 4f;
             }
             string label = damage.ToString("0.0"); // one decimal place, so a style level's +5% shows
             if (critical) label = "CRIT " + label;
-            // Damage numbers: gold for a crit, green when they like the style, red when it's their least favourite, grey otherwise.
-            Color color = critical ? DamageGold : liked ? DamageGreen : genre == LeastFavouriteGenre ? HateRed : DamageGrey;
+            // Damage numbers: gold for a crit, green when they like the style, red when they dislike it, grey otherwise.
+            Color color = critical ? DamageGold : liked ? DamageGreen : hated ? HateRed : DamageGrey;
             FloatingText.Popup(transform.position, label, color, critical ? 20 : liked ? 17 : 13);
 
             if (Resistance <= 0f)
@@ -990,7 +1002,7 @@ namespace MusicWorld.World
                 Resistance = 0f;
                 if (IsReporter) WinOverReporter();
                 else if (IsOfficer) WinOverOfficer(genre);
-                else Defeat(critical, liked, genre == LeastFavouriteGenre);
+                else Defeat(critical, liked, hated);
             }
             else if (IsAngry && !MyGroup.Patrons && !IsReporter && !IsOfficer && !MyGroup.Moaned && GroupSize() > 1)
             {
@@ -1008,7 +1020,7 @@ namespace MusicWorld.World
             CurrentState = State.Listening;
             _barRoot.gameObject.SetActive(false);
 
-            // Most who stop to listen give a small tip. Their favourite style makes them likelier to, and a bit more
+            // Most who stop to listen give a small tip. A style they like makes them likelier to, and a bit more
             // generous; new fans always tip.
             // A crit makes a fan, and now and then the busker's charisma does without one.
             bool charmed = critical || Random.value < Career.CharmFanChanceAt(Career.Attribute(HeroAttribute.Charisma));
@@ -1017,7 +1029,7 @@ namespace MusicWorld.World
                 ? Career.CharmedTip(_tipBase * (liked ? 1.5f : 1f) * (critical ? 1.5f : 1f))
                 : 0m;
             IsFan = charmed && !hated;
-            // Won over in the style they like least: they'll listen, grudgingly, but never tip or become a fan.
+            // Won over in a style they dislike: they'll listen, grudgingly, but never tip or become a fan.
             if (hated) { tipAmount = 0; _wonWhileAngry = true; }
 
             if (IsFan)
@@ -1029,7 +1041,7 @@ namespace MusicWorld.World
                 Career.AddFan(new FanRecord
                 {
                     Venue = Career.VenueIndex, Hour = GameClock.Hour, Day = GameClock.DayIndex, Name = Profile.Name, Age = Profile.Age,
-                    Gender = (int)Profile.Gender, Agenda = (int)Profile.Agenda, Genre = (int)PreferredGenre, Hated = (int)LeastFavouriteGenre, Seed = _lookSeed,
+                    Gender = (int)Profile.Gender, Agenda = (int)Profile.Agenda, Genre = (int)Taste.Favourite, Tastes = Taste.ToArray(), Seed = _lookSeed,
                     Level = Level, Scale = _scale, Shirt = _shirt, Skin = _skin, Hair = _hair,
                 });
             }
@@ -1225,7 +1237,7 @@ namespace MusicWorld.World
         /// <summary>Walking past music they like, someone slows down a little to hear more, and their group with them.</summary>
         const float LikesItFactor = 0.8f;
 
-        /// <summary>The style playing is the favourite of someone walking in the group, and they've heard it (the gold
+        /// <summary>Someone walking likes the style playing in the group, and they've heard it (the gold
         /// border). Anyone who can't stand it wins: see GroupUpset.</summary>
         bool GroupLikesThis
         {
@@ -1233,7 +1245,7 @@ namespace MusicWorld.World
             {
                 if (_session == null || !_session.IsPlaying) return false;
                 foreach (var m in MyGroup.Members)
-                    if (m != null && m.CurrentState == State.Walking && m._tasteRevealed && m.PreferredGenre == _busker.CurrentGenre) return true;
+                    if (m != null && m.CurrentState == State.Walking && m._tasteRevealed && m.LikesThis) return true;
                 return false;
             }
         }
@@ -1243,7 +1255,7 @@ namespace MusicWorld.World
         {
             foreach (var m in MyGroup.Members)
                 if (m != null && m != this && !m.IsFan && m.CurrentState == State.Listening &&
-                    (m._tipToDrop > 0 || (!m._heardEnough && _busker.CurrentGenre == m.PreferredGenre))) return true;
+                    (m._tipToDrop > 0 || (!m._heardEnough && m.LikesThis))) return true;
             return false;
         }
 
@@ -1267,7 +1279,7 @@ namespace MusicWorld.World
             {
                 if (m == null || m.IsFan || (m.CurrentState != State.Listening && m.CurrentState != State.Following)) continue;
                 going.Add(m);
-                hurry |= m.LeastFavouriteGenre == _busker.CurrentGenre;
+                hurry |= m.DislikesThis;
             }
             foreach (var m in going)
             {

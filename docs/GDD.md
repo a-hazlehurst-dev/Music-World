@@ -330,7 +330,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   - Higher-level people tip more: about 50p at level 1, 70p at level 3, £1 at level 5, £1.90 at level 10 and £4.50 at level 20 (£0.50 + £0.10 a level + £0.006 x levels squared, above level 1), times the venue's tips.
 - **Already about when a set starts** (outdoors): the street isn't empty while you wait. Groups are already part-way along it, walking, as many as would be about at this venue and hour: the start-of-set arrival rate times how long it takes to walk past (about 2 groups, 3-4 people, at a quiet venue; up to 6 groups, about 12 people, at a busy one; a quiet Docks with no ship has 0-1). They're spread evenly along the street, never on top of the busker, and none is listening or tipping yet; new arrivals follow as usual. Indoors, the regulars are already in (see the pub). **[Prototype]**
 - Walk by in groups of 1 to 4 (mostly singles and pairs). A group walks together and usually shares a
-  taste: each member has a 75% chance of the group's favourite style. They walk at the pace of the
+  taste: each member has a 75% chance of leaning towards the group's style. They walk at the pace of the
   slowest member (so a commuter waits for their grandad). **[Prototype]**
 - Groups act together: when one member is won over and stops to listen, the whole group walks over
   and stands with them. The others still have to be won over one by one (they stay hittable while
@@ -338,38 +338,44 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 - **Leaving together:** a group stays or goes as one, at the pace of its slowest member. Friends who have heard enough wait for those still listening. A listener
   who gets bored with the style takes the whole group with them ("I've had enough", "Let's go"), unless a friend who stopped to listen loves what's playing: then
   they wait for that friend. Only fans stay behind, to the end of the set. **[Prototype]**
-- **Music they like:** walking past their favourite style (the gold border), someone slows down a little (x0.8) and their group with them. If anyone in the group
+- **Music they like:** walking past a style they like (the gold border), someone slows down a little (x0.8) and their group with them. If anyone in the group
   can't stand it, that wins. **[Prototype]**
-- **Music they can't stand:** hit with their least favourite style, someone on their own hurries on at x1.6 speed. In a group, everyone drops what they're doing
+- **Music they can't stand:** hit with a style they dislike, someone on their own hurries on at x1.6 speed. In a group, everyone drops what they're doing
   and speeds up a little together (x1.3). If the group is already with the busker they all go, unless a friend listening loves the style. A listener
-  gives up on their least favourite style three times as fast. Switch style and walkers calm down to a normal pace. They can still be won over. Not in the pub,
+  gives up on a style they dislike three times as fast. Switch style and walkers calm down to a normal pace. They can still be won over. Not in the pub,
   where nobody leaves because of the busker. **[Prototype]**
-- Each one has a hidden favourite genre. The player has to work it out. **[Prototype]**
+- **What they think of each style:** everyone has a value from 0 to 100 for every style. Above 70 they like it, below 30 they dislike it, and 30-70 is
+  neutral, so someone can like or dislike several styles, or none. It's hidden until they're first hit (a returning fan's is known). **[Prototype]**
+  - The values belong to the person and can change during a set: their border, pace, face and group follow at once. Nothing changes them yet; later,
+    skills may. **[Later]**
+  - **Taste card:** during a set, point at someone (or click them) for a small card beside them with a meter for each style, marked at 30 and 70: gold
+    when they like it, black when they dislike it, grey in between. The style playing is in bold. **[Prototype]**
+  - New people lean towards one style (likelier a style the venue favours): 85% like it, and the rest are neutral about it. Each other style is disliked
+    by a third of them and liked by 5%. That averages one style liked and one disliked each, as before the meters. **[Prototype]**
   - Matching genre: music hits harder (x1.5). Other genres: weaker (x0.7). **[Prototype]**
-  - Feedback: damage numbers are gold for a critical hit, green when they like the style (and bigger), red when it's their least favourite, and grey for an ordinary hit. **[Prototype]**
+  - Feedback: damage numbers are gold for a critical hit, green when they like the style (and bigger), red when they dislike it, and grey for an ordinary hit. **[Prototype]**
 - Resistance reaches zero, so they're "defeated":
-  - They stop and join the crowd to listen. Some give a small tip: 30% at level 1 and 5% more a level, up to 80% (20% more, up to 95%, if it's their favourite style), and always if they become a fan. **[Prototype]**
+  - They stop and join the crowd to listen. Some give a small tip: 30% at level 1 and 5% more a level, up to 80% (20% more, up to 95%, if they like the style), and always if they become a fan. **[Prototype]**
   - They say something in a speech bubble, like "That's interesting". **[Prototype]**
 - Defeated by a critical hit: they become a fan and say "I LOVE THIS!". **[Prototype, with a heart marker]**
 - Fans stay until the end of the set, never get bored, and stay even if their group wanders off. **[Prototype]**
   When friends leave a fan behind they have a quick exchange: the fan says "I'm going to stay and watch",
   a friend replies "See ya!". **[Prototype]**
 - Listeners who don't like the current style get bored and walk away ("Not my thing..."). **[Prototype]**
-- **Least favourite style:** everyone also has a style they like least (any other than their favourite, at
-  random; a returning fan keeps theirs). Hits in it do x0.35 (other styles x0.7, their favourite x1.5), and they
+- **Styles they dislike:** hits in one do x0.35 (neutral styles x0.7, liked ones x1.5), and they
   moan about it ("Ugh, not this...", "Turn it off!", at most every 4 s). Once they've been hit, they get
   a black border while it's playing (see Taste border below). **[Prototype]**
 - **Bombs grow with power:** a drummer's bombs are drawn bigger the harder they hit: (1 + 0.25 x Bigger Drums
   level) x the style-level bonus x the power's own scale, to the power 0.4, kept between x0.75 and x1.9.
   **[Prototype]**
 - **Taste border:** once someone has been hit (the hit reveals their taste; a returning fan's is already known),
-  while the busker plays their favourite style they have a gold border all round them, and while it's their least favourite a
+  while the busker plays a style they like they have a gold border all round them, and while it's one they dislike a
   black one (fading in and out as the style changes; none for the other styles). Officers don't
   have one. So after a hit, switching styles shows who likes what. **[Prototype]**
-- Listeners enjoying their favourite style stay much longer (their listening time runs at about a third
+- Listeners enjoying a style they like stay much longer (their listening time runs at about a third
   of the speed), and if they enjoyed it for a while they may tip their usual amount again when they leave (8%, fans 35%). **[Prototype]**
 - Tips are small change: by the person's level (see above), times the venue's tip
-  multiplier, x1.5 for their favourite style and x1.5 on a crit. In simulated sets a new hero earns about £3 a set
+  multiplier, x1.5 for a style they like and x1.5 on a crit. In simulated sets a new hero earns about £3 a set
   (it was about £7), and one with 30-40 sets behind them about £4 (also about £7).
   Each tip then varies by up to 20% either way, to the nearest 5p, so cash and tips are shown in pounds and pence (£12.50). Prices, wages and fines are whole pounds. **[Prototype]**
 - Not won over in time: they walk straight past and are lost. **[Prototype]**
@@ -405,7 +411,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   working age, in a trench coat and a hat with a press card. They walk straight to the busker, stand to
   one side with a notepad and scribble ("Hmm, interesting...", "Local talent...") for 20-24 seconds,
   then walk on. **[Prototype]**
-  - They're a **mini boss**: their defence bar is 8x an ordinary passer-by's. Only their favourite style
+  - They're a **mini boss**: their defence bar is 8x an ordinary passer-by's. Only the style they like (they always like just one)
     really gets through: any other style does half its usual (already reduced) damage. Stop playing to them
     for 1.5 seconds and they lose interest: the bar fills back up at 4% a second. They don't tip. **[Prototype]**
   - While they're listening, a boss bar at the top of the screen shows "THE DAILY STRUM · reporter <name>",
@@ -512,8 +518,8 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   "Too miserable to carry on..."), shows days, sets, fans, cash and best style level, and has a "Back to the
   start" button. Below 15 on either bar, the home screen warns you.
 - **Fans** unlock better venues **[Prototype]** and better equipment **[Later]**.
-- **Fans belong to a venue and come back.** **[Prototype]** Each new fan is remembered (name, look, favourite
-  style, and their level when they became a fan) as a fan of the venue where they were won over, along with the hour it happened (up to 40 per
+- **Fans belong to a venue and come back.** **[Prototype]** Each new fan is remembered (name, look, what
+  they think of each style, and their level when they became a fan) as a fan of the venue where they were won over, along with the hour it happened (up to 40 per
   venue, oldest forgotten first; saved with the game). In later sets there, each arrival may instead be one of
   those fans: 5% per fan around at their usual hour (the same hour 1, an hour either side 0.5, any other time
   0.08), capped at 35% per arrival. Each fan comes at most once a set, and a fan made today doesn't come back
@@ -649,7 +655,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   the bridge while it's up (checked against the whole walk, so nobody is caught on it when it opens) goes round
   by the old bridge instead, and the minutes shown are for the longer way. Trains are unaffected. The two centre roads
   now stop at the river road, with no dead-end stubs down to the water. **[Prototype]**
-  On a venue's briefing, a **Fans here (N)** button lists that venue's fans: name, age, level when they became a fan, favourite style and
+  On a venue's briefing, a **Fans here (N)** button lists that venue's fans: name, age, level when they became a fan, the styles they like and
   when they tend to come by (around the hour they became a fan, from an hour before to two after), sorted by
   time. Anyone due about now (and not made today) is marked "Likely now". **[Prototype]**
 - **Fans by level:** on the map, the fan count in the top bar is a button. It opens a chart of how many fans were each level, 1-20, when they became
@@ -758,7 +764,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   closes off the walkway beyond the gates, so the platform tunnels (all on that side) can only be reached
   through the turnstiles. Tunnels before the gates are the way out. Passers-by don't plan stops or doors on
   the far side of the railing from them. **[Prototype]**
-- Favoured styles are twice as likely to be a passer-by's hidden favourite there.
+- Favoured styles are twice as likely to be the one a passer-by leans towards there.
 
 ## Time and the calendar
 
@@ -1002,8 +1008,8 @@ Just for show: 18 little people (6 late at night, 11pm-6am) stroll slowly along 
 - **Tips cut, and higher-level people tip more:** someone won over tips 30% of the time at level 1, 5% more each level up to 80% (their favourite style adds 20%, a crit always tips); it was a flat 70% (90% for their favourite). A tip is £1 at level 1 and grows 30% a level (about £3 at level 10, £5 at level 20), where it was £1-2 growing 15% a level. The extra £1 a happy listener may drop on the way out is now 8% (was 15%). Average tip per person won over, old to new: level 1 £0.70 to £0.30, level 5 £1.40 to £0.90, level 10 £2.00 to £2.20, level 20 £3.30 to £4.30 (before favourite style, crits and the venue's multiplier). **[Prototype]**
 - **Surnames:** everyone in town has a first name and a surname ("Priya Okafor", "Tom Kowalski"), from a mixed list of 50 you'd hear in a British town. They show wherever names do: the fans list, the reporter in the paper. Fans saved before this keep their first name only. **[Prototype]**
 - **Damage cut by a quarter:** the base hit is now 6 (was 8) for both instruments, so guitar notes do 6.0 and a drum bomb 5.2 in the middle (2.3 at the edge) at level 1, and their balance is unchanged. An average passer-by who doesn't mind your style now takes about 6 notes (was 5). **[Prototype]**
-- **Angry faces:** once someone is hit during a set with their least favourite style, they look angry (only while that style keeps playing): the face goes red, the brows come down into a frown, and puffs of steam rise from both sides of the head. People who are won over smile. The face is part of each person's drawing (eyes, brows, mouth and steam hang off the body with the head), for every look, police included. Auto-aim skips angry people while anyone else is in range (click one to play at them anyway). Eyes have little whites so they show on every skin tone. An angry person can still be won over, but grudgingly ("Hmph. Not bad, I suppose."): they never tip or become a fan, even on a crit, and keep a plain face. Switch style and they calm down. About a quarter of people dislike any one style (25% each at Market Square; elsewhere 22% for a venue's two favoured styles, 28% for the others). **[Prototype]**
-- **Winning the police over:** an officer on patrol can be played at. Auto-aim leaves them alone, so click them, though drum blasts still catch them. They're 2.5 times as tough as an average person at that venue (a person of the venue's level, times its toughness), with a resistance bar, a level and a favourite and least favourite style like anyone. Win them before they give their verdict at the permit check and they enjoyed it too much to care: "Lovely tune, carry on!", a little dance, and no fine (and no end to the set for an overdue fine) for the rest of that set. Too late, and the check goes ahead as before. They never tip or become fans. **[Prototype]**
+- **Angry faces:** once someone is hit during a set with a style they dislike, they look angry (only while that style keeps playing): the face goes red, the brows come down into a frown, and puffs of steam rise from both sides of the head. People who are won over smile. The face is part of each person's drawing (eyes, brows, mouth and steam hang off the body with the head), for every look, police included. Auto-aim skips angry people while anyone else is in range (click one to play at them anyway). Eyes have little whites so they show on every skin tone. An angry person can still be won over, but grudgingly ("Hmph. Not bad, I suppose."): they never tip or become a fan, even on a crit, and keep a plain face. Switch style and they calm down. About a quarter of people dislike any one style (25% each at Market Square; elsewhere 22% for a venue's two favoured styles, 28% for the others). **[Prototype]**
+- **Winning the police over:** an officer on patrol can be played at. Auto-aim leaves them alone, so click them, though drum blasts still catch them. They're 2.5 times as tough as an average person at that venue (a person of the venue's level, times its toughness), with a resistance bar, a level and their own opinion of each style like anyone. Win them before they give their verdict at the permit check and they enjoyed it too much to care: "Lovely tune, carry on!", a little dance, and no fine (and no end to the set for an overdue fine) for the rest of that set. Too late, and the check goes ahead as before. They never tip or become fans. **[Prototype]**
 - **Guitar notes in time:** while the backing is playing, a guitarist's notes land on the music's sixteenths (each eighth step of the backing, or halfway through it), so the wait for a note is at most about 0.13 s (0.17 s in Blues). Like the drums, the timer banks its speed, so the average rate is still the profile's notes a second. A note on an eighth step moves to the nearest note of the chord playing; one between steps is a softer passing note from the scale. Drummers now also hit the "and"s whenever their sticks are faster than the beat (it used to need three-quarters of a beat), so every level's speed gives more hits in every style. **[Prototype]**
 - **Damage numbers to one decimal place:** the number that pops up over someone you hit (guitar notes, drum bombs and crits) shows one decimal place (5.6, 6.2, CRIT 14.0), so a style level's bonus is visible. The maths was never rounded: hits and resistance are exact. **[Prototype]**
 - **The Docks on Southbank:** The Docks venue's pin is on the Southbank quay at (1.0, 0.997), on the south promenade's line so its path is the quay itself; the Harbour Docks (dock worker job; pay, days and hours unchanged) is just behind it on Southbank at (1.12, 1.065), its door on the south ring. The cargo ship ties up off the quay at x 1.1, clear of the drawbridge, on the same timetable. Walking from home: The Docks 35 min (was 45), Harbour Docks 40 min (was 55). **[Prototype]**

@@ -295,7 +295,7 @@ namespace MusicWorld.World
 
         public bool IsOpen(int fans) => (UnlockAll && !AlwaysNeedsFans) || fans >= FansNeeded;
 
-        /// <summary>Pick a passer-by's hidden favourite: favoured styles are twice as likely.</summary>
+        /// <summary>Pick the style a passer-by leans towards (see Taste.Roll): favoured styles are twice as likely.</summary>
         public Genre RollPreferredGenre()
         {
             int total = Genres.All.Length + FavouredGenres.Length;

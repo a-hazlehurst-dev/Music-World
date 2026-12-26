@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace MusicWorld.Music
 {
-    /// <summary>The styles the busker can play. Every passer-by secretly prefers one of them.</summary>
+    /// <summary>The styles the busker can play. Every passer-by has their own opinion of each (see Taste).</summary>
     public enum Genre
     {
         Folk,
@@ -15,13 +15,13 @@ namespace MusicWorld.Music
     {
         public static readonly Genre[] All = { Genre.Folk, Genre.Pop, Genre.Rock, Genre.Blues };
 
-        /// <summary>Damage multiplier when the busker plays the passer-by's favourite style.</summary>
+        /// <summary>Damage multiplier when the busker plays a style the passer-by likes.</summary>
         public const float MatchMultiplier = 1.5f;
 
-        /// <summary>Damage multiplier for any other style.</summary>
+        /// <summary>Damage multiplier for a style they're neutral about.</summary>
         public const float MismatchMultiplier = 0.7f;
 
-        /// <summary>Damage multiplier for the passer-by's least favourite style: it barely gets through (and they moan).</summary>
+        /// <summary>Damage multiplier for a style the passer-by dislikes: it barely gets through (and they moan).</summary>
         public const float HatedMultiplier = 0.35f;
 
         public static Color ColorOf(Genre genre)

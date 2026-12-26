@@ -176,6 +176,7 @@ namespace MusicWorld.UI
                     DrawGenreButtons();
                     DrawNowPlaying();
                     DrawReporterBar();
+                    DrawTasteCard();
                     break;
                 case BuskingSession.Phase.ChooseStyle:
                     DrawChooseStyle();
@@ -1017,7 +1018,7 @@ namespace MusicWorld.UI
             Pill(bar, Palette.PavingTile);
             Pill(new Rect(bar.x, bar.y, Mathf.Max(22f, bar.width * reporter.Resistance01), bar.height), ReporterBarColor);
             GUI.Label(new Rect(card.x + 24, card.y + 72, card.width - 48, 32),
-                "Hard to impress: play their favourite style and keep at it, or they lose interest.", _small);
+                "Hard to impress: play a style they like and keep at it, or they lose interest.", _small);
         }
 
         static readonly Color ReporterBarColor = new Color(0.32f, 0.36f, 0.5f);
@@ -6372,7 +6373,7 @@ namespace MusicWorld.UI
                 bool now = f.Day < GameClock.DayIndex && Career.FanHourWeight(f, GameClock.Hour) >= 0.5f;
                 string when = GameClock.FormatHours(f.Hour - 1, f.Hour + 2);
                 GUI.Label(new Rect(cx, cy, colW, rowH),
-                    $"<b>{f.Name}</b>, {f.Age}{(f.Level > 0 ? $"  ·  Lv {f.Level}" : "")}  ·  likes {(Genre)f.Genre}  ·  {when}" + (now ? "  <color=#2E7D4F><b>Likely now</b></color>" : ""), _small);
+                    $"<b>{f.Name}</b>, {f.Age}{(f.Level > 0 ? $"  ·  Lv {f.Level}" : "")}  ·  {LikesText(f)}  ·  {when}" + (now ? "  <color=#2E7D4F><b>Likely now</b></color>" : ""), _small);
             }
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back", Card, true))
                 _showVenueFans = false;
