@@ -169,6 +169,7 @@ namespace MusicWorld.UI
                     _showVenueFans = false;
                     DrawMap();
                     DrawTopBar();
+                    DrawFineTip();
                     break;
                 case BuskingSession.Phase.Briefing:
                     DrawBriefing();
@@ -1974,7 +1975,13 @@ namespace MusicWorld.UI
                 var r = _mapStripNoteRect;
                 Pill(new Rect(r.x + 3f, r.y + 5f, r.width, r.height), new Color(0.24f, 0.26f, 0.34f, 0.14f));
                 Pill(r, Palette.Cream);
-                GUI.Label(new Rect(r.x + 16f, r.y + 8f, r.width - 32f, r.height - 16f), _mapStripNote, _small);
+                float left = 16f;
+                if (Career.Fines.Count > 0)
+                {
+                    DrawFineIcon(new Rect(r.x + left, r.center.y - FineIconH / 2f, FineIconW, FineIconH));
+                    left += FineIconW + 12f;
+                }
+                GUI.Label(new Rect(r.x + left, r.y + 8f, r.width - left - 16f, r.height - 16f), _mapStripNote, _small);
             }
             // The hovered button's name, under it.
             if (_mapIconTip != null)
@@ -2052,7 +2059,8 @@ namespace MusicWorld.UI
                 : !Career.CanGig ? (Career.Fines.Count > 0 ? "  " : "") + $"Too tired to play (energy {Career.EnergyShown}): rest here, or go home."
                 : "");
             float noteW = Mathf.Min(_w - tray.xMax - OpenListW - 64f, 620f);
-            float noteH = note.Length == 0 ? 0f : _small.CalcHeight(new GUIContent(note), noteW - 32f) + 16f;
+            float noteLeft = Career.Fines.Count > 0 ? FineIconW + 12f : 0f; // room for the fine ticket
+            float noteH = note.Length == 0 ? 0f : Mathf.Max(noteLeft > 0f ? FineIconH + 16f : 0f, _small.CalcHeight(new GUIContent(note), noteW - 32f - noteLeft) + 16f);
             _mapStripNote = note;
             _mapStripNoteRect = note.Length == 0 ? Rect.zero : new Rect(tray.xMax + 14f, tray.y + Mathf.Max(0f, (tray.height - noteH) / 2f), noteW, noteH);
             var strip = note.Length == 0 ? tray : Rect.MinMaxRect(tray.x, tray.y, _mapStripNoteRect.xMax, Mathf.Max(tray.yMax, _mapStripNoteRect.yMax));
