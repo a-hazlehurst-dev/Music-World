@@ -1376,7 +1376,7 @@ namespace MusicWorld.UI
         static string RestHereLabel => Career.Energy >= Career.MaxEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.RestEnergyHere:0}";
 
         // The town is always drawn at this size (pixels), however big the screen: a bigger screen shows more of it.
-        const float TownW = 1420f, TownH = 802f;
+        const float TownW = TownLanes.TownW, TownH = TownLanes.TownH;
         bool _mapInert; // the map is only a backdrop this frame (a popup such as the profile is over it)
         Rect _mapStrip;
 
@@ -1407,9 +1407,11 @@ namespace MusicWorld.UI
             (new Vector2(-0.4f, 0.869f), new Vector2(1.0f, 0.869f), 5f),    // north bank promenade
             (new Vector2(-0.4f, 0.992f), new Vector2(1.4f, 0.992f), 5f),    // south bank promenade
             (new Vector2(-0.075f, 0.86f), new Vector2(-0.075f, 1.0f), 6f),  // the footbridge
+            (new Vector2(0f, -0.15f), new Vector2(0f, 0.39f), 4f),          // the lane between the Old Quarter and the town centre
+            (new Vector2(1.005f, -0.15f), new Vector2(1.005f, 0.39f), 4f),  // the lane beside the University
         };
 
-        /// <summary>The first of WalkLines that's a walkway (promenades and footbridge) rather than a street.</summary>
+        /// <summary>The first of WalkLines that's a walkway (promenades, footbridge and lanes) rather than a street.</summary>
         const int FirstWalkway = 10;
 
         /// <summary>How many people stroll round the town by day, and how many are still out late at night.</summary>
@@ -3004,6 +3006,8 @@ namespace MusicWorld.UI
         /// <summary>The rest of the town around the centre: room for more venues later.</summary>
         void DrawOutskirts(Rect town)
         {
+            // The lanes' last few steps, over the grass to the roads (which go on top).
+            DrawLanes(town, TownLanes.Paths);
             // Ring roads and roads out of town.
             Road(Sub(town, -MapMarginX, -0.2f, 1f + 2f * MapMarginX, 0.04f));
             Road(Sub(town, -0.26f, -MapMarginY, 0.04f, 1.2f + MapMarginY));
@@ -3183,39 +3187,39 @@ namespace MusicWorld.UI
             Color[] warm = { Palette.Peach, Palette.Coral, Palette.Butter };
             Color[] uni = { Palette.Lavender, Palette.Lavender, Palette.Teal };
             // Suburbs, above the north ring.
-            District(town, -0.4f, -0.35f, -0.275f, -0.215f, 1, mixed, true);
-            District(town, -0.205f, -0.35f, 0.385f, -0.215f, 2, mixed, true);
-            District(town, 0.455f, -0.35f, 0.745f, -0.215f, 3, mixed, true);
-            District(town, 0.815f, -0.35f, 1.205f, -0.215f, 4, mixed, true);
-            District(town, 1.275f, -0.35f, 1.4f, -0.215f, 5, mixed, true);
+            District(town, 1, mixed);
+            District(town, 2, mixed);
+            District(town, 3, mixed);
+            District(town, 4, mixed);
+            District(town, 5, mixed);
             // Between the north ring and the high street.
             _oldTown = true; // the Old Quarter, either side of the west ring
             _oldBlendEast = false;
-            District(town, -0.4f, -0.145f, -0.275f, 0.385f, 10, warm, false, 1);
+            District(town, 10, warm, 1);
             _oldBlendEast = true; // its east side meets the town centre
-            District(town, -0.205f, -0.145f, -0.012f, 0.385f, 11, warm, false, 1);   // Old Quarter
+            District(town, 11, warm, 1); // Old Quarter
             _oldTown = false;
-            District(town, 0.012f, -0.145f, 0.385f, 0.385f, 12, mixed, false, 1);    // town centre
-            District(town, 0.455f, -0.145f, 0.745f, 0.385f, 13, mixed, false, 1);
-            District(town, 0.815f, -0.145f, 0.995f, 0.385f, 14, mixed, false, 1);
-            District(town, 1.015f, -0.145f, 1.205f, 0.385f, 16, uni, false, 1);      // University
-            District(town, 1.275f, -0.145f, 1.4f, 0.385f, 15, uni, false, 1);
+            District(town, 12, mixed, 1); // town centre
+            District(town, 13, mixed, 1);
+            District(town, 14, mixed, 1);
+            District(town, 16, uni, 1); // University
+            District(town, 15, uni, 1);
             // Between the high street and the river.
-            District(town, -0.205f, 0.465f, 0.02f, 0.805f, 20, warm, false, 1);      // beside the park
-            District(town, 0.02f, 0.465f, 0.385f, 0.535f, 21, mixed, false, 1);      // above the park
-            District(town, 0.455f, 0.465f, 0.745f, 0.725f, 22, mixed, false, 1);
-            District(town, 0.815f, 0.465f, 0.985f, 0.725f, 23, mixed, false, 1);
+            District(town, 20, warm, 1); // beside the park
+            District(town, 21, mixed, 1); // above the park
+            District(town, 22, mixed, 1);
+            District(town, 23, mixed, 1);
             // Southbank, between the river and the south ring, and below it.
             _industrial = true; // Southbank's riverside: warehouses, yards and tanks
-            District(town, -0.4f, 1.01f, -0.275f, 1.145f, 30, mixed, false, 2);
-            District(town, -0.205f, 1.01f, -0.115f, 1.145f, 31, mixed, false, 2);
-            District(town, -0.035f, 1.01f, 0.535f, 1.145f, 32, mixed, false, 2);
-            District(town, 0.615f, 1.01f, 1.205f, 1.145f, 33, mixed, false, 2);
-            District(town, 1.275f, 1.01f, 1.4f, 1.145f, 34, mixed, false, 2);
+            District(town, 30, mixed, 2);
+            District(town, 31, mixed, 2);
+            District(town, 32, mixed, 2);
+            District(town, 33, mixed, 2);
+            District(town, 34, mixed, 2);
             _industrial = false;
-            District(town, -0.4f, 1.215f, -0.275f, 1.35f, 35, mixed, true);
-            District(town, -0.205f, 1.215f, 1.205f, 1.35f, 36, mixed, true);
-            District(town, 1.275f, 1.215f, 1.4f, 1.35f, 37, mixed, true);
+            District(town, 35, mixed);
+            District(town, 36, mixed);
+            District(town, 37, mixed);
             // The riverside walk below the river road: paving (with the ground, so people walk on it) and trees.
             // In two halves, either side of the road down to the old bridge.
             if (_districtPass != 2)
@@ -3223,6 +3227,7 @@ namespace MusicWorld.UI
                 Tile(Sub(town, 0.455f, 0.795f, 0.08f, 0.075f), MapPavement);
                 Tile(Sub(town, 0.615f, 0.795f, 0.385f, 0.075f), MapPavement);
             }
+            if (_districtPass != 2) DrawLanes(town, TownLanes.Paved);
             if (_districtPass == 1) return; // the ground only
             for (float tx = 0.47f; tx < 0.99f; tx += 0.06f)
                 if (tx + 0.018f < 0.535f || tx > 0.615f)
@@ -3236,10 +3241,12 @@ namespace MusicWorld.UI
             DrawFootbridge(town);
         }
 
-        /// <summary>roadSide: which edge of the area faces a road, for car park entrances (0 none, 1 top, 2 bottom).</summary>
-        void District(Rect town, float x0, float y0, float x1, float y1, int seed, Color[] palette, bool residential, int roadSide = 0)
+        /// <summary>One of TownLanes.Blocks, by its seed. roadSide: which edge of the area faces a road, for car park entrances (0 none, 1 top, 2 bottom).</summary>
+        void District(Rect town, int seed, Color[] palette, int roadSide = 0)
         {
-            var area = Sub(town, x0, y0, x1 - x0, y1 - y0);
+            var block = TownLanes.BlockOf(seed);
+            bool residential = block.Homes;
+            var area = Sub(town, block.X0, block.Y0, block.X1 - block.X0, block.Y1 - block.Y0);
             if (_districtPass != 2)
             {
                 Tile(area, MapPavement);
@@ -3297,7 +3304,7 @@ namespace MusicWorld.UI
         }
 
         /// <summary>The market square in the town centre, open to the road along its south side; Market Square's pin is in the middle.</summary>
-        Rect MarketArea(Rect town) => Sub(town, 0.2f, 0.215f, 0.165f, 0.17f);
+        Rect MarketArea(Rect town) => Sub(town, TownLanes.Market.x, TownLanes.Market.y, TownLanes.Market.width, TownLanes.Market.height);
 
         /// <summary>
         /// The market square: a big paved plaza with a stone border, rows of market stalls (striped awnings over
@@ -3353,7 +3360,7 @@ namespace MusicWorld.UI
         }
 
         /// <summary>The Old Quarter's churchyard, below the supermarket and clear of it.</summary>
-        Rect ChurchYard(Rect town) => Sub(town, -0.2f, 0.19f, 0.125f, 0.185f);
+        Rect ChurchYard(Rect town) => Sub(town, TownLanes.ChurchYard.x, TownLanes.ChurchYard.y, TownLanes.ChurchYard.width, TownLanes.ChurchYard.height);
 
         /// <summary>Whether a building plot would stand on the church's yard or on a path or square to a place.</summary>
         bool KeptClear(Rect cell)
@@ -3540,35 +3547,17 @@ namespace MusicWorld.UI
         void DistrictArea(Rect area, int seed, Color[] palette, bool residential, int roadSide)
         {
             // A wide block is split in two by a lane running through from the road above to the road below.
-            if (area.width > 300f)
+            if (TownLanes.Split(area.width, seed, out float split))
             {
-                float split = area.width * (0.4f + 0.2f * Rand(seed, 900));
-                DrawLane(new Rect(area.x + split - LaneWidth / 2f, area.y, LaneWidth, area.height), false);
                 DistrictArea(new Rect(area.x, area.y, split - LaneWidth / 2f, area.height), seed * 3 + 1, palette, residential, roadSide);
                 DistrictArea(new Rect(area.x + split + LaneWidth / 2f, area.y, area.width - split - LaneWidth / 2f, area.height), seed * 3 + 2, palette, residential, roadSide);
                 return;
             }
-            const float pad = 5f, gap = 6f, rowGap = 11f;
-            float minRow = residential ? 34f : 44f, minW = residential ? 38f : 46f;
-            // The rows first. So no building is boxed in with buildings on every side, a block three or more rows
-            // deep has a lane across it below every second row (after rows 1, 3, ...): each middle row then fronts
-            // onto a lane that runs out to the roads (or the lane down the middle) at either end.
+            const float pad = TownLanes.BlockPad, gap = 6f;
+            float minW = residential ? 38f : 46f;
+            // The rows first, with the lanes across between them (drawn with the ground: see DrawLanes).
             var rows = new List<(float y, float h)>();
-            {
-                float ry = area.y + pad;
-                int r = 0;
-                while (area.yMax - pad - ry >= minRow * 0.8f)
-                {
-                    float after = r % 2 == 1 ? LaneWidth : rowGap;
-                    float rh = (residential ? 40f : 52f) + (residential ? 14f : 34f) * Rand(seed, 1000 + r);
-                    if (area.yMax - pad - (ry + rh + after) < minRow) rh = area.yMax - pad - ry; // last row takes the rest
-                    rows.Add((ry, rh));
-                    if (r % 2 == 1 && area.yMax - pad - (ry + rh + after) >= minRow * 0.8f)
-                        DrawLane(new Rect(area.x, ry + rh, area.width, LaneWidth), true);
-                    ry += rh + after;
-                    r++;
-                }
-            }
+            TownLanes.Rows(area, seed, residential, rows, new List<float>());
             for (int row = 0; row < rows.Count; row++)
             {
                 float y = rows[row].y, rowH = rows[row].h;
@@ -3695,15 +3684,31 @@ namespace MusicWorld.UI
             }
         }
 
-        /// <summary>How wide the lanes through a block are (pixels): room to walk, not a squeeze between walls.</summary>
-        const float LaneWidth = 20f;
+        const float LaneWidth = TownLanes.LaneWidth;
+
+        /// <summary>The lanes people walk along between the buildings (see TownLanes), each LaneWidth wide: every edge first and
+        /// then every surface, so they run into each other where they meet.</summary>
+        void DrawLanes(Rect town, List<(Vector2 a, Vector2 b)> lanes)
+        {
+            foreach (var (a, b) in lanes) Line(LaneRect(town, a, b, out _), LaneEdge);
+            foreach (var (a, b) in lanes) DrawLane(LaneRect(town, a, b, out bool across), across);
+        }
+
+        /// <summary>The ground a lane from a to b (town fractions) covers.</summary>
+        Rect LaneRect(Rect town, Vector2 a, Vector2 b, out bool across)
+        {
+            var r = Sub(town, a.x, a.y, b.x - a.x, b.y - a.y);
+            across = r.width > r.height;
+            return across ? new Rect(r.x, r.y - LaneWidth / 2f, r.width, LaneWidth) : new Rect(r.x - LaneWidth / 2f, r.y, LaneWidth, r.height);
+        }
+
+        static Color LaneEdge => Color.Lerp(MapPavement, Palette.Ink, 0.14f);
 
         /// <summary>A paved lane through a block, a little lighter than the block's paving, with an edge either side.</summary>
         void DrawLane(Rect lane, bool across)
         {
-            var edge = Color.Lerp(MapPavement, Palette.Ink, 0.14f);
+            var edge = LaneEdge;
             var fill = Color.Lerp(MapPavement, Palette.Cream, 0.55f);
-            Line(lane, edge);
             var inner = across ? new Rect(lane.x, lane.y + 2f, lane.width, lane.height - 4f) : new Rect(lane.x + 2f, lane.y, lane.width - 4f, lane.height);
             Line(inner, fill);
             // Joints across it every so often.
@@ -3794,12 +3799,7 @@ namespace MusicWorld.UI
         }
 
         /// <summary>A repeatable 0..1 "random" number for a building's details, so they don't change frame to frame.</summary>
-        static float Rand(int seed, int k)
-        {
-            uint h = (uint)(seed * 73856093) ^ (uint)(k * 19349663) ^ 0x9E3779B9u;
-            h ^= h >> 13; h *= 0x5BD1E995u; h ^= h >> 15;
-            return (h & 0xFFFF) / 65535f;
-        }
+        static float Rand(int seed, int k) => TownLanes.Rand(seed, k);
 
         static readonly Color RoofSolar = new Color(0.27f, 0.35f, 0.55f);
         static readonly Color RoofGlass = new Color(0.74f, 0.88f, 0.95f);
@@ -5628,15 +5628,9 @@ namespace MusicWorld.UI
             return new Rect(r.x + x * r.width, r.y + y * r.height, w * r.width, h * r.height);
         }
 
-        /// <summary>How much wider the river is drawn than its fractions (of the town's height), so two boats fit.</summary>
-        public const float RiverExtra = 0.06f;
-        const float RiverStretchTop = 0.9f, RiverStretchBottom = 0.96f; // open water between the two embankments
-        /// <summary>A town fraction down the map to where it's drawn: unchanged north of the river, stretched across
-        /// the open water, and moved down by RiverExtra south of it.</summary>
-        public static float RY(float y) =>
-            y <= RiverStretchTop ? y
-            : y >= RiverStretchBottom ? y + RiverExtra
-            : y + RiverExtra * (y - RiverStretchTop) / (RiverStretchBottom - RiverStretchTop);
+        const float RiverExtra = TownLanes.RiverExtra;
+        /// <summary>A height on the map as drawn (the river is wider than the fractions say).</summary>
+        public static float RY(float y) => TownLanes.DrawnY(y);
         static Rect _townStatic; // this frame's town rectangle, for Sub
 
         void Dot(Rect rect, Color color)

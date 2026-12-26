@@ -123,6 +123,7 @@ namespace MusicWorld.UI
                 _keepClear.Add(AlleyBlock(town, part));
                 for (int side = -1; side <= 1; side += 2) _crowdBlocked.Add(AlleyBuildingPlot(town, part, side));
             }
+            foreach (var (a, b) in TownLanes.Links) _keepClear.Add(LaneRect(town, a, b, out _));
             if (MapPathRects(town, TownMap.ParkGate, TownMap.ParkGateRoad, out var gateWay, out _)) _keepClear.Add(gateWay);
             // The districts in two passes, so people on the streets go between the ground and the buildings:
             // a building in front of someone hides them, and they show in front of one behind them.

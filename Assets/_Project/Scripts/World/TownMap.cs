@@ -125,12 +125,15 @@ namespace MusicWorld.World
             _placeJoin = new Dictionary<int, Vector2>();
             _placeCorner = new Dictionary<int, Vector2>();
 
-            // Points on each road: its ends, where it crosses other roads, and where places join it.
+            // The roads, then the lanes between the buildings. Points on each: its ends, where it crosses others, and where
+            // places join it.
+            var lines = new List<(Vector2 a, Vector2 b)>(Roads);
+            lines.AddRange(TownLanes.Paths);
             var onRoad = new List<List<Vector2>>();
-            for (int i = 0; i < Roads.Length; i++) onRoad.Add(new List<Vector2> { Roads[i].a, Roads[i].b });
-            for (int i = 0; i < Roads.Length; i++)
-                for (int j = i + 1; j < Roads.Length; j++)
-                    if (Cross(Roads[i], Roads[j], out var p)) { onRoad[i].Add(p); onRoad[j].Add(p); }
+            foreach (var line in lines) onRoad.Add(new List<Vector2> { line.a, line.b });
+            for (int i = 0; i < lines.Count; i++)
+                for (int j = i + 1; j < lines.Count; j++)
+                    if (Cross(lines[i], lines[j], out var p)) { onRoad[i].Add(p); onRoad[j].Add(p); }
 
             var joinRoad = new Dictionary<int, int>();
             foreach (int place in Places())
@@ -174,10 +177,27 @@ namespace MusicWorld.World
 
             onRoad[ParkGateRoadIndex].Add(ParkGateRoad);
 
-            // Join neighbouring points along each road.
-            for (int i = 0; i < Roads.Length; i++)
+            // Where the places' own paths cross a lane, you can turn off along it.
+            var turnings = new List<(Vector2 a, Vector2 b, List<Vector2> at)>();
+            void Path(Vector2 a, Vector2 b)
             {
-                var a = Roads[i].a;
+                var at = new List<Vector2>();
+                for (int i = Roads.Length; i < lines.Count; i++)
+                    if (Cross((a, b), lines[i], out var p)) { onRoad[i].Add(p); at.Add(p); }
+                turnings.Add((a, b, at));
+            }
+            foreach (int place in Places())
+            {
+                Vector2 from = PathStart(place), to = _placeJoin[place];
+                if (_placeCorner.TryGetValue(place, out var corner)) { Path(from, corner); from = corner; }
+                if (Distance(from, to) >= 0.001f && !IsBandstand(place)) Path(from, to); // (the bandstand's paths curve)
+            }
+            Path(ParkGate, ParkGateRoad);
+
+            // Join neighbouring points along each road and lane.
+            for (int i = 0; i < lines.Count; i++)
+            {
+                var a = lines[i].a;
                 var pts = onRoad[i];
                 pts.Sort((p, q) => Distance(a, p).CompareTo(Distance(a, q)));
                 int prev = -1;
@@ -189,30 +209,36 @@ namespace MusicWorld.World
                 }
             }
 
-            // Each place: a node on the place itself, joined to the road by its path.
+            foreach (var (a, b, at) in turnings)
+            {
+                at.Sort((p, q) => Distance(a, p).CompareTo(Distance(a, q)));
+                int prev = NodeAt(a);
+                at.Add(b);
+                foreach (var p in at)
+                {
+                    int n = NodeAt(p);
+                    if (n != prev) Link(prev, n);
+                    prev = n;
+                }
+            }
+
+            // Each place: a node on the place itself, and for a building, the way out of its front door.
             foreach (int place in Places())
             {
-                int roadNode = NodeAt(_placeJoin[place]);
                 var at = PositionOf(place);
-                int placeNode = Distance(at, _placeJoin[place]) < 0.001f ? roadNode : NewNode(at);
-                if (IsBuilding(place))
+                int placeNode = NodeAt(at);
+                if (IsBuilding(place)) Link(placeNode, NodeAt(PathStart(place)));
+                if (IsBandstand(place))
                 {
-                    // Out of the front door, (round the corner,) to the road.
-                    int door = NewNode(at + new Vector2(0f, DoorDrop));
-                    Link(placeNode, door);
-                    if (_placeCorner.TryGetValue(place, out var c)) { int cn = NewNode(c); Link(door, cn); Link(cn, roadNode); }
-                    else Link(door, roadNode);
-                }
-                else if (placeNode != roadNode) Link(placeNode, roadNode);
-                if (place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.ParkBandstand)
-                {
-                    int gate = NewNode(ParkGate);
-                    Link(placeNode, gate);
-                    Link(gate, NodeAt(ParkGateRoad));
+                    Link(placeNode, NodeAt(_placeJoin[place]));
+                    Link(placeNode, NodeAt(ParkGate));
                 }
                 _placeNode[place] = placeNode;
             }
         }
+
+        static bool IsBandstand(int place) =>
+            place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.ParkBandstand;
 
         static int NodeAt(Vector2 p)
         {
