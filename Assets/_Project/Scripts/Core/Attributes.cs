@@ -13,7 +13,11 @@ namespace MusicWorld.Core
         Charisma,
         Stamina,
         Songwriting,
-        Creativity
+        Creativity,
+        Guitar,
+        Bass,
+        Keyboard,
+        Drums
     }
 
     /// <summary>An attribute's name, colour and what it does, for the screens that show it.</summary>
@@ -24,6 +28,10 @@ namespace MusicWorld.Core
         public Color Color;
         /// <summary>What it gives at a value (0..100), e.g. "+12% speed".</summary>
         public Func<int, string> Effect;
+        /// <summary>The instrument it's for, which is the only one it helps with; null for the rest.</summary>
+        public Instrument? Plays;
+
+        static string InstrumentEffect(int v) => $"+{(Career.InstrumentPlayingAt(v) - 1f) * 100f:0.#}% damage, speed";
 
         public static readonly AttributeDef[] All =
         {
@@ -61,16 +69,42 @@ namespace MusicWorld.Core
             new AttributeDef
             {
                 Id = HeroAttribute.Creativity, Name = "Creativity", Color = Palette.Wood,
-                Effect = v => $"+{Career.CreativityQualityAt(v):0.#} quality\n{Career.CatchyChanceAt(v) * 100f:0}% catchy songs"
+                Effect = v => $"+{Career.CreativityQualityAt(v):0.#} quality\n{Career.CatchyChanceAt(v) * 100f:0}% catchy"
+            },
+            new AttributeDef
+            {
+                Id = HeroAttribute.Guitar, Name = "Guitar", Color = Palette.Guitar, Plays = Instrument.Guitar,
+                Effect = InstrumentEffect
+            },
+            new AttributeDef
+            {
+                Id = HeroAttribute.Bass, Name = "Bass", Color = Palette.Bass, Plays = Instrument.Bass,
+                Effect = InstrumentEffect
+            },
+            new AttributeDef
+            {
+                Id = HeroAttribute.Keyboard, Name = "Keyboard", Color = Palette.StallAwning, Plays = Instrument.Keyboard,
+                Effect = InstrumentEffect
+            },
+            new AttributeDef
+            {
+                Id = HeroAttribute.Drums, Name = "Drums", Color = Palette.AwningRed, Plays = Instrument.Drums,
+                Effect = InstrumentEffect
             },
         };
 
+        /// <summary>The ones that help whatever's being played, and the ones for each instrument.</summary>
+        public static readonly AttributeDef[] General = Array.FindAll(All, d => d.Plays == null);
+        public static readonly AttributeDef[] ForInstruments = Array.FindAll(All, d => d.Plays != null);
+
         public static AttributeDef For(HeroAttribute id) => Array.Find(All, d => d.Id == id);
+        public static AttributeDef For(Instrument instrument) => Array.Find(ForInstruments, d => d.Plays == instrument);
     }
 
     /// <summary>
     /// The hero's level and attributes. Playing (and practice, lessons and songs) earns experience, experience raises
-    /// the level, and each level gives points to spend on attributes: each 0..100 and shared by every style.
+    /// the level, and each level gives points to spend on attributes: each 0..100 and shared by every style. Each instrument
+    /// has one of its own too, which only counts while it's the one being played.
     /// </summary>
     public static partial class Career
     {
@@ -109,6 +143,13 @@ namespace MusicWorld.Core
         public static float PowerDamageAt(float value) => 1f + (Instrument == Instrument.Drums ? 0.006f : 0.01f) * Above(value);
         /// <summary>Rhythm: 1% faster a point.</summary>
         public static float RhythmSpeedAt(float value) => 1f + 0.01f * Above(value);
+        /// <summary>An instrument's own attribute: 0.6% more damage and 0.6% faster a point, on that instrument only.</summary>
+        public static float InstrumentPlayingAt(float value) => 1f + 0.006f * Above(value);
+        /// <summary>How good the hero is at the instrument they're playing, 0..100.</summary>
+        public static int InstrumentAttribute => Attribute(AttributeDef.For(Instrument).Id);
+        /// <summary>An instrument can only be practised by someone who has one.</summary>
+        public static bool CanPractise(AttributeDef def) => def.Plays == null || Owns(Instruments.ItemOf(def.Plays.Value));
+
         /// <summary>Timing: crit chance, 5% for a new hero up to 19.5% at 100 (about 0.15% a point).</summary>
         public static float CritChanceAt(float value) => 0.05f + 0.145f * Above(value) / (MaxAttribute - StartingAttribute);
         /// <summary>Timing, drums only: the chance a hit slips behind the beat, 40% for a new hero and never from 55.</summary>
@@ -141,9 +182,9 @@ namespace MusicWorld.Core
 
         /// <summary>Damage and speed in a style: the hero's attributes, plus the style's own bonus if that's switched on.</summary>
         public static float DamageMultiplier(Genre genre) =>
-            PowerDamageAt(Attribute(HeroAttribute.Power)) * (StyleBonuses ? GenreDamageMultiplier(genre) : 1f);
+            PowerDamageAt(Attribute(HeroAttribute.Power)) * InstrumentPlayingAt(InstrumentAttribute) * (StyleBonuses ? GenreDamageMultiplier(genre) : 1f);
         public static float SpeedMultiplier(Genre genre) =>
-            RhythmSpeedAt(Attribute(HeroAttribute.Rhythm)) * (StyleBonuses ? GenreSpeedMultiplier(genre) : 1f);
+            RhythmSpeedAt(Attribute(HeroAttribute.Rhythm)) * InstrumentPlayingAt(InstrumentAttribute) * (StyleBonuses ? GenreSpeedMultiplier(genre) : 1f);
 
         const string StyleBonusesKey = "MusicWorld.StyleBonuses";
         /// <summary>
@@ -177,8 +218,9 @@ namespace MusicWorld.Core
         /// and for playing right to the end.
         /// </summary>
         public const float HeroXpPerWin = 8f, HeroXpPerFan = 5f, HeroXpPerSet = 20f;
-        /// <summary>1 for a new hero. A faster player lands more, each worth less, so rhythm isn't the only way to level up quickly.</summary>
-        public static float HeroXpPerHit => Music.Instruments.XpPerHit / RhythmSpeedAt(Attribute(HeroAttribute.Rhythm));
+        /// <summary>1 for a new hero. A faster player lands more, each worth less, so speed isn't the only way to level up quickly.</summary>
+        public static float HeroXpPerHit => Music.Instruments.XpPerHit /
+            (RhythmSpeedAt(Attribute(HeroAttribute.Rhythm)) * InstrumentPlayingAt(InstrumentAttribute));
 
         /// <summary>Experience from an hour's practice at home. It rises with the level, but a set always gives more.</summary>
         public static float HeroPracticeXp => 40f + 2f * HeroLevel;

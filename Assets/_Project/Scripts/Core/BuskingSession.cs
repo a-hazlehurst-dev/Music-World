@@ -363,7 +363,7 @@ namespace MusicWorld.Core
         /// </summary>
         public void TrainAttribute(HeroAttribute id, int minutes)
         {
-            if (IsPlaying || CurrentPhase == Phase.ChooseStyle || minutes <= 0 || Career.TooTiredToPractise) return;
+            if (IsPlaying || CurrentPhase == Phase.ChooseStyle || minutes <= 0 || Career.TooTiredToPractise || !Career.CanPractise(AttributeDef.For(id))) return;
             int points = Career.SpendAttributePoints(id, minutes / Career.MinutesPerAttributePoint);
             Career.Energy = Mathf.Max(0f, Career.Energy - points * Career.AttributePracticeEnergy);
             GameClock.Advance(minutes);

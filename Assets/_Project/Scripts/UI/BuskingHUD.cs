@@ -5377,15 +5377,15 @@ namespace MusicWorld.UI
 
         void DrawProfile()
         {
-            var panel = Panel(1300, 960);
-            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 28;
+            var panel = Panel(1300, 970);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 22;
             GUI.Label(new Rect(x, y, w, 56), $"{Career.BuskerName}'s profile", _title);
             if (Button(new Rect(panel.xMax - 44 - 200, y + 2, 200, 52), "Close", ButtonTeal, true))
                 _profileOpen = false;
             y += 60;
             string jobs = Career.Jobs.Count == 0 ? "no job" : string.Join(", ", Career.Jobs.Select(id => JobCentre.All[id].Title.ToLowerInvariant()));
             GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}   ·   street musician ({jobs})   ·   plays {Instruments.NameOf(Career.Instrument)}   ·   started out playing {Career.StartingGenre}", _small);
-            y += 44;
+            y += 40;
 
             // Career numbers.
             (string value, string label)[] stats =
@@ -5404,7 +5404,7 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(r.x, r.y + 6, r.width, 36), stats[i].value, _statNumber);
                 GUI.Label(new Rect(r.x, r.y + 42, r.width, 26), stats[i].label, _statLabel);
             }
-            y += 92;
+            y += 86;
 
             // Condition: a meter for each need, and what they do to the powers right now.
             var effects = new List<string>();
@@ -5420,7 +5420,7 @@ namespace MusicWorld.UI
                 (effects.Count == 0 ? "<b>on top form</b>: no penalties" : $"<color=#B03A2E>{string.Join(", ", effects)}</color>"), _small);
             y += 38;
             DrawNeedMeters(new Rect(x, y, w, 44));
-            y += 58;
+            y += 54;
 
             y = DrawProfileAttributes(x, y, w);
             y = DrawProfileSkills(x, y, w);
@@ -6255,7 +6255,7 @@ namespace MusicWorld.UI
         {
             if (_songsOpen) { DrawSongs(); return; }
             var panel = Panel(1120, 970);
-            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 24;
 
             GUI.Label(new Rect(x, y, w, 56), "Home", _title);
             if (Button(new Rect(panel.xMax - 44 - 200 * 3 - 12 * 2, y + 2, 200, 52), "Songs", Palette.Butter, true))
@@ -6335,22 +6335,22 @@ namespace MusicWorld.UI
             bool canRest = _session.CanRest;
             float bw = (w - 12) / 2;
             bool fullEnergy = Career.Energy >= Career.MaxEnergy;
-            if (Button(new Rect(x, y, bw, 66), fullEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
+            if (Button(new Rect(x, y, bw, 58), fullEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
                 PassTime(_session.TravelTo(Career.Home) + 60, "Resting", _session.RestAtHome);
             // Sleep until rested (energy back quickly, sleepiness more slowly, up to 8 hours), from whenever you choose.
             int sleepMinutes = Career.SleepMinutesToRested;
             bool rested = sleepMinutes <= 0;
             string sleepLabel = rested ? "Fully rested"
                 : $"Sleep till rested\n<size=16>{(sleepMinutes >= 60 ? $"{sleepMinutes / 60}h{(sleepMinutes % 60 > 0 ? $" {sleepMinutes % 60}m" : "")}" : $"{sleepMinutes}m")}, wake {GameClock.Format((GameClock.MinuteOfDay + sleepMinutes) % GameClock.MinutesPerDay)}</size>";
-            if (Button(new Rect(x + bw + 12, y, bw, 66), sleepLabel, rested ? Disabled : Palette.Lavender, !rested))
+            if (Button(new Rect(x + bw + 12, y, bw, 58), sleepLabel, rested ? Disabled : Palette.Lavender, !rested))
                 PassTime(sleepMinutes, "Sleeping", _session.SleepUntilRested, "Wake up", _session.SleepFor);
-            y += 76;
+            y += 68;
             string sleepNote = Career.Grumpy ? $"<color={WorseColour}><b>Grumpy</b> from lack of sleep: powers down until you sleep an hour or more.{(Career.Sleepy ? " Everything drops faster too." : "")}</color>"
                 : Career.Sleepy ? $"<color={WorseColour}>V{WearingDownText.Substring(1)}. {(Career.Starving ? "Eat, then sleep." : "Get some sleep.")}</color>"
                 : WearingDownText != "" ? $"<color={WorseColour}>L{WearingDownText.Substring(1)}. {(Career.Hungry && Career.LowEnergy ? "Eat, then rest or sleep." : Career.Hungry ? "Have something to eat." : "Rest or sleep.")}</color>"
                 : "Sleepiness: builds while awake, drains in sleep, and follows your body clock (sleepiest 2-6am, most alert early evening).";
             GUI.Label(new Rect(x, y, w, 30), sleepNote != "" ? sleepNote : $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping lasts until your energy is full.", _small);
-            y += 44;
+            y += 38;
 
             if (_homeGenre.HasValue) DrawGenreDetails(_homeGenre.Value, x, y, w, panel.yMax - 28);
             else DrawSkills(x, DrawAttributeCards(x, DrawHeroLevel(x, y, w), w), w);

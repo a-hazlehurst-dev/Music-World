@@ -10,7 +10,7 @@ namespace MusicWorld.UI
     /// <summary>The hero's level and attributes on the home and profile screens, and in the set summary.</summary>
     public partial class BuskingHUD
     {
-        const float AttributeCardH = 118f, AttributeCardButtonH = 182f;
+        const float AttributeCardH = 118f, AttributeCardButtonH = 182f, InstrumentCardH = 54f;
 
         /// <summary>The hero's level, the way to the next one, and any points to spend. Returns the y below.</summary>
         float DrawHeroLevel(float x, float y, float w)
@@ -35,17 +35,17 @@ namespace MusicWorld.UI
 
         /// <summary>
         /// A card per attribute, side by side: value out of 100 and what it gives, with a Practise button to spend
-        /// a point (and the time and energy it takes) while there are any. Returns the y below.
+        /// a point (and the time and energy it takes) while there are any. Below them, a slimmer card per instrument. Returns the y below.
         /// </summary>
         float DrawAttributeCards(float x, float y, float w)
         {
             bool spending = Career.AttributePoints > 0;
             const float gap = 8f;
-            int n = AttributeDef.All.Length;
+            int n = AttributeDef.General.Length;
             float cardW = (w - gap * (n - 1)) / n, cardH = spending ? AttributeCardButtonH : AttributeCardH;
             for (int i = 0; i < n; i++)
             {
-                var def = AttributeDef.All[i];
+                var def = AttributeDef.General[i];
                 int value = Career.Attribute(def.Id);
                 var card = new Rect(x + i * (cardW + gap), y, cardW, cardH);
                 Pill(card, Color.Lerp(def.Color, Palette.Cream, 0.62f));
@@ -75,7 +75,39 @@ namespace MusicWorld.UI
                 }
                 if (Button(button, $"<size=18>Practise</size>\n<size={(cw > 140f ? 15 : 13)}>{Career.MinutesPerAttributePoint} min, -{Career.AttributePracticeEnergy:0.#} energy</size>", def.Color, true)) PractiseAttribute(def);
             }
-            return y + cardH + 12;
+            y += cardH + gap;
+
+            // What each instrument's attribute gives only counts while it's played: the one being played is outlined.
+            n = AttributeDef.ForInstruments.Length;
+            cardW = (w - gap * (n - 1)) / n;
+            for (int i = 0; i < n; i++)
+                DrawInstrumentCard(new Rect(x + i * (cardW + gap), y, cardW, InstrumentCardH), AttributeDef.ForInstruments[i], spending);
+            return y + InstrumentCardH + 12;
+        }
+
+        void DrawInstrumentCard(Rect card, AttributeDef def, bool spending)
+        {
+            int value = Career.Attribute(def.Id);
+            if (def.Plays == Career.Instrument) Pill(new Rect(card.x - 3, card.y - 3, card.width + 6, card.height + 6), Palette.Ink);
+            Pill(card, Color.Lerp(def.Color, Palette.Cream, 0.62f));
+            const float buttonW = 78f, nameW = 94f, valueW = 40f;
+            float cx = card.x + 10, right = card.xMax - (spending ? buttonW + 14 : 10);
+            GUI.Label(new Rect(cx, card.y + 2, nameW, 30), $"<size=18><b>{def.Name}</b></size>", _text);
+            GUI.Label(new Rect(right - valueW, card.y + 1, valueW, 30), $"<size=20><b>{value}</b></size>", _textRight);
+            var bar = new Rect(cx + nameW, card.y + 11, right - valueW - cx - nameW, 12);
+            // (At home, a Practise button leaves no room for a bar worth reading.)
+            if (bar.width >= 40f)
+            {
+                Pill(bar, Palette.Cream);
+                FillBar(bar, value / (float)Career.MaxAttribute, def.Color);
+            }
+            GUI.Label(new Rect(cx, card.y + 27, right - cx + 6, 24), $"<size=15>{def.Effect(value)}</size>", _small);
+
+            if (!spending) return;
+            var button = new Rect(card.xMax - buttonW - 6, card.y + 6, buttonW, card.height - 14);
+            string cannot = Career.AttributeMaxed(def.Id) ? "Mastered" : !Career.CanPractise(def) ? "Not owned" : Career.TooTiredToPractise ? "Too tired" : null;
+            if (cannot != null) Button(button, $"<size=13>{cannot}</size>", Disabled, false);
+            else if (Button(button, "<size=16>Practise</size>", def.Color, true)) PractiseAttribute(def);
         }
 
         /// <summary>One point: the time goes by, then it's in.</summary>
@@ -120,21 +152,20 @@ namespace MusicWorld.UI
                 DrawInfoIcon(InfoIconRect(r));
                 _statCards.Add((stats[i].stat, stats[i].name, r));
             }
-            y += 90;
+            y += 88;
 
             GUI.Label(new Rect(x, y, 200, 34), "<b>Styles</b>", _text);
-            GUI.Label(new Rect(x + 170, y + 4, w - 170, 30), Career.StyleBonuses ? "a higher level hits harder, plays faster and makes for better songs" : "a higher level makes for better songs", _small);
-            y += 40;
-            float sw = (w - gap * (Genres.All.Length - 1)) / Genres.All.Length;
+            const float stylesX = 110f;
+            float sw = (w - stylesX - gap * (Genres.All.Length - 1)) / Genres.All.Length;
             for (int i = 0; i < Genres.All.Length; i++)
             {
                 var g = Genres.All[i];
                 bool known = Career.Knows(g);
-                var r = new Rect(x + i * (sw + gap), y, sw, 48);
+                var r = new Rect(x + stylesX + i * (sw + gap), y - 4, sw, 44);
                 Pill(r, known ? Color.Lerp(Genres.ColorOf(g), Palette.Cream, 0.62f) : Card);
                 GUI.Label(r, known ? $"<b>{g}</b>   Lv {Career.GenreLevel(g)}/{Career.MaxGenreLevel}" : $"{g}   not learned", Centred(_small));
             }
-            return y + 62;
+            return y + 54;
         }
 
         // ---- What a number is made of ----

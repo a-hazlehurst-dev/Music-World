@@ -126,6 +126,7 @@ namespace MusicWorld.Player
                     if (Instruments.DamageFactor != 1f) Times(Instruments.DamageReason, Instruments.DamageFactor);
                     value = Career.Attribute(HeroAttribute.Power);
                     Times($"Power {value}", Career.PowerDamageAt(value));
+                    Times($"{AttributeDef.For(Career.Instrument).Name} attribute {Career.InstrumentAttribute}", Career.InstrumentPlayingAt(Career.InstrumentAttribute));
                     if (Career.StyleBonuses) Times($"{genre} level {Career.GenreLevel(genre)}", Career.GenreDamageMultiplier(genre));
                     Upgrade(UpgradeId.Volume, level => Times("Upgrades", 1f + 0.25f * level));
                     break;
@@ -134,6 +135,7 @@ namespace MusicWorld.Player
                     if (Instruments.IntervalFactor != 1f) Times(Instruments.SpeedReason, 1f / Instruments.IntervalFactor);
                     value = Career.Attribute(HeroAttribute.Rhythm);
                     Times($"Rhythm {value}", Career.RhythmSpeedAt(value));
+                    Times($"{AttributeDef.For(Career.Instrument).Name} attribute {Career.InstrumentAttribute}", Career.InstrumentPlayingAt(Career.InstrumentAttribute));
                     if (Career.StyleBonuses) Times($"{genre} level {Career.GenreLevel(genre)}", Career.GenreSpeedMultiplier(genre));
                     Upgrade(UpgradeId.Strumming, level => Times("Upgrades", 1f / Mathf.Pow(0.88f, level)));
                     break;

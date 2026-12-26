@@ -302,8 +302,8 @@ Between a venue's briefing and the set, the player sets up. **[Prototype]**
 
 ## Hero level and attributes (trial)
 
-Playing earns the hero experience, experience raises their level, and each level gives **5 points** to spend on seven attributes, each 0 to
-100 (100 is best) and shared by every style. Nothing else raises an attribute. A new hero is level 1 with 5 in each. The attributes replace
+Playing earns the hero experience, experience raises their level, and each level gives **5 points** to spend on attributes, each 0 to
+100 (100 is best) and shared by every style: seven general ones, and one for each instrument. Nothing else raises an attribute. A new hero is level 1 with 5 in each. The attributes replace
 the damage and speed that style levels gave. **[Prototype]**
 
 | Attribute | What it gives | At 5 | At 100 |
@@ -315,8 +315,9 @@ the damage and speed that style levels gave. **[Prototype]**
 | Songwriting | Only songs: +0.3 quality a point on new ones, and +1 on each polish for every 25 points | +1.5 quality | +30 quality, +4 a polish |
 | Creativity | Only songs: +0.08 quality on new ones for each point above 5, and the chance a new one is a catchy one, which raises its hidden potential by 20-40 | +0 quality, 5% | +7.6 quality, 43% |
 | Charisma | Bigger tips (+0.5% a point) and a chance that someone won over without a crit becomes a fan anyway | x1, 0% | x1.48, 9.5% |
+| Guitar, Bass, Keyboard, Drums | Damage and speed on that instrument only: +0.6% of each a point, on top of power and rhythm | x1 | x1.57 each |
 
-- **Experience in a set:** 1 for each note or bomb that lands (less as rhythm speeds the hero up, so rhythm isn't the only way to level quickly;
+- **Experience in a set:** 1 for each note or bomb that lands (less as rhythm or the instrument's attribute speeds the hero up, so speed isn't the only way to level quickly;
   a bomb that hits several people counts once, so both instruments level at the same pace), 8 for each person won over, 5 more if they
   become a fan, and 20 for playing right to the end. About 110-160 a set.
 - **Experience elsewhere:** practising a style at home 40 + 2 x the hero's level (as well as the style's own xp), a lesson at the music store twice
@@ -326,6 +327,9 @@ the damage and speed that style levels gave. **[Prototype]**
 - **Spending:** one **Practise** button on each attribute's card, at home or on the profile. A press spends one point, takes **30 minutes** of the hero's day (shown on the
   button) and adds 1. It uses **3 energy** at home and **5** anywhere else, also on the button (an hour of it is 6 or 10, next to 5 for rehearsing a song and 10 for practising a style, both at home). It can't be done on low energy (under 40): the buttons say "Too tired, rest first" and the points keep. Hunger and sleepiness build as usual and permits can run out. It can run on past midnight. If the Town Hall, Job Centre or music store shuts meanwhile, you're back on the map. Unspent points are kept. A "Level up!" badge shows on the left of the
   screen while there are any (not during a set, or at home where the cards show them), and opens the profile. Points can't be taken back.
+- **Instruments:** only the attribute of the instrument being played counts (its card is outlined). A hero can only practise an instrument they own, the
+  value is kept when they switch, and a second instrument starts at 5. A point here gives a little more in all than one in power or rhythm, but is no
+  help on any other instrument.
 - **Styles** keep their levels, but a level now only makes for better songs (see Songwriting). Crowds still have favourite styles.
 - **Options > Style bonuses too** (off by default): style levels give damage and speed as well, on top of the attributes, to compare the two ways to play.
 - **Old saves:** one from before attributes turns all its style xp into hero xp, with the points to spend. One from the attribute trial before levels
