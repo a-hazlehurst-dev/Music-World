@@ -52,6 +52,8 @@ namespace MusicWorld.Core
         public List<float> Attributes = new List<float>(); // by HeroAttribute number; empty in a save from before attributes
         public int HeroLevel, AttributePoints; // level 0: a save from before hero levels
         public float HeroXp;
+        public List<float> Skills = new List<float>(); // by HeroSkill number; empty in a save from before skills
+        public List<int> SkillsTold = new List<int>();
     }
 
     /// <summary>One save slot on disk: write the game from the options, load it from the start screen.</summary>
@@ -115,6 +117,7 @@ namespace MusicWorld.Core
             d.FansByLevel.AddRange(FansByLevel);
             d.Songs.AddRange(Songs);
             SaveHero(d);
+            SaveSkills(d);
             SaveInspiration(d);
             d.HasPendingArticle = PendingArticle != null;
             if (PendingArticle != null) d.PendingArticle = ToData(PendingArticle);
@@ -171,6 +174,7 @@ namespace MusicWorld.Core
                 for (int i = 0; i < Math.Min(d.FansByLevel.Count, FansByLevel.Length); i++) FansByLevel[i] = d.FansByLevel[i];
             if (d.Songs != null) Songs.AddRange(d.Songs); // (none in a save from before songwriting)
             LoadHero(d);
+            LoadSkills(d);
             LoadInspiration(d);
             return (Genre)d.CurrentGenre;
         }

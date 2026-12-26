@@ -223,15 +223,17 @@ namespace MusicWorld.Core
             HeroXp = 0f;
             AttributePoints = 0;
             for (int i = 0; i < AttributeValues.Length; i++) AttributeValues[i] = StartingAttribute;
+            ResetSkills();
         }
 
-        /// <summary>Test mode: the top level, with every attribute at 100.</summary>
+        /// <summary>Test mode: the top level, with every attribute and skill at 100.</summary>
         static void MaxHero()
         {
             HeroLevel = MaxHeroLevel;
             HeroXp = 0f;
             AttributePoints = 0;
             for (int i = 0; i < AttributeValues.Length; i++) AttributeValues[i] = MaxAttribute;
+            MaxSkills();
         }
 
         static void SaveHero(SaveData d)

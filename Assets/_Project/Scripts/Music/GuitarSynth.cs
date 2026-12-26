@@ -347,8 +347,9 @@ namespace MusicWorld.Music
         public void PlayRollHit() => _melodyRequests.Enqueue(0);
         /// <summary>Drums: a flam (a soft grace stroke just before an accented one), voiced for the style.</summary>
         public void PlayFlam() { if (IsOn(SoundPart.Flam)) _melodyRequests.Enqueue(3); }
-        /// <summary>Drums: a snare roll lasting this many seconds, building up, with no closing hit.</summary>
-        public void PlayDrumRoll(float seconds) { if (IsOn(SoundPart.PowerSkill)) _melodyRequests.Enqueue(1000 + Mathf.Clamp(Mathf.RoundToInt(seconds * 100f), 10, 400)); }
+        /// <summary>Drums: a snare roll lasting this many seconds, building up, with no closing hit. Sloppiness, 0 to 1,
+        /// makes the strokes uneven.</summary>
+        public void PlayDrumRoll(float seconds, float sloppiness = 0f) { _rollSloppiness = Mathf.Clamp01(sloppiness); if (IsOn(SoundPart.PowerSkill)) _melodyRequests.Enqueue(1000 + Mathf.Clamp(Mathf.RoundToInt(seconds * 100f), 10, 400)); }
 
         // ---- Coin drop: a bright little "clink-clink" when a tip lands in the guitar case ----
 
@@ -736,6 +737,7 @@ namespace MusicWorld.Music
         int _rollStrokesLeft, _rollStrokes;
         long _rollNextStroke;
         Genre _rollGenre;
+        volatile float _rollSloppiness; // set by the game, read by the audio thread
 
         static float RollStrokesPerSecond(Genre g) =>
             g == Genre.Folk ? 16f : g == Genre.Rock ? 20f : g == Genre.Blues ? 18f : 24f;
@@ -752,7 +754,8 @@ namespace MusicWorld.Music
             int done = _rollStrokes - _rollStrokesLeft;
             _rollStrokesLeft--;
             float progress = done / (float)Mathf.Max(1, _rollStrokes - 1);
-            float jitter = 0.92f + 0.16f * NextRandom();
+            float sloppy = _rollSloppiness;
+            float jitter = (0.92f + 0.16f * NextRandom()) * (1f - 0.55f * sloppy * NextRandom());
             float swell = Mathf.Lerp(0.22f, 0.75f, progress * progress);
             float hand = done % 2 == 0 ? -0.03f : 0.03f;
             float gap = _sampleRate / RollStrokesPerSecond(_rollGenre);
@@ -790,6 +793,7 @@ namespace MusicWorld.Music
                     gap *= second ? 0.92f : 1.08f;             // slightly uneven, like real hands
                     break;
             }
+            gap *= 1f + sloppy * 1.7f * (NextRandom() - 0.5f); // a beginner's strokes stumble and bunch up
             _rollNextStroke = _sampleClock + (long)gap;
         }
 

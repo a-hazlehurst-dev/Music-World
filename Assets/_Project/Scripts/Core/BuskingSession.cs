@@ -242,6 +242,18 @@ namespace MusicWorld.Core
         public float SetHeroXp { get; private set; }
         public int SetHeroLevels { get; private set; }
 
+        /// <summary>Skills used this set: how often, and how much better the hero got.</summary>
+        public readonly System.Collections.Generic.Dictionary<HeroSkill, (int uses, float gain)> SetSkillUses = new System.Collections.Generic.Dictionary<HeroSkill, (int, float)>();
+
+        /// <summary>The hero used a skill: they get a little better at it. Returns how much.</summary>
+        public float OnSkillUsed(HeroSkill id)
+        {
+            float gain = Career.PractiseSkill(id);
+            SetSkillUses.TryGetValue(id, out var had);
+            SetSkillUses[id] = (had.uses + 1, had.gain + gain);
+            return gain;
+        }
+
         void EarnHeroXp(float xp)
         {
             SetHeroXp += xp;
@@ -250,6 +262,9 @@ namespace MusicWorld.Core
             SetHeroLevels += levels;
             FloatingText.Popup(_busker.transform.position + new Vector3(0f, 2.9f, 0f),
                 $"LEVEL {Career.HeroLevel}!  +{levels * Career.PointsPerLevel} points", Palette.Coral, 26);
+            foreach (var def in HeroSkillDef.All)
+                if (Career.HasSkill(def) && def.Level > Career.HeroLevel - levels)
+                    FloatingText.Popup(_busker.transform.position + new Vector3(0f, 3.5f, 0f), $"NEW SKILL: {def.Name}! Press {def.KeyName}", Palette.Coral, 24);
         }
 
         /// <summary>
@@ -1029,6 +1044,7 @@ namespace MusicWorld.Core
             _fansSeenThisSet.Clear();
             SetXp.Clear();
             SetHeroXp = 0f;
+            SetSkillUses.Clear();
             SetHeroLevels = 0;
             SetSongGains.Clear();
             System.Array.Clear(_nextSong, 0, _nextSong.Length);

@@ -56,13 +56,13 @@ namespace MusicWorld.Player
 
         /// <summary>
         /// How charged a power is, from 0 (just used) to 1 (ready: it goes off at the next chance).
-        /// Covers the Power Chord / Drum Roll, Chain Chord / Cymbal Crash and Flam slots.
+        /// Covers the Power Chord, Chain Chord / Cymbal Crash and Flam slots.
         /// </summary>
         public float PowerCharge(UpgradeId power)
         {
             switch (power)
             {
-                case UpgradeId.PowerChord: return _rolling ? 0f : 1f - Mathf.Clamp01(_chordTimer / Mathf.Max(0.01f, powerChordInterval));
+                case UpgradeId.PowerChord: return 1f - Mathf.Clamp01(_chordTimer / Mathf.Max(0.01f, powerChordInterval));
                 case UpgradeId.ChainChord: return 1f - Mathf.Clamp01(_chainTimer / Mathf.Max(0.01f, chainChordInterval));
                 case UpgradeId.Flam: return 1f - Mathf.Clamp01(_flamTimer / FlamInterval);
                 default: return 1f;
@@ -76,8 +76,6 @@ namespace MusicWorld.Player
             return Mathf.Max(0f, t) / Mathf.Max(0.05f, PowerFactor);
         }
 
-        /// <summary>True while the Drum Roll is playing (before its bombs fly).</summary>
-        public bool IsRolling => _rolling;
         float _flamTimer = 1.5f;
 
         /// <summary>
@@ -582,7 +580,7 @@ namespace MusicWorld.Player
             _nextZ = 0f;
 
             ReadMovement();
-            UpdateDrumRoll();
+            UpdateSkills();
             UpdateFlam();
 
             _attackTimer -= Time.deltaTime;
@@ -613,13 +611,12 @@ namespace MusicWorld.Player
                 }
             }
 
-            if (PowerChordLevel > 0)
+            if (PowerChordLevel > 0 && Career.Instrument != Instrument.Drums) // (the drummer's Drum Roll is a skill now)
             {
                 _chordTimer -= Time.deltaTime * PowerFactor;
                 if (_chordTimer <= 0f && FindNearestTarget() != null)
                 {
-                    if (Career.Instrument == Instrument.Drums) StartDrumRoll();
-                    else PowerChord();
+                    PowerChord();
                     _chordTimer = powerChordInterval;
                 }
             }
@@ -680,7 +677,7 @@ namespace MusicWorld.Player
 
         // ---- Drum skills: area-based ----
 
-        bool _rolling;
+        bool _rolling; // the Drum Roll is playing (before its bombs fly)
         int _beatCount; // 1-4: where the drummer's last hit fell in the bar
         int _seenDrumHits, _seenSteps;
         bool _slipDecided;
@@ -783,16 +780,20 @@ namespace MusicWorld.Player
             _strumBounce = 1f;
         }
         float _rollTimer;
-        const float RollGap = 0.11f;
-        /// <summary>Drum Roll: how many small bombs fly out when the roll finishes (4 at level 1, one more each level),
-        /// and each one's share of a hit.</summary>
-        public static int RollBombsFor(int level) => 3 + Mathf.Max(1, level);
-        public static float RollBombScale(int level) => 0.5f + 0.1f * level;
+        PasserBy _rollTarget;
+        Vector3 _rollSpot; // where the target was last seen
+        const float RollSeconds = 0.8f;
         /// <summary>Where the Drum Roll's bomb i of n lands, around the target: spread round a small oval.</summary>
         static Vector3 RollBombSpread(int i, int n)
         {
             float a = (i / (float)n) * Mathf.PI * 2f + 0.4f;
             return new Vector3(Mathf.Cos(a) * 0.45f, Mathf.Sin(a) * 0.3f, 0f);
+        }
+        /// <summary>A fumbled bomb lands wide: usually too far off to catch whoever it was meant for.</summary>
+        static Vector3 FumbledSpot()
+        {
+            float a = Random.Range(0f, Mathf.PI * 2f), far = Random.Range(1.2f, 2.4f);
+            return new Vector3(Mathf.Cos(a) * far, Mathf.Sin(a) * far, 0f);
         }
         /// <summary>Cymbal Crash hits everyone this close to the spot it lands on.</summary>
         public const float CrashRadius = 2.2f;
@@ -803,12 +804,45 @@ namespace MusicWorld.Player
         /// <summary>Cymbal Crash's damage to everyone near it: minor (a third of a hit), the same at every level.</summary>
         public const float CrashDamage = 0.35f;
 
-        /// <summary>Drum Roll: the roll plays first (longer at higher levels), then small bombs fly out (one more each level).</summary>
+        // ---- Skills: set off by the player (see HeroSkillDef) ----
+
+        readonly float[] _skillTimers = new float[System.Enum.GetValues(typeof(HeroSkill)).Length];
+
+        /// <summary>Seconds before a skill can be used again (0: charged).</summary>
+        public float SkillSecondsLeft(HeroSkill id) => Mathf.Max(0f, _skillTimers[(int)id]);
+        /// <summary>It's going on right now.</summary>
+        public bool UsingSkill(HeroSkill id) => id == HeroSkill.DrumRoll && _rolling;
+
+        /// <summary>Learned, charged and with someone in range to use it on.</summary>
+        public bool CanUseSkill(HeroSkill id) => _session != null && _session.IsPlaying && !_session.Asleep && Time.timeScale > 0f &&
+            Career.HasSkill(HeroSkillDef.For(id)) && !UsingSkill(id) && SkillSecondsLeft(id) <= 0f && FindNearestTarget() != null;
+
+        /// <summary>The player clicked a skill's button or pressed its key.</summary>
+        public void UseSkill(HeroSkill id)
+        {
+            if (!CanUseSkill(id)) return;
+            _skillTimers[(int)id] = HeroSkillDef.For(id).Recharge;
+            if (id == HeroSkill.DrumRoll) StartDrumRoll();
+        }
+
+        void UpdateSkills()
+        {
+            for (int i = 0; i < _skillTimers.Length; i++) _skillTimers[i] = Mathf.Max(0f, _skillTimers[i] - Time.deltaTime);
+            var kb = Keyboard.current;
+            if (kb != null)
+                foreach (var def in HeroSkillDef.All)
+                    if (Career.HasSkill(def) && kb[def.Key].wasPressedThisFrame) UseSkill(def.Id);
+            UpdateDrumRoll();
+        }
+
+        /// <summary>Drum Roll: the roll plays first, then four small bombs fly out. How well depends on the hero's skill at it.</summary>
         void StartDrumRoll()
         {
             _rolling = true;
-            _rollTimer = (6 + PowerChordLevel) * RollGap;
-            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayDrumRoll(_rollTimer);
+            _rollTimer = RollSeconds;
+            _rollTarget = FindNearestTarget();
+            _rollSpot = _rollTarget.transform.position;
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayDrumRoll(_rollTimer, Career.RollSloppinessAt(Career.Skill(HeroSkill.DrumRoll)));
             _strumBounce = 1.5f;
             FloatingText.Popup(transform.position + Vector3.up * 0.8f, "DRUM ROLL!", Genres.ColorOf(CurrentGenre), 20);
         }
@@ -827,7 +861,7 @@ namespace MusicWorld.Player
             _rollStrokeTimer -= Time.deltaTime;
             if (_rollStrokeTimer <= 0f)
             {
-                _rollStrokeTimer = RollStrokeGap;
+                _rollStrokeTimer = RollStrokeGap * (1f + Random.Range(0f, 2f) * Career.RollSloppinessAt(Career.Skill(HeroSkill.DrumRoll)));
                 _rollLeftHand = !_rollLeftHand;
                 Strike(_rollLeftHand, !_rollLeftHand, 12f);
             }
@@ -835,14 +869,25 @@ namespace MusicWorld.Player
             if (_rollTimer > 0f) return;
             _rolling = false;
             Strike(true, true, 22f); // both sticks lift as the bombs fly
-            // The roll's crash: small, low-power bombs all thrown at one target (the focus, or whoever's
-            // nearest), each landing a little apart around them.
+            // Four small bombs, all thrown at one person (the focus, or whoever's nearest). Good ones land close round
+            // them; fumbled ones come out late, grey and weak, and land wide. A beginner fumbles most of them.
             var target = FindNearestTarget();
-            if (target == null) return;
-            float scale = RollBombScale(PowerChordLevel) * DrumDistanceFactor(target.transform.position);
-            int bombs = RollBombsFor(PowerChordLevel);
-            for (int i = 0; i < bombs; i++)
-                NoteProjectile.FireSmallBomb(this, target, CurrentGenre, scale, i * 0.07f, RollBombSpread(i, bombs));
+            if (target != null) { _rollTarget = target; _rollSpot = target.transform.position; }
+            float skill = Career.Skill(HeroSkill.DrumRoll), sloppiness = Career.RollSloppinessAt(skill);
+            float scale = Career.RollBombDamageAt(skill) * DrumDistanceFactor(_rollSpot), delay = 0f;
+            int clean = 0;
+            for (int i = 0; i < Career.RollBombs; i++)
+            {
+                bool good = Random.value < Career.RollCleanChanceAt(skill);
+                if (good) clean++;
+                NoteProjectile.FireSmallBomb(this, _rollTarget, _rollSpot, CurrentGenre, scale * (good ? 1f : Career.RollFumbleDamage), delay,
+                    good ? RollBombSpread(i, Career.RollBombs) : FumbledSpot(), !good);
+                delay += 0.07f + Random.Range(0f, 0.35f) * sloppiness;
+            }
+            float gain = _session.OnSkillUsed(HeroSkill.DrumRoll);
+            string how = clean == Career.RollBombs ? "Perfect roll!" : clean == 3 ? "Good roll" : clean == 2 ? "Rough roll" : "Messy roll";
+            FloatingText.Popup(transform.position + Vector3.up * 1.2f, how + (gain > 0f ? $"  +{gain:0.0} skill" : ""),
+                clean >= 3 ? Genres.ColorOf(CurrentGenre) : new Color(0.55f, 0.56f, 0.6f), 18);
             _strumBounce = 1.5f;
         }
 
@@ -910,6 +955,7 @@ namespace MusicWorld.Player
         {
             StandUp();
             _beatCount = 0; _rolling = false; // each set's count starts again on 1
+            System.Array.Clear(_skillTimers, 0, _skillTimers.Length); // and skills start charged
             transform.position = _pitch;
             if (_ground != null) { _ground.position = _pitch; _ground.localScale = Vector3.one * InstrumentRangeFactor; }
             if (_rangeRing != null) _rangeRing.enabled = _rangeFill.enabled = !VenueScene.Indoors;

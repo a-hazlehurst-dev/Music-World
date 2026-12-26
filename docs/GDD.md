@@ -219,13 +219,8 @@ Between a venue's briefing and the set, the player sets up. **[Prototype]**
     - **Bigger range:** drums carry further than a guitar, so the drummer's range is 40% larger (7.3 instead
       of 5.2; the range ring grows to match). In return, a beat bomb lands softer the further it's thrown: full
       strength up close, down to 80% at the very edge of the range (decided when it's thrown, by the distance to the target).
-    - **Drum Roll** (the drummer's Power Chord slot): every few seconds, the roll plays first ((6 + level) x 0.11 s,
-      so about a second, longer at higher levels) with no hits during it; when it finishes, **small, low-power bombs (4 at level 1, one more each level: 8 at level 5)** fly out one after another (0.07 s apart), all thrown at one target
-      (the focus, or whoever's nearest) and landing a little apart around them (spread round an oval about 0.45 units left and right,
-      0.3 behind and in front), so their blasts overlap on the target and catch anyone beside them. Each is a beat bomb worth 0.5 + 0.1 x level of a hit (less the
-      further it's thrown), with the usual small blast. No ring wave goes out from the busker (that's the guitar's
-      Power Chord); the four bombs are the whole attack.
-      Its sound is a real drum roll, with a variant for each style, lasting as long as the hits:
+    - **Drum Roll:** now a skill the player sets off themselves (see Skills, under Hero level and attributes), not an automatic power.
+      Its sound is a real drum roll, with a variant for each style, lasting as long as the hits: (a beginner's strokes stumble, and even out with skill)
       Folk: soft brushes swirling on the snare with a shaker (16 strokes/s).
       Pop: a snare roll in double strokes (R R L L, 24/s), each bounce softer and slightly uneven like real
       hands, swelling up. Rock: single strokes on the snare, then down the
@@ -251,10 +246,10 @@ Between a venue's briefing and the set, the player sets up. **[Prototype]**
       when the target walked away it only caught them at the edge (1.5). Cymbal Crash hit both of the close
       pair for 5.6 each. **[Prototype]**
 - **Power cooldowns** (during a set, bottom left): a card for each power the busker has for the current style
-  (Power Chord / Drum Roll, Chain Chord / Cymbal Crash, and Flam for drummers), with a bar that fills as it
+  (Power Chord, Chain Chord / Cymbal Crash, and Flam for drummers), with a bar that fills as it
   recharges and the seconds left (allowing for walking, tiredness and so on slowing it). When charged the card
   lights up in the style's colour and says READY (it goes off at the next chance, i.e. once someone's in range);
-  the Drum Roll's card says "playing..." while the roll is going. **[Prototype]**
+  the Drum Roll has its own button (see Skills). **[Prototype]**
 - **Options page** (the Options button, top right, any time): three rows, Sound (master), Music and
   Sound effects, each with an on/off checkbox and a volume slider (0-100%). Settings are remembered
   between sessions. Opening it during a set pauses the set. Keys M and N still toggle music and effects. **[Prototype]**
@@ -309,6 +304,26 @@ the damage and speed that style levels gave. **[Prototype]**
   keeps its attributes, at the level that gives that many points. Attributes added since a save start at 5.
 - **Test mode** starts at the top level with every attribute at 100.
 - Adding an attribute: a new HeroAttribute (at the end), its AttributeDef and what it does (Attributes.cs).
+
+### Skills
+
+Skills are set off by the player during a set; they never go off by themselves. Reaching a level brings one for free, and only for its
+instrument. The hero starts out terrible at it: each skill has its own value, 0 to 100, that starts at 5 and only goes up by using it. **[Prototype]**
+
+| Skill | Who | Learned | Key | Recharge |
+|---|---|---|---|---|
+| Drum Roll | Drummers | Level 2 | Space | 15 s (a set has room for 4) |
+
+- **Drum Roll:** a 0.8 s roll, then always **4 small bombs** at one person (the one clicked on, or whoever's nearest). Normal hits carry on meanwhile.
+  - Each bomb lands clean with a chance of 19% at 5 up to 100% at 100. A clean one lands close round the target and does 21% of a normal hit (45% at 100),
+    less the further it's thrown, like any bomb.
+  - A fumbled one is grey, does half of that and lands 1.2-2.4 units wide, so it mostly misses. Low skill also makes the strokes and throws uneven.
+  - "Perfect roll!", "Good roll", "Rough roll" or "Messy roll" pops up with the skill gained.
+- **Getting better:** each use adds 1.5 at first, down to 0.4 near the top: about 40 uses (10 sets) to 50 and 115 (30 sets) to 100.
+- **On screen:** a button at the bottom left (name, key, skill, seconds left and a bar that fills); it's greyed out while recharging or with nobody in range. A
+  card tells the player about a new skill once. The profile shows how good they are, and the set summary what they gained. Instruments with no skills show nothing.
+- **Balance (sim, 40 sets, used whenever it's ready):** a drummer wins over about 4.1 people a set with it and 3.6 without (+14%). A guitarist wins about 2.3.
+- An old save starts the skill at 5; a drummer already past level 2 has it straight away.
 
 ## Songwriting
 
@@ -502,7 +517,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 
 **Design rule: guitar beats drums against one person; drums are the area attack, and both progress at about the same pace.** Both hit at the same rate and get the same style-level bonus, so at every level a guitar note hits one person for the full hit (8 at Lv 1, 6.4 while walking) and a drum bomb for less (6.4 in the middle of its blast, 2.8 at the edge, less thrown far, and 60% off the beat, which 40% of hits are at Lv 1, none from Lv 11). A bomb catching two people near the middle beats a note. A rough simulation of full sets (quiet, medium and busy venues; style Lv 1, 6 and 12 with matching set counts; real spawn rates, group sizes, walking speeds, ranges, flight times, crowd slowing and groups following a won-over friend) put drummers at 80-150% of the guitarist's win-overs per set, about 105% on average (before: 0-1%, as bombs mostly missed walkers). Keep it that way when tuning either.
 
-**Powers removed (for now):** every power and skill is switched off, so each instrument has only its main attack: the guitar's single notes (auto-fired at the nearest passer-by, or the one you click) and the drums' bombs (each hit lobs a bomb at the target, weaker at the edge of range). Gone with them: Louder Amp / Bigger Drums, Faster Strumming / Faster Sticks, Stage Presence, Power Chord / Drum Roll, Chain Chord / Cymbal Crash and Flam; skill points and the skill tree; power lessons at the music store; practising powers at home; the "Level up!" badge; the power cooldown cards and hints during a set; and the Upgrades and Skill points columns on the profile. Styles, their levels (+5% damage and +5% speed a level), style lessons and style practice stay. Levels learned in an old save are kept in the save but count for nothing (Career.PowersRemoved). The sections below describe the powers as they were. **[Prototype]**
+**Powers removed (for now):** every power is switched off (the Drum Roll is back as a skill, see Skills), so each instrument has only its main attack: the guitar's single notes (auto-fired at the nearest passer-by, or the one you click) and the drums' bombs (each hit lobs a bomb at the target, weaker at the edge of range). Gone with them: Louder Amp / Bigger Drums, Faster Strumming / Faster Sticks, Stage Presence, Power Chord / Drum Roll, Chain Chord / Cymbal Crash and Flam; skill points and the skill tree; power lessons at the music store; practising powers at home; the "Level up!" badge; the power cooldown cards and hints during a set; and the Upgrades and Skill points columns on the profile. Styles, their levels (+5% damage and +5% speed a level), style lessons and style practice stay. Levels learned in an old save are kept in the save but count for nothing (Career.PowersRemoved). The sections below describe the powers as they were. **[Prototype]**
 
 | Skill | What it does | Status |
 |---|---|---|

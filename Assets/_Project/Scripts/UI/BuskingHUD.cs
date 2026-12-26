@@ -92,6 +92,8 @@ namespace MusicWorld.UI
                 Event.current.Use();
             }
 
+            ClickNewSkill();
+
             // The last-set summary sits on top of the map: clicks on it are handled here first, so the venue
             // pins and the hero underneath (drawn, and so checked, earlier) don't take them.
             bool summaryUp = _session.CurrentPhase == BuskingSession.Phase.Map && _session.ShowLastSetSummary &&
@@ -215,6 +217,7 @@ namespace MusicWorld.UI
             if (paperWaiting) DrawNewspaperIcon();
             if (levelUpIcon) DrawLevelUpIcon(paperWaiting);
             DrawGrumpyNotice();
+            DrawNewSkill();
             DrawPassing();
             DrawCornerClock();
         }
@@ -939,7 +942,7 @@ namespace MusicWorld.UI
                 if (clicked) _busker.SetGenre(g);
             }
 
-            DrawPowerCooldowns(_h - 70);
+            DrawPowerCooldowns(DrawSkillButtons(_h - 70, x - 20));
 
             int listening = 0;
             foreach (var p in PasserBy.All)
@@ -983,8 +986,7 @@ namespace MusicWorld.UI
 
         void DrawPowerCooldowns(float bottom)
         {
-            var powers = new List<UpgradeId> { UpgradeId.PowerChord, UpgradeId.ChainChord };
-            if (Career.Instrument == Instrument.Drums) powers.Add(UpgradeId.Flam);
+            var powers = new List<UpgradeId> { Career.Instrument == Instrument.Drums ? UpgradeId.Flam : UpgradeId.PowerChord, UpgradeId.ChainChord };
             powers.RemoveAll(id => Career.Level(id, _busker.CurrentGenre) <= 0);
             if (powers.Count == 0) return;
 
@@ -995,10 +997,9 @@ namespace MusicWorld.UI
             {
                 var card = new Rect(x, y, cw, ch);
                 float charge = _busker.PowerCharge(id);
-                bool rolling = id == UpgradeId.PowerChord && _busker.IsRolling;
-                bool ready = charge >= 0.999f && !rolling;
+                bool ready = charge >= 0.999f;
                 Pill(card, ready ? Palette.ReadableFill(c, Palette.UiText) : new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.92f));
-                string state = rolling ? "playing..." : ready ? "READY" : $"{Mathf.CeilToInt(_busker.PowerSecondsLeft(id))}s";
+                string state = ready ? "READY" : $"{Mathf.CeilToInt(_busker.PowerSecondsLeft(id))}s";
                 GUI.Label(new Rect(card.x + 16, card.y + 4, cw - 32, 26), $"<b>{SkillName(id)}</b>", _small);
                 _smallRight ??= new GUIStyle(_small) { alignment = TextAnchor.UpperRight };
                 _smallRight.fontSize = _small.fontSize;
@@ -5416,6 +5417,7 @@ namespace MusicWorld.UI
             y += 58;
 
             y = DrawProfileAttributes(x, y, w);
+            y = DrawProfileSkills(x, y, w);
 
             // Inventory: items in the first slots, then any police fine tickets (these don't use up item slots).
             GUI.Label(new Rect(x, y, w, 34), $"<b>Equipment</b>", _text);
@@ -6026,7 +6028,7 @@ namespace MusicWorld.UI
         void DrawSetSummary(Rect map)
         {
             bool fined = _session.SetFine > 0 || (_session.SetOfficerChecked && _session.PlayingWithoutPermit);
-            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + SummaryHeroHeight + SummaryInspirationHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetFellAsleep ? 60 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
+            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + SummaryHeroHeight + SummarySkillsHeight + SummaryInspirationHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetFellAsleep ? 60 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
@@ -6058,6 +6060,8 @@ namespace MusicWorld.UI
             float noteY = card.y + 262;
             DrawSummaryHero(card.x + 22, noteY, card.width - 44);
             noteY += SummaryHeroHeight;
+            DrawSummarySkills(card.x + 22, noteY, card.width - 44);
+            noteY += SummarySkillsHeight;
             DrawSummaryInspiration(card.x + 22, noteY, card.width - 44);
             noteY += SummaryInspirationHeight;
             DrawSummarySongs(card.x + 22, noteY, card.width - 44);

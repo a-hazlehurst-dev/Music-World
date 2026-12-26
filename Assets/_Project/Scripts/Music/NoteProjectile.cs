@@ -80,9 +80,11 @@ namespace MusicWorld.Music
 
         /// <summary>Drums: one of the Drum Roll's small bombs (launched one after another with a delay).</summary>
         /// <param name="landOffset">Where it lands relative to the target, so a volley spreads out around them.</param>
-        public static void FireSmallBomb(Busker busker, PasserBy target, Genre genre, float damageScale, float delay, Vector3 landOffset = default)
+        /// <param name="at">Where the target was last seen: it still flies there if they've gone.</param>
+        /// <param name="dull">A fumbled one: grey, like a hit that missed the beat.</param>
+        public static void FireSmallBomb(Busker busker, PasserBy target, Vector3 at, Genre genre, float damageScale, float delay, Vector3 landOffset = default, bool dull = false)
         {
-            var note = Fire(busker, target, genre, busker.transform.position + new Vector3(Random.Range(-0.25f, 0.25f), 0.75f, 0f), damageScale, 0.65f, 0, delay);
+            var note = Fire(busker, target, genre, busker.transform.position + new Vector3(Random.Range(-0.25f, 0.25f), 0.75f, 0f), damageScale, 0.65f, 0, delay, dull, at);
             note._landOffset = landOffset;
             note._landAt += landOffset;
             note._startDist = (note._landAt - note.transform.position).magnitude;
@@ -93,7 +95,7 @@ namespace MusicWorld.Music
         /// <summary>How far behind the first flam bomb the second leaves (seconds).</summary>
         public const float FlamAccentDelay = 0.06f;
 
-        static NoteProjectile Fire(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps, float delay = 0f, bool dull = false)
+        static NoteProjectile Fire(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps, float delay = 0f, bool dull = false, Vector3 lastSeen = default)
         {
             var go = new GameObject(jumps > 0 || size > 1.5f ? "ChainNote" : Career.Instrument == Instrument.Drums ? "BeatBomb" : "Note");
             go.transform.position = from;
@@ -120,9 +122,9 @@ namespace MusicWorld.Music
                 float power = (1f + 0.25f * Career.Level(UpgradeId.Volume, genre)) * Career.DamageMultiplier(genre) * damageScale;
                 go.transform.localScale *= Mathf.Clamp(Mathf.Pow(power, 0.4f), 0.75f, 1.9f);
             }
-            note._landAt = target.transform.position + new Vector3(0f, 0.6f, 0f);
+            note._landAt = (target != null ? target.transform.position : lastSeen) + new Vector3(0f, 0.6f, 0f);
             // A bomb is thrown ahead of someone walking, to where they'll be when it lands.
-            if (note._isBomb) note._landAt = note.Lead(target, from);
+            if (note._isBomb && target != null) note._landAt = note.Lead(target, from);
             note._startDist = (note._landAt - from).magnitude;
             if (note._isBomb)
             {
