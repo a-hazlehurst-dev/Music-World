@@ -6528,6 +6528,34 @@ namespace MusicWorld.UI
             return liked.Count == 0 ? "easy-going" : "likes " + string.Join(", ", liked);
         }
 
+        /// <summary>What's stopping the hero playing, or will make them play worse, before a set ("" when they're fine).</summary>
+        static string PlayingShapeNote()
+        {
+            if (Career.Starving) return "<color=#B03A2E><b>Too hungry to play.</b></color> Grab a snack here, or go home and eat.";
+            if (Career.TooIll) return $"<color=#B03A2E><b>Too ill to play.</b></color> Health {Career.HealthShown}: go home to eat, rest and sleep it off.";
+            if (!Career.CanGig) return $"<color=#B03A2E><b>Too tired to play.</b></color> Rest here (+{Career.RestEnergyHere:0}), or go home where resting does more.";
+            string runsOut = Career.Energy < Career.GigEnergyCost ? " You'll run out before the set ends." : "";
+            if (Career.WornOut)
+                return $"<color=#B03A2E><b>Worn out:</b></color> your powers are down {Mathf.RoundToInt((1f - Career.WornOutFactor) * 100)}% and get weaker as you tire.{(runsOut != "" ? runsOut : " Resting first helps.")}";
+            string slower = Career.LowEnergy && Career.Hungry ? "<b>Tired and hungry:</b> both slow your playing down."
+                : Career.LowEnergy ? "<b>Tired:</b> you'll strum more slowly." : Career.Hungry ? "<b>Hungry:</b> it slows your playing down." : "";
+            return slower + (slower == "" ? runsOut.TrimStart() : runsOut);
+        }
+
+        /// <summary>A need before a set: its name and numbers over a bar like the profile's, with a tick where a penalty
+        /// starts. The lighter end of the fill is what the set will use.</summary>
+        void SetNeedMeter(Rect area, string name, float have, int shown, float most, float uses, float tick, Color colour)
+        {
+            var row = new Rect(area.x, area.y - 2f, area.width, 24f);
+            GUI.Label(row, $"<b>{name} {shown}</b>", _small);
+            GUI.Label(row, $"this set uses about {uses:0}", new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
+            var bar = new Rect(area.x, area.y + 25f, area.width, 16f);
+            Pill(bar, Card);
+            FillBar(bar, have / most, Color.Lerp(colour, Color.white, 0.4f));
+            FillBar(bar, (have - uses) / most, colour);
+            Line(new Rect(bar.x + bar.width * tick / most, bar.y - 3f, 2f, bar.height + 6f), Palette.UiTextSoft);
+        }
+
         void DrawBriefing()
         {
             if (_showVenueFans) { DrawVenueFans(); return; }
@@ -6535,7 +6563,8 @@ namespace MusicWorld.UI
             float blurbH = Mathf.Max(30f, _small.CalcHeight(new GUIContent(_session.CurrentVenue.Blurb), 1120 - 88));
             bool market = _session.CurrentVenue.Theme == VenueTheme.MarketSquare;
             bool offPeak = !_session.CurrentVenue.IsPeakAt(GameClock.Minutes) && _session.CurrentVenue.AlwaysOpen;
-            var panel = Panel(1120, 660 + blurbH - 30f + (market ? 54f : 0f) + (offPeak ? 34f : 0f));
+            string shape = PlayingShapeNote();
+            var panel = Panel(1120, 672 + blurbH - 30f + (shape != "" ? 34f : 0f) + (market ? 54f : 0f) + (offPeak ? 34f : 0f));
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
 
             var permit = _session.ActivePermit;
@@ -6550,25 +6579,25 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 40), slot, _statNumber);
             y += 44;
             bool tooTired = !Career.CanGig;
-            GUI.Label(new Rect(x, y, w, 30), Career.Starving
-                ? "<color=#B03A2E><b>Too hungry to play.</b></color> Grab a snack from the kiosk, or go home and eat."
-                : Career.TooIll
-                ? $"<color=#B03A2E><b>Too ill to play.</b></color> Health {Career.HealthShown}: go home to eat, rest and sleep it off."
-                : tooTired
-                ? $"<color=#B03A2E><b>Too tired to play.</b></color> Energy {Career.EnergyShown}. Rest here (+{Career.RestEnergyHere:0}), or go home where resting does more."
-                : Career.WornOut
-                ? $"<color=#B03A2E><b>Worn out:</b></color> energy {Career.EnergyShown}, below {Career.WornOutBelow:0}. You can still play, but your powers are down {Mathf.RoundToInt((1f - Career.WornOutFactor) * 100)}% and get weaker as you tire. Resting first helps."
-                : $"Energy {Career.EnergyShown}: this set will use about {Career.GigEnergyCost:0}." +
-                  (Career.Energy < Career.TiredThreshold ? " You're tired, so you'll strum more slowly." : "") +
-                  (Career.Hungry ? " You're hungry, which slows you down too." : ""), _small);
-            y += 34;
+            if (shape != "")
+            {
+                GUI.Label(new Rect(x, y, w, 30), shape, _small);
+                y += 34;
+            }
+            // Energy and food, with what this set will use, and beside each the way to get some back.
+            const float topUpW = 260f;
+            float setFood = (Career.GigHunger + Career.HungerPerHour) * Career.SleepyDrain;
+            SetNeedMeter(new Rect(x, y, w - topUpW - 24f, 44), "Energy", Career.Energy, Career.EnergyShown, Career.MaxEnergy, Career.GigEnergyCost,
+                Career.TiredThreshold, Career.LowEnergy ? Palette.Coral : Palette.Leaf);
+            if (Button(new Rect(x + w - topUpW, y, topUpW, 44), RestHereLabel, ButtonTeal, true))
+                PassTime(60, "Resting", _session.RestHere);
+            y += 52;
+            SetNeedMeter(new Rect(x, y, w - topUpW - 24f, 44), "Food", Career.Fullness, Career.FullnessShown, Career.MaxFullness, setFood,
+                Career.HungryThreshold, Career.Hungry ? Palette.Coral : Palette.Butter);
             // A kiosk by the pitch sells snacks; the Market Square has its food stalls instead (cheaper, more choice).
             bool canSnack = Career.CanBuy(Career.Snack);
-            GUI.Label(new Rect(x, y, w - 520, 44), $"Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   a set uses about {(Career.GigHunger + Career.HungerPerHour) * Career.SleepyDrain:0}", _small);
-            if (!market && Button(new Rect(x + w - 260, y, 260, 44), $"Snack £{Career.Snack.Price}  +{Career.Snack.Fills:0}", canSnack ? Palette.Butter : Disabled, canSnack))
+            if (!market && Button(new Rect(x + w - topUpW, y, topUpW, 44), $"Snack £{Career.Snack.Price}  +{Career.Snack.Fills:0}", canSnack ? Palette.Butter : Disabled, canSnack))
                 Career.TryEat(Career.Snack);
-            if (Button(new Rect(x + w - 260 - (market ? 0 : 12 + 240), y, market ? 260 : 240, 44), RestHereLabel, ButtonTeal, true))
-                PassTime(60, "Resting", _session.RestHere);
             y += 54;
             if (market)
             {

@@ -537,6 +537,10 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   top-left pill. Labels and bars go coral when low. Off stage there's no condition bar: the needs are meters on
   the profile and at home, and the map's warning beside its icons says when you're too hungry, ill or tired to
   play. **[Prototype]**
+- **Energy and food before a set:** the briefing shows each as a bar like the profile's (same colours, with a tick at 40 energy
+  and 30 food), its number over it. The lighter end of the fill is what the set will use. Rest sits beside energy and Snack
+  beside food. A line above them appears only when the hero is too hungry, ill or tired to play, worn out, tired or hungry,
+  or will run out of energy before the set ends. **[Prototype]**
 - **Market Square food stalls:** instead of the usual £2 snack kiosk, the Market Square's briefing has a row of
   stalls, cheaper than anywhere else: fruit £1 (+10), pastry £1 (+15), market roll £2 (+25) and a hot pie £5
   (+50, 20 minutes; counts as a hot meal for happiness and health). **[Prototype]**
