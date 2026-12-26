@@ -108,7 +108,7 @@ namespace MusicWorld.UI
             // Clicking the hero on the map opens their profile (checked first, so the pin under them doesn't take it). It
             // opens on release, and only if the map wasn't dragged: they start in the middle, right where a drag begins.
             if (_session.CurrentPhase == BuskingSession.Phase.Map && !PopupOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling &&
-                Event.current.type == EventType.MouseDown && Event.current.button == 0 && _heroBadge.Contains(Event.current.mousePosition - _mapOrigin) &&
+                Event.current.type == EventType.MouseDown && Event.current.button == 0 && OverHero(Event.current.mousePosition - _mapOrigin) &&
                 !OnMapPanel(Event.current.mousePosition))
             {
                 StartMapDrag(Event.current.mousePosition);
@@ -2196,32 +2196,11 @@ namespace MusicWorld.UI
                 Dot(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), c);
                 DrawVenueIcon(v, new Rect(centre.x - size * 0.36f, centre.y - size * 0.36f, size * 0.72f, size * 0.72f));
 
-                // Open now? A green dot if so, amber if it's off peak, red if closed (top right of the pin).
                 bool openNow = v.IsOpenAt(GameClock.Minutes);
-                var dot = new Rect(centre.x + size / 2 - 18, centre.y - size / 2 - 6, 24, 24);
-                Dot(dot, Palette.Cream);
-                Dot(new Rect(dot.x + 4, dot.y + 4, 16, 16), !openNow ? ClosedRed : v.IsPeakAt(GameClock.Minutes) ? OpenGreen : OffPeakAmber);
-
-                // Fans from here: a little heart badge with the count, bottom right of the pin.
-                int fansHere = Career.FansAt(i);
-                if (fansHere > 0)
-                {
-                    string n = fansHere.ToString();
-                    float bw = 38 + _small.CalcSize(new GUIContent(n)).x;
-                    var badge = new Rect(centre.x + size / 2 - 26, centre.y + size / 2 - 24, bw, 30);
-                    Pill(badge, Palette.Cream);
-                    var oldC = GUI.color;
-                    GUI.color = Palette.Heart;
-                    GUI.DrawTexture(new Rect(badge.x + 7, badge.y + 5, 20, 20), _heart);
-                    GUI.color = oldC;
-                    GUI.Label(new Rect(badge.x + 30, badge.y, bw - 32, 30), $"<b>{n}</b>", _small);
-                }
-
-                // Permit: a ticket on the top left, in colour if it's running now, greyed out if it's for later.
+                // (Where the hero is, they're drawn over the hero.)
+                if (Travelling || i != Career.Location) DrawPinBadges(i, centre, size);
                 var current = BuskingSession.CurrentPermit(i);
                 var next = current == null ? BuskingSession.NextPermit(i) : null;
-                if (current != null || next != null)
-                    DrawPermitTicket(new Rect(centre.x - size / 2 - 14, centre.y - size / 2 - 10, 38, 28), current != null);
 
                 string away = i == Career.Location ? "here" : $"{_session.TravelTo(i)} min";
                 string status = locked ? $"Locked · needs {v.FansNeeded} fans ({v.FansNeeded - Career.Fans} more)"
@@ -2289,6 +2268,38 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(info.x + 20, info.y + 44, info.width - 40, blurbH), hovered.Blurb, _small);
                 GUI.Label(new Rect(info.x + 20, info.y + 44 + blurbH + 8, info.width - 40, statsH), stats, _small);
             }
+        }
+
+        /// <summary>The little marks round a venue's pin: open or not, the fans there and a permit.</summary>
+        void DrawPinBadges(int i, Vector2 centre, float size)
+        {
+            var v = Venue.All[i];
+            // Open now? A green dot if so, amber if it's off peak, red if closed (top right of the pin).
+            bool openNow = v.IsOpenAt(GameClock.Minutes);
+            var dot = new Rect(centre.x + size / 2 - 18, centre.y - size / 2 - 6, 24, 24);
+            Dot(dot, Palette.Cream);
+            Dot(new Rect(dot.x + 4, dot.y + 4, 16, 16), !openNow ? ClosedRed : v.IsPeakAt(GameClock.Minutes) ? OpenGreen : OffPeakAmber);
+
+            // Fans from here: a little heart badge with the count, bottom right of the pin.
+            int fansHere = Career.FansAt(i);
+            if (fansHere > 0)
+            {
+                string n = fansHere.ToString();
+                float bw = 38 + _small.CalcSize(new GUIContent(n)).x;
+                var badge = new Rect(centre.x + size / 2 - 26, centre.y + size / 2 - 24, bw, 30);
+                Pill(badge, Palette.Cream);
+                var oldC = GUI.color;
+                GUI.color = Palette.Heart;
+                GUI.DrawTexture(new Rect(badge.x + 7, badge.y + 5, 20, 20), _heart);
+                GUI.color = oldC;
+                GUI.Label(new Rect(badge.x + 30, badge.y, bw - 32, 30), $"<b>{n}</b>", _small);
+            }
+
+            // Permit: a ticket on the top left, in colour if it's running now, greyed out if it's for later.
+            var current = BuskingSession.CurrentPermit(i);
+            var next = current == null ? BuskingSession.NextPermit(i) : null;
+            if (current != null || next != null)
+                DrawPermitTicket(new Rect(centre.x - size / 2 - 14, centre.y - size / 2 - 10, 38, 28), current != null);
         }
 
         /// <summary>The venue info card's text under its name: hours, prices, crowd, tips and fans.</summary>
@@ -5178,7 +5189,7 @@ namespace MusicWorld.UI
         /// <summary>A small house pin for home (not clickable: use Rest or Sleep).</summary>
         void DrawHomePin(Rect map)
         {
-            var centre = new Vector2(map.x + HomeMapPosition.x * map.width, map.y + HomeMapPosition.y * map.height);
+            var centre = new Vector2(map.x + HomeMapPosition.x * map.width, map.y + RY(HomeMapPosition.y) * map.height);
             const float size = 56;
             var body = new Rect(centre.x - size / 2, centre.y - size / 2 + 8, size, size - 8);
             Pill(new Rect(body.x + 3, body.y + 6, body.width, body.height), new Color(0.24f, 0.26f, 0.34f, 0.2f));
@@ -5201,11 +5212,16 @@ namespace MusicWorld.UI
                 TravelThen(Career.Home, _session.GoHome, _mapClick == 2);
         }
 
-        /// <summary>The busker as a little figure standing above the pin where they are, walking when travelling.</summary>
+        /// <summary>How far the hero's feet are above a place's pin when they're there: below its middle, so their badge sits
+        /// right over its icon (standing above it put them in the river at The Docks).</summary>
+        const float OverPin = -32f;
+
+        /// <summary>The busker as a little figure over the pin where they are, walking when travelling. The venue's icon
+        /// peeps out beside them, so you can still see which it is.</summary>
         void DrawHero(Rect map)
         {
             Vector2 at;
-            float bob = 0f, lift = 46f, minute = 0f;
+            float bob = 0f, lift = OverPin, minute = 0f;
             bool arrived = false, onTrain = false;
             if (Travelling)
             {
@@ -5215,9 +5231,9 @@ namespace MusicWorld.UI
                 at = JourneyAt(minute, out onTrain);
                 bob = onTrain ? 0f : Mathf.Abs(Mathf.Sin((Time.unscaledTime - _travelStart) * 16f)) * 6f;
                 arrived = t >= 1f;
-                // Stand above the pin at each end; walk on the road in between.
+                // Over the pin at each end; feet on the road in between.
                 float fromEnd = Mathf.Min(minute, _travelMinutes - minute);
-                lift = Mathf.Lerp(46f, 12f, Mathf.Clamp01(fromEnd / 4f));
+                lift = Mathf.Lerp(OverPin, 12f, Mathf.Clamp01(fromEnd / 4f));
             }
             else
             {
@@ -5226,11 +5242,10 @@ namespace MusicWorld.UI
 
             if (onTrain) DrawTrain(map, minute);
 
-            // Feet just above the pin.
-            var feet = new Vector2(map.x + at.x * map.width, map.y + at.y * map.height - lift - bob);
+            var feet = new Vector2(map.x + at.x * map.width, map.y + RY(at.y) * map.height - lift - bob);
             Dot(new Rect(feet.x - 22, feet.y + bob - 6, 44, 12), new Color(0.24f, 0.26f, 0.34f, 0.25f)); // shadow
             _heroBadge = Travelling ? Rect.zero : new Rect(feet.x - 30, feet.y - 62, 60, 62);
-            bool hover = _heroBadge.Contains(Event.current.mousePosition) && !Passing;
+            bool hover = OverHero(Event.current.mousePosition) && !Passing;
             if (hover) Dot(new Rect(feet.x - 34, feet.y - 66, 68, 68), Palette.Coral);                // hover ring: click for profile
             Dot(new Rect(feet.x - 30, feet.y - 62, 60, 60), Palette.Cream);                              // badge
             // The busker with their guitar, from dots and plain rectangles only (a 9-sliced pill gets squashed
@@ -5278,6 +5293,15 @@ namespace MusicWorld.UI
                 Dot(new Rect(fx + 11.5f, fy - 51, 6, 7), Palette.GuitarNeck);         // headstock
                 Dot(new Rect(fx - 8.6f, fy - 25.6f, 5.2f, 5.2f), Palette.UiText);      // sound hole
             }
+            if (!Travelling && Career.Location >= 0 && Career.Location < Venue.All.Length)
+            {
+                var venue = Venue.All[Career.Location];
+                DrawPinBadges(Career.Location, new Vector2(feet.x, feet.y - 32f), 68f);
+                var badge = HeroVenueIcon(feet);
+                Dot(new Rect(badge.x - 3f, badge.y - 3f, badge.width + 6f, badge.height + 6f), Palette.Cream);
+                Dot(badge, VenueColor(venue.Theme));
+                DrawVenueIcon(venue, new Rect(badge.x + 4f, badge.y + 4f, badge.width - 8f, badge.height - 8f));
+            }
             if (hover)
             {
                 const string tip = "Click for your profile";
@@ -5299,6 +5323,12 @@ namespace MusicWorld.UI
         static string OpenTill(int closeHour) => Career.TestMode ? "Open 24h" : $"Open till {GameClock.FormatHour(closeHour)}";
 
         Rect _heroBadge;
+        /// <summary>The small copy of the venue's icon beside the hero, from where their feet are.</summary>
+        static Rect HeroVenueIcon(Vector2 feet) => new Rect(feet.x - 42f, feet.y - 22f, 30f, 30f);
+        /// <summary>On the hero's round badge, but not the venue's icon beside them (that opens the venue, as the rest of the pin does).</summary>
+        bool OverHero(Vector2 at) =>
+            _heroBadge.width > 0f && Vector2.Distance(at, new Vector2(_heroBadge.center.x, _heroBadge.y + 30f)) <= 30f &&
+            !(Career.Location >= 0 && Career.Location < Venue.All.Length && HeroVenueIcon(new Vector2(_heroBadge.center.x, _heroBadge.yMax)).Contains(at));
         Vector2 _mapOrigin;
         bool _profileOpen;
 
@@ -5627,7 +5657,7 @@ namespace MusicWorld.UI
         void DrawTownHallPin(Rect map)
         {
             bool canGo = _session.CanVisitTownHall();
-            var centre = new Vector2(map.x + TownHall.MapPosition.x * map.width, map.y + TownHall.MapPosition.y * map.height);
+            var centre = new Vector2(map.x + TownHall.MapPosition.x * map.width, map.y + RY(TownHall.MapPosition.y) * map.height);
             var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
             bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
             if (hover) _hoverPlace = Career.AtTownHall;
@@ -5659,7 +5689,7 @@ namespace MusicWorld.UI
         void DrawJobCentrePin(Rect map)
         {
             bool canGo = _session.CanVisitJobCentre();
-            var centre = new Vector2(map.x + JobCentre.MapPosition.x * map.width, map.y + JobCentre.MapPosition.y * map.height);
+            var centre = new Vector2(map.x + JobCentre.MapPosition.x * map.width, map.y + RY(JobCentre.MapPosition.y) * map.height);
             var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
             bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
             if (hover) _hoverPlace = Career.AtJobCentre;
@@ -5693,7 +5723,7 @@ namespace MusicWorld.UI
         void DrawMusicStorePin(Rect map)
         {
             bool canGo = _session.CanVisitMusicStore();
-            var centre = new Vector2(map.x + MusicStore.MapPosition.x * map.width, map.y + MusicStore.MapPosition.y * map.height);
+            var centre = new Vector2(map.x + MusicStore.MapPosition.x * map.width, map.y + RY(MusicStore.MapPosition.y) * map.height);
             var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
             bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
             if (hover) _hoverPlace = Career.AtMusicStore;
@@ -5858,7 +5888,7 @@ namespace MusicWorld.UI
             foreach (int id in Career.Jobs)
             {
                 var job = JobCentre.All[id];
-                var centre = new Vector2(map.x + job.MapPosition.x * map.width, map.y + job.MapPosition.y * map.height);
+                var centre = new Vector2(map.x + job.MapPosition.x * map.width, map.y + RY(job.MapPosition.y) * map.height);
                 var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
                 bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
                 if (hover) _hoverPlace = job.Location;

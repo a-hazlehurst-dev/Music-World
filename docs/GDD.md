@@ -680,9 +680,9 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   Harbour and Southbank, with ring roads and bridges. Southbank's blocks are trimmed back to leave grass beside every road, and the ring roads stop at the south ring. These are room for more venues later
   (a venue's MapPosition can be outside 0..1 to sit in the outskirts). **[Prototype]**
 - A little figure of the busker (ginger mop, yellow top, dark legs, holding their guitar with the neck angled
-  up, all on a cream badge) stands above the pin where they are (a venue, the Town Hall or
+  up, all on a cream badge) sits right over the pin where they are, with a small copy of a venue's icon beside them (a venue, the Town Hall or
   Home, a house pin on the map). Clicking somewhere else walks the figure across the map first
-  (about 1-2 seconds), then the scene or screen opens. **[Prototype]**
+  (about 2-8 seconds); then the "Visit" button opens the place. Clicking the hero opens their profile; clicking the small icon, or the pin round them, opens the venue. **[Prototype]**
 - **Music store** ("Riff Raff Music"): a lavender shopfront pin with a striped, scalloped awning and a music note in the window, in
   the Old Quarter, just north of the Old Quarter Underpass (see the town layout under Trains). Open Mon-Wed 10-6,
   Thu-Fri 10-8, Sat 9-6, Sun 11-4; greyed out when closed, like the other pins. Inside, the shelves show what's
