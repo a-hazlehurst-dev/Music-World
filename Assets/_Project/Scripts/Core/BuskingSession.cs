@@ -470,6 +470,9 @@ namespace MusicWorld.Core
             }
         }
 
+        /// <summary>In-game minutes left of the set, counting the one that's running: 0 only when it's over.</summary>
+        public int SetMinutesLeft => IsPlaying ? Mathf.CeilToInt(Mathf.Clamp01(TimeLeft / SetLength) * _setMinutes - 0.001f) : 0;
+
         /// <summary>In-game clock shown during the set, e.g. "12:35".</summary>
         public string Clock
         {

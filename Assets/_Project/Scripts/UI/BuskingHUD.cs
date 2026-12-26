@@ -825,7 +825,7 @@ namespace MusicWorld.UI
 
         /// <summary>
         /// The game clock: a 12-hour face in the top-left corner, all game long. During a set it follows the
-        /// set's time, with a bar underneath for how much of the set is left. Drawn last, on top of panels.
+        /// set's time, with a bar underneath for how much of the set is left, in game minutes. Drawn last, on top of panels.
         /// </summary>
         void DrawCornerClock()
         {
@@ -833,11 +833,15 @@ namespace MusicWorld.UI
             // While walking on the map, the hands move on through the trip.
             DrawClockFace(face, _session.ClockMinuteOfDay + PendingMinutes);
             if (!_session.IsPlaying) return;
-            var bar = new Rect(face.x + 8, face.yMax + 16, face.width - 16, 10); // below the am/pm tab
+            var bar = new Rect(face.x + 2, face.yMax + 14, face.width - 4, 22); // below the am/pm tab, above the newspaper
             float left01 = Mathf.Clamp01(_session.TimeLeft / _session.SetLength);
             Pill(new Rect(bar.x - 2, bar.y - 2, bar.width + 4, bar.height + 4), Palette.Cream);
             Pill(bar, Palette.PavingTile);
-            Pill(new Rect(bar.x, bar.y, bar.width * left01, bar.height), Palette.Coral);
+            // The full bar, cut off where the time's got to (so its round end stays round right down to nothing).
+            GUI.BeginGroup(new Rect(bar.x, bar.y, bar.width * left01, bar.height));
+            Pill(new Rect(0, 0, bar.width, bar.height), Palette.Coral);
+            GUI.EndGroup();
+            GUI.Label(bar, $"<size=15><b>{_session.SetMinutesLeft} min left</b></size>", _textCentre);
         }
 
         /// <summary>An analogue 12-hour clock: hour marks, hour and minute hands, and "am"/"pm".</summary>

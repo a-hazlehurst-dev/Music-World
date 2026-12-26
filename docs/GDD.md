@@ -550,6 +550,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   top-left pill. Labels and bars go coral when low. Off stage there's no condition bar: the needs are meters on
   the profile and at home, and the map's warning beside its icons says when you're too hungry, ill or tired to
   play. **[Prototype]**
+- **Time left in a set:** the bar under the corner clock empties as the set goes on, with the game minutes left written on it ("12 min left"). **[Prototype]**
 - **Energy and food before a set:** the briefing shows each as a bar like the profile's (same colours, with a tick at 40 energy
   and 30 food), its number over it. The lighter end of the fill is what the set will use. Rest sits beside energy and Snack
   beside food. A line above them appears only when the hero is too hungry, ill or tired to play, worn out, tired or hungry,
