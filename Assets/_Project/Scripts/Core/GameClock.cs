@@ -49,6 +49,7 @@ namespace MusicWorld.Core
                 Minutes += step;
                 Career.GetHungry(Career.HungerPerHour * step / 60f);
                 Career.OnTimePassed(Minutes - step, Minutes, resting); // short of sleep? might turn grumpy
+                Career.BandAwake(Minutes - step, Minutes, resting);
             }
             Career.SettleInspiration();
         }
@@ -65,6 +66,7 @@ namespace MusicWorld.Core
             Career.RecordSleep(Minutes, Minutes + minutes);
             Minutes += minutes;
             Career.GetHungry(Career.NightHunger * minutes / (8f * 60f), true); // a full night's sleep: NightHunger
+            Career.BandSleeps(minutes);
             Career.SettleInspiration();
         }
 

@@ -131,7 +131,7 @@ namespace MusicWorld.UI
             }
 
             var (low, high) = Career.SongQualityRange(_songStyle);
-            GUI.Label(new Rect(x, y, w - 380, 54), $"Quality <b>{low} to {high}</b>: +{Career.StyleSongQuality(_songStyle):0.#} {_songStyle}, +{Career.SongwritingQualityAt(Career.Attribute(HeroAttribute.Songwriting)):0.#} songwriting, +{Career.CreativityQualityAt(Career.Attribute(HeroAttribute.Creativity)):0.#} creativity, {(lift < 0f ? "-" : "+")}{Mathf.Abs(lift):0.#} inspiration.\n" +
+            GUI.Label(new Rect(x, y, w - 380, 54), $"Quality <b>{low} to {high}</b>: +{Career.StyleSongQuality(_songStyle):0.#} {_songStyle}, +{Career.SongwritingQualityAt(Career.Attribute(HeroAttribute.Songwriting)):0.#} songwriting, +{Career.CreativityQualityAt(Career.Attribute(HeroAttribute.Creativity)):0.#} creativity, {(lift < 0f ? "-" : "+")}{Mathf.Abs(lift):0.#} inspiration{(Career.BandSongQuality >= 0.05f ? $", +{Career.BandSongQuality:0.#} your band" : "")}.\n" +
                 $"Writing it earns {Career.HeroWriteSongXp:0} hero xp.", _small);
             string why = Career.WhyCantWriteSong(_songName, _songStyle);
             string label = why ?? $"Write it\n<size=16>{Career.WriteSongMinutes / 60} hours  ·  -{Career.WriteSongEnergy:0.#} energy</size>";
@@ -239,7 +239,8 @@ namespace MusicWorld.UI
 
         static readonly Color InspirationBlue = new Color(0.42f, 0.56f, 0.86f);
         /// <summary>Its bar goes coral, like the other needs', once it's low.</summary>
-        static Color InspirationColour => Career.Uninspired ? Palette.Coral : InspirationBlue;
+        static Color InspirationColour => InspirationColourAt(Career.Inspiration);
+        static Color InspirationColourAt(float value) => value < Career.LowInspiration ? Palette.Coral : InspirationBlue;
 
         const float SummaryInspirationHeight = 30f;
 

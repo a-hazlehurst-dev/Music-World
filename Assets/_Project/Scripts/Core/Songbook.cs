@@ -139,7 +139,7 @@ namespace MusicWorld.Core
         /// </summary>
         static int SongQualityMiddle(Genre genre) =>
             Mathf.RoundToInt((1f - SongConditionPenalty) * (20f + StyleSongQuality(genre) + SongwritingQualityAt(Attribute(HeroAttribute.Songwriting)) +
-                CreativityQualityAt(Attribute(HeroAttribute.Creativity)) + InspirationQuality));
+                CreativityQualityAt(Attribute(HeroAttribute.Creativity)) + InspirationQuality + BandSongQuality));
 
         /// <summary>The range a new song in this style would fall in.</summary>
         public static (int low, int high) SongQualityRange(Genre genre)
@@ -186,6 +186,7 @@ namespace MusicWorld.Core
             };
             Songs.Add(song);
             ChangeInspiration(-WriteSongInspiration); // (after the quality's been worked out with it)
+            BandHelpedWithSong();
             AddHeroXp(HeroWriteSongXp);
             return song;
         }

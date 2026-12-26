@@ -335,10 +335,12 @@ namespace MusicWorld.Music
         void Update()
         {
             _instrument = (int)MusicWorld.Core.Career.Instrument;
-            int band = 0;
-            foreach (var member in MusicWorld.Core.Career.Band) band |= 1 << (int)member.Instrument;
-            _band = band & ~(1 << _instrument);
+            _band = _onStage & ~(1 << _instrument);
         }
+
+        int _onStage;
+        /// <summary>Who's playing with the hero: a bit for each Instrument.</summary>
+        public void SetBand(int instruments) => _onStage = instruments;
 
         volatile int _band; // the other instruments in the band, a bit for each Instrument
         bool InBand(Instrument instrument) => (_band & 1 << (int)instrument) != 0;

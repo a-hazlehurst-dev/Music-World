@@ -395,7 +395,8 @@ namespace MusicWorld.Player
         public static float Tiredness => Mathf.Clamp01((Career.TiredThreshold - Career.Energy) / Career.TiredThreshold);
 
         /// <summary>Notes shrink as the busker tires: full size when fresh, 60% when exhausted.</summary>
-        public float NoteScale => Mathf.Lerp(1f, 0.6f, Tiredness);
+        public float NoteScale => NoteScaleAt(Career.Energy);
+        public static float NoteScaleAt(float energy) => Mathf.Lerp(1f, 0.6f, Mathf.Clamp01((Career.TiredThreshold - energy) / Career.TiredThreshold));
 
         /// <summary>
         /// Worn out, the busker hunches (shorter, a little wider, leaning over) and looks grey and faded.
@@ -701,7 +702,6 @@ namespace MusicWorld.Player
         float _rollTimer;
         PasserBy _rollTarget;
         Vector3 _rollSpot; // where the target was last seen
-        const float RollSeconds = 0.8f;
         /// <summary>Where the Drum Roll's bomb i of n lands, around the target: spread round a small oval.</summary>
         static Vector3 RollBombSpread(int i, int n)
         {
@@ -792,22 +792,30 @@ namespace MusicWorld.Player
             // them; fumbled ones come out late, grey and weak, and land wide. A beginner fumbles most of them.
             var target = FindNearestTarget();
             if (target != null) { _rollTarget = target; _rollSpot = target.transform.position; }
-            float skill = Career.Skill(HeroSkill.DrumRoll), sloppiness = Career.RollSloppinessAt(skill);
-            float scale = Career.RollBombDamageAt(skill) * DrumDistanceFactor(this, _rollSpot), delay = 0f;
+            int clean = ThrowRoll(this, _rollTarget, _rollSpot, CurrentGenre, Career.Skill(HeroSkill.DrumRoll));
+            float gain = _session.OnSkillUsed(HeroSkill.DrumRoll);
+            FloatingText.Popup(transform.position + Vector3.up * 1.2f, RollText(clean) + (gain > 0f ? $"  +{gain:0.0} skill" : ""),
+                clean >= 3 ? Genres.ColorOf(CurrentGenre) : new Color(0.55f, 0.56f, 0.6f), 18);
+            _strumBounce = 1.5f;
+        }
+
+        public const float RollSeconds = 0.8f;
+        public static string RollText(int clean) => clean == Career.RollBombs ? "Perfect roll!" : clean == 3 ? "Good roll" : clean == 2 ? "Rough roll" : "Messy roll";
+
+        /// <summary>The bombs of a Drum Roll, thrown by the hero or the band's drummer with this much skill. Returns how many were good.</summary>
+        public static int ThrowRoll(INotePlayer from, PasserBy target, Vector3 spot, Genre genre, float skill)
+        {
+            float scale = Career.RollBombDamageAt(skill) * DrumDistanceFactor(from, spot), delay = 0f;
             int clean = 0;
             for (int i = 0; i < Career.RollBombs; i++)
             {
                 bool good = Random.value < Career.RollCleanChanceAt(skill);
                 if (good) clean++;
-                NoteProjectile.FireSmallBomb(this, _rollTarget, _rollSpot, CurrentGenre, scale * (good ? 1f : Career.RollFumbleDamage), delay,
+                NoteProjectile.FireSmallBomb(from, target, spot, genre, scale * (good ? 1f : Career.RollFumbleDamage), delay,
                     good ? RollBombSpread(i, Career.RollBombs) : FumbledSpot(), !good);
-                delay += 0.07f + Random.Range(0f, 0.35f) * sloppiness;
+                delay += 0.07f + Random.Range(0f, 0.35f) * Career.RollSloppinessAt(skill);
             }
-            float gain = _session.OnSkillUsed(HeroSkill.DrumRoll);
-            string how = clean == Career.RollBombs ? "Perfect roll!" : clean == 3 ? "Good roll" : clean == 2 ? "Rough roll" : "Messy roll";
-            FloatingText.Popup(transform.position + Vector3.up * 1.2f, how + (gain > 0f ? $"  +{gain:0.0} skill" : ""),
-                clean >= 3 ? Genres.ColorOf(CurrentGenre) : new Color(0.55f, 0.56f, 0.6f), 18);
-            _strumBounce = 1.5f;
+            return clean;
         }
 
         /// <summary>Cymbal Crash: lands on the biggest bunch of people in range and hits everyone around that spot.</summary>

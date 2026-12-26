@@ -982,7 +982,7 @@ namespace MusicWorld.World
             _rig.Tick(Time.deltaTime);
         }
 
-        public void TakeHit(float damage, bool critical, Genre genre, bool sameNote = false, bool byBand = false)
+        public void TakeHit(float damage, bool critical, Genre genre, bool sameNote = false, BandMember by = null)
         {
             if (!CanBeHit) return;
 
@@ -992,7 +992,7 @@ namespace MusicWorld.World
             _tasteRevealed = true; // the hit shows what they like
             _hitWith |= 1 << (int)genre; // if they dislike it they look angry (while it keeps playing)
             Resistance -= damage;
-            if (_session != null) _session.OnHit(genre, sameNote, byBand);
+            if (_session != null) _session.OnHit(genre, sameNote, by);
             _barRoot.gameObject.SetActive(true);
             _flashTimer = 0.08f;
 
@@ -1014,7 +1014,7 @@ namespace MusicWorld.World
                 Resistance = 0f;
                 if (IsReporter) WinOverReporter();
                 else if (IsOfficer) WinOverOfficer(genre);
-                else Defeat(critical, liked, hated);
+                else Defeat(critical, liked, hated, by);
             }
             else if (IsAngry && !MyGroup.Patrons && !IsReporter && !IsOfficer && !MyGroup.Moaned && GroupSize() > 1)
             {
@@ -1026,7 +1026,7 @@ namespace MusicWorld.World
 
         static readonly string[] GrudgingLines = { "Hmph. Not bad, I suppose.", "Still not my thing...", "Fine. I'll listen. Briefly." };
 
-        void Defeat(bool critical, bool liked, bool hated = false)
+        void Defeat(bool critical, bool liked, bool hated = false, BandMember by = null)
         {
             EndVisitProps();
             CurrentState = State.Listening;
@@ -1035,10 +1035,12 @@ namespace MusicWorld.World
             // Most who stop to listen give a small tip. A style they like makes them likelier to, and a bit more
             // generous; new fans always tip.
             // A crit makes a fan, and now and then the busker's charisma does without one.
-            bool charmed = critical || Random.value < Career.CharmFanChanceAt(Career.Attribute(HeroAttribute.Charisma));
+            // (One of the band won them over: it's that member's charisma.)
+            int charisma = by != null ? by.Attribute(HeroAttribute.Charisma) : Career.Attribute(HeroAttribute.Charisma);
+            bool charmed = critical || Random.value < Career.CharmFanChanceAt(charisma);
             float tipChance = charmed ? 1f : TipChanceFor(Level, liked);
             decimal tipAmount = Random.value < tipChance
-                ? Career.CharmedTip(_tipBase * (liked ? 1.5f : 1f) * (critical ? 1.5f : 1f))
+                ? Career.CharmedTip(_tipBase * (liked ? 1.5f : 1f) * (critical ? 1.5f : 1f), charisma)
                 : 0m;
             IsFan = charmed && !hated;
             // Won over in a style they dislike: they'll listen, grudgingly, but never tip or become a fan.
@@ -1068,7 +1070,7 @@ namespace MusicWorld.World
             JoinCrowd();
             _listenTimeLeft = Random.Range(6f, 10f) * (IsFan ? 1.5f : 1f) * (liked ? 1.5f : 1f);
 
-            _session.OnDefeated(0, IsFan, liked, hated); // the tip counts once it's in the case
+            _session.OnDefeated(0, IsFan, liked, hated, by); // the tip counts once it's in the case
         }
 
         /// <summary>

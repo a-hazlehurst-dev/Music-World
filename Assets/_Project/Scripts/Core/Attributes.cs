@@ -26,50 +26,50 @@ namespace MusicWorld.Core
         public HeroAttribute Id;
         public string Name;
         public Color Color;
-        /// <summary>What it gives at a value (0..100), e.g. "+12% speed".</summary>
-        public Func<int, string> Effect;
+        /// <summary>What it gives at a value (0..100) to someone playing this instrument, e.g. "+12% speed".</summary>
+        public Func<int, Instrument, string> Effect;
         /// <summary>The instrument it's for, which is the only one it helps with; null for the rest.</summary>
         public Instrument? Plays;
 
-        static string InstrumentEffect(int v) => $"+{(Career.InstrumentPlayingAt(v) - 1f) * 100f:0.#}% damage, speed";
+        static string InstrumentEffect(int v, Instrument playing) => $"+{(Career.InstrumentPlayingAt(v) - 1f) * 100f:0.#}% damage, speed";
 
         public static readonly AttributeDef[] All =
         {
             new AttributeDef
             {
                 Id = HeroAttribute.Timing, Name = "Timing", Color = Palette.Teal,
-                Effect = v => $"{Career.CritChanceAt(v) * 100f:0.0}% crits" +
-                    (Career.Instrument == Instrument.Drums ? $"\n{Career.BeatMissChanceAt(v) * 100f:0}% late" : "")
+                Effect = (v, playing) => $"{Career.CritChanceAt(v) * 100f:0.0}% crits" +
+                    (playing == Instrument.Drums ? $"\n{Career.BeatMissChanceAt(v) * 100f:0}% late" : "")
             },
             new AttributeDef
             {
                 Id = HeroAttribute.Power, Name = "Power", Color = Palette.Coral,
-                Effect = v => $"+{(Career.PowerDamageAt(v) - 1f) * 100f:0.#}% damage"
+                Effect = (v, playing) => $"+{(Career.PowerDamageAt(v, playing) - 1f) * 100f:0.#}% damage"
             },
             new AttributeDef
             {
                 Id = HeroAttribute.Rhythm, Name = "Rhythm", Color = Palette.Lavender,
-                Effect = v => $"+{(Career.RhythmSpeedAt(v) - 1f) * 100f:0}% speed"
+                Effect = (v, playing) => $"+{(Career.RhythmSpeedAt(v) - 1f) * 100f:0}% speed"
             },
             new AttributeDef
             {
                 Id = HeroAttribute.Charisma, Name = "Charisma", Color = Palette.Butter,
-                Effect = v => $"+{(Career.CharismaTipsAt(v) - 1f) * 100f:0.#}% tips\n{Career.CharmFanChanceAt(v) * 100f:0.0}% fans"
+                Effect = (v, playing) => $"+{(Career.CharismaTipsAt(v) - 1f) * 100f:0.#}% tips\n{Career.CharmFanChanceAt(v) * 100f:0.0}% fans"
             },
             new AttributeDef
             {
                 Id = HeroAttribute.Stamina, Name = "Stamina", Color = Palette.Leaf,
-                Effect = v => $"{Career.BaseGigEnergyCost * Career.StaminaEnergyAt(v):0.0} energy a set"
+                Effect = (v, playing) => $"{Career.BaseGigEnergyCost * Career.StaminaEnergyAt(v):0.0} energy a set"
             },
             new AttributeDef
             {
                 Id = HeroAttribute.Songwriting, Name = "Songwriting", Color = Palette.Heart,
-                Effect = v => $"+{Career.SongwritingQualityAt(v):0} quality\n+{Career.SongwritingPolishAt(v)} a polish"
+                Effect = (v, playing) => $"+{Career.SongwritingQualityAt(v):0} quality\n+{Career.SongwritingPolishAt(v)} a polish"
             },
             new AttributeDef
             {
                 Id = HeroAttribute.Creativity, Name = "Creativity", Color = Palette.Wood,
-                Effect = v => $"+{Career.CreativityQualityAt(v):0.#} quality\n{Career.CatchyChanceAt(v) * 100f:0}% catchy"
+                Effect = (v, playing) => $"+{Career.CreativityQualityAt(v):0.#} quality\n{Career.CatchyChanceAt(v) * 100f:0}% catchy"
             },
             new AttributeDef
             {
@@ -140,7 +140,8 @@ namespace MusicWorld.Core
         static float Above(float value) => value - StartingAttribute;
 
         /// <summary>Power: +1% damage a point (+0.6% for drums, whose bombs hit groups).</summary>
-        public static float PowerDamageAt(float value) => 1f + (Instrument == Instrument.Drums ? 0.006f : 0.01f) * Above(value);
+        public static float PowerDamageAt(float value) => PowerDamageAt(value, Instrument);
+        public static float PowerDamageAt(float value, Instrument playing) => 1f + (playing == Instrument.Drums ? 0.006f : 0.01f) * Above(value);
         /// <summary>Rhythm: 1% faster a point.</summary>
         public static float RhythmSpeedAt(float value) => 1f + 0.01f * Above(value);
         /// <summary>An instrument's own attribute: 0.6% more damage and 0.6% faster a point, on that instrument only.</summary>
@@ -173,7 +174,8 @@ namespace MusicWorld.Core
         public static float CatchyChanceAt(float value) => 0.05f + 0.004f * Above(value);
 
         /// <summary>A tip worth about this many pounds, plus charisma's bonus.</summary>
-        public static decimal CharmedTip(float pounds) => Money.Tip(pounds * CharismaTipsAt(Attribute(HeroAttribute.Charisma)));
+        public static decimal CharmedTip(float pounds) => CharmedTip(pounds, Attribute(HeroAttribute.Charisma));
+        public static decimal CharmedTip(float pounds, int charisma) => Money.Tip(pounds * CharismaTipsAt(charisma));
 
         /// <summary>Someone of a higher level than the hero is harder to impress: hits do 20% less for each level between them
         /// (on top of their bigger hit points). Someone of the hero's level or below takes the full hit.</summary>

@@ -1084,6 +1084,7 @@ namespace MusicWorld.Core
             _busker.ShowFineTicket(false);
             _busker.SetChairOut(ChairPlaced); // (only if you own one, and set it out)
             ShowBand();
+            BandStartsSet();
             if (venue.Indoors) SeatRegulars();
             else PopulateStreet();
             _spawnTimer = 0.5f;
@@ -1093,10 +1094,14 @@ namespace MusicWorld.Core
 
         /// <summary>A passer-by took a hit from this style: a little experience for it, and for the hero.</summary>
         /// <param name="sameNote">The note has already hit someone else (a bass's cone of sound).</param>
-        /// <param name="byBand">A band member's note: the experience is for what the hero plays.</param>
-        public void OnHit(Genre genre, bool sameNote = false, bool byBand = false)
+        /// <param name="by">The band member whose note it was (null: the hero's). The experience is theirs.</param>
+        public void OnHit(Genre genre, bool sameNote = false, BandMember by = null)
         {
-            if (byBand) return;
+            if (by != null)
+            {
+                if (!sameNote) EarnBandXp(by, by.XpPerHit, true);
+                return;
+            }
             EarnXp(genre, Career.HitXp * Instruments.XpPerHit);
             // A drummer's bomb hits a whole group in one frame, and a cone of sound one after another: only the first hit counts for the hero, so every
             // instrument levels up at the same pace.
@@ -1126,11 +1131,14 @@ namespace MusicWorld.Core
             {
                 EarnXp(_busker.CurrentGenre, Career.SetCompleteXp);
                 EarnHeroXp(Career.HeroXpPerSet);
+                foreach (var player in _band) if (!player.Asleep) EarnBandXp(player.Member, Career.HeroXpPerSet);
             }
             Career.SetsPlayed++;
             (SetInspirationChange, SetInspirationWhy) = Career.InspireFromSet(Career.VenueIndex, _setMinutes, SetStoppedByPolice || SetFellAsleep);
             CurrentSong = null;
+            BandOnStageNow(true);
             GameClock.Advance(_setMinutes);
+            BandOnStageNow(false);
             Career.GetHungry(Career.GigHunger * _setMinutes / GameClock.SetMinutes);
             ActivePermit = null;
             _busker.ShowPermitTicket(false);
@@ -1147,6 +1155,7 @@ namespace MusicWorld.Core
             // How the set left the busker feeling.
             SetHappinessChange = Career.SetHappiness(SetListeners, SetNewFans, SetTips, SetWalkedAway, SetFine > 0, SetStoppedByPolice);
             Career.ChangeHappiness(SetHappinessChange);
+            BandAfterSet();
             // A happy reporter files a story; it's in tomorrow morning's paper.
             if (SetReporterWon)
             {
@@ -1182,6 +1191,7 @@ namespace MusicWorld.Core
                 Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Busker.SittingEnergyPerSet * Time.deltaTime / setDuration);
             else
                 Career.Energy = Mathf.Max(0f, Career.Energy - Career.GigEnergyCost * Time.deltaTime / setDuration);
+            TireBand(Time.deltaTime / setDuration);
             if (TimeLeft <= 0f)
             {
                 TimeLeft = 0f;
@@ -1495,7 +1505,7 @@ namespace MusicWorld.Core
 
         // Called by passers-by.
         /// <param name="grudging">Won over in the style they like least: they won't be humming the song.</param>
-        public void OnDefeated(decimal tip, bool becameFan, bool likedGenre, bool grudging = false)
+        public void OnDefeated(decimal tip, bool becameFan, bool likedGenre, bool grudging = false, BandMember by = null)
         {
             if (!grudging) SpreadCurrentSong(likedGenre, becameFan);
             if (tip > 0) _busker.AddCoin();
@@ -1505,6 +1515,7 @@ namespace MusicWorld.Core
             if (likedGenre) SetLikedIt++;
             EarnXp(_busker.CurrentGenre, Career.DefeatXp);
             EarnHeroXp(Career.HeroXpPerWin);
+            if (by != null) EarnBandXp(by, Career.HeroXpPerWin + (becameFan ? Career.HeroXpPerFan : 0f));
             if (becameFan)
             {
                 EarnHeroXp(Career.HeroXpPerFan);

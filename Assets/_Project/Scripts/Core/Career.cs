@@ -381,7 +381,10 @@ namespace MusicWorld.Core
             Cash -= food.Price;
             // The food first, then the time it takes, sitting down: the meal's never lost to going hungry while eating it.
             Fullness = UnityEngine.Mathf.Min(MaxFullness, Fullness + food.Fills);
+            bool everyone = food == Sandwich || food == HotMeal; // at home there's enough for the band too
+            if (everyone) foreach (var m in Band) m.Eat(food);
             if (food.Minutes > 0) GameClock.Advance(food.Minutes, true);
+            if (everyone) foreach (var m in Band) m.Enjoyed(food);
             ChangeHappiness(food.Hot ? 6f : 2f); // a hot meal cheers you up more than a sandwich
             if (food.Hot) ChangeHealth(HealthPerHotMeal);
             return true;
@@ -518,7 +521,7 @@ namespace MusicWorld.Core
                  + AfternoonDip * UnityEngine.Mathf.Cos(2f * UnityEngine.Mathf.PI * (h - 14f) / 12f);
         }
 
-        static float SleepinessWith(float pressure, float minuteOfDay) =>
+        public static float SleepinessWith(float pressure, float minuteOfDay) =>
             UnityEngine.Mathf.Clamp((pressure + BodyClock(minuteOfDay)) * SleepinessScale, 0f, 100f);
 
         /// <summary>How sleepy the busker is right now, 0..100.</summary>

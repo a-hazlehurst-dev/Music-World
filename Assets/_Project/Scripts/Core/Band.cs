@@ -9,25 +9,6 @@ namespace MusicWorld.Core
     /// <summary>Somewhere with a notice board for musicians. (Saved by number.)</summary>
     public enum AdPlace { Market, MusicStore, StudentUnion }
 
-    /// <summary>A musician who has answered an ad, or joined the band.</summary>
-    [Serializable]
-    public sealed class BandMember
-    {
-        public string Name;
-        public int Gender, Age, Seed;
-        public Instrument Instrument;
-        /// <summary>How good they are at it, 0..100, like the hero's attributes.</summary>
-        public int Skill;
-        /// <summary>When they answer the ad (absolute game minutes).</summary>
-        public int AnswersAt;
-        /// <summary>The player has seen their answer.</summary>
-        public bool Seen;
-
-        public string FirstName => Name.Split(' ')[0];
-        /// <summary>How hard they hit, against a new hero's 1.</summary>
-        public float Power => Career.BandPowerAt(Skill);
-    }
-
     /// <summary>A "musician wanted" ad on a notice board. Who will answer it, and when, is settled as it goes up.</summary>
     [Serializable]
     public sealed class BandAd
@@ -48,8 +29,24 @@ namespace MusicWorld.Core
     /// </summary>
     public static partial class Career
     {
-        /// <summary>Each band member's share of a set's tips.</summary>
-        public const decimal BandCut = 0.15m;
+        /// <summary>What someone joining expects of the tips, in percent. Less disappoints them after every set, and more pleases them.</summary>
+        public const int FairCut = 15, LowestCut = 5, HighestCut = 30, CutStep = 5;
+        /// <summary>Happiness after a set for each percent above or below that.</summary>
+        const float HappinessPerCutPercent = 0.3f;
+        /// <summary>What a member's happiness settles at with this cut (the hero's is 60): 25 at 5%, 60 at 15% and 75 at 30%.</summary>
+        public static float SettledWithCut(int percent) => SettledHappiness + (percent - FairCut) * (percent < FairCut ? 3.5f : 1f);
+        /// <summary>Told to sit a set out when they could have played.</summary>
+        const float SatOutHappiness = -2f;
+        /// <summary>Energy they get back in an hour awake with nothing to do, when the hero isn't resting.</summary>
+        public const float SpareTimeEnergy = 8f;
+        /// <summary>Someone who starts to feel low leaves after this many days, unless things get better.</summary>
+        public const int DaysTillLeaving = 3;
+        /// <summary>Happiness that changes their mind about it: a good meal alone isn't enough.</summary>
+        public const float StaysAt = 40f;
+        /// <summary>The inspiration a member puts into helping with a song.</summary>
+        const float SongHelpInspiration = 10f;
+        /// <summary>The level that has given enough points for everything a member can use.</summary>
+        public static int MaxMemberLevel => 1 + (AttributeDef.General.Length + 1) * (MaxAttribute - StartingAttribute) / PointsPerLevel;
         /// <summary>Most people in the band besides the hero (one for each instrument).</summary>
         public const int MaxBandMembers = 3;
         /// <summary>How long an ad stays up.</summary>
@@ -74,8 +71,8 @@ namespace MusicWorld.Core
         public static bool BandFull => Band.Count >= MaxBandMembers;
         public static bool BandHas(Instrument instrument) => Band.Exists(m => m.Instrument == instrument);
 
-        /// <summary>A member's hits, against a new hero's 1: 0.3 at skill 5 and 1.25 at 100. (Hits add up fast: people are won over before they walk off.)</summary>
-        public static float BandPowerAt(float skill) => 0.25f + 0.01f * skill;
+        /// <summary>A member plays by the hero's own sums, times this. (Hits add up fast: people are won over before they walk off.)</summary>
+        public const float BandPlaying = 0.28f;
 
         /// <summary>What each board is good for: how many answer, how much better or worse they are, and their ages.</summary>
         public static (string name, string blurb, int answers, float skill, int youngest, int oldest) AdPlaceInfo(AdPlace place)
@@ -118,13 +115,33 @@ namespace MusicWorld.Core
         static BandMember NewMusician(Instrument instrument, float better, int youngest, int oldest, int minutesFromNow)
         {
             var who = PersonProfile.Random();
-            float skill = (8f + 1.3f * (HeroLevel - 1)) * better * UnityEngine.Random.Range(0.65f, 1.35f);
-            return new BandMember
+            var m = new BandMember
             {
                 Name = who.Name, Gender = (int)who.Gender, Age = UnityEngine.Random.Range(youngest, oldest + 1), Seed = UnityEngine.Random.Range(0, 1000000),
-                Instrument = instrument, Skill = Mathf.Clamp(Mathf.RoundToInt(skill), StartingAttribute, MaxAttribute),
-                AnswersAt = GameClock.Minutes + minutesFromNow,
+                Instrument = instrument, AnswersAt = GameClock.Minutes + minutesFromNow,
             };
+            m.StartFresh();
+            m.Level = Mathf.Clamp(Mathf.RoundToInt((HeroLevel + 1) * better * UnityEngine.Random.Range(0.65f, 1.35f)), 1, MaxMemberLevel);
+            // Their points so far: about half on their instrument, and the rest on whatever they like best.
+            var weights = new float[AttributeDef.General.Length];
+            float total = 0f;
+            for (int i = 0; i < weights.Length; i++) total += weights[i] = UnityEngine.Random.Range(0.2f, 1f);
+            int points = (m.Level - 1) * PointsPerLevel, own = (int)AttributeDef.For(instrument).Id;
+            int onOwn = Mathf.Min(MaxAttribute - StartingAttribute, Mathf.RoundToInt(points * 0.45f));
+            m.Attributes[own] += onOwn;
+            for (int left = points - onOwn; left > 0;)
+            {
+                float pick = UnityEngine.Random.value * total;
+                int i = 0;
+                while (i < weights.Length - 1 && pick >= weights[i]) pick -= weights[i++];
+                int id = (int)AttributeDef.General[i].Id;
+                // (Full up: the next one with room.)
+                for (int n = 0; n < weights.Length && m.Attributes[id] >= MaxAttribute; n++) id = (int)AttributeDef.General[(i + n) % weights.Length].Id;
+                if (m.Attributes[id] >= MaxAttribute) { if (m.Attributes[own] < MaxAttribute) id = own; else break; }
+                m.Attributes[id]++;
+                left--;
+            }
+            return m;
         }
 
         public static void TakeDownAd(BandAd ad) => PostedAds.Remove(ad);
@@ -134,6 +151,7 @@ namespace MusicWorld.Core
         public static bool JoinBand(BandAd ad, BandMember who)
         {
             if (BandFull || BandHas(who.Instrument) || !ad.Answers.Contains(who)) return false;
+            who.StartToday();
             Band.Add(who);
             PostedAds.RemoveAll(a => BandFull || a.Instrument == who.Instrument);
             return true;
@@ -154,12 +172,117 @@ namespace MusicWorld.Core
             }
         }
 
-        /// <summary>What each member gets from a set's tips, to the penny.</summary>
-        public static decimal BandCutOf(decimal tips) => Math.Round(tips * BandCut, 2, MidpointRounding.AwayFromZero);
+        /// <summary>What a member gets from a set's tips, to the penny.</summary>
+        public static decimal BandCutOf(decimal tips, BandMember member) => Math.Round(tips * member.CutPercent / 100m, 2, MidpointRounding.AwayFromZero);
+
+        public static void ChangeCut(BandMember member, int steps) =>
+            member.CutPercent = Mathf.Clamp(member.CutPercent + steps * CutStep, LowestCut, HighestCut);
+
+        /// <summary>Lunch, on the hero: for one of the band who's getting hungry.</summary>
+        public static readonly Food BandLunch = new Food { Name = "Lunch", Price = 2, Fills = 25f, Minutes = 0 };
+        public static bool CanBuyLunch(BandMember member) => Cash >= BandLunch.Price && member.Fullness < MaxFullness;
+        public static bool BuyLunch(BandMember member)
+        {
+            if (!CanBuyLunch(member)) return false;
+            Cash -= BandLunch.Price;
+            member.Eat(BandLunch);
+            member.Enjoyed(BandLunch);
+            return true;
+        }
+
+        // ---- The band as time passes (called along with the hero's own) ----
+
+        /// <summary>Things to tell the player about the band, oldest first.</summary>
+        public static readonly List<string> BandNews = new List<string>();
+
+        public static void BandAwake(int from, int to, bool resting)
+        {
+            foreach (var m in Band) m.Awake(from, to, resting || (!m.OnStage && Band.Exists(b => b.OnStage)));
+            BandMoods();
+        }
+
+        public static void BandSleeps(int minutes)
+        {
+            foreach (var m in Band) m.Sleep(minutes);
+            BandMoods();
+        }
+
+        /// <summary>Someone who starts to feel low says so. If nothing's better after a few days they leave, and so does someone whose health gives out.</summary>
+        static void BandMoods()
+        {
+            for (int i = Band.Count - 1; i >= 0; i--)
+            {
+                var m = Band[i];
+                m.SettleInspiration();
+                if (m.OnStage) continue;
+                if (m.Health < RetireBelow)
+                {
+                    BandNews.Add($"<b>{m.FirstName} has left the band.</b>  They were too ill to go on.");
+                    Band.RemoveAt(i);
+                }
+                else if (m.Happiness >= StaysAt) m.LowSince = -1;
+                else if (m.LowSince < 0)
+                {
+                    if (!m.FeelingLow) continue;
+                    m.LowSince = GameClock.Minutes;
+                    BandNews.Add($"<b>{m.FirstName} is unhappy</b> and is thinking of leaving the band.");
+                }
+                else if (GameClock.Minutes - m.LowSince >= DaysTillLeaving * GameClock.MinutesPerDay)
+                {
+                    BandNews.Add($"<b>{m.FirstName} has left the band.</b>  They'd been unhappy for days.");
+                    Band.RemoveAt(i);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A set's over. The ones who played feel about it as the hero does, plus how they feel about their cut; the ones told
+        /// to sit it out (when they were fit to play) are a little put out.
+        /// </summary>
+        /// <param name="inspiration">What the set did for the hero's inspiration.</param>
+        public static void BandAfterSet(List<BandMember> played, float happiness, float inspiration, float hours)
+        {
+            foreach (var m in Band)
+            {
+                if (!played.Contains(m))
+                {
+                    if (m.WhyCantPlay == null && !m.LowEnergy && !m.Unwell) m.ChangeHappiness(SatOutHappiness);
+                    continue;
+                }
+                m.GetHungry(GigHunger * hours);
+                m.ChangeHappiness(happiness + (m.CutPercent - FairCut) * HappinessPerCutPercent);
+                m.SettleInspiration();
+                m.LastSetDay = GameClock.DayIndex;
+                m.ChangeInspiration(inspiration);
+            }
+            BandMoods();
+        }
+
+        /// <summary>What the band adds to a new song: a third of each member's own songwriting, creativity and inspiration (nothing
+        /// from anyone who's feeling low).</summary>
+        public static float BandSongQuality
+        {
+            get
+            {
+                float sum = 0f;
+                foreach (var m in Band)
+                    if (!m.FeelingLow)
+                        sum += Mathf.Max(0f, SongwritingQualityAt(m.Attribute(HeroAttribute.Songwriting)) + CreativityQualityAt(m.Attribute(HeroAttribute.Creativity)) +
+                            (m.Inspiration - PlainInspiration) * QualityPerInspiration) / 3f;
+                return sum;
+            }
+        }
+
+        static void BandHelpedWithSong()
+        {
+            foreach (var m in Band)
+                if (!m.FeelingLow) m.ChangeInspiration(-SongHelpInspiration);
+        }
 
         static void ResetBand()
         {
             Band.Clear();
+            BandNews.Clear();
             PostedAds.Clear();
         }
 
@@ -174,6 +297,9 @@ namespace MusicWorld.Core
             ResetBand();
             if (d.Band != null) Band.AddRange(d.Band); // (none in a save from before bands)
             if (d.Ads != null) PostedAds.AddRange(d.Ads);
+            foreach (var m in Band) m.Ready();
+            foreach (var ad in PostedAds)
+                foreach (var m in ad.Replies) m.Ready();
         }
     }
 }

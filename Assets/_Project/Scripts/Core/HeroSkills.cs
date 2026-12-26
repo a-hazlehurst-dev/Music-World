@@ -72,7 +72,8 @@ namespace MusicWorld.Core
         public static bool HasSkill(HeroSkillDef def) => SkillFits(def) && HeroLevel >= def.Level;
 
         /// <summary>What the next use adds: 1.5 at first, down to 0.4 near the top. About 40 uses to 50 and 115 to 100.</summary>
-        public static float SkillGain(HeroSkill id) => Mathf.Min(MaxSkill - Skill(id), 1.5f - 0.011f * Skill(id));
+        public static float SkillGain(HeroSkill id) => SkillGainAt(Skill(id));
+        public static float SkillGainAt(float value) => Mathf.Min(MaxSkill - value, 1.5f - 0.011f * value);
 
         /// <summary>Used once: a little better at it. Returns how much.</summary>
         public static float PractiseSkill(HeroSkill id)

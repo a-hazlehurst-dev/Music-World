@@ -48,18 +48,8 @@ namespace MusicWorld.UI
                 var def = AttributeDef.General[i];
                 int value = Career.Attribute(def.Id);
                 var card = new Rect(x + i * (cardW + gap), y, cardW, cardH);
-                Pill(card, Color.Lerp(def.Color, Palette.Cream, 0.62f));
+                DrawAttributeCard(card, def, value, Career.Instrument);
                 float cx = card.x + 10, cw = card.width - 20;
-                GUI.Label(new Rect(cx, card.y + 6, cw, 36), $"<size={(cw > 140f ? 22 : 18)}><b>{def.Name}</b></size>", _text);
-
-                // The bar is the attribute itself, 0 to 100.
-                const float valueW = 44f;
-                GUI.Label(new Rect(cx, card.y + 35, cw, 36), $"<b>{value}</b>", _textRight);
-                var bar = new Rect(cx, card.y + 46, cw - valueW, 14);
-                Pill(bar, Palette.Cream);
-                FillBar(bar, value / (float)Career.MaxAttribute, def.Color);
-                GUI.Label(new Rect(cx, card.y + 68, cw, 48), def.Effect(value), _small);
-
                 if (!spending) continue;
                 if (Career.AttributeMaxed(def.Id))
                 {
@@ -85,6 +75,22 @@ namespace MusicWorld.UI
             return y + InstrumentCardH + 12;
         }
 
+        /// <summary>One attribute: its name, value out of 100 and what it gives someone playing this instrument.</summary>
+        void DrawAttributeCard(Rect card, AttributeDef def, int value, Instrument playing)
+        {
+            Pill(card, Color.Lerp(def.Color, Palette.Cream, 0.62f));
+            float cx = card.x + 10, cw = card.width - 20;
+            GUI.Label(new Rect(cx, card.y + 6, cw, 36), $"<size={(cw > 140f ? 22 : 18)}><b>{def.Name}</b></size>", _text);
+
+            // The bar is the attribute itself, 0 to 100.
+            const float valueW = 44f;
+            GUI.Label(new Rect(cx, card.y + 35, cw, 36), $"<b>{value}</b>", _textRight);
+            var bar = new Rect(cx, card.y + 46, cw - valueW, 14);
+            Pill(bar, Palette.Cream);
+            FillBar(bar, value / (float)Career.MaxAttribute, def.Color);
+            GUI.Label(new Rect(cx, card.y + 68, cw, 48), def.Effect(value, playing), _small);
+        }
+
         void DrawInstrumentCard(Rect card, AttributeDef def, bool spending)
         {
             int value = Career.Attribute(def.Id);
@@ -101,7 +107,7 @@ namespace MusicWorld.UI
                 Pill(bar, Palette.Cream);
                 FillBar(bar, value / (float)Career.MaxAttribute, def.Color);
             }
-            GUI.Label(new Rect(cx, card.y + 27, right - cx + 6, 24), $"<size=15>{def.Effect(value)}</size>", _small);
+            GUI.Label(new Rect(cx, card.y + 27, right - cx + 6, 24), $"<size=15>{def.Effect(value, Career.Instrument)}</size>", _small);
 
             if (!spending) return;
             var button = new Rect(card.xMax - buttonW - 6, card.y + 6, buttonW, card.height - 14);

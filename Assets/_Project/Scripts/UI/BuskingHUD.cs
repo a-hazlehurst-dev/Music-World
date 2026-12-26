@@ -219,6 +219,7 @@ namespace MusicWorld.UI
             if (paperWaiting) DrawNewspaperIcon();
             if (levelUpIcon) DrawLevelUpIcon(paperWaiting);
             DrawGrumpyNotice();
+            DrawBandNotice();
             DrawNewSkill();
             DrawPassing();
             DrawCornerClock();
@@ -5342,23 +5343,27 @@ namespace MusicWorld.UI
 
         /// <summary>
         /// The needs and inspiration as a row of meters (name above, bar below, no numbers), each with faint ticks where a
-        /// penalty starts, and how fast happiness and health are falling. Used on the profile.
+        /// penalty starts, and how fast happiness and health are falling. The hero's on the profile, or a band member's.
         /// </summary>
-        void DrawNeedMeters(Rect area)
+        void DrawNeedMeters(Rect area, BandMember member = null)
         {
+            var m = member;
+            float energy = m?.Energy ?? Career.Energy, food = m?.Fullness ?? Career.Fullness, sleepiness = m?.Sleepiness ?? Career.Sleepiness,
+                happiness = m?.Happiness ?? Career.Happiness, health = m?.Health ?? Career.Health, inspiration = m?.Inspiration ?? Career.Inspiration;
+            bool sleepy = m?.Sleepy ?? Career.Sleepy;
             (string name, float fill, Color colour, float[] ticks)[] needs =
             {
-                ("Energy", Career.Energy / Career.MaxEnergy,
-                    Career.Energy < Career.TiredThreshold ? Palette.Coral : Palette.Leaf, new[] { Career.TiredThreshold / Career.MaxEnergy }),
-                ("Food", Career.Fullness / Career.MaxFullness,
-                    Career.Hungry ? Palette.Coral : Palette.Butter, new[] { Career.HungryThreshold / Career.MaxFullness }),
-                ("Sleepiness", Career.Sleepiness / 100f,
-                    Career.Sleepy ? Palette.Coral : Palette.Lavender, new[] { Career.GrumpyFrom / 100f }),
-                ("Happiness", Career.Happiness / Career.MaxHappiness,
-                    Career.FeelingLow ? Palette.Coral : Career.InGreatSpirits ? Palette.Heart : Palette.Peach, new[] { Career.LowHappiness / 100f, Career.HighHappiness / 100f }),
-                ("Health", Career.Health / Career.MaxHealth,
-                    Career.Unwell ? Palette.Coral : Palette.Teal, new[] { Career.UnwellHealth / 100f, Career.TooIllHealth / 100f }),
-                ("Inspiration", Career.Inspiration / Career.MaxInspiration, InspirationColour, new[] { Career.LowInspiration / Career.MaxInspiration, Career.PlainInspiration / Career.MaxInspiration }),
+                ("Energy", energy / Career.MaxEnergy,
+                    energy < Career.TiredThreshold ? Palette.Coral : Palette.Leaf, new[] { Career.TiredThreshold / Career.MaxEnergy }),
+                ("Food", food / Career.MaxFullness,
+                    food < Career.HungryThreshold ? Palette.Coral : Palette.Butter, new[] { Career.HungryThreshold / Career.MaxFullness }),
+                ("Sleepiness", sleepiness / 100f,
+                    sleepy ? Palette.Coral : Palette.Lavender, new[] { Career.GrumpyFrom / 100f }),
+                ("Happiness", happiness / Career.MaxHappiness,
+                    happiness < Career.LowHappiness ? Palette.Coral : happiness >= Career.HighHappiness ? Palette.Heart : Palette.Peach, new[] { Career.LowHappiness / 100f, Career.HighHappiness / 100f }),
+                ("Health", health / Career.MaxHealth,
+                    health < Career.UnwellHealth ? Palette.Coral : Palette.Teal, new[] { Career.UnwellHealth / 100f, Career.TooIllHealth / 100f }),
+                ("Inspiration", inspiration / Career.MaxInspiration, InspirationColourAt(inspiration), new[] { Career.LowInspiration / Career.MaxInspiration, Career.PlainInspiration / Career.MaxInspiration }),
             };
             const float gap = 24f;
             float cw = (area.width - gap * (needs.Length - 1)) / needs.Length;
@@ -5367,8 +5372,8 @@ namespace MusicWorld.UI
                 var n = needs[i];
                 float cx = area.x + i * (cw + gap);
                 GUI.Label(new Rect(cx, area.y, cw, 24), $"<b>{n.name}</b>", _small);
-                float drop = n.name == "Happiness" ? Career.HappinessDrop() : n.name == "Health" ? Career.HealthDrop() : 0f;
-                string falling = drop > 0f ? $"-{drop:0}/hour" : i < 2 && Career.Sleepy ? $"drops x{Career.SleepyDrainFactor:0.#}" : "";
+                float drop = n.name == "Happiness" ? m?.HappinessDrop() ?? Career.HappinessDrop() : n.name == "Health" ? m?.HealthDrop() ?? Career.HealthDrop() : 0f;
+                string falling = drop > 0f ? $"-{drop:0}/hour" : i < 2 && sleepy ? $"drops x{Career.SleepyDrainFactor:0.#}" : "";
                 if (falling != "") GUI.Label(new Rect(cx, area.y, cw, 24), $"<color={WorseColour}>{falling}</color>", new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
                 var bar = new Rect(cx, area.y + 26, cw, 16);
                 Pill(bar, Card);
@@ -5787,7 +5792,7 @@ namespace MusicWorld.UI
             var panel = Panel(1100, 960);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
             GUI.Label(new Rect(x, y, w, 56), $"{MusicStore.Name}: music store", _title);
-            DrawAdBoardButton(new Rect(x + w - 220, y + 2, 220, 52));
+            DrawAdBoardButton(new Rect(x + w - 220, y - 8, 220, 52));
             y += 60;
             var week = new System.Text.StringBuilder();
             for (int d = 0; d < 7; d++)

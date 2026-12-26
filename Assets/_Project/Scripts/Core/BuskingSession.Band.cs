@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MusicWorld.Music;
 using MusicWorld.Player;
 using MusicWorld.World;
 using UnityEngine;
@@ -28,8 +29,20 @@ namespace MusicWorld.Core
         void ShowBand()
         {
             HideBand();
-            foreach (var member in Career.Band) _band.Add(BandPlayer.Create(member, _busker, this));
+            foreach (var member in Career.Band)
+                if (member.PlaysNext) _band.Add(BandPlayer.Create(member, _busker, this));
             ArrangeBand();
+            TellSynth();
+        }
+
+        /// <summary>The backing has a part for everyone who's on stage and awake.</summary>
+        void TellSynth()
+        {
+            if (GuitarSynth.Instance == null) return;
+            int instruments = 0;
+            foreach (var player in _band)
+                if (!player.Asleep) instruments |= 1 << (int)player.Instrument;
+            GuitarSynth.Instance.SetBand(instruments);
         }
 
         void ArrangeBand()
@@ -76,14 +89,66 @@ namespace MusicWorld.Core
             foreach (var player in _band)
                 if (player != null) Destroy(player.gameObject);
             _band.Clear();
+            TellSynth();
         }
 
         /// <summary>The set's over: everyone gets their cut of what's in the case.</summary>
         void PayBand()
         {
             SetBandSize = _band.Count;
-            SetBandPay = _band.Count * Career.BandCutOf(SetTips);
+            SetBandPay = 0m;
+            foreach (var player in _band) SetBandPay += Career.BandCutOf(SetTips, player.Member);
             Career.Cash -= SetBandPay;
+        }
+
+        // ---- What a set does to them ----
+
+        /// <summary>Who in the band went up a level in the last set.</summary>
+        public readonly List<BandMember> SetBandLevels = new List<BandMember>();
+        readonly Dictionary<BandMember, int> _bandHitFrame = new Dictionary<BandMember, int>();
+        readonly HashSet<BandMember> _bandStartedWornOut = new HashSet<BandMember>();
+
+        void BandStartsSet()
+        {
+            SetBandLevels.Clear();
+            _bandHitFrame.Clear();
+            _bandStartedWornOut.Clear();
+            foreach (var player in _band)
+                if (player.Member.Energy < Career.WornOutBelow) _bandStartedWornOut.Add(player.Member);
+        }
+
+        /// <param name="hit">For a note that landed: only the first person it hits counts, as for the hero.</param>
+        void EarnBandXp(BandMember member, float xp, bool hit = false)
+        {
+            if (hit)
+            {
+                if (_bandHitFrame.TryGetValue(member, out int frame) && frame == Time.frameCount) return;
+                _bandHitFrame[member] = Time.frameCount;
+            }
+            if (member.AddXp(xp) > 0 && !SetBandLevels.Contains(member)) SetBandLevels.Add(member);
+        }
+
+        /// <summary>Playing tires them as it does the hero: this share of a full set went by.</summary>
+        void TireBand(float share)
+        {
+            foreach (var player in _band)
+                if (!player.Asleep) player.Member.ChangeEnergy(-player.Member.SetEnergy * share);
+            TellSynth();
+        }
+
+        void BandOnStageNow(bool on)
+        {
+            foreach (var player in _band) player.Member.OnStage = on;
+        }
+
+        readonly List<BandMember> _played = new List<BandMember>();
+
+        void BandAfterSet()
+        {
+            _played.Clear();
+            foreach (var player in _band) _played.Add(player.Member);
+            foreach (var member in _bandStartedWornOut) member.ChangeHealth(-Career.WornOutSetHealth);
+            Career.BandAfterSet(_played, SetHappinessChange, SetInspirationChange, _setMinutes / (float)GameClock.SetMinutes);
         }
 
         /// <summary>Is there a band member standing just here? (The crowd keeps off their toes.)</summary>

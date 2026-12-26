@@ -348,8 +348,19 @@ the damage and speed that style levels gave. **[Prototype]**
 - **In a set** they set up round the hero and stay there, each with their instrument's own attack (notes, a cone, chain lightning or bombs), aimed at whoever
   the player clicked on, or the nearest person. The backing music gains each member's part. Hits they land give the hero no experience;
   people they win over count as the band's.
-- **Tips:** each member takes a cut at the end of the set, shown on the set's summary. In simulated sets a guitarist with one beginner alongside wins over about 1.4
-  times as many people as alone, and about 3.5 times with a full band.
+- **Tips:** each member takes a cut at the end of the set, shown on the set's summary. In simulated sets a guitarist with one member alongside wins over about 1.6
+  times as many people as alone, and 3 to 3.5 times with a full band.
+- **Members are like the hero:** each has the same meters (energy, food, sleepiness, happiness, health, inspiration), attributes (the general ones and their own
+  instrument's), levels and skills, all by the hero's own sums. In a set they hit 0.28 times as hard as the hero would with the same attributes. They earn
+  experience for what they do in a set and get 5 points a level, which the player spends with Practise. That's done in their own time: it takes 3 of their energy
+  and none of the hero's day, and not on low energy. A drummer learns the Drum Roll at level 2, plays it by themself when it's charged, and gets better with use.
+  Charisma counts for the people that member wins over. A third of each member's songwriting, creativity and inspiration goes into a new song's quality.
+- **Looking after them:** the band eats when the hero eats at home, and rests and sleeps when the hero does. They get 8 energy an hour back in their spare time.
+  The player can also buy one of them lunch (£2, food +25). Out of energy in a set, a member nods off while the rest play on.
+- **Managing them:** on the band page the player sets each member's cut (5% to 30%; they expect 15%), sits them out of sets (they rest, but don't like it if they
+  were fit to play) or lets them go. Their cut sets where their happiness settles: 25 on 5%, 60 on 15%, 75 on 30%.
+- **Leaving:** a member whose happiness falls under 30 says so, and leaves 3 days later unless it gets back to 40. One whose health runs out leaves at once. The map's
+  band button shows "!" when someone needs something and "+" when someone has points to spend.
 
 ### Skills
 
