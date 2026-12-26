@@ -132,6 +132,11 @@ namespace MusicWorld.Core
         /// <summary>A tip worth about this many pounds, plus charisma's bonus.</summary>
         public static decimal CharmedTip(float pounds) => Money.Tip(pounds * CharismaTipsAt(Attribute(HeroAttribute.Charisma)));
 
+        /// <summary>Someone of a higher level than the hero is harder to impress: hits do 20% less for each level between them
+        /// (on top of their bigger hit points). Someone of the hero's level or below takes the full hit.</summary>
+        public const float HitPerLevelAbove = 0.8f;
+        public static float LevelGapFactor(int personLevel) => Mathf.Pow(HitPerLevelAbove, Mathf.Max(0, personLevel - HeroLevel));
+
         /// <summary>Damage and speed in a style: the hero's attributes, plus the style's own bonus if that's switched on.</summary>
         public static float DamageMultiplier(Genre genre) =>
             PowerDamageAt(Attribute(HeroAttribute.Power)) * (StyleBonuses ? GenreDamageMultiplier(genre) : 1f);
