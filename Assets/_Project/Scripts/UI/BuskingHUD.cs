@@ -5265,7 +5265,7 @@ namespace MusicWorld.UI
             DrawNeedMeters(new Rect(x, y, w, 44));
             y += 58;
 
-            y = DrawProfileAttributes(x, y, w, effects.Count > 0);
+            y = DrawProfileAttributes(x, y, w);
 
             // Inventory: items in the first slots, then any police fine tickets (these don't use up item slots).
             GUI.Label(new Rect(x, y, w, 34), $"<b>Equipment</b>", _text);
@@ -5301,6 +5301,7 @@ namespace MusicWorld.UI
                     GUI.Label(slot, "<color=#5F6472>empty</color>", Centred(_small));
                 }
             }
+            DrawStatTip();
         }
 
         /// <summary>The week ahead: which venues are open when, with today highlighted.</summary>

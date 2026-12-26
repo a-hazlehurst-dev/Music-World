@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using MusicWorld.Core;
 using MusicWorld.Music;
@@ -90,8 +91,8 @@ namespace MusicWorld.UI
                 "Stop here", passed => _session.TrainAttribute(def.Id, passed));
         }
 
-        /// <summary>Profile: the attributes, what they add up to in a set (at best, and now if different), and the styles.</summary>
-        float DrawProfileAttributes(float x, float y, float w, bool penalised)
+        /// <summary>Profile: the attributes, what they add up to in a set right now, and the styles.</summary>
+        float DrawProfileAttributes(float x, float y, float w)
         {
             bool drums = Career.Instrument == Instrument.Drums;
             y = DrawHeroLevel(x, y, w);
@@ -105,23 +106,25 @@ namespace MusicWorld.UI
             y += 40;
             var best = _busker.StatsFor(genre, false);
             var now = _busker.StatsFor(genre, true);
-            // Drums: a bomb's hit in the middle of its blast and at its edge, as the set works it out (NoteProjectile.Explode).
-            string DamageText(float d) => drums ? $"{d * NoteProjectile.ExplosionCentre:0.0} <size=16>edge {d * NoteProjectile.ExplosionEdge:0.0}</size>" : $"{d:0.0}";
-            (string name, string best, string now)[] stats =
+            // The big number is what the hero would play with now, with how far that is from their normal beside its name.
+            (Busker.SetStat stat, string name, string now, float change)[] stats =
             {
-                (drums ? "bomb damage" : "damage a note", DamageText(best.damage), DamageText(now.damage)),
-                (drums ? "hits a second" : "notes a second", $"{1f / best.interval:0.00}", $"{1f / now.interval:0.00}"),
-                ("crit chance", $"{best.crit * 100f:0.0}%", $"{now.crit * 100f:0.0}%"),
+                (Busker.SetStat.Damage, drums ? "bomb damage" : "damage a note", SetStatText(Busker.SetStat.Damage, now.damage, true), now.damage / best.damage),
+                (Busker.SetStat.Speed, drums ? "hits a second" : "notes a second", SetStatText(Busker.SetStat.Speed, 1f / now.interval, true), best.interval / now.interval),
+                (Busker.SetStat.Crit, "crit chance", SetStatText(Busker.SetStat.Crit, now.crit, true), now.crit / best.crit),
             };
             const float gap = 14f;
             float cw = (w - gap * (stats.Length - 1)) / stats.Length;
+            _statCards.Clear();
             for (int i = 0; i < stats.Length; i++)
             {
                 var r = new Rect(x + i * (cw + gap), y, cw, 74);
                 Pill(r, Card);
-                GUI.Label(new Rect(r.x, r.y + 6, r.width, 36), stats[i].best, _statNumber);
-                GUI.Label(new Rect(r.x, r.y + 42, r.width, 26), stats[i].name +
-                    (penalised && stats[i].now != stats[i].best ? $"   <color=#B03A2E>now {stats[i].now}</color>" : ""), _statLabel);
+                GUI.Label(new Rect(r.x, r.y + 6, r.width, 36), stats[i].now, _statNumber);
+                string change = ChangeText(stats[i].change);
+                GUI.Label(new Rect(r.x, r.y + 42, r.width, 26), stats[i].name + (change == "" ? "" : $"   {change}"), _statLabel);
+                DrawInfoIcon(InfoIconRect(r));
+                _statCards.Add((stats[i].stat, stats[i].name, r));
             }
             y += 90;
 
@@ -138,6 +141,98 @@ namespace MusicWorld.UI
                 GUI.Label(r, known ? $"<b>{g}</b>   Lv {Career.GenreLevel(g)}/{Career.MaxGenreLevel}" : $"{g}   not learned", Centred(_small));
             }
             return y + 62;
+        }
+
+        // ---- What a number is made of ----
+
+        const string BetterColour = "#2B7347", WorseColour = "#B03A2E";
+        const float StatTipDelay = 1f;
+        readonly List<(Busker.SetStat stat, string name, Rect card)> _statCards = new List<(Busker.SetStat, string, Rect)>();
+        int _statTip = -1;
+        float _statTipSince, _statTipSeen;
+
+        static Rect InfoIconRect(Rect card) => new Rect(card.xMax - 34, card.y + 10, 24, 24);
+
+        void DrawInfoIcon(Rect r)
+        {
+            var old = GUI.color;
+            GUI.color = Palette.UiTextSoft;
+            GUI.DrawTexture(r, _circle);
+            GUI.color = old;
+            GUI.Label(r, "<color=#FFFFFF><size=16><b>i</b></size></color>", _textCentre);
+        }
+
+        /// <summary>Drums: a bomb's hit in the middle of its blast and, if asked, at its edge, as the set works it out (NoteProjectile.Explode).</summary>
+        static string SetStatText(Busker.SetStat stat, float value, bool withEdge = false)
+        {
+            if (stat == Busker.SetStat.Crit) return $"{value * 100f:0.0}%";
+            if (stat == Busker.SetStat.Speed) return $"{value:0.00}";
+            if (Career.Instrument != Instrument.Drums) return $"{value:0.0}";
+            return $"{value * NoteProjectile.ExplosionCentre:0.0}" + (withEdge ? $" <size=16>edge {value * NoteProjectile.ExplosionEdge:0.0}</size>" : "");
+        }
+
+        /// <summary>"+5%" in green or "-12%" in red; nothing if it's as good as unchanged.</summary>
+        static string ChangeText(float factor)
+        {
+            float percent = (factor - 1f) * 100f;
+            if (Mathf.Abs(percent) < 0.05f) return "";
+            return $"<color={(percent > 0f ? BetterColour : WorseColour)}><b>{(percent > 0f ? "+" : "-")}{Mathf.Abs(percent):0.#}%</b></color>";
+        }
+
+        /// <summary>Resting the mouse on a number's icon for a second shows what goes into it. Drawn after the rest of the
+        /// profile, so it sits on top.</summary>
+        void DrawStatTip()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            int over = _statCards.FindIndex(c =>
+            {
+                var icon = InfoIconRect(c.card);
+                return new Rect(icon.x - 6, icon.y - 6, icon.width + 12, icon.height + 12).Contains(Event.current.mousePosition);
+            });
+            // (Not drawn for a moment: the profile was closed, so the second starts again.)
+            if (over != _statTip || Time.unscaledTime - _statTipSeen > 0.5f)
+            {
+                _statTip = over;
+                _statTipSince = Time.unscaledTime;
+            }
+            _statTipSeen = Time.unscaledTime;
+            if (over < 0 || Time.unscaledTime - _statTipSince < StatTipDelay) return;
+
+            var (stat, name, card) = _statCards[over];
+            var genre = _busker.CurrentGenre;
+            var (start, parts) = _busker.StatBreakdown(stat, genre);
+            const float rowH = 27f, pad = 20f, width = 430f;
+            bool edge = stat == Busker.SetStat.Damage && Career.Instrument == Instrument.Drums;
+            float h = pad * 2 + 34 + rowH * (parts.Count + 3 + (edge ? 1 : 0)) + 14;
+            var box = new Rect(Mathf.Clamp(card.xMax - width, 10f, _w - width - 10f), Mathf.Max(10f, card.y - h - 10f), width, h);
+            Pill(new Rect(box.x - 3, box.y - 3, box.width + 6, box.height + 10), new Color(0.24f, 0.26f, 0.34f, 0.35f));
+            Pill(box, Palette.Cream);
+            float x = box.x + pad, w = box.width - pad * 2, y = box.y + pad;
+            var right = new GUIStyle(_small) { alignment = TextAnchor.MiddleRight };
+            void Row(string label, string value)
+            {
+                GUI.Label(new Rect(x, y, w, rowH), label, _small);
+                GUI.Label(new Rect(x, y, w, rowH), value, right);
+                y += rowH;
+            }
+            string Effect(Busker.StatPart part) => !part.Changes ? "no change"
+                : part.Factor != 1f ? ChangeText(part.Factor)
+                : $"<color={(part.Add > 0f ? BetterColour : WorseColour)}><b>{(part.Add > 0f ? "+" : "-")}{Mathf.Abs(part.Add) * 100f:0.0} points</b></color>";
+
+            GUI.Label(new Rect(x, y, w, 30), $"<b>What makes up {name}</b>", _text);
+            y += 34;
+            Row("Every hero starts with", SetStatText(stat, start));
+            foreach (var part in parts) if (!part.Condition) Row(part.Label, Effect(part));
+            var (damage, interval, crit) = _busker.StatsFor(genre, false);
+            Row("<b>Normally</b>", $"<b>{SetStatText(stat, stat == Busker.SetStat.Damage ? damage : stat == Busker.SetStat.Speed ? 1f / interval : crit)}</b>");
+            Line(new Rect(x, y + 2, w, 2), Card);
+            y += 7;
+            foreach (var part in parts) if (part.Condition) Row(part.Label, Effect(part));
+            Line(new Rect(x, y + 2, w, 2), Card);
+            y += 7;
+            (damage, interval, crit) = _busker.StatsFor(genre, true);
+            Row("<b>Right now</b>", $"<b>{SetStatText(stat, stat == Busker.SetStat.Damage ? damage : stat == Busker.SetStat.Speed ? 1f / interval : crit)}</b>");
+            if (edge) Row("At the edge of the blast", $"{damage * NoteProjectile.ExplosionEdge:0.0}");
         }
 
         const float SummaryHeroHeight = 34f;

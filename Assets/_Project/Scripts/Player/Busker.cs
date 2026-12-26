@@ -95,6 +95,70 @@ namespace MusicWorld.Player
             return (damage, interval, crit);
         }
 
+        /// <summary>A power in a set, for the profile and its breakdowns.</summary>
+        public enum SetStat { Damage, Speed, Crit }
+
+        /// <summary>
+        /// One line of what a power is made of: a multiplier, or (crit chance) points added to it. Condition lines are how
+        /// the hero is right now; the rest is what they can do at their best. Lines that change nothing explain why.
+        /// </summary>
+        public struct StatPart
+        {
+            public string Label;
+            public float Factor, Add;
+            public bool Condition;
+            public bool Changes => Mathf.Abs(Factor - 1f) > 0.0001f || Mathf.Abs(Add) > 0.0001f;
+        }
+
+        /// <summary>Everything that goes into a power, in the order it's applied. The same sums as StatsFor: applying each
+        /// line to the starting value gives its damage, notes a second or crit chance.</summary>
+        public (float start, System.Collections.Generic.List<StatPart> parts) StatBreakdown(SetStat stat, Genre genre)
+        {
+            var parts = new System.Collections.Generic.List<StatPart>();
+            void Times(string label, float factor, bool condition = false) => parts.Add(new StatPart { Label = label, Factor = factor, Condition = condition });
+            void Plus(string label, float add) => parts.Add(new StatPart { Label = label, Factor = 1f, Add = add });
+            void Upgrade(UpgradeId id, System.Action<int> add) { int level = Career.Level(id, genre); if (level > 0) add(level); }
+
+            float start;
+            int value;
+            switch (stat)
+            {
+                case SetStat.Damage:
+                    start = baseDamage;
+                    value = Career.Attribute(HeroAttribute.Power);
+                    Times($"Power {value}", Career.PowerDamageAt(value));
+                    if (Career.StyleBonuses) Times($"{genre} level {Career.GenreLevel(genre)}", Career.GenreDamageMultiplier(genre));
+                    Upgrade(UpgradeId.Volume, level => Times("Upgrades", 1f + 0.25f * level));
+                    break;
+                case SetStat.Speed:
+                    start = 1f / baseAttackInterval;
+                    value = Career.Attribute(HeroAttribute.Rhythm);
+                    Times($"Rhythm {value}", Career.RhythmSpeedAt(value));
+                    if (Career.StyleBonuses) Times($"{genre} level {Career.GenreLevel(genre)}", Career.GenreSpeedMultiplier(genre));
+                    Upgrade(UpgradeId.Strumming, level => Times("Upgrades", 1f / Mathf.Pow(0.88f, level)));
+                    break;
+                default:
+                    start = Career.CritChanceAt(Career.StartingAttribute);
+                    value = Career.Attribute(HeroAttribute.Timing);
+                    Plus($"Timing {value}", Career.CritChanceAt(value) - start);
+                    Upgrade(UpgradeId.StagePresence, level => Plus("Upgrades", Mathf.Min(0.9f, BaseCritChance + 0.05f * level) - BaseCritChance));
+                    break;
+            }
+
+            Times($"Mood: {Career.MoodText}", Career.HappinessFactor, true);
+            // Low energy slows the playing first, and only weakens everything once the hero is worn out.
+            string energy = $"energy {Career.EnergyShown}";
+            bool tired = Career.Energy < Career.TiredThreshold;
+            if (stat == SetStat.Speed && tired) Times($"Tired ({energy})", Career.TiredFactor, true);
+            if (Career.WornOut) Times($"Worn out ({energy})", Career.WornOutFactor, true);
+            else if (stat != SetStat.Speed || !tired)
+                Times($"Energy {Career.EnergyShown} (only matters under {(stat == SetStat.Speed ? Career.TiredThreshold : Career.WornOutBelow):0})", 1f, true);
+            if (stat == SetStat.Speed && Career.Hungry) Times($"Hungry (food {Career.FullnessShown})", Career.HungerFactor, true);
+            if (Career.Grumpy) Times("Grumpy from lack of sleep", Career.GrumpyFactor, true);
+            if (Career.Unwell) Times($"Unwell (health {Career.HealthShown})", Career.HealthFactor, true);
+            return (start, parts);
+        }
+
         BuskingSession _session;
         SpriteRenderer _rangeRing;
         SpriteRenderer _rangeFill;

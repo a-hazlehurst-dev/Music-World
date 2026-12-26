@@ -686,8 +686,11 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   stories and styles known; **condition** as a row of five meters with no numbers (energy, food, sleepiness,
   happiness, health; coral when low, faint ticks where penalties start), with any penalties in force (worn out,
   tired, hungry, grumpy, unwell, feeling low) beside the heading; and a row per style: level and xp, damage per note (including the style's level bonus),
-  notes per second, crit chance, upgrade levels (Amp, Strum, Stage, Chord) and skill points. When a penalty
-  applies, each stat shows its best value and, in red, what it would be "now". Shared stats: range, crit
+  notes per second, crit chance, upgrade levels (Amp, Strum, Stage, Chord) and skill points. The "In a set"
+  numbers (damage, notes or hits a second, crit chance) are always what the hero would play with **right now**, with
+  how far that is from normal beside the name (green up, red down). Each has an **i** icon: resting the mouse on it
+  for 1 second lists what goes into the number (starting value, attribute, mood, energy, hunger, sleep, health), and
+  says when low energy isn't affecting it yet (speed drops under 40 energy, everything else under 20). Shared stats: range, crit
   multiplier and the walking penalty. Unlearned styles say where to learn them. The profile also opens from a
   "Profile" button on the Home screen, and has an **Inventory** section: 8 empty slots for now
   ("Nothing yet: items are coming later"). Each style row's cells and coloured dot are centred in the row. **[Prototype]**
