@@ -130,7 +130,7 @@ namespace MusicWorld.Core
         public static float InspiredChanceAt(float value) => 0.05f + 0.004f * Above(value);
 
         /// <summary>A tip worth about this many pounds, plus charisma's bonus.</summary>
-        public static decimal CharmedTip(int pounds) => Money.Tip(pounds * CharismaTipsAt(Attribute(HeroAttribute.Charisma)));
+        public static decimal CharmedTip(float pounds) => Money.Tip(pounds * CharismaTipsAt(Attribute(HeroAttribute.Charisma)));
 
         /// <summary>Damage and speed in a style: the hero's attributes, plus the style's own bonus if that's switched on.</summary>
         public static float DamageMultiplier(Genre genre) =>

@@ -15,7 +15,8 @@ namespace MusicWorld.Core
         public int Hour;           // the hour of day they became a fan: they tend to come by around then
         public int Day = -1;       // the day they became a fan (they don't come back until another day)
         public string Name;
-        public int Age, Gender, Agenda, Genre, Seed, Tip;
+        public int Age, Gender, Agenda, Genre, Seed;
+        public float UsualTip;    // in pounds (0 in saves from when tips were bigger: they tip like anyone)
         public int Hated = -1;     // their least favourite style (-1: not recorded)
         public float Scale;
         public Color Shirt, Skin, Hair;

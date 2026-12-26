@@ -1196,7 +1196,7 @@ namespace MusicWorld.Core
                 Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
                 int level = RollLevel(venue);
                 float resistance = HitPointsFor(level) * venue.ResistanceMultiplier;
-                int tip = TipFor(level, venue);
+                float tip = TipFor(level, venue);
                 PasserBy.Spawn(_busker, this, pos, dir, resistance, speed * Random.Range(0.97f, 1.03f), tip, genre, group).SetLevel(level);
             }
             return size;
@@ -1221,18 +1221,20 @@ namespace MusicWorld.Core
         /// <summary>A person's "hit points" (resistance) at a level, before the venue's multiplier: +45% a level.</summary>
         public static float HitPointsFor(int level) => Random.Range(18f, 30f) * (1f + 0.45f * (level - 1));
 
-        /// <summary>A person's tip: £1 at level 1, 30% more each level (about £3 at level 10, £5 at level 20),
-        /// scaled by the venue.</summary>
-        public static int TipFor(int level, Venue venue) =>
-            Mathf.Max(1, Mathf.RoundToInt(Random.Range(0.6f, 1f) * (1f + 0.3f * (level - 1)) * venue.TipMultiplier)); // (was 1-1.45, +15% a level)
+        /// <summary>What a person usually tips, in pounds: small change at level 1 (about 50p), climbing faster and faster
+        /// (about £1 at level 5, £1.90 at level 10, £4.50 at level 20), scaled by the venue.</summary>
+        public static float TipFor(int level, Venue venue)
+        {
+            int above = level - 1;
+            return (0.5f + 0.1f * above + 0.006f * above * above) * venue.TipMultiplier; // (was about £1, +30% a level, in whole pounds)
+        }
 
         /// <summary>A newcomer's level, toughness and tip, as for anyone passing by.</summary>
-        (float resistance, int tip, int level) PersonStats(Venue venue)
+        (float resistance, float tip, int level) PersonStats(Venue venue)
         {
-            int set = Career.SetsPlayed;
             int level = RollLevel(venue);
             float resistance = HitPointsFor(level) * venue.ResistanceMultiplier;
-            int tip = TipFor(level, venue);
+            float tip = TipFor(level, venue);
             return (resistance, tip, level);
         }
 
@@ -1292,8 +1294,8 @@ namespace MusicWorld.Core
                 dir = Random.value < 0.5f ? 1f : -1f;
                 pos = new Vector3(SpawnX(dir), PickLane().lane, 0f);
             }
-            int set = Career.SetsPlayed;
-            int tip = Mathf.Max(fan.Tip, Mathf.RoundToInt(Random.Range(1f, 1.45f) * (1f + 0.04f * Mathf.Min(set, 25)) * venue.TipMultiplier));
+            // As much as when they were won over, or as anyone here gives by now.
+            float tip = Mathf.Max(fan.UsualTip, TipFor(RollLevel(venue), venue));
             PasserBy.SpawnReturningFan(_busker, this, pos, dir, fan, speed, tip, group);
             return true;
         }

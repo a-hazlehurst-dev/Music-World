@@ -323,7 +323,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   - Level = 1 + half the sets you've played + 1 per 5 fans the venue needed to open, give or take 1, rounded and capped at 20. The Market Square is the easy starting spot: its people are never above level 3.
   - Their resistance ("hit points") = 18-30 x (1 + 0.45 per level above 1) x the venue's resistance multiplier (the reporter's x their toughness on top).
     This replaces the old +35% per set played, so the crowd stops getting tougher at level 20.
-  - Higher-level people tip more: about £1-2 at level 1, +15% a level (about x3.9 at level 20), times the venue's tips.
+  - Higher-level people tip more: about 50p at level 1, 70p at level 3, £1 at level 5, £1.90 at level 10 and £4.50 at level 20 (£0.50 + £0.10 a level + £0.006 x levels squared, above level 1), times the venue's tips.
 - **Already about when a set starts** (outdoors): the street isn't empty while you wait. Groups are already part-way along it, walking, as many as would be about at this venue and hour: the start-of-set arrival rate times how long it takes to walk past (about 2 groups, 3-4 people, at a quiet venue; up to 6 groups, about 12 people, at a busy one; a quiet Docks with no ship has 0-1). They're spread evenly along the street, never on top of the busker, and none is listening or tipping yet; new arrivals follow as usual. Indoors, the regulars are already in (see the pub). **[Prototype]**
 - Walk by in groups of 1 to 4 (mostly singles and pairs). A group walks together and usually shares a
   taste: each member has a 75% chance of the group's favourite style. They walk at the pace of the
@@ -337,7 +337,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   - Matching genre: music hits harder (x1.5). Other genres: weaker (x0.7). **[Prototype]**
   - Feedback: damage numbers are gold for a critical hit, green when they like the style (and bigger), red when it's their least favourite, and grey for an ordinary hit. **[Prototype]**
 - Resistance reaches zero, so they're "defeated":
-  - They stop and join the crowd to listen. Most give a small tip: 70% normally, 90% if it's their favourite style, and always if they become a fan. **[Prototype]**
+  - They stop and join the crowd to listen. Some give a small tip: 30% at level 1 and 5% more a level, up to 80% (20% more, up to 95%, if it's their favourite style), and always if they become a fan. **[Prototype]**
   - They say something in a speech bubble, like "That's interesting". **[Prototype]**
 - Defeated by a critical hit: they become a fan and say "I LOVE THIS!". **[Prototype, with a heart marker]**
 - Fans stay until the end of the set, never get bored, and stay even if their group wanders off. **[Prototype]**
@@ -356,9 +356,10 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   black one (fading in and out as the style changes; none for the other styles). Officers don't
   have one. So after a hit, switching styles shows who likes what. **[Prototype]**
 - Listeners enjoying their favourite style stay much longer (their listening time runs at about a third
-  of the speed), and if they enjoyed it for a while they may drop about £1 more when they leave (15%, fans 35%). **[Prototype]**
-- Tips are small change: a base of about £1-2 (a little more as you play more sets, capped after 25), times the venue's tip
-  multiplier, x1.5 for their favourite style and x1.5 on a crit. A typical early set earns around £30.
+  of the speed), and if they enjoyed it for a while they may tip their usual amount again when they leave (8%, fans 35%). **[Prototype]**
+- Tips are small change: by the person's level (see above), times the venue's tip
+  multiplier, x1.5 for their favourite style and x1.5 on a crit. In simulated sets a new hero earns about £3 a set
+  (it was about £7), and one with 30-40 sets behind them about £4 (also about £7).
   Each tip then varies by up to 20% either way, to the nearest 5p, so cash and tips are shown in pounds and pence (£12.50). Prices, wages and fines are whole pounds. **[Prototype]**
 - Not won over in time: they walk straight past and are lost. **[Prototype]**
 - Fans can be fans of more than one performer. **[Later, needs rival buskers]**

@@ -74,7 +74,7 @@ namespace MusicWorld.World
         float _destinationDirection;
         float _laneY;
         bool _alreadyCounted; // stopped by the busker: the tally already has them
-        int _tipBase;
+        float _tipBase; // what they usually give, in pounds
         float _listenTimeLeft;
         float _boredom;
         float _patience;
@@ -89,7 +89,7 @@ namespace MusicWorld.World
         /// style). Was a flat 70% / 90%.</summary>
         public static float TipChanceFor(int level, bool liked) =>
             Mathf.Min(liked ? 0.95f : 0.8f, 0.3f + 0.05f * (Mathf.Max(1, level) - 1) + (liked ? 0.2f : 0f));
-        /// <summary>Chance a happy listener drops about £1 more on the way out.</summary>
+        /// <summary>Chance a happy listener tips again on the way out.</summary>
         const float BonusTipChance = 0.08f, BonusTipChanceFan = 0.35f; // (was 15% for listeners)
         Vector3 _listenSpot;
         float _flashTimer;
@@ -186,7 +186,7 @@ namespace MusicWorld.World
         const float CrowdSlowRadius = 1.8f;
 
         public static PasserBy Spawn(Busker busker, BuskingSession session, Vector3 position, float direction,
-            float resistance, float speed, int tipBase, Genre preferredGenre, Group group = null)
+            float resistance, float speed, float tipBase, Genre preferredGenre, Group group = null)
         {
             var go = new GameObject("PasserBy");
             go.transform.position = position;
@@ -210,7 +210,7 @@ namespace MusicWorld.World
         /// for a while yet. The group must be a patrons' group with its Door (the way out) set.
         /// </summary>
         public static PasserBy SpawnRegular(Busker busker, BuskingSession session, VenueScene.Interest at, int seat,
-            float stayFor, float resistance, float speed, int tipBase, Genre preferredGenre, Group group)
+            float stayFor, float resistance, float speed, float tipBase, Genre preferredGenre, Group group)
         {
             var p = Spawn(busker, session, at.SeatPosition(seat), Random.value < 0.5f ? 1f : -1f, resistance, speed, tipBase, preferredGenre, group);
             at.TakeSeat(p, seat);
@@ -224,7 +224,7 @@ namespace MusicWorld.World
             return p;
         }
 
-        void Init(Busker busker, BuskingSession session, float direction, float resistance, float speed, int tipBase, Genre preferredGenre)
+        void Init(Busker busker, BuskingSession session, float direction, float resistance, float speed, float tipBase, Genre preferredGenre)
         {
             _busker = busker;
             _session = session;
@@ -511,7 +511,7 @@ namespace MusicWorld.World
                         {
                             // They pop a coin in the case on their way out.
                             FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.55f, 0.38f), 1.5f, 15);
-                            _tipToDrop = Money.Tip(1f);
+                            _tipToDrop = Money.Tip(_tipBase);
                             _leaveAfterTip = true;
                             SayGoodbyeToFans(this, 0.8f);
                             break;
@@ -993,7 +993,7 @@ namespace MusicWorld.World
             bool charmed = critical || Random.value < Career.CharmFanChanceAt(Career.Attribute(HeroAttribute.Charisma));
             float tipChance = charmed ? 1f : TipChanceFor(Level, liked);
             decimal tipAmount = Random.value < tipChance
-                ? Career.CharmedTip(Mathf.Max(1, Mathf.RoundToInt(_tipBase * (liked ? 1.5f : 1f) * (critical ? 1.5f : 1f))))
+                ? Career.CharmedTip(_tipBase * (liked ? 1.5f : 1f) * (critical ? 1.5f : 1f))
                 : 0m;
             IsFan = charmed && !hated;
             // Won over in the style they like least: they'll listen, grudgingly, but never tip or become a fan.
@@ -1009,7 +1009,7 @@ namespace MusicWorld.World
                 {
                     Venue = Career.VenueIndex, Hour = GameClock.Hour, Day = GameClock.DayIndex, Name = Profile.Name, Age = Profile.Age,
                     Gender = (int)Profile.Gender, Agenda = (int)Profile.Agenda, Genre = (int)PreferredGenre, Hated = (int)LeastFavouriteGenre, Seed = _lookSeed,
-                    Tip = _tipBase, Scale = _scale, Shirt = _shirt, Skin = _skin, Hair = _hair,
+                    UsualTip = _tipBase, Scale = _scale, Shirt = _shirt, Skin = _skin, Hair = _hair,
                 });
             }
             else
@@ -1071,7 +1071,7 @@ namespace MusicWorld.World
         /// <summary>A fan who belongs to this venue turns up again: same person, same look, and they come straight
         /// over, happy to see you, to tip and listen for the rest of the set.</summary>
         public static PasserBy SpawnReturningFan(Busker busker, BuskingSession session, Vector3 position, float direction,
-            FanRecord fan, float speed, int tip, Group group)
+            FanRecord fan, float speed, float tip, Group group)
         {
             _spawningFan = fan;
             var p = Spawn(busker, session, position, direction, 1f, speed, tip, (Genre)fan.Genre, group);
@@ -1094,7 +1094,7 @@ namespace MusicWorld.World
             _barRoot.gameObject.SetActive(false);
             FloatingText.Bubble(transform, string.Format(Pick(WelcomeBackLines), Career.BuskerName), Palette.Heart, 2.6f, 20, true);
             // Always a tip, and a generous one.
-            _tipToDrop = Career.CharmedTip(Mathf.Max(1, Mathf.RoundToInt(_tipBase * 1.5f)));
+            _tipToDrop = Career.CharmedTip(_tipBase * 1.5f);
             _caseSide = transform.position.x < _busker.CasePosition.x ? -1f : 1f;
             JoinCrowd();
             _listenTimeLeft = 999f; // fans stay to the end of the set
