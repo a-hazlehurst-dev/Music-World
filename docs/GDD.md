@@ -600,7 +600,9 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   fixed size, so a bigger screen just shows more of it. Everything else floats over it and stays visible:
   the top bar (who and where, the timeline, cash and fans, Options), the clock, the newspaper and level-up
   icons and the drag hint. (There's no condition bar on the map: the needs are on the profile.) The map's controls (Calendar, Go home, Rest
-  here, and what to do now) sit in a strip under the top bar; the venue card and the last set's summary go
+  here) sit in a tray under the top bar, joined by the fine ticket while you owe one and by a **red tile for each thing
+  stopping you playing**: an empty plate (starving), a medical cross (too ill) or a flat battery (too tired). Rest the
+  mouse on one for 1 second, or click it, to see what's wrong and what to do; the venue card and the last set's summary go
   below that strip on the left, and popups on the map keep inside the free space, clear of the bars.
   An "Open now" list sits at the top right of the map: every venue you can play at this minute, each with
   a small copy of its pin (colour and icon), when it closes and how far away it is (or "you're here"), updating as the clock moves. Venues

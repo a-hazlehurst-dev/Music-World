@@ -184,6 +184,7 @@ namespace MusicWorld.UI
                     DrawMap();
                     DrawTopBar();
                     DrawFineTip();
+                    DrawCantPlayTip();
                     break;
                 case BuskingSession.Phase.Briefing:
                     DrawBriefing();
@@ -1358,8 +1359,7 @@ namespace MusicWorld.UI
         // The town is always drawn at this size (pixels), however big the screen: a bigger screen shows more of it.
         const float TownW = 1420f, TownH = 802f;
         bool _mapInert; // the map is only a backdrop this frame (a popup such as the profile is over it)
-        Rect _mapStrip, _mapStripNoteRect;
-        string _mapStripNote;
+        Rect _mapStrip;
 
         /// <summary>The map's controls strip under the top bar: Calendar, Go home, Rest here, and what to do now.
         /// Drawn after the map so the map never shows over it.</summary>
@@ -1985,14 +1985,12 @@ namespace MusicWorld.UI
                     Career.Energy >= Career.MaxEnergy ? "Rest here for an hour" : $"Rest here for an hour (+{Career.RestEnergyHere:0} energy)"))
                 PassTime(60, "Resting", _session.RestHere);
             x += MapIconSize + MapIconGap;
-            if (Career.Fines.Count > 0) DrawFineTile(new Rect(x, tray.y + MapIconPad, MapIconSize, MapIconSize));
-            if (!string.IsNullOrEmpty(_mapStripNote))
+            if (Career.Fines.Count > 0)
             {
-                var r = _mapStripNoteRect;
-                Pill(new Rect(r.x + 3f, r.y + 5f, r.width, r.height), new Color(0.24f, 0.26f, 0.34f, 0.14f));
-                Pill(r, Palette.Cream);
-                GUI.Label(new Rect(r.x + 16f, r.y + 8f, r.width - 32f, r.height - 16f), _mapStripNote, _small);
+                DrawFineTile(new Rect(x, tray.y + MapIconPad, MapIconSize, MapIconSize));
+                x += MapIconSize + MapIconGap;
             }
+            DrawCantPlayTiles(x, tray.y + MapIconPad);
             // The hovered button's name, under it.
             if (_mapIconTip != null)
             {
@@ -2059,21 +2057,13 @@ namespace MusicWorld.UI
             var map = new Rect(0f, 0f, _w, _h);
             Line(map, MapGrass);
 
-            // The controls: a tray of three icon buttons under the top bar (and a fine ticket while any are owed), and a
-            // short warning beside it only when something stops you playing.
+            // The controls: a tray of three icon buttons under the top bar, then a fine ticket while any are owed and a red
+            // tile for each thing that stops you playing.
             float y = _topBarBottom + 10f;
-            int icons = Career.Fines.Count > 0 ? 4 : 3;
-            var tray = new Rect(MapLeft, y, icons * MapIconSize + (icons - 1) * MapIconGap + 2f * MapIconPad, MapIconSize + 2f * MapIconPad);
-            _mapIconTray = tray;
-            string note = Career.Starving ? "You're starving and can't play. Go home and eat."
-                : Career.TooIll ? $"Too ill to play (health {Career.HealthShown}): go home, eat and sleep."
-                : !Career.CanGig ? $"Too tired to play (energy {Career.EnergyShown}): rest here, or go home."
-                : "";
-            float noteW = Mathf.Min(_w - tray.xMax - OpenListW - 64f, 620f);
-            float noteH = note.Length == 0 ? 0f : _small.CalcHeight(new GUIContent(note), noteW - 32f) + 16f;
-            _mapStripNote = note;
-            _mapStripNoteRect = note.Length == 0 ? Rect.zero : new Rect(tray.xMax + 14f, tray.y + Mathf.Max(0f, (tray.height - noteH) / 2f), noteW, noteH);
-            var strip = note.Length == 0 ? tray : Rect.MinMaxRect(tray.x, tray.y, _mapStripNoteRect.xMax, Mathf.Max(tray.yMax, _mapStripNoteRect.yMax));
+            FindCantPlay();
+            int icons = 3 + (Career.Fines.Count > 0 ? 1 : 0) + _cantPlay.Count;
+            var strip = new Rect(MapLeft, y, icons * MapIconSize + (icons - 1) * MapIconGap + 2f * MapIconPad, MapIconSize + 2f * MapIconPad);
+            _mapIconTray = strip;
             _mapStrip = strip;
 
             // Cards on the map keep inside this: below the strip, clear of the hint along the bottom.
