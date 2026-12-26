@@ -23,10 +23,14 @@ namespace MusicWorld.World
         /// </summary>
         public static float RoomHalfWidth { get; private set; } = HalfWidth;
         public static float RoomBottom { get; private set; } = Bottom;
-        /// <summary>Whether the scene has the lower walkway for passers-by (not indoors, not on the narrow footbridge).</summary>
+        /// <summary>How far down the camera shows: the room's bottom, or a little past it (the roofs along Neon Row's near side).</summary>
+        public static float ViewBottom { get; private set; } = Bottom;
+        /// <summary>Whether the scene has the lower walkway for passers-by (not indoors, not on the narrow footbridge or in Neon Row's alley).</summary>
         public static bool HasLowerPath { get; private set; } = true;
         /// <summary>The footbridge's deck: from the top railing (at the kerb) down to here, with the river below.</summary>
         const float BridgeBottom = -4.2f;
+        /// <summary>Neon Row's alley: from the bars along the top down to here, where the buildings on the near side begin.</summary>
+        const float AlleyBottom = -4.2f;
         /// <summary>Playing indoors (the pub): the music fills the whole room.</summary>
         public static bool Indoors { get; private set; }
         /// <summary>The props around the pitch repeat this far to each side.</summary>
@@ -163,9 +167,11 @@ namespace MusicWorld.World
             _rng = new System.Random(7 + (int)venue.Theme);
             RoomHalfWidth = venue.Indoors ? PubHalfWidth : HalfWidth;
             bool bridge = venue.Theme == VenueTheme.Footbridge;
-            RoomBottom = venue.Indoors ? PubBottom : bridge ? BridgeBottom - 0.8f : Bottom;
+            bool alley = venue.Theme == VenueTheme.NightStrip;
+            RoomBottom = venue.Indoors ? PubBottom : bridge ? BridgeBottom - 0.8f : alley ? AlleyBottom - 0.8f : Bottom;
+            ViewBottom = alley ? AlleyBottom - 1.7f : RoomBottom;
             Indoors = venue.Indoors;
-            HasLowerPath = !venue.Indoors && !bridge;
+            HasLowerPath = !venue.Indoors && !bridge && !alley;
             Obstacles.Clear();
 
             switch (venue.Theme)
@@ -1187,28 +1193,43 @@ namespace MusicWorld.World
 
         static readonly Color[] NeonColors = { Hex("#FF4FA3"), Hex("#4FE3FF"), Hex("#FFE14F"), Hex("#9B6BFF"), Hex("#59FF8C") };
 
+        /// <summary>
+        /// A narrow alley between two rows of buildings: the bars and clubs face it along the top, and the backs of
+        /// the buildings on the near side close it in along the bottom (we look over their roofs).
+        /// </summary>
         void BuildNightStrip(Vector3 busker)
         {
-            // Dark tarmac with a few puddles catching the lights.
+            // Dark cobbles with a few puddles catching the lights.
             Ground(Hex("#4A4C5C"), Hex("#54566A"), 0.6f);
-            for (int i = 0; i < Scaled(8); i++)
+            for (int i = 0; i < 16; i++)
             {
-                var p = new Vector3(Rand(-HalfWidth + 1f, HalfWidth - 1f), Rand(Bottom + 0.4f, KerbY - 1.2f), 0f);
-                var puddle = PlaceholderArt.CreateShape("Puddle", PlaceholderArt.Circle, Hex("#6E7397"), transform, p,
-                    new Vector2(Rand(0.8f, 1.6f), Rand(0.25f, 0.4f)), GroundOrder + 2);
+                var p = new Vector3(Rand(-HalfWidth + 1f, HalfWidth - 1f), Rand(AlleyBottom + 0.4f, KerbY - 1.2f), 0f);
+                PlaceholderArt.CreateShape("Puddle", PlaceholderArt.Circle, Hex("#6E7397"), transform, p,
+                    new Vector2(Rand(0.8f, 1.6f), Rand(0.25f, 0.4f)), GroundOrder + 3);
                 PlaceholderArt.CreateShape("Glint", PlaceholderArt.Circle, NeonColors[i % NeonColors.Length], transform,
-                    p + new Vector3(Rand(-0.2f, 0.2f), 0.02f, 0f), new Vector2(0.3f, 0.06f), GroundOrder + 3);
+                    p + new Vector3(Rand(-0.2f, 0.2f), 0.02f, 0f), new Vector2(0.3f, 0.06f), GroundOrder + 4);
             }
             Strip("Kerb", KerbY - 0.06f, 0.14f, Hex("#6B6E82"), GroundOrder + 2);
+            // The drain that runs down the middle of the alley, with a grating here and there.
+            float drainY = (KerbY + AlleyBottom) / 2f;
+            Strip("Drain", drainY, 0.16f, Hex("#3E4050"), GroundOrder + 2);
+            for (float x = -HalfWidth + 4f; x < HalfWidth; x += 8f)
+                PlaceholderArt.CreateRounded("Grating", 0.04f, Hex("#2C2D3A"), transform, new Vector3(x, drainY, 0f), new Vector2(0.7f, 0.26f), GroundOrder + 3);
 
-            // Bars, a club and a late-night takeaway along the top, each with a neon sign.
+            // Bars, a club and a late-night takeaway along the top, each with a neon sign, and strings of bulbs under their eaves.
             Color[] fronts = { Hex("#2E2A3F"), Hex("#3B2C3A"), Hex("#25324A"), Hex("#3A2E2A"), Hex("#2E2A3F"), Hex("#25324A"), Hex("#3B2C3A") };
-            Row(4.2f, (pos, width, i) => BuildNightSpot(pos, width, fronts[i % fronts.Length], NeonColors[i % NeonColors.Length], i));
+            Row(4.2f, (pos, width, i) =>
+            {
+                BuildNightSpot(pos, width, fronts[i % fronts.Length], NeonColors[i % NeonColors.Length], i);
+                BulbString(pos + new Vector3(0f, 2.72f, 0f), width);
+            });
+            AlleyNearSide();
 
             PitchRing(busker, Hex("#6B6E82"));
-            // The props repeat along the wider street (a copy each side of the pitch's set).
-            Spread(() =>
+            // The props repeat along the alley, against its two walls (no lower row: that's the buildings).
+            for (float dx = -PropRepeat; dx <= PropRepeat; dx += PropRepeat)
             {
+                _propOffset = dx;
                 BuildRope(At(-7.4f, 2.3f));
                 BuildBin(At(8.8f, 2.6f));
                 BuildBarrel(At(-9.6f, 2.8f));
@@ -1216,7 +1237,54 @@ namespace MusicWorld.World
                 BuildLamp(At(3.6f, -3.6f));
                 BuildLamp(At(9.4f, -3.6f));
                 BuildLamp(At(-9.4f, -3.6f));
-            });
+                BuildBin(At(-6.6f, -3.8f));
+                BuildBin(At(-5.9f, -3.8f));
+                BuildBarrel(At(6.4f, -3.8f));
+            }
+            _propOffset = 0f;
+        }
+
+        /// <summary>A string of warm bulbs sagging between two points, `width` apart.</summary>
+        void BulbString(Vector3 middle, float width)
+        {
+            const int bulbs = 7;
+            for (int i = 0; i < bulbs; i++)
+            {
+                float u = (i + 0.5f) / bulbs * 2f - 1f;
+                var bulb = PlaceholderArt.CreateShape("Bulb", PlaceholderArt.Circle, Palette.Butter, transform,
+                    middle + new Vector3(u * width / 2f, -0.22f * (1f - u * u), 0f), Vector2.one * 0.11f, BackdropOrder + 6);
+                PlaceholderArt.MakeUnlit(bulb);
+            }
+        }
+
+        /// <summary>The buildings along the near side of the alley: the tops of their back walls, then their flat roofs.</summary>
+        void AlleyNearSide()
+        {
+            // Their shade on the cobbles.
+            Shape(transform, PlaceholderArt.Square, new Color(0f, 0f, 0f, 0.22f), new Vector3(0f, AlleyBottom + 0.14f, 0f), new Vector2(HalfWidth * 2f, 0.28f), GroundMarkOrder - 1);
+            Color[] roofs = { Hex("#3A3650"), Hex("#4A3646"), Hex("#2F3D56"), Hex("#4A3B36") };
+            int n = 0;
+            for (float x = -HalfWidth; x < HalfWidth; n++)
+            {
+                float width = Mathf.Min(Rand(4.4f, 6.6f), HalfWidth - x);
+                if (HalfWidth - x - width < 2f) width = HalfWidth - x;
+                var c = roofs[n % roofs.Length];
+                float mid = x + width / 2f, depth = AlleyBottom - Bottom;
+                Shape(transform, PlaceholderArt.Square, Color.Lerp(c, Palette.Ink, 0.5f), new Vector3(mid, AlleyBottom - depth / 2f, 0f), new Vector2(width, depth), GroundMarkOrder + 1);
+                Shape(transform, PlaceholderArt.Square, c, new Vector3(mid, AlleyBottom - 0.24f - depth / 2f, 0f), new Vector2(width - 0.24f, depth), GroundMarkOrder + 2);
+                // The parapet along the alley catches the light.
+                Shape(transform, PlaceholderArt.Square, Color.Lerp(c, Palette.Cream, 0.3f), new Vector3(mid, AlleyBottom - 0.06f, 0f), new Vector2(width - 0.06f, 0.12f), GroundMarkOrder + 3);
+                // A skylight and an air-con unit on each roof.
+                bool left = n % 2 == 0;
+                var skylight = PlaceholderArt.CreateRounded("Skylight", 0.06f, Palette.Cream, transform,
+                    new Vector3(mid + (left ? -1f : 1f) * width * 0.2f, AlleyBottom - 0.95f, 0f), new Vector2(1.1f, 0.55f), GroundMarkOrder + 3);
+                PlaceholderArt.MakeUnlit(skylight);
+                _windows.Add(skylight);
+                var unit = new Vector3(mid + (left ? 1f : -1f) * width * 0.24f, AlleyBottom - 0.95f, 0f);
+                PlaceholderArt.CreateRounded("AirCon", 0.08f, Hex("#8C90A6"), transform, unit, new Vector2(0.8f, 0.6f), GroundMarkOrder + 3);
+                PlaceholderArt.CreateShape("Fan", PlaceholderArt.Circle, Hex("#5E6178"), transform, unit, Vector2.one * 0.42f, GroundMarkOrder + 4);
+                x += width;
+            }
         }
 
         /// <summary>A bar or club front: dark walls, a glowing doorway and windows, and a neon sign that lights up.</summary>

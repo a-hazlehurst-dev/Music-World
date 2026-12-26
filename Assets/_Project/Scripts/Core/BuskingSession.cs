@@ -61,7 +61,7 @@ namespace MusicWorld.Core
         {
             float limit = Mathf.Max(0f, VenueScene.RoomHalfWidth - 0.5f - ViewHalfWidth);
             float highest = Mathf.Min(CameraTopY, SceneTopY - ViewHalfHeight);
-            float lowest = Mathf.Min(highest, VenueScene.RoomBottom + 0.3f + ViewHalfHeight);
+            float lowest = Mathf.Min(highest, VenueScene.ViewBottom + 0.3f + ViewHalfHeight);
             return new Vector2(Mathf.Clamp(x, -limit, limit), Mathf.Clamp(y, lowest, highest));
         }
 

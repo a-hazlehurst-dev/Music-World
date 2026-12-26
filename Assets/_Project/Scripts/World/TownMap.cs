@@ -93,11 +93,10 @@ namespace MusicWorld.World
 
         /// <summary>
         /// Places that are a building of their own on the map: everywhere but the outdoor spots (Market Square, the
-        /// underpasses, the bandstand, the riverside, the docks and the footbridge). Neon Row is played on the
-        /// pavement outside its club, so on the map it's the club.
+        /// underpasses, the bandstand, the riverside, the docks, the footbridge and Neon Row, an alley between buildings).
         /// </summary>
         public static bool IsBuilding(int place) =>
-            place < 0 || place >= Venue.All.Length || Venue.All[place].Indoors || Venue.All[place].Theme == VenueTheme.NightStrip;
+            place < 0 || place >= Venue.All.Length || Venue.All[place].Indoors;
 
         /// <summary>A building's front door, below its pin (the map draws the door 62 px below the pin on an 802 px
         /// high town; see the HUD's PlaceBuildingPlot).</summary>

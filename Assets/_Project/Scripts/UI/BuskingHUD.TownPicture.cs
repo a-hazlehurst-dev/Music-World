@@ -118,6 +118,11 @@ namespace MusicWorld.UI
                 if (IsBuildingPlace(place)) { _keepClear.Add(PlaceBuildingPlot(town, place)); _crowdBlocked.Add(PlaceBuildingPlot(town, place)); }
                 else if (shown) _keepClear.Add(plaza);
             }
+            for (int part = 0; part < 2; part++)
+            {
+                _keepClear.Add(AlleyBlock(town, part));
+                for (int side = -1; side <= 1; side += 2) _crowdBlocked.Add(AlleyBuildingPlot(town, part, side));
+            }
             if (MapPathRects(town, TownMap.ParkGate, TownMap.ParkGateRoad, out var gateWay, out _)) _keepClear.Add(gateWay);
             // The districts in two passes, so people on the streets go between the ground and the buildings:
             // a building in front of someone hides them, and they show in front of one behind them.
@@ -146,6 +151,11 @@ namespace MusicWorld.UI
                         DrawMapPath(town, TownMap.ParkGate, TownMap.ParkGateRoad, false); // paved, between the buildings
                         DrawBandstandPath(town);
                         DrawParkGate(town);
+                    }
+                    else if (place == NeonRowIndex)
+                    {
+                        DrawMapPath(town, from, TownMap.PathJoin(place), false); // from the alley's mouth to the road
+                        DrawAlley(town);
                     }
                     else if (IsBuildingPlace(place))
                     {

@@ -2182,12 +2182,12 @@ namespace MusicWorld.UI
             DrawMapWalkers(town, WalkersOnWalkways); // on the promenades and the footbridge, over their paving
             DrawDistrictLabels(town);
             DrawTownPicture(_placePicture);
-            DrawNeonSign(town);
             _hoverPlace = int.MinValue;
 
             DrawMapWalkers(town, WalkersInFront); // everyone else on the streets, over the buildings behind them
             DrawVenueCrowds(town);
             DrawMapNight(); // evening and night: the town goes dark like the outdoor scenes (pins and labels stay bright)
+            DrawAlleyNeon(town); // over the dark, so it glows
 
             // Venue pins.
             for (int i = 0; i < Venue.All.Length; i++)
@@ -4760,8 +4760,8 @@ namespace MusicWorld.UI
         }
 
         /// <summary>Places that are a building of their own on the map: everywhere but the outdoor spots
-        /// (Market Square, the underpasses, the bandstand, the riverside, the docks and the footbridge). Neon Row
-        /// is played on the pavement outside its club, so on the map it's the club.</summary>
+        /// (Market Square, the underpasses, the bandstand, the riverside, the docks, the footbridge
+        /// and Neon Row's alley).</summary>
         static bool IsBuildingPlace(int place) => TownMap.IsBuilding(place);
 
         /// <summary>
@@ -4792,8 +4792,6 @@ namespace MusicWorld.UI
 
         static bool IsSkyTower(int place) => place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.SkyTower;
         const float SkyTowerHeight = 84f;
-
-        static bool IsNeonRow(int place) => place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.NightStrip;
 
         /// <summary>The plot of a place's building: the pin sits on its roof, and its front wall and door show below the pin.</summary>
         Rect PlaceBuildingPlot(Rect town, int place)
@@ -4876,18 +4874,7 @@ namespace MusicWorld.UI
             // The front door, centred under the pin, with a step out to the path.
             float doorH = place == Career.Home ? 9f : 11f;
             var door = new Rect(plot.x + 44f, (docks ? plot.yMax - 10f : plot.yMax) - doorH - 1f, 12f, doorH); // under the pin, where a path from the south arrives
-            bool club = IsNeonRow(place);
-            var doorColour = pub ? new Color(0.45f, 0.29f, 0.2f) : club ? new Color(0.3f, 0.2f, 0.36f) : new Color(0.36f, 0.44f, 0.6f);
-            if (club)
-            {
-                // (Its neon sign is drawn live: see DrawNeonSign.)
-                // Little lit windows either side of the door.
-                for (int w = 0; w < 2; w++)
-                {
-                    var win = new Rect(w == 0 ? door.x - 26f : door.xMax + 12f, door.y + 1f, 14f, 6f);
-                    Tile(win, Color.Lerp(new Color(1f, 0.55f, 0.8f), Palette.Butter, 0.3f + 0.4f * w));
-                }
-            }
+            var doorColour = pub ? new Color(0.45f, 0.29f, 0.2f) : new Color(0.36f, 0.44f, 0.6f);
             Line(new Rect(door.x - 2f, door.yMax, door.width + 4f, 2.5f), MapPavement);                          // the step
             Line(new Rect(door.x - 1.5f, door.y - 1.5f, door.width + 3f, door.height + 1.5f), Color.Lerp(doorColour, Palette.Ink, 0.5f));
             Line(door, doorColour);
@@ -4895,29 +4882,11 @@ namespace MusicWorld.UI
             Line(new Rect(door.x + 2f, door.y + door.height * 0.55f, 1.5f, 1.5f), Palette.Butter);                // handle
         }
 
-        /// <summary>The neon sign over the club's door: a dark board with a pink and a teal tube that glow a little after dark.</summary>
-        void DrawNeonSign(Rect town)
-        {
-            if (NothingToDraw) return;
-            for (int i = 0; i < Venue.All.Length; i++)
-            {
-                if (!IsNeonRow(i)) continue;
-                var plot = PlaceBuildingPlot(town, i);
-                float glow = GameClock.IsEvening ? 0.35f + 0.1f * Mathf.Sin(Time.unscaledTime * 3f) : 0.12f;
-                var board = new Rect(plot.x + 26f, plot.yMax - 25f, 48f, 9f);
-                Tile(new Rect(board.x - 4f, board.y - 4f, board.width + 8f, board.height + 8f), new Color(1f, 0.45f, 0.75f, glow));
-                Tile(board, new Color(0.22f, 0.16f, 0.28f));
-                Line(new Rect(board.x + 4f, board.y + 2f, board.width - 8f, 2f), new Color(1f, 0.5f, 0.78f));
-                Line(new Rect(board.x + 8f, board.y + 5.5f, board.width - 16f, 1.5f), new Color(0.45f, 0.95f, 0.95f));
-            }
-        }
-
         static Color PlaceBuildingColour(int place)
         {
             if (place == Career.AtTownHall) return new Color(0.84f, 0.8f, 0.9f);
             if (place == Career.AtJobCentre) return Palette.Teal;
             if (place == Career.AtMusicStore) return Palette.Coral;
-            if (IsNeonRow(place)) return Color.Lerp(Palette.Heart, Palette.Cream, 0.2f); // the club
             if (place >= 0 && place < Venue.All.Length) return Palette.Lavender; // the Student Union
             string w = JobCentre.All[Career.WorkplaceJob(place)].Workplace;
             if (w.Contains("Café")) return Palette.Butter;
