@@ -22,19 +22,27 @@ namespace MusicWorld.Core
 
         public static void ChangeHappiness(float delta) => Happiness = UnityEngine.Mathf.Clamp(Happiness + delta, 0f, MaxHappiness);
 
-        /// <summary>An hour awake: hunger, grumpiness and being very sleepy wear you down; otherwise you settle back towards 60.</summary>
-        static void HappinessHour()
+        /// <summary>Low on energy or food, or very sleepy (past the marks on their bars): happiness and health fall this much more an hour for each.</summary>
+        public const float HungryHappinessDrop = 4f, TiredHappinessDrop = 2f, SleepyHappinessDrop = 3f;
+
+        /// <summary>How much happiness an hour awake costs as things are: low food and energy, grumpiness and being very
+        /// sleepy add up. Low energy doesn't count in an hour spent resting.</summary>
+        public static float HappinessDrop(bool resting = false) =>
+            (Hungry ? HungryHappinessDrop : 0f) + (LowEnergy && !resting ? TiredHappinessDrop : 0f) + (Grumpy ? 3f : 0f) + (Sleepy ? SleepyHappinessDrop : 0f);
+
+        /// <summary>An hour awake: anything wearing you down brings happiness down; otherwise you settle back towards 60.</summary>
+        static void HappinessHour(bool resting)
         {
-            float drop = (Hungry ? 2f : 0f) + (Grumpy ? 3f : 0f) + (Sleepy ? 1f : 0f);
+            float drop = HappinessDrop(resting);
             if (drop > 0f) ChangeHappiness(-drop);
             else Happiness = UnityEngine.Mathf.MoveTowards(Happiness, SettledHappiness, 1f);
         }
 
         /// <summary>How a set left you feeling: listeners, new fans and tips lift you, people walking off don't
         /// (between -15 and +20), and a fine or the police stopping you hurt on top.</summary>
-        public static float SetHappiness(int listeners, int newFans, int tips, int walkedAway, bool fined, bool stoppedByPolice)
+        public static float SetHappiness(int listeners, int newFans, decimal tips, int walkedAway, bool fined, bool stoppedByPolice)
         {
-            float d = UnityEngine.Mathf.Clamp(listeners * 0.5f + newFans * 3f + tips * 0.25f - walkedAway * 0.5f, -15f, 20f);
+            float d = UnityEngine.Mathf.Clamp(listeners * 0.5f + newFans * 3f + (float)tips * 0.25f - walkedAway * 0.5f, -15f, 20f);
             if (fined) d -= 8f;
             if (stoppedByPolice) d -= 10f;
             return d;

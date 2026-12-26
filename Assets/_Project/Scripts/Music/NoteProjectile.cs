@@ -7,50 +7,63 @@ using UnityEngine;
 
 namespace MusicWorld.Music
 {
-    /// <summary>A musical note that flies from the busker to a passer-by and hits on arrival.</summary>
+    /// <summary>A musical note that flies from the busker (or one of their band) to a passer-by and hits on arrival.</summary>
     public class NoteProjectile : MonoBehaviour
     {
         const float Speed = 11f;
         const float BombSpeed = 5f;
         const float SparkSize = 0.09f;
 
-        Busker _busker;
+        INotePlayer _busker;
         PasserBy _target;
         Genre _genre;
         float _wobble;
         float _damageScale = 1f;
         int _jumpsLeft;
+        float _size;
+        bool _bounced; // a keyboard's ordinary note that has already hit someone: no more experience for the hero
         bool _isChain;
         bool _isBomb;          // a drummer's beat: lobbed like a little bomb that bursts over an area
         float _startDist;
         Vector3 _landAt;       // a bomb flies to where its target was when thrown, not after them
         Transform _art;        // the drawn shape (lifted along the lob's arc)
         SpriteRenderer _spark;
-        float _speckTimer;
+        float _sparkTimer;
+        Vector3 _sparkedFrom; // where the last of its sparks end
 
         /// <summary>How far a chain chord can jump from one listener to the next.</summary>
         public const float ChainReach = 3.5f;
         /// <summary>Each jump hits for this share of the hit before it.</summary>
         public const float ChainFalloff = 0.7f;
+        /// <summary>How many times an ordinary keyboard note bounces on to someone else.</summary>
+        public const int KeyboardBounces = 1;
+        /// <summary>From this size up it's a Chain Chord's big note, not a keyboard's ordinary one.</summary>
+        const float BigNote = 1.2f;
 
         /// <param name="dull">A drummer's hit that missed the beat: a grey, colourless bomb (and a weaker one: extraScale).</param>
-        public static void Fire(Busker busker, PasserBy target, Genre genre, float extraScale = 1f, bool dull = false)
+        public static void Fire(INotePlayer busker, PasserBy target, Genre genre, float extraScale = 1f, bool dull = false)
         {
+            // Keyboard: every note is a little chain of lightning, from the first person to someone near them.
+            if (busker.Instrument == Instrument.Keyboard)
+            {
+                Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), extraScale, Instruments.NoteSizeOf(busker.Instrument), KeyboardBounces);
+                return;
+            }
             // Drums: a beat bomb thrown further lands a little softer.
-            float scale = (Career.Instrument == Instrument.Drums ? busker.DrumDistanceFactor(target.transform.position) : 1f) * extraScale;
+            float scale = (busker.Instrument == Instrument.Drums ? Busker.DrumDistanceFactor(busker, target.transform.position) : 1f) * extraScale;
             Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), scale, 1f, 0, 0f, dull);
         }
 
         static readonly Color DullGrey = new Color(0.62f, 0.63f, 0.65f), DullBand = new Color(0.45f, 0.46f, 0.49f);
 
         /// <summary>A chain chord note: bigger, hits harder, and jumps on to someone nearby after it lands.</summary>
-        public static void FireChain(Busker busker, PasserBy target, Genre genre, float damageScale, int jumps)
+        public static void FireChain(INotePlayer busker, PasserBy target, Genre genre, float damageScale, int jumps)
         {
             Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), damageScale, 1.7f, jumps);
         }
 
         /// <summary>Drums: a flam, two silver-edged bombs, one from each stick a moment apart.</summary>
-        public static void FireFlam(Busker busker, PasserBy target, Genre genre, float damageScale)
+        public static void FireFlam(INotePlayer busker, PasserBy target, Genre genre, float damageScale)
         {
             var pos = busker.transform.position;
             FlamBomb(busker, target, genre, pos + new Vector3(-0.15f, 0.8f, 0f), damageScale, 0f, new Vector3(-0.22f, 0.05f, 0f));
@@ -59,7 +72,7 @@ namespace MusicWorld.Music
 
         /// <summary>One flam bomb: the size of a normal beat bomb, landing just beside the other, its hit a normal
         /// bomb's give or take up to 1 point, with a shimmering silver outline.</summary>
-        static void FlamBomb(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float delay, Vector3 landOffset)
+        static void FlamBomb(INotePlayer busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float delay, Vector3 landOffset)
         {
             var note = Fire(busker, target, genre, from, damageScale, 1f, 0, delay);
             note._landOffset = landOffset;
@@ -80,9 +93,11 @@ namespace MusicWorld.Music
 
         /// <summary>Drums: one of the Drum Roll's small bombs (launched one after another with a delay).</summary>
         /// <param name="landOffset">Where it lands relative to the target, so a volley spreads out around them.</param>
-        public static void FireSmallBomb(Busker busker, PasserBy target, Genre genre, float damageScale, float delay, Vector3 landOffset = default)
+        /// <param name="at">Where the target was last seen: it still flies there if they've gone.</param>
+        /// <param name="dull">A fumbled one: grey, like a hit that missed the beat.</param>
+        public static void FireSmallBomb(INotePlayer busker, PasserBy target, Vector3 at, Genre genre, float damageScale, float delay, Vector3 landOffset = default, bool dull = false)
         {
-            var note = Fire(busker, target, genre, busker.transform.position + new Vector3(Random.Range(-0.25f, 0.25f), 0.75f, 0f), damageScale, 0.65f, 0, delay);
+            var note = Fire(busker, target, genre, busker.transform.position + new Vector3(Random.Range(-0.25f, 0.25f), 0.75f, 0f), damageScale, 0.65f, 0, delay, dull, at);
             note._landOffset = landOffset;
             note._landAt += landOffset;
             note._startDist = (note._landAt - note.transform.position).magnitude;
@@ -93,15 +108,18 @@ namespace MusicWorld.Music
         /// <summary>How far behind the first flam bomb the second leaves (seconds).</summary>
         public const float FlamAccentDelay = 0.06f;
 
-        static NoteProjectile Fire(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps, float delay = 0f, bool dull = false)
+        static NoteProjectile Fire(INotePlayer busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps, float delay = 0f, bool dull = false, Vector3 lastSeen = default)
         {
-            var go = new GameObject(jumps > 0 || size > 1.5f ? "ChainNote" : Career.Instrument == Instrument.Drums ? "BeatBomb" : "Note");
+            var go = new GameObject(jumps > 0 || size > 1.5f || busker.Instrument == Instrument.Keyboard ? "ChainNote" : busker.Instrument == Instrument.Drums ? "BeatBomb" : "Note");
             go.transform.position = from;
             go.transform.localScale = Vector3.one * busker.NoteScale * size; // a tired busker's notes come out smaller
             var note = go.AddComponent<NoteProjectile>();
             note._damageScale = damageScale;
             note._jumpsLeft = jumps;
-            note._isChain = jumps > 0 || size > 1.5f; // (a flam's accent is big, but still a bomb)
+            note._size = size;
+            note._sparkedFrom = from;
+            note._sparkTimer = 0.05f;
+            note._isChain = jumps > 0 || size > 1.5f || busker.Instrument == Instrument.Keyboard; // (a flam's accent is big, but still a bomb)
             note._wait = delay;
             note._busker = busker;
             note._target = target;
@@ -113,16 +131,17 @@ namespace MusicWorld.Music
             const int order = 30000;
             note._art = new GameObject("Art").transform;
             note._art.SetParent(go.transform, false);
-            note._isBomb = !note._isChain && Career.Instrument == Instrument.Drums;
+            note._isBomb = !note._isChain && busker.Instrument == Instrument.Drums;
+            if (!note._isChain) go.transform.localScale *= Instruments.NoteSizeOf(busker.Instrument);
             if (note._isBomb)
             {
-                // Stronger bombs look bigger: Bigger Drums, the style's level and the power's own scale all show.
-                float power = (1f + 0.25f * Career.Level(UpgradeId.Volume, genre)) * Career.GenreDamageMultiplier(genre) * damageScale;
+                // Stronger bombs look bigger: Bigger Drums, the player's power and the power's own scale all show.
+                float power = busker.PowerShown(genre) * damageScale;
                 go.transform.localScale *= Mathf.Clamp(Mathf.Pow(power, 0.4f), 0.75f, 1.9f);
             }
-            note._landAt = target.transform.position + new Vector3(0f, 0.6f, 0f);
+            note._landAt = (target != null ? target.transform.position : lastSeen) + new Vector3(0f, 0.6f, 0f);
             // A bomb is thrown ahead of someone walking, to where they'll be when it lands.
-            if (note._isBomb) note._landAt = note.Lead(target, from);
+            if (note._isBomb && target != null) note._landAt = note.Lead(target, from);
             note._startDist = (note._landAt - from).magnitude;
             if (note._isBomb)
             {
@@ -160,15 +179,16 @@ namespace MusicWorld.Music
             float bestSqr = ChainReach * ChainReach;
             foreach (var p in PasserBy.All)
             {
-                if (p == null || p == _target || !p.CanBeHit) continue;
+                if (p == null || p == _target || !p.CanBeHit || p.IsOfficer) continue; // (the police only if you aim at them)
                 float sqr = (p.transform.position - from).sqrMagnitude;
                 if (sqr <= bestSqr) { bestSqr = sqr; next = p; }
             }
             if (next == null) return;
             Vector3 start = from + new Vector3(0f, 0.6f, 0f);
             ChainFx.Bolt(start, next.transform.position + new Vector3(0f, 0.6f, 0f), Genres.ColorOf(_genre));
-            Fire(_busker, next, _genre, start, _damageScale * ChainFalloff, 1.4f, _jumpsLeft - 1);
-            FloatingText.Popup(from + Vector3.up * 1.4f, "CHAIN!", Genres.ColorOf(_genre), 16);
+            bool big = _size >= BigNote;
+            Fire(_busker, next, _genre, start, _damageScale * ChainFalloff, big ? 1.4f : _size, _jumpsLeft - 1)._bounced = !big;
+            if (big) FloatingText.Popup(from + Vector3.up * 1.4f, "CHAIN!", Genres.ColorOf(_genre), 16);
         }
 
         /// <summary>A beat bomb bursts where it lands, hitting everyone close by: hardest in the middle,
@@ -259,8 +279,8 @@ namespace MusicWorld.Music
             float step = Speed * Time.deltaTime;
             if (to.magnitude <= step + 0.15f)
             {
-                _busker.ResolveHit(_target, _damageScale, _genre);
-                if (_isChain) ChainFx.Burst(_target.transform.position + new Vector3(0f, 0.6f, 0f), Genres.ColorOf(_genre));
+                _busker.ResolveHit(_target, _damageScale, _genre, 0f, _bounced);
+                if (_isChain) ChainFx.Burst(_target.transform.position + new Vector3(0f, 0.6f, 0f), Genres.ColorOf(_genre), _size >= BigNote ? 1.6f : 1f);
                 if (_jumpsLeft > 0) Jump();
                 Destroy(gameObject);
                 return;
@@ -268,11 +288,13 @@ namespace MusicWorld.Music
             transform.position += to.normalized * step;
             if (_isChain)
             {
-                _speckTimer -= Time.deltaTime;
-                if (_speckTimer <= 0f)
+                _sparkTimer -= Time.deltaTime;
+                if (_sparkTimer <= 0f)
                 {
-                    ChainFx.Speck(transform.position + new Vector3(0.06f, 0.12f, 0f), Genres.ColorOf(_genre), 0.3f);
-                    _speckTimer = 0.03f;
+                    Vector3 at = transform.position + new Vector3(0.06f, 0.12f, 0f);
+                    ChainFx.Sparks(_sparkedFrom, at, Genres.ColorOf(_genre));
+                    _sparkedFrom = at;
+                    _sparkTimer = 0.05f;
                 }
             }
             _wobble += Time.deltaTime * 12f;

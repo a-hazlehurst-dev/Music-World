@@ -49,6 +49,7 @@ namespace MusicWorld.Core
         };
         public static readonly Color BuskerShirt = Hex("#F7B73B");
         public static readonly Color Guitar = Hex("#F2995A");
+        public static readonly Color Bass = Hex("#4C86C6");
         public static readonly Color GuitarNeck = Hex("#8A4E2C");
 
         // Evening (dusk) lighting

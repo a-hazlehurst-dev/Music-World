@@ -12,17 +12,18 @@ namespace MusicWorld.Player
     /// The hero: a static busker with an acoustic guitar. Can't move; plays notes
     /// at the nearest passer-by in range, plus a Power Chord area skill once unlocked.
     /// </summary>
-    public class Busker : MonoBehaviour
+    public class Busker : MonoBehaviour, INotePlayer
     {
         [Header("Base stats (before upgrades)")]
         public float range = 5.2f;
         public float baseDamage = 6f; // (was 8: cut by a quarter for both instruments)
         public float baseAttackInterval = 0.7f;
-        public float baseCritChance = 0.10f;
         public float critMultiplier = 2.5f;
         public float powerChordInterval = 5f;
 
         public Genre CurrentGenre { get; private set; } = Genre.Folk;
+        public Instrument Instrument => Career.Instrument;
+        public float PowerShown(Genre genre) => (1f + 0.25f * Career.Level(UpgradeId.Volume, genre)) * Career.DamageMultiplier(genre);
 
         [Header("Moving about")]
         [Tooltip("Walking speed while playing (world units a second): a slow shuffle.")]
@@ -38,10 +39,12 @@ namespace MusicWorld.Player
         float PowerFactor => (IsMoving ? movingPowerFactor : 1f) * Career.GrumpyFactor * Career.WornOutFactor * Career.HappinessFactor * Career.HealthFactor; // walking, grumpy from too little sleep, and playing worn out
 
         // Powers belong to the style being played: each style has its own skill tree.
-        public float Damage => baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, CurrentGenre)) * PowerFactor;
+        public float Damage => baseDamage * Instruments.DamageFactor * (1f + 0.25f * Career.Level(UpgradeId.Volume, CurrentGenre)) * PowerFactor;
         /// <summary>Faster with the Strumming upgrade; slower when the busker is tired or moving.</summary>
-        public float AttackInterval => baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, CurrentGenre)) / Career.GenreSpeedMultiplier(CurrentGenre) / Career.ConditionFactor / PowerFactor;
-        public float CritChance => Mathf.Min(0.9f, baseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, CurrentGenre)) * PowerFactor;
+        public float AttackInterval => baseAttackInterval * Instruments.IntervalFactor * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, CurrentGenre)) / Career.SpeedMultiplier(CurrentGenre) / Career.ConditionFactor / PowerFactor;
+        /// <summary>From the hero's timing.</summary>
+        static float BaseCritChance => Career.CritChanceAt(Career.Attribute(HeroAttribute.Timing));
+        public float CritChance => Mathf.Min(0.9f, BaseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, CurrentGenre)) * PowerFactor;
         public int PowerChordLevel => Career.Level(UpgradeId.PowerChord, CurrentGenre);
         public int ChainChordLevel => Career.Level(UpgradeId.ChainChord, CurrentGenre);
         /// <summary>Drums only: the Flam power's level for the style being played.</summary>
@@ -55,13 +58,13 @@ namespace MusicWorld.Player
 
         /// <summary>
         /// How charged a power is, from 0 (just used) to 1 (ready: it goes off at the next chance).
-        /// Covers the Power Chord / Drum Roll, Chain Chord / Cymbal Crash and Flam slots.
+        /// Covers the Power Chord, Chain Chord / Cymbal Crash and Flam slots.
         /// </summary>
         public float PowerCharge(UpgradeId power)
         {
             switch (power)
             {
-                case UpgradeId.PowerChord: return _rolling ? 0f : 1f - Mathf.Clamp01(_chordTimer / Mathf.Max(0.01f, powerChordInterval));
+                case UpgradeId.PowerChord: return 1f - Mathf.Clamp01(_chordTimer / Mathf.Max(0.01f, powerChordInterval));
                 case UpgradeId.ChainChord: return 1f - Mathf.Clamp01(_chainTimer / Mathf.Max(0.01f, chainChordInterval));
                 case UpgradeId.Flam: return 1f - Mathf.Clamp01(_flamTimer / FlamInterval);
                 default: return 1f;
@@ -75,12 +78,10 @@ namespace MusicWorld.Player
             return Mathf.Max(0f, t) / Mathf.Max(0.05f, PowerFactor);
         }
 
-        /// <summary>True while the Drum Roll is playing (before its bombs fly).</summary>
-        public bool IsRolling => _rolling;
         float _flamTimer = 1.5f;
 
         /// <summary>
-        /// A style's powers for the profile page, standing still: damage per note (with the style's level bonus),
+        /// A style's powers for the profile page, standing still: damage per note (with the hero's attributes),
         /// seconds between notes and crit chance. With condition, tiredness, hunger, grumpiness and playing worn
         /// out are included (as they would be if a set started now); without, it's the busker at their best.
         /// </summary>
@@ -88,16 +89,84 @@ namespace MusicWorld.Player
         {
             float power = withCondition ? Career.GrumpyFactor * Career.WornOutFactor * Career.HappinessFactor * Career.HealthFactor : 1f;
             float condition = withCondition ? Career.ConditionFactor : 1f;
-            float damage = baseDamage * (1f + 0.25f * Career.Level(UpgradeId.Volume, genre)) * Career.GenreDamageMultiplier(genre) * power;
-            float interval = baseAttackInterval * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, genre)) / Career.GenreSpeedMultiplier(genre) / condition / power;
-            float crit = Mathf.Min(0.9f, baseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, genre)) * power;
+            float damage = baseDamage * Instruments.DamageFactor * (1f + 0.25f * Career.Level(UpgradeId.Volume, genre)) * Career.DamageMultiplier(genre) * power;
+            float interval = baseAttackInterval * Instruments.IntervalFactor * Mathf.Pow(0.88f, Career.Level(UpgradeId.Strumming, genre)) / Career.SpeedMultiplier(genre) / condition / power;
+            float crit = Mathf.Min(0.9f, BaseCritChance + 0.05f * Career.Level(UpgradeId.StagePresence, genre)) * power;
             return (damage, interval, crit);
+        }
+
+        /// <summary>A power in a set, for the profile and its breakdowns.</summary>
+        public enum SetStat { Damage, Speed, Crit }
+
+        /// <summary>
+        /// One line of what a power is made of: a multiplier, or (crit chance) points added to it. Condition lines are how
+        /// the hero is right now; the rest is what they can do at their best. Lines that change nothing explain why.
+        /// </summary>
+        public struct StatPart
+        {
+            public string Label;
+            public float Factor, Add;
+            public bool Condition;
+            public bool Changes => Mathf.Abs(Factor - 1f) > 0.0001f || Mathf.Abs(Add) > 0.0001f;
+        }
+
+        /// <summary>Everything that goes into a power, in the order it's applied. The same sums as StatsFor: applying each
+        /// line to the starting value gives its damage, notes a second or crit chance.</summary>
+        public (float start, System.Collections.Generic.List<StatPart> parts) StatBreakdown(SetStat stat, Genre genre)
+        {
+            var parts = new System.Collections.Generic.List<StatPart>();
+            void Times(string label, float factor, bool condition = false) => parts.Add(new StatPart { Label = label, Factor = factor, Condition = condition });
+            void Plus(string label, float add) => parts.Add(new StatPart { Label = label, Factor = 1f, Add = add });
+            void Upgrade(UpgradeId id, System.Action<int> add) { int level = Career.Level(id, genre); if (level > 0) add(level); }
+
+            float start;
+            int value;
+            switch (stat)
+            {
+                case SetStat.Damage:
+                    start = baseDamage;
+                    if (Instruments.DamageFactor != 1f) Times(Instruments.DamageReason, Instruments.DamageFactor);
+                    value = Career.Attribute(HeroAttribute.Power);
+                    Times($"Power {value}", Career.PowerDamageAt(value));
+                    Times($"{AttributeDef.For(Career.Instrument).Name} attribute {Career.InstrumentAttribute}", Career.InstrumentPlayingAt(Career.InstrumentAttribute));
+                    if (Career.StyleBonuses) Times($"{genre} level {Career.GenreLevel(genre)}", Career.GenreDamageMultiplier(genre));
+                    Upgrade(UpgradeId.Volume, level => Times("Upgrades", 1f + 0.25f * level));
+                    break;
+                case SetStat.Speed:
+                    start = 1f / baseAttackInterval;
+                    if (Instruments.IntervalFactor != 1f) Times(Instruments.SpeedReason, 1f / Instruments.IntervalFactor);
+                    value = Career.Attribute(HeroAttribute.Rhythm);
+                    Times($"Rhythm {value}", Career.RhythmSpeedAt(value));
+                    Times($"{AttributeDef.For(Career.Instrument).Name} attribute {Career.InstrumentAttribute}", Career.InstrumentPlayingAt(Career.InstrumentAttribute));
+                    if (Career.StyleBonuses) Times($"{genre} level {Career.GenreLevel(genre)}", Career.GenreSpeedMultiplier(genre));
+                    Upgrade(UpgradeId.Strumming, level => Times("Upgrades", 1f / Mathf.Pow(0.88f, level)));
+                    break;
+                default:
+                    start = Career.CritChanceAt(Career.StartingAttribute);
+                    value = Career.Attribute(HeroAttribute.Timing);
+                    Plus($"Timing {value}", Career.CritChanceAt(value) - start);
+                    Upgrade(UpgradeId.StagePresence, level => Plus("Upgrades", Mathf.Min(0.9f, BaseCritChance + 0.05f * level) - BaseCritChance));
+                    break;
+            }
+
+            Times($"Mood: {Career.MoodText}", Career.HappinessFactor, true);
+            // Low energy slows the playing first, and only weakens everything once the hero is worn out.
+            string energy = $"energy {Career.EnergyShown}";
+            bool tired = Career.Energy < Career.TiredThreshold;
+            if (stat == SetStat.Speed && tired) Times($"Tired ({energy})", Career.TiredFactor, true);
+            if (Career.WornOut) Times($"Worn out ({energy})", Career.WornOutFactor, true);
+            else if (stat != SetStat.Speed || !tired)
+                Times($"Energy {Career.EnergyShown} (only matters under {(stat == SetStat.Speed ? Career.TiredThreshold : Career.WornOutBelow):0})", 1f, true);
+            if (stat == SetStat.Speed && Career.Hungry) Times($"Hungry (food {Career.FullnessShown})", Career.HungerFactor, true);
+            if (Career.Grumpy) Times("Grumpy from lack of sleep", Career.GrumpyFactor, true);
+            if (Career.Unwell) Times($"Unwell (health {Career.HealthShown})", Career.HealthFactor, true);
+            return (start, parts);
         }
 
         BuskingSession _session;
         SpriteRenderer _rangeRing;
         SpriteRenderer _rangeFill;
-        Transform _guitar;
+        InstrumentProp _prop; // what they play, and their hands on it
         Transform _coinParent;
         readonly System.Collections.Generic.List<GameObject> _coins = new System.Collections.Generic.List<GameObject>();
         SpriteRenderer _pulse;
@@ -106,7 +175,9 @@ namespace MusicWorld.Player
         float _chainTimer = 2.5f;
         public float chainChordInterval = 6f;
         float _pulseTime = -1f;
-        float _strumBounce;
+        float _strumBounce { get => _prop.Bounce; set => _prop.Bounce = value; }
+        void Strike(bool left, bool right, float lift) => _prop.Strike(left, right, lift);
+        void PressKey() => _prop.PressKey();
         Transform _ground;
         Vector3 _pitch;
         float _movingFor, _walkPhase;
@@ -141,7 +212,7 @@ namespace MusicWorld.Player
             // Open guitar case in front, collecting coins. It stays put on the pitch when the busker walks about
             // (it isn't a child of the busker), and sorts by its own height on the pavement.
             var guitarCase = new GameObject("GuitarCase").transform;
-            guitarCase.position = transform.position + new Vector3(0f, -0.75f, 0f);
+            guitarCase.position = transform.position + CaseOffset;
             YSort.Add(guitarCase.gameObject, true);
             PlaceholderArt.CreateRounded("Case", 0.2f, Palette.Ink, guitarCase, Vector3.zero, new Vector2(1.15f, 0.42f), 10);
             PlaceholderArt.CreateRounded("Lining", 0.14f, Palette.CaseLining, guitarCase, Vector3.zero, new Vector2(0.98f, 0.28f), 11);
@@ -207,14 +278,14 @@ namespace MusicWorld.Player
         public const float DrumRangeFactor = 1.4f;
         /// <summary>A beat bomb thrown to the very edge of the range hits this hard (full strength up close).</summary>
         public const float DrumFarDamage = 0.8f;
-        public static float InstrumentRangeFactor => Career.Instrument == Instrument.Drums ? DrumRangeFactor : 1f;
+        public static float InstrumentRangeFactor => Instruments.RangeFactor;
 
         /// <summary>Drums: the further the bomb is thrown, the softer it lands (1 up close, DrumFarDamage at the edge).</summary>
-        public float DrumDistanceFactor(Vector3 at)
+        public static float DrumDistanceFactor(INotePlayer drummer, Vector3 at)
         {
-            var d = at - transform.position;
+            var d = at - drummer.transform.position;
             d.z = 0f;
-            return Mathf.Lerp(1f, DrumFarDamage, Mathf.Clamp01(d.magnitude / Mathf.Max(0.01f, Range)));
+            return Mathf.Lerp(1f, DrumFarDamage, Mathf.Clamp01(d.magnitude / Mathf.Max(0.01f, drummer.Range)));
         }
 
         void BuildChair()
@@ -243,6 +314,18 @@ namespace MusicWorld.Player
             if (_chair != null) _chair.gameObject.SetActive(show && HasChair);
         }
 
+        /// <summary>Where the chair goes unless you put it somewhere else, for a busker playing at this spot.</summary>
+        public static Vector3 UsualChairSpot(Vector3 pitch) => pitch + ChairOffset;
+        public Vector3 ChairPosition => _chair != null ? _chair.position : UsualChairSpot(_pitch);
+
+        /// <summary>Stand the chair here (on show or not).</summary>
+        public void MoveChair(Vector3 at)
+        {
+            if (_chair == null) return;
+            _chair.position = at;
+            _chair.GetComponent<YSort>().Apply(); // it doesn't sort itself every frame
+        }
+
         void SitDown()
         {
             if (!NearChair || IsSitting) return;
@@ -268,90 +351,6 @@ namespace MusicWorld.Player
             if (_look != null) _look.localPosition = Vector3.zero;
         }
 
-        /// <summary>
-        /// A small street drum kit in front of the busker: bass drum, snare and hi-hat, with sticks in hand.
-        /// It goes in the "guitar" slot, so it bounces on each hit like the guitar does on a strum.
-        /// </summary>
-        void BuildDrumKit(CharacterRig rig)
-        {
-            _guitar = new GameObject("Drums").transform;
-            _guitar.SetParent(_look, false);
-            _guitar.localPosition = new Vector3(0.02f, 0.3f, 0f);
-            var shell = new Color(0.78f, 0.24f, 0.22f);
-            var chrome = new Color(0.78f, 0.8f, 0.84f);
-            var brass = new Color(0.93f, 0.76f, 0.3f);
-            // Bass drum: red shell, cream head facing us, with a little logo ring.
-            PlaceholderArt.CreateShape("BassShell", PlaceholderArt.Circle, shell, _guitar, Vector3.zero, Vector2.one * 0.56f, 9);
-            PlaceholderArt.CreateShape("BassHead", PlaceholderArt.Circle, Palette.Cream, _guitar, Vector3.zero, Vector2.one * 0.46f, 10);
-            PlaceholderArt.CreateShape("Logo", PlaceholderArt.ThickRing, shell, _guitar, Vector3.zero, Vector2.one * 0.2f, 11);
-            // Snare on the left: a short shell with a pale top.
-            PlaceholderArt.CreateRounded("SnareStand", 0.01f, chrome, _guitar, new Vector3(-0.36f, -0.08f, 0f), new Vector2(0.03f, 0.3f), 9);
-            PlaceholderArt.CreateRounded("SnareShell", 0.03f, chrome, _guitar, new Vector3(-0.36f, 0.1f, 0f), new Vector2(0.3f, 0.12f), 10);
-            PlaceholderArt.CreateShape("SnareTop", PlaceholderArt.Circle, Palette.Cream, _guitar, new Vector3(-0.36f, 0.16f, 0f), new Vector2(0.3f, 0.08f), 11);
-            // Hi-hat on the right: a stand and two brass cymbals.
-            PlaceholderArt.CreateRounded("HatStand", 0.01f, chrome, _guitar, new Vector3(0.38f, 0.02f, 0f), new Vector2(0.03f, 0.56f), 9);
-            PlaceholderArt.CreateShape("HatLow", PlaceholderArt.Circle, brass, _guitar, new Vector3(0.38f, 0.28f, 0f), new Vector2(0.32f, 0.06f), 10);
-            PlaceholderArt.CreateShape("HatTop", PlaceholderArt.Circle, brass, _guitar, new Vector3(0.38f, 0.32f, 0f), new Vector2(0.32f, 0.06f), 11);
-            // Sticks in both hands, angled up and out over the snare (left) and hi-hat (right). Each turns about
-            // its grip, so it can lift and strike.
-            _stickL = MakeStick("StickL", rig.Body, new Vector3(-0.061f, 0.4f, 0f));
-            _stickR = MakeStick("StickR", rig.Body, new Vector3(0.081f, 0.42f, 0f));
-            _stickTimeL = _stickTimeR = 10f;
-            PoseSticks();
-        }
-
-        Transform MakeStick(string name, Transform body, Vector3 grip)
-        {
-            var pivot = new GameObject(name).transform;
-            pivot.SetParent(body, false);
-            pivot.localPosition = grip;
-            PlaceholderArt.CreateRounded("Stick", 0.015f, Palette.GuitarNeck, pivot, new Vector3(0f, 0.17f, 0f), new Vector2(0.04f, 0.34f), 12);
-            return pivot;
-        }
-
-        // ---- Drumsticks ----
-        Transform _stickL, _stickR;
-        float _stickTimeL, _stickTimeR; // seconds since each stick last struck
-        float _stickLiftL = StickRestLift, _stickLiftR = StickRestLift; // how high each comes back up after a stroke
-        int _lastBeatStrokes;
-
-        /// <summary>Angle (degrees) each stick lies at when it's on the drum, and how far it lifts between strokes.</summary>
-        const float StickStrikeAngle = 55f, StickRestLift = 22f;
-
-        /// <summary>A stick comes down on its drum (left: snare, right: hi-hat or cymbal). Bigger lifts back higher.</summary>
-        void Strike(bool left, bool right, float lift = StickRestLift)
-        {
-            if (left) { _stickTimeL = 0f; _stickLiftL = lift; }
-            if (right) { _stickTimeR = 0f; _stickLiftR = lift; }
-        }
-
-        /// <summary>Sticks follow the backing beat and every hit: they snap down on the stroke, then lift again.</summary>
-        void UpdateSticks()
-        {
-            if (_stickL == null) return;
-            if (GuitarSynth.Instance != null && _session != null && _session.IsPlaying)
-            {
-                int strokes = GuitarSynth.Instance.BeatStrokes;
-                if (strokes != _lastBeatStrokes)
-                {
-                    _lastBeatStrokes = strokes;
-                    Strike((strokes & 1) != 0, (strokes & 2) != 0);
-                }
-            }
-            _stickTimeL += Time.deltaTime;
-            _stickTimeR += Time.deltaTime;
-            PoseSticks();
-        }
-
-        void PoseSticks()
-        {
-            // Down at once on the stroke, then a quick bounce back up to the resting lift.
-            float liftL = _stickLiftL * (1f - Mathf.Exp(-_stickTimeL / 0.06f));
-            float liftR = _stickLiftR * (1f - Mathf.Exp(-_stickTimeR / 0.06f));
-            _stickL.localRotation = Quaternion.Euler(0f, 0f, StickStrikeAngle - liftL);
-            _stickR.localRotation = Quaternion.Euler(0f, 0f, -StickStrikeAngle + liftR);
-        }
-
         /// <summary>Rebuilds the busker's body and instrument, e.g. after the player picks a gender or instrument.</summary>
         public void RebuildLook()
         {
@@ -364,22 +363,7 @@ namespace MusicWorld.Player
                 Career.BuskerGender, Career.BuskerAge, 1234);
             _rig = rig;
 
-            if (Career.Instrument == Instrument.Drums) BuildDrumKit(rig);
-            else
-            {
-                // Acoustic guitar held across the body.
-                PlaceholderArt.CreateRounded("Neck", 0.03f, Palette.GuitarNeck, rig.Body,
-                    new Vector3(-0.2f, 0.62f, 0f), new Vector2(0.62f, 0.07f), 7).transform.localRotation = Quaternion.Euler(0f, 0f, -28f);
-                _guitar = new GameObject("Guitar").transform;
-                _guitar.SetParent(rig.Body, false);
-                _guitar.localPosition = new Vector3(0.13f, 0.45f, 0f);
-                PlaceholderArt.CreateShape("Lower", PlaceholderArt.Circle, Palette.Guitar, _guitar,
-                    Vector3.zero, Vector2.one * 0.34f, 8);
-                PlaceholderArt.CreateShape("Upper", PlaceholderArt.Circle, Palette.Guitar, _guitar,
-                    new Vector3(-0.1f, 0.1f, 0f), Vector2.one * 0.26f, 8);
-                PlaceholderArt.CreateShape("SoundHole", PlaceholderArt.Circle, Palette.Ink, _guitar,
-                    new Vector3(-0.04f, 0.04f, 0f), Vector2.one * 0.08f, 9);
-            }
+            _prop = InstrumentProp.Build(Career.Instrument, _look, rig, Palette.Skin[0]);
 
             // A little grey storm cloud over their head while they're grumpy (from too little sleep).
             _grumpyCloud = new GameObject("GrumpyCloud").transform;
@@ -495,15 +479,15 @@ namespace MusicWorld.Player
             if (_session != null && _session.IsPlaying) ReadMouseFocus();
             UpdateFocusMarker();
 
-            UpdateSticks();
-            _strumBounce = Mathf.MoveTowards(_strumBounce, 0f, Time.deltaTime * 4f);
-            _guitar.localScale = Vector3.one * (1f + _strumBounce * 0.15f);
+            _prop.Tick(_session != null && _session.IsPlaying && !_session.Asleep);
             UpdatePulse();
 
             if (_session == null || !_session.IsPlaying) return;
+            if (_session.Asleep) { UpdateAsleep(); return; }
+            _nextZ = 0f;
 
             ReadMovement();
-            UpdateDrumRoll();
+            UpdateSkills();
             UpdateFlam();
 
             _attackTimer -= Time.deltaTime;
@@ -518,7 +502,7 @@ namespace MusicWorld.Player
                 var target = FindNearestTarget();
                 if (target != null)
                 {
-                    NoteProjectile.Fire(this, target, CurrentGenre);
+                    Attack(target);
                     if (Career.Instrument == Instrument.Drums)
                     {
                         // Drummers count each hit as part of a four-beat bar: hat, hat, hat, open hat.
@@ -528,19 +512,22 @@ namespace MusicWorld.Player
                         FloatingText.Popup(transform.position + new Vector3(0.45f, 1.55f, 0f), _beatCount.ToString(),
                             _beatCount == 4 ? Palette.Coral : Palette.Ink, _beatCount == 4 ? 22 : 17);
                     }
-                    else if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayAttackNote();
+                    else
+                    {
+                        if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayAttackNote();
+                        PressKey();
+                    }
                     _attackTimer = AttackInterval;
                     _strumBounce = 1f;
                 }
             }
 
-            if (PowerChordLevel > 0)
+            if (PowerChordLevel > 0 && Career.Instrument != Instrument.Drums) // (the drummer's Drum Roll is a skill now)
             {
                 _chordTimer -= Time.deltaTime * PowerFactor;
                 if (_chordTimer <= 0f && FindNearestTarget() != null)
                 {
-                    if (Career.Instrument == Instrument.Drums) StartDrumRoll();
-                    else PowerChord();
+                    PowerChord();
                     _chordTimer = powerChordInterval;
                 }
             }
@@ -561,6 +548,21 @@ namespace MusicWorld.Player
             }
         }
 
+        float _nextZ;
+        int _zs;
+
+        /// <summary>Out of energy: no playing or walking, just slow breathing and Zs drifting up from their head ("z", "zz", "z").</summary>
+        void UpdateAsleep()
+        {
+            _movingFor = 0f;
+            if (_look != null) _look.localPosition = new Vector3(0f, (Mathf.Sin(Time.time * 2.5f) - 1f) * 0.02f, 0f);
+            _nextZ -= Time.deltaTime;
+            if (_nextZ > 0f) return;
+            _nextZ = 0.55f;
+            bool two = _zs++ % 3 == 1;
+            FloatingText.Zs(transform.position + new Vector3(0.25f, 0.7f, 0f), two ? "zz" : "z", two ? 34 : 28);
+        }
+
         /// <summary>Flam: two silver-edged bombs, one from each stick a moment apart, at the target (or nearest person).</summary>
         void UpdateFlam()
         {
@@ -576,7 +578,7 @@ namespace MusicWorld.Player
             if (target == null) return;
             _flamTimer = FlamInterval;
             // Two silver-edged bombs, one from each stick a moment apart, each hitting like a normal beat bomb (+/- 1).
-            NoteProjectile.FireFlam(this, target, CurrentGenre, FlamPower(FlamLevel) * DrumDistanceFactor(target.transform.position));
+            NoteProjectile.FireFlam(this, target, CurrentGenre, FlamPower(FlamLevel) * DrumDistanceFactor(this, target.transform.position));
             Strike(true, false, 26f);   // the first stick
             _flamAccentStick = FlamAccentDelay; // then the other
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayFlam();
@@ -586,16 +588,14 @@ namespace MusicWorld.Player
 
         // ---- Drum skills: area-based ----
 
-        bool _rolling;
+        bool _rolling; // the Drum Roll is playing (before its bombs fly)
         int _beatCount; // 1-4: where the drummer's last hit fell in the bar
         int _seenDrumHits, _seenSteps;
         bool _slipDecided;
         float _slipSeconds;
 
-        /// <summary>Chance a drummer's hit slips behind the beat: 40% at style level 1, 4% less each level, never from level 11.</summary>
-        public static float BeatMissChance(int level) => Mathf.Max(0f, 0.4f - 0.04f * (Mathf.Max(1, level) - 1));
         /// <summary>
-        /// Tiredness makes you sloppier, at any level: +15% chance to miss a beat when tired (energy under 40),
+        /// Tiredness makes you sloppier, whatever your timing: +15% chance to miss a beat when tired (energy under 40),
         /// rising to +30% as you run out of energy; +10% more when sleepy.
         /// </summary>
         public static float TiredMissExtra()
@@ -607,8 +607,9 @@ namespace MusicWorld.Player
             return extra;
         }
 
-        /// <summary>The chance to miss this beat: your level's, plus tiredness (at most 75%).</summary>
-        public static float BeatMissChanceNow(int level) => Mathf.Min(0.75f, BeatMissChance(level) + TiredMissExtra());
+        /// <summary>The chance to miss this beat: from the hero's timing, plus tiredness (at most 75%).</summary>
+        public static float BeatMissChanceNow() =>
+            Mathf.Min(0.75f, Career.BeatMissChanceAt(Career.Attribute(HeroAttribute.Timing)) + TiredMissExtra());
         /// <summary>A bomb from a hit that missed the beat does this share of the damage.</summary>
         public const float MissedBeatDamage = 0.6f;
         float _stepsStalledFor;
@@ -648,11 +649,19 @@ namespace MusicWorld.Player
             _seenGuitarNotes = notes;
             var target = FindNearestTarget();
             if (target == null) return; // they went: no note flies, and the next one is still to come
-            NoteProjectile.Fire(this, target, CurrentGenre);
+            Attack(target);
+            PressKey();
             _attackTimer += AttackInterval;
             _strumBounce = 1f;
         }
         int _seenGuitarNotes;
+
+        /// <summary>Plays one ordinary note at someone: a cone of sound from the bass, or a note (or beat bomb) that flies to them.</summary>
+        void Attack(PasserBy target)
+        {
+            if (Career.Instrument == Instrument.Bass) SoundCone.Fire(this, target, CurrentGenre);
+            else NoteProjectile.Fire(this, target, CurrentGenre);
+        }
 
         void UpdateDrumBeatHits()
         {
@@ -661,11 +670,11 @@ namespace MusicWorld.Player
             if (_attackTimer < -AttackInterval) _attackTimer = -AttackInterval; // don't bank more than one hit
             if (_attackTimer <= 0f && FindNearestTarget() != null)
             {
-                // Low-level drummers sometimes slip behind the beat: decided once per hit.
+                // Drummers with low timing sometimes slip behind the beat: decided once per hit.
                 if (!_slipDecided)
                 {
                     _slipDecided = true;
-                    _slipSeconds = Random.value < BeatMissChanceNow(Career.GenreLevel(CurrentGenre)) ? Random.Range(0.05f, 0.11f) : 0f;
+                    _slipSeconds = Random.value < BeatMissChanceNow() ? Random.Range(0.05f, 0.11f) : 0f;
                 }
                 synth.ArmDrumHit(AttackInterval < beatSeconds, _slipSeconds); // faster than the beat: the "and"s too, so every level's speed counts
             }
@@ -690,16 +699,20 @@ namespace MusicWorld.Player
             _strumBounce = 1f;
         }
         float _rollTimer;
-        const float RollGap = 0.11f;
-        /// <summary>Drum Roll: how many small bombs fly out when the roll finishes (4 at level 1, one more each level),
-        /// and each one's share of a hit.</summary>
-        public static int RollBombsFor(int level) => 3 + Mathf.Max(1, level);
-        public static float RollBombScale(int level) => 0.5f + 0.1f * level;
+        PasserBy _rollTarget;
+        Vector3 _rollSpot; // where the target was last seen
+        const float RollSeconds = 0.8f;
         /// <summary>Where the Drum Roll's bomb i of n lands, around the target: spread round a small oval.</summary>
         static Vector3 RollBombSpread(int i, int n)
         {
             float a = (i / (float)n) * Mathf.PI * 2f + 0.4f;
             return new Vector3(Mathf.Cos(a) * 0.45f, Mathf.Sin(a) * 0.3f, 0f);
+        }
+        /// <summary>A fumbled bomb lands wide: usually too far off to catch whoever it was meant for.</summary>
+        static Vector3 FumbledSpot()
+        {
+            float a = Random.Range(0f, Mathf.PI * 2f), far = Random.Range(1.2f, 2.4f);
+            return new Vector3(Mathf.Cos(a) * far, Mathf.Sin(a) * far, 0f);
         }
         /// <summary>Cymbal Crash hits everyone this close to the spot it lands on.</summary>
         public const float CrashRadius = 2.2f;
@@ -710,12 +723,45 @@ namespace MusicWorld.Player
         /// <summary>Cymbal Crash's damage to everyone near it: minor (a third of a hit), the same at every level.</summary>
         public const float CrashDamage = 0.35f;
 
-        /// <summary>Drum Roll: the roll plays first (longer at higher levels), then small bombs fly out (one more each level).</summary>
+        // ---- Skills: set off by the player (see HeroSkillDef) ----
+
+        readonly float[] _skillTimers = new float[System.Enum.GetValues(typeof(HeroSkill)).Length];
+
+        /// <summary>Seconds before a skill can be used again (0: charged).</summary>
+        public float SkillSecondsLeft(HeroSkill id) => Mathf.Max(0f, _skillTimers[(int)id]);
+        /// <summary>It's going on right now.</summary>
+        public bool UsingSkill(HeroSkill id) => id == HeroSkill.DrumRoll && _rolling;
+
+        /// <summary>Learned, charged and with someone in range to use it on.</summary>
+        public bool CanUseSkill(HeroSkill id) => _session != null && _session.IsPlaying && !_session.Asleep && Time.timeScale > 0f &&
+            Career.HasSkill(HeroSkillDef.For(id)) && !UsingSkill(id) && SkillSecondsLeft(id) <= 0f && FindNearestTarget() != null;
+
+        /// <summary>The player clicked a skill's button or pressed its key.</summary>
+        public void UseSkill(HeroSkill id)
+        {
+            if (!CanUseSkill(id)) return;
+            _skillTimers[(int)id] = HeroSkillDef.For(id).Recharge;
+            if (id == HeroSkill.DrumRoll) StartDrumRoll();
+        }
+
+        void UpdateSkills()
+        {
+            for (int i = 0; i < _skillTimers.Length; i++) _skillTimers[i] = Mathf.Max(0f, _skillTimers[i] - Time.deltaTime);
+            var kb = Keyboard.current;
+            if (kb != null)
+                foreach (var def in HeroSkillDef.All)
+                    if (Career.HasSkill(def) && kb[def.Key].wasPressedThisFrame) UseSkill(def.Id);
+            UpdateDrumRoll();
+        }
+
+        /// <summary>Drum Roll: the roll plays first, then four small bombs fly out. How well depends on the hero's skill at it.</summary>
         void StartDrumRoll()
         {
             _rolling = true;
-            _rollTimer = (6 + PowerChordLevel) * RollGap;
-            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayDrumRoll(_rollTimer);
+            _rollTimer = RollSeconds;
+            _rollTarget = FindNearestTarget();
+            _rollSpot = _rollTarget.transform.position;
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayDrumRoll(_rollTimer, Career.RollSloppinessAt(Career.Skill(HeroSkill.DrumRoll)));
             _strumBounce = 1.5f;
             FloatingText.Popup(transform.position + Vector3.up * 0.8f, "DRUM ROLL!", Genres.ColorOf(CurrentGenre), 20);
         }
@@ -734,7 +780,7 @@ namespace MusicWorld.Player
             _rollStrokeTimer -= Time.deltaTime;
             if (_rollStrokeTimer <= 0f)
             {
-                _rollStrokeTimer = RollStrokeGap;
+                _rollStrokeTimer = RollStrokeGap * (1f + Random.Range(0f, 2f) * Career.RollSloppinessAt(Career.Skill(HeroSkill.DrumRoll)));
                 _rollLeftHand = !_rollLeftHand;
                 Strike(_rollLeftHand, !_rollLeftHand, 12f);
             }
@@ -742,14 +788,25 @@ namespace MusicWorld.Player
             if (_rollTimer > 0f) return;
             _rolling = false;
             Strike(true, true, 22f); // both sticks lift as the bombs fly
-            // The roll's crash: small, low-power bombs all thrown at one target (the focus, or whoever's
-            // nearest), each landing a little apart around them.
+            // Four small bombs, all thrown at one person (the focus, or whoever's nearest). Good ones land close round
+            // them; fumbled ones come out late, grey and weak, and land wide. A beginner fumbles most of them.
             var target = FindNearestTarget();
-            if (target == null) return;
-            float scale = RollBombScale(PowerChordLevel) * DrumDistanceFactor(target.transform.position);
-            int bombs = RollBombsFor(PowerChordLevel);
-            for (int i = 0; i < bombs; i++)
-                NoteProjectile.FireSmallBomb(this, target, CurrentGenre, scale, i * 0.07f, RollBombSpread(i, bombs));
+            if (target != null) { _rollTarget = target; _rollSpot = target.transform.position; }
+            float skill = Career.Skill(HeroSkill.DrumRoll), sloppiness = Career.RollSloppinessAt(skill);
+            float scale = Career.RollBombDamageAt(skill) * DrumDistanceFactor(this, _rollSpot), delay = 0f;
+            int clean = 0;
+            for (int i = 0; i < Career.RollBombs; i++)
+            {
+                bool good = Random.value < Career.RollCleanChanceAt(skill);
+                if (good) clean++;
+                NoteProjectile.FireSmallBomb(this, _rollTarget, _rollSpot, CurrentGenre, scale * (good ? 1f : Career.RollFumbleDamage), delay,
+                    good ? RollBombSpread(i, Career.RollBombs) : FumbledSpot(), !good);
+                delay += 0.07f + Random.Range(0f, 0.35f) * sloppiness;
+            }
+            float gain = _session.OnSkillUsed(HeroSkill.DrumRoll);
+            string how = clean == Career.RollBombs ? "Perfect roll!" : clean == 3 ? "Good roll" : clean == 2 ? "Rough roll" : "Messy roll";
+            FloatingText.Popup(transform.position + Vector3.up * 1.2f, how + (gain > 0f ? $"  +{gain:0.0} skill" : ""),
+                clean >= 3 ? Genres.ColorOf(CurrentGenre) : new Color(0.55f, 0.56f, 0.6f), 18);
             _strumBounce = 1.5f;
         }
 
@@ -795,13 +852,32 @@ namespace MusicWorld.Player
             FloatingText.Popup(transform.position + Vector3.up * 0.8f, "CHAIN CHORD!", Genres.ColorOf(CurrentGenre), 20);
         }
 
+        /// <summary>The spot the busker plays from, with the guitar case in front of it.</summary>
+        public Vector3 Pitch => _pitch;
+        /// <summary>From the pitch to the guitar case.</summary>
+        public static readonly Vector3 CaseOffset = new Vector3(0f, -0.75f, 0f);
+
+        /// <summary>Set up here from now on: the busker, the guitar case and the tickets beside it all move.</summary>
+        public void SetPitch(Vector3 at)
+        {
+            _pitch = at;
+            Vector3 atCase = at + CaseOffset;
+            _coinParent.position = atCase;
+            _permitTicket.position = atCase + TicketOffset;
+            _fineTicket.position = atCase + new Vector3(-TicketOffset.x, TicketOffset.y, 0f);
+            foreach (var t in new[] { _coinParent, _permitTicket, _fineTicket }) t.GetComponent<YSort>().Apply();
+            ReturnToPitch();
+        }
+
         /// <summary>Back to the pitch (start of each set).</summary>
         public void ReturnToPitch()
         {
             StandUp();
             _beatCount = 0; _rolling = false; // each set's count starts again on 1
+            System.Array.Clear(_skillTimers, 0, _skillTimers.Length); // and skills start charged
             transform.position = _pitch;
             if (_ground != null) { _ground.position = _pitch; _ground.localScale = Vector3.one * InstrumentRangeFactor; }
+            if (_rangeRing != null) _rangeRing.enabled = _rangeFill.enabled = !VenueScene.Indoors;
             _movingFor = 0f;
             if (_look != null) _look.localPosition = Vector3.zero;
         }
@@ -818,8 +894,8 @@ namespace MusicWorld.Player
                 if (kb.sKey.isPressed || kb.downArrowKey.isPressed) dir.y -= 1f;
                 if (kb.wKey.isPressed || kb.upArrowKey.isPressed) dir.y += 1f;
             }
-            // A drummer is set up behind their kit: they play from one spot and can't walk about.
-            if (Career.Instrument == Instrument.Drums) dir = Vector2.zero;
+            // A drummer or keyboard player is set up behind their instrument: they play from one spot and can't walk about.
+            if (!Instruments.CanWalk) dir = Vector2.zero;
             // C sits down on the chair when you're beside it, or stands up again. You can't walk while
             // sitting: the movement keys do nothing until you stand (press C).
             if (kb != null && kb.cKey.wasPressedThisFrame)
@@ -940,33 +1016,45 @@ namespace MusicWorld.Player
 
         PasserBy FindNearestTarget()
         {
-            if (FocusInRange) return Focus;
+            return FocusInRange ? Focus : NearestTo(transform.position, Range);
+        }
+
+        /// <summary>The person the player clicked on, for a band member they're in range of (else null).</summary>
+        public PasserBy FocusFor(BandPlayer member) =>
+            Focus != null && Focus.CanBeHit && (Focus.transform.position - member.transform.position).sqrMagnitude <= member.Range * member.Range ? Focus : null;
+
+        /// <summary>Who to play at from here, if anyone's in range.</summary>
+        public static PasserBy NearestTo(Vector3 from, float range)
+        {
             // Nearest first, but anyone angry at this style only when nobody else is in range (they won't tip or
             // become fans). The police only if you click them.
             PasserBy best = null, angry = null;
-            float bestSqr = Range * Range, angrySqr = Range * Range;
+            float bestSqr = range * range, angrySqr = range * range;
             foreach (var p in PasserBy.All)
             {
                 if (!p.CanBeHit || p.IsOfficer) continue;
-                float sqr = (p.transform.position - transform.position).sqrMagnitude;
+                float sqr = (p.transform.position - from).sqrMagnitude;
                 if (p.IsAngry) { if (sqr <= angrySqr) { angrySqr = sqr; angry = p; } }
                 else if (sqr <= bestSqr) { bestSqr = sqr; best = p; }
             }
             return best != null ? best : angry;
         }
 
+        /// <summary>How much harder or softer a style hits this person.</summary>
+        public static float TasteMultiplier(PasserBy target, Genre genre) => target.Taste.Likes(genre) ? Genres.MatchMultiplier
+            : target.Taste.Dislikes(genre) ? Genres.HatedMultiplier : Genres.MismatchMultiplier;
+
         /// <summary>Works out crit and genre bonus, then damages the target.</summary>
         /// <param name="extra">Flat damage added (or taken off) after everything else, e.g. a flam bomb's +/- 1.</param>
-        public void ResolveHit(PasserBy target, float damageScale, Genre genre, float extra = 0f)
+        /// <param name="sameNote">The same note has already hit someone else: no more experience for the hero.</param>
+        public void ResolveHit(PasserBy target, float damageScale, Genre genre, float extra = 0f, bool sameNote = false)
         {
             if (target == null || !target.CanBeHit) return;
             bool crit = Random.value < CritChance;
-            float genreMult = genre == target.PreferredGenre ? Genres.MatchMultiplier
-                : genre == target.LeastFavouriteGenre ? Genres.HatedMultiplier : Genres.MismatchMultiplier;
-            float dmg = Damage * damageScale * genreMult * Career.GenreDamageMultiplier(genre)
+            float dmg = Damage * damageScale * TasteMultiplier(target, genre) * Career.DamageMultiplier(genre) * Career.LevelGapFactor(target.Level)
                 * (_session != null ? _session.SongPower(genre) : 1f) * (crit ? critMultiplier : 1f);
             if (extra != 0f) dmg = Mathf.Max(0.5f, dmg + extra);
-            target.TakeHit(dmg, crit, genre);
+            target.TakeHit(dmg, crit, genre, sameNote);
             if (crit && GuitarSynth.Instance != null) GuitarSynth.Instance.PlayCritAccent();
         }
 

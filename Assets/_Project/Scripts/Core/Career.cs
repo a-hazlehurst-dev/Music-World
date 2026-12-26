@@ -10,7 +10,7 @@ namespace MusicWorld.Core
     /// </summary>
     public static partial class Career
     {
-        public static int Cash = StartingCash;
+        public static decimal Cash = StartingCash; // pounds and pence (see Money)
         public static int Fans;
         public static int SetsPlayed;
 
@@ -51,6 +51,7 @@ namespace MusicWorld.Core
             if (Cash < price.Value.cost || Fans < price.Value.fans) return false;
             Cash -= price.Value.cost;
             KnownGenres.Add(lesson.Genre);
+            AddHeroXp(HeroLessonXp);
             return true;
         }
 
@@ -127,6 +128,7 @@ namespace MusicWorld.Core
             return GenreLevel(genre) - before;
         }
 
+        // These two only count while StyleBonuses is on: the hero's attributes (Attributes.cs) do this job now.
         /// <summary>Each level above 1 makes that style hit 5% harder (and play 5% faster: GenreSpeedMultiplier).</summary>
         /// Drums grow a little slower (+3% a level): their bombs hit groups, so they'd race ahead later on.
         public static float GenreDamageMultiplier(Genre genre) => 1f + (Instrument == Instrument.Drums ? 0.03f : 0.05f) * UnityEngine.Mathf.Max(0, GenreLevel(genre) - 1);
@@ -138,27 +140,29 @@ namespace MusicWorld.Core
         /// <summary>Price of a lesson in a style you already know; goes up with your level.</summary>
         public static int LessonPrice(Genre genre) => 50 + 25 * GenreLevel(genre);
 
-        /// <summary>A lesson in a known style: costs money, gives a chunk of experience. (The hour is spent by the caller.)</summary>
+        /// <summary>A lesson in a known style: costs money, gives a chunk of experience in the style (until it's mastered) and to the hero. (The hour is spent by the caller.)</summary>
         public static bool TryTakeLesson(Genre genre)
         {
-            if (!Knows(genre) || GenreLevel(genre) >= MaxGenreLevel || Cash < LessonPrice(genre)) return false;
+            if (!Knows(genre) || Cash < LessonPrice(genre)) return false;
             float xp = LessonXp(genre);
             Cash -= LessonPrice(genre);
             AddGenreXp(genre, xp);
+            AddHeroXp(HeroLessonXp);
             return true;
         }
 
         /// <summary>Experience from an hour's practice session at home: half a lesson's worth, but free.</summary>
         public static float PracticeXp(Genre genre) => UnityEngine.Mathf.Round(LessonXp(genre) * 0.5f);
         /// <summary>Energy an hour's practice uses.</summary>
-        public const float PracticeEnergy = 10f;
+        public static float PracticeEnergy => 10f * SleepyDrain;
 
-        /// <summary>A practice session in a known style: free, tires you a little, gives some experience. (The hour is spent by the caller.)</summary>
+        /// <summary>A practice session in a known style: free, tires you a little, gives some experience in the style (until it's mastered) and to the hero. (The hour is spent by the caller.)</summary>
         public static bool TryPractise(Genre genre)
         {
-            if (!Knows(genre) || GenreLevel(genre) >= MaxGenreLevel || Energy < PracticeEnergy) return false;
+            if (!Knows(genre) || TooTiredToPractise) return false;
             Energy -= PracticeEnergy;
             AddGenreXp(genre, PracticeXp(genre));
+            AddHeroXp(HeroPracticeXp);
             return true;
         }
 
@@ -206,20 +210,28 @@ namespace MusicWorld.Core
         public static readonly List<Fine> Fines = new List<Fine>();
         public static int FinesOwed => Fines.Sum(f => f.Amount);
         public static bool HasOverdueFine => Fines.Any(f => f.Overdue);
-        /// <summary>Pay fines, oldest first, as far as the cash goes. Returns how much was paid.</summary>
-        public static int PayFines()
+        public static bool CanPay(Fine fine) => Cash >= fine.Amount;
+        public static bool CanPayAllFines => Cash >= FinesOwed;
+
+        /// <summary>Pay one fine, late fee and all. False if there isn't the cash.</summary>
+        public static bool PayFine(Fine fine)
         {
-            int paid = 0;
-            while (Fines.Count > 0 && Cash >= Fines[0].Amount)
-            {
-                Cash -= Fines[0].Amount;
-                paid += Fines[0].Amount;
-                Fines.RemoveAt(0);
-            }
-            return paid;
+            if (!Fines.Contains(fine) || !CanPay(fine)) return false;
+            Cash -= fine.Amount;
+            Fines.Remove(fine);
+            return true;
         }
 
-        /// <summary>The hero's inventory (items come later): names of what they carry, in InventorySlots slots.</summary>
+        /// <summary>Pay the lot at once. False if there isn't the cash for all of them.</summary>
+        public static bool PayAllFines()
+        {
+            if (Fines.Count == 0 || !CanPayAllFines) return false;
+            Cash -= FinesOwed;
+            Fines.Clear();
+            return true;
+        }
+
+        /// <summary>The hero's inventory, instruments too: names of what they carry, in InventorySlots slots.</summary>
         public static readonly List<string> Inventory = new List<string>();
         public const int InventorySlots = 8;
         public static bool Owns(string item) => Inventory.Contains(item);
@@ -245,10 +257,11 @@ namespace MusicWorld.Core
         /// <summary>Test mode starts you with this much cash.</summary>
         public const int TestModeCash = 1000;
 
-        /// <summary>Test mode: £1000, every style known at the top level, and every upgrade maxed for every style.</summary>
+        /// <summary>Test mode: £1000, every style known at the top level, every attribute at 100, and every upgrade maxed for every style.</summary>
         public static void GrantTestModeEverything()
         {
             Cash = TestModeCash;
+            MaxHero();
             foreach (var g in Genres.All)
             {
                 KnownGenres.Add(g);
@@ -266,7 +279,9 @@ namespace MusicWorld.Core
         // Fatigue: each gig tires the busker out; resting at home brings the energy back.
         public const float MaxEnergy = 100f;
         /// <summary>Energy a full set uses up. You need this much to start one.</summary>
-        public const float GigEnergyCost = 20f;
+        public static float GigEnergyCost => BaseGigEnergyCost * StaminaEnergyAt(Attribute(HeroAttribute.Stamina)) * SleepyDrain;
+        /// <summary>What a set uses for a new hero, before stamina brings it down.</summary>
+        public const float BaseGigEnergyCost = 20f;
         /// <summary>Energy back from an hour's rest at home. A night's sleep fills it up.</summary>
         public const float NapEnergy = 35f;
         /// <summary>Resting for an hour anywhere but home (a bench, a doorway) gets back less energy than at home.</summary>
@@ -275,14 +290,19 @@ namespace MusicWorld.Core
         public static float RestEnergyHere => Location == Home ? NapEnergy : RestAwayEnergy;
         /// <summary>Below this the busker is worn out and strums more slowly.</summary>
         public const float TiredThreshold = 40f;
+        public static bool LowEnergy => Energy < TiredThreshold;
+        /// <summary>No practising of any kind (attributes, styles, songs) on low energy: rest first.</summary>
+        public static bool TooTiredToPractise => LowEnergy;
         public static float Energy = MaxEnergy;
         /// <summary>You can still play with less than a set's worth of energy, just less well: only completely spent stops you.</summary>
         public const float MinGigEnergy = 5f;
         public static bool CanGig => Energy >= MinGigEnergy && !Starving && !TooIll;
-        /// <summary>Playing with less energy than a set needs: powers weaken (down to WornOutPowerMin at 0 energy).</summary>
-        public static bool WornOut => Energy < GigEnergyCost;
+        /// <summary>Playing with little energy left: powers weaken (down to WornOutPowerMin at 0 energy).</summary>
+        public static bool WornOut => Energy < WornOutBelow;
+        /// <summary>The same for every hero: stamina only changes how fast energy drains.</summary>
+        public const float WornOutBelow = 20f;
         public const float WornOutPowerMin = 0.6f;
-        public static float WornOutFactor => WornOut ? UnityEngine.Mathf.Lerp(WornOutPowerMin, 1f, Energy / GigEnergyCost) : 1f;
+        public static float WornOutFactor => WornOut ? UnityEngine.Mathf.Lerp(WornOutPowerMin, 1f, Energy / WornOutBelow) : 1f;
 
         // Hunger: fullness drops as time passes (more while playing); food is bought with tips.
         public const float MaxFullness = 100f;
@@ -324,10 +344,12 @@ namespace MusicWorld.Core
 
         /// <summary>Walking costs energy and a little extra hunger (on top of the usual hunger as time passes).</summary>
         public const float WalkEnergyPerHour = 15f, WalkHungerPerHour = 4f;
-        public static float WalkEnergyCost(int minutes) => WalkEnergyPerHour * minutes / 60f;
+        public static float WalkEnergyCost(int minutes) => WalkEnergyPerHour * minutes / 60f * SleepyDrain;
         public static float WalkHunger(int minutes) => WalkHungerPerHour * minutes / 60f;
 
-        public static void GetHungry(float amount) => Fullness = UnityEngine.Mathf.Clamp(Fullness - amount, 0f, MaxFullness);
+        /// <summary>Food used up: more while very sleepy, unless they're asleep.</summary>
+        public static void GetHungry(float amount, bool asleep = false) =>
+            Fullness = UnityEngine.Mathf.Clamp(Fullness - amount * (asleep ? 1f : SleepyDrain), 0f, MaxFullness);
 
         /// <summary>Food you can buy: at home, and a snack from a kiosk at the venue.</summary>
         public sealed class Food
@@ -336,10 +358,11 @@ namespace MusicWorld.Core
             public int Price;
             public float Fills;
             public int Minutes;
+            public bool Hot; // a proper meal: better for happiness and health
         }
 
-        public static readonly Food Sandwich = new Food { Name = "Sandwich", Price = 0, Fills = 25f, Minutes = 0 };
-        public static readonly Food HotMeal = new Food { Name = "Hot meal", Price = 0, Fills = 60f, Minutes = 30 };
+        public static readonly Food Sandwich = new Food { Name = "Sandwich", Price = 0, Fills = 25f, Minutes = 30 };
+        public static readonly Food HotMeal = new Food { Name = "Hot meal", Price = 0, Fills = 60f, Minutes = 60, Hot = true };
         public static readonly Food Snack = new Food { Name = "Snack", Price = 2, Fills = 15f, Minutes = 0 };
         /// <summary>The Market Square's stalls: cheaper than anywhere else, and more to choose from.</summary>
         public static readonly Food[] MarketFoods =
@@ -347,7 +370,7 @@ namespace MusicWorld.Core
             new Food { Name = "Fruit", Price = 1, Fills = 10f, Minutes = 0 },
             new Food { Name = "Pastry", Price = 1, Fills = 15f, Minutes = 0 },
             new Food { Name = "Market roll", Price = 2, Fills = 25f, Minutes = 0 },
-            new Food { Name = "Hot pie", Price = 5, Fills = 50f, Minutes = 20 },
+            new Food { Name = "Hot pie", Price = 5, Fills = 50f, Minutes = 20, Hot = true },
         };
 
         public static bool CanBuy(Food food) => Cash >= food.Price && Fullness < MaxFullness;
@@ -356,10 +379,11 @@ namespace MusicWorld.Core
         {
             if (!CanBuy(food)) return false;
             Cash -= food.Price;
-            if (food.Minutes > 0) GameClock.Advance(food.Minutes);
+            // The food first, then the time it takes, sitting down: the meal's never lost to going hungry while eating it.
             Fullness = UnityEngine.Mathf.Min(MaxFullness, Fullness + food.Fills);
-            ChangeHappiness(food.Minutes > 0 ? 6f : 2f); // a hot meal cheers you up more than a sandwich
-            if (food.Minutes > 0) ChangeHealth(HealthPerHotMeal);
+            if (food.Minutes > 0) GameClock.Advance(food.Minutes, true);
+            ChangeHappiness(food.Hot ? 6f : 2f); // a hot meal cheers you up more than a sandwich
+            if (food.Hot) ChangeHealth(HealthPerHotMeal);
             return true;
         }
         public static int EnergyShown => UnityEngine.Mathf.RoundToInt(Energy);
@@ -501,6 +525,9 @@ namespace MusicWorld.Core
         public static float Sleepiness => SleepinessWith(SleepPressure, GameClock.MinuteOfDay);
         public static int SleepinessShown => UnityEngine.Mathf.RoundToInt(Sleepiness);
         public static bool Sleepy => Sleepiness >= GrumpyFrom;
+        /// <summary>Very sleepy, everything takes more out of you: energy and food are used up this many times as fast.</summary>
+        public const float SleepyDrainFactor = 1.5f;
+        public static float SleepyDrain => Sleepy ? SleepyDrainFactor : 1f;
 
         /// <summary>Asleep for a while: pressure drains, and a long enough sleep cures grumpiness.</summary>
         public static void RecordSleep(int start, int end)
@@ -512,15 +539,15 @@ namespace MusicWorld.Core
         }
 
         /// <summary>Awake as time passes: pressure builds, and each hour while very sleepy there's a chance of turning grumpy.</summary>
-        public static void OnTimePassed(int from, int to)
+        public static void OnTimePassed(int from, int to, bool resting = false)
         {
             int prev = from;
             for (int hour = from / 60 + 1; hour * 60 <= to; hour++)
             {
                 SleepPressure = UnityEngine.Mathf.Min(100f, SleepPressure + PressurePerHourAwake * (hour * 60 - prev) / 60f);
                 prev = hour * 60;
-                HappinessHour();
-                HealthHour();
+                HappinessHour(resting);
+                HealthHour(resting);
                 if (Grumpy) continue;
                 float over = UnityEngine.Mathf.Clamp01((SleepinessWith(SleepPressure, prev % GameClock.MinutesPerDay) - GrumpyFrom) / (100f - GrumpyFrom));
                 if (over > 0f && UnityEngine.Random.value < GrumpyChancePerHour * over)
@@ -534,8 +561,16 @@ namespace MusicWorld.Core
 
         public static float GrumpyFactor => Grumpy ? GrumpyPowerFactor : 1f;
 
-        /// <summary>Guitar or drums, picked at the start.</summary>
+        /// <summary>What the hero is playing: picked at the start, and then any instrument they own.</summary>
         public static Instrument Instrument = Instrument.Guitar;
+
+        /// <summary>The hero always owns what they play: it goes first in their equipment if it isn't there (a new game, or a save
+        /// from before instruments were items).</summary>
+        public static void OwnInstrument()
+        {
+            string item = Music.Instruments.ItemOf(Instrument);
+            if (!Owns(item)) Inventory.Insert(0, item);
+        }
 
         public static void Reset()
         {
@@ -545,8 +580,11 @@ namespace MusicWorld.Core
             ShiftWorkedDay.Clear();
             Clippings.Clear();
             FanBook.Clear();
+            System.Array.Clear(FansByLevel, 0, FansByLevel.Length);
             Songs.Clear();
+            ResetBand();
             Inventory.Clear();
+            Spots.Clear();
             Fines.Clear();
             Cash = StartingCash;
             Location = Home;
@@ -561,11 +599,13 @@ namespace MusicWorld.Core
             Grumpy = JustGotGrumpy = false;
             Happiness = StartingHappiness;
             Health = MaxHealth;
+            ResetInspiration();
             BuskerName = "Sam";
             BuskerGender = World.Gender.Male;
             Levels.Clear();
             PointsSpent.Clear();
             GenreXp.Clear();
+            ResetHero();
             KnownGenres.Clear();
             KnownGenres.Add(Genre.Folk);
             StartingGenre = Genre.Folk;

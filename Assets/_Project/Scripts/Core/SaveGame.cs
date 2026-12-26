@@ -20,13 +20,18 @@ namespace MusicWorld.Core
 
         public int Version = 1;
         public string SavedAt;      // real-world time, for the load button
-        public string Summary;      // e.g. "Sam · Tuesday, day 3 · £42 · 5 fans"
+        public string Summary;      // e.g. "Sam · Tuesday, day 3 · £42.50 · 5 fans"
 
         public int Minutes;
+        public int Pence; // of the cash, on top of the whole pounds in Cash (0 in saves from before pence)
         public int Cash, Fans, SetsPlayed, VenueIndex, Location, ReporterWonDay;
         public float Energy, Fullness, SleepPressure;
         public float Happiness = -1f; // -1: a save from before happiness
         public float Health = -1f;    // -1: a save from before health
+        public float Inspiration = -1f; // -1: a save from before inspiration
+        public int InspirationDay;
+        public List<VenueDay> RecentSets = new List<VenueDay>();
+        public int SetsInARow;
         public bool Grumpy, TestMode, HasChosenStartingGenre;
         public int StartingGenre, CurrentGenre, Instrument, Gender;
         public string Name;
@@ -37,12 +42,21 @@ namespace MusicWorld.Core
         public List<Shift> Shifts = new List<Shift>();
         public List<FineData> Fines = new List<FineData>();
         public List<string> Inventory = new List<string>();
+        public List<VenueSpot> Spots = new List<VenueSpot>(); // empty in a save from before the prep stage
         public List<PermitData> Permits = new List<PermitData>();
         public bool HasPendingArticle;
         public Article PendingArticle;
         public List<Article> Clippings = new List<Article>();
         public List<FanRecord> FanBook = new List<FanRecord>();
+        public List<int> FansByLevel = new List<int>(); // by level; empty in a save from before fans' levels
         public List<Song> Songs = new List<Song>();
+        public List<float> Attributes = new List<float>(); // by HeroAttribute number; empty in a save from before attributes
+        public int HeroLevel, AttributePoints; // level 0: a save from before hero levels
+        public float HeroXp;
+        public List<float> Skills = new List<float>(); // by HeroSkill number; empty in a save from before skills
+        public List<int> SkillsTold = new List<int>();
+        public List<BandMember> Band = new List<BandMember>(); // empty in a save from before bands
+        public List<BandAd> Ads = new List<BandAd>();
     }
 
     /// <summary>One save slot on disk: write the game from the options, load it from the start screen.</summary>
@@ -83,9 +97,9 @@ namespace MusicWorld.Core
             var d = new SaveData
             {
                 SavedAt = DateTime.Now.ToString("ddd d MMM, HH:mm"),
-                Summary = $"{BuskerName}   ·   {GameClock.DateText}, {GameClock.TimeText}   ·   £{Cash}   ·   {Fans} fan{(Fans == 1 ? "" : "s")}",
+                Summary = $"{BuskerName}   ·   {GameClock.DateText}, {GameClock.TimeText}   ·   {Money.Text(Cash)}   ·   {Fans} fan{(Fans == 1 ? "" : "s")}",
                 Minutes = GameClock.Minutes,
-                Cash = Cash, Fans = Fans, SetsPlayed = SetsPlayed, VenueIndex = VenueIndex, Location = Location, ReporterWonDay = ReporterWonDay,
+                Cash = (int)Cash, Pence = (int)(Cash * 100m) % 100, Fans = Fans, SetsPlayed = SetsPlayed, VenueIndex = VenueIndex, Location = Location, ReporterWonDay = ReporterWonDay,
                 Energy = Energy, Fullness = Fullness, SleepPressure = SleepPressure, Happiness = Happiness, Health = Health,
                 Grumpy = Grumpy, TestMode = TestMode, HasChosenStartingGenre = HasChosenStartingGenre,
                 StartingGenre = (int)StartingGenre, CurrentGenre = (int)currentGenre, Instrument = (int)Instrument,
@@ -99,10 +113,16 @@ namespace MusicWorld.Core
             foreach (var kv in ShiftWorkedDay) d.Shifts.Add(new SaveData.Shift { Job = kv.Key, Day = kv.Value });
             foreach (var f in Fines) d.Fines.Add(new SaveData.FineData { Base = f.Base, Day = f.Day, Venue = f.Venue });
             d.Inventory.AddRange(Inventory);
+            d.Spots.AddRange(Spots);
             foreach (var p in Permits)
                 d.Permits.Add(new SaveData.PermitData { VenueIndex = p.VenueIndex, Day = p.Day, StartHour = p.StartHour, Hours = p.Hours, AllDay = p.AllDay });
             d.FanBook.AddRange(FanBook);
+            d.FansByLevel.AddRange(FansByLevel);
             d.Songs.AddRange(Songs);
+            SaveHero(d);
+            SaveSkills(d);
+            SaveInspiration(d);
+            SaveBand(d);
             d.HasPendingArticle = PendingArticle != null;
             if (PendingArticle != null) d.PendingArticle = ToData(PendingArticle);
             foreach (var a in Clippings) d.Clippings.Add(ToData(a));
@@ -125,7 +145,7 @@ namespace MusicWorld.Core
             if (d == null) return null;
             Reset();
             GameClock.LoadMinutes(d.Minutes);
-            Cash = d.Cash; Fans = d.Fans; SetsPlayed = d.SetsPlayed; VenueIndex = d.VenueIndex; Location = d.Location;
+            Cash = d.Cash + d.Pence / 100m; Fans = d.Fans; SetsPlayed = d.SetsPlayed; VenueIndex = d.VenueIndex; Location = d.Location;
             ReporterWonDay = d.ReporterWonDay;
             Energy = d.Energy; Fullness = d.Fullness; SleepPressure = d.SleepPressure; Grumpy = d.Grumpy;
             Happiness = d.Happiness >= 0f ? d.Happiness : StartingHappiness;
@@ -148,12 +168,20 @@ namespace MusicWorld.Core
             foreach (var s in d.Shifts) ShiftWorkedDay[s.Job] = s.Day;
             foreach (var f in d.Fines) Fines.Add(new Fine { Base = f.Base, Day = f.Day, Venue = f.Venue });
             Inventory.AddRange(d.Inventory);
+            OwnInstrument();
+            if (d.Spots != null) Spots.AddRange(d.Spots);
             foreach (var p in d.Permits)
                 Permits.Add(new Permit { VenueIndex = p.VenueIndex, Day = p.Day, StartHour = p.StartHour, Hours = p.Hours, AllDay = p.AllDay });
             PendingArticle = d.HasPendingArticle ? FromData(d.PendingArticle) : null;
             foreach (var a in d.Clippings) Clippings.Add(FromData(a));
             if (d.FanBook != null) FanBook.AddRange(d.FanBook);
+            if (d.FansByLevel != null)
+                for (int i = 0; i < Math.Min(d.FansByLevel.Count, FansByLevel.Length); i++) FansByLevel[i] = d.FansByLevel[i];
             if (d.Songs != null) Songs.AddRange(d.Songs); // (none in a save from before songwriting)
+            LoadHero(d);
+            LoadSkills(d);
+            LoadInspiration(d);
+            LoadBand(d);
             return (Genre)d.CurrentGenre;
         }
     }

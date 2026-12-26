@@ -39,11 +39,22 @@ namespace MusicWorld.UI
             _session = session;
             _busker = busker;
             _cam = cam;
+            useGUILayout = false; // nothing here uses GUILayout, and without it the whole HUD is gone through once a frame, not twice
         }
 
         void OnGUI()
         {
             if (_session == null || Screen.height <= 0) return; // (a zero-height window would give a zero GUI scale)
+            DrawScreen();
+            // Last, so nothing covers it (the map fills the whole screen).
+            if (_fps == null) _fps = FindAnyObjectByType<FpsCounter>();
+            if (_fps != null) _fps.Draw(_h);
+        }
+
+        FpsCounter _fps;
+
+        void DrawScreen()
+        {
             EnsureStyles();
             if (_session.CurrentPhase != BuskingSession.Phase.Home) _songsOpen = false;
             Busker.TypingName = _songsOpen || _session.CurrentPhase == BuskingSession.Phase.ChooseStyle;
@@ -70,29 +81,23 @@ namespace MusicWorld.UI
             }
             if (!Career.HasNewspaperToRead && _newspaperOpen) SetNewspaperOpen(false);
 
-            // Levelled up with skill points to spend: an icon on the left. Clicking it opens that style's skills
-            // at home (walking home first from the map).
-            Genre? pointsFor = StyleWithPoints();
-            bool levelUpIcon = pointsFor.HasValue && !_optionsOpen && !_newspaperOpen && !_profileOpen &&
-                _session.CurrentPhase != BuskingSession.Phase.ChooseStyle;
+            // Levelled up with points to spend: an icon on the left that opens the profile, where they're spent. (Home
+            // shows them already, and during a set they wait.)
+            bool levelUpIcon = Career.AttributePoints > 0 && !_optionsOpen && !_newspaperOpen && !PopupOpen && !_session.IsPlaying &&
+                _session.CurrentPhase != BuskingSession.Phase.ChooseStyle && _session.CurrentPhase != BuskingSession.Phase.Home;
             if (levelUpIcon && !Passing && !Travelling && Event.current.type == EventType.MouseDown && LevelUpIconRect(paperWaiting).Contains(Event.current.mousePosition))
             {
-                var g = pointsFor.Value;
-                // Powers are bought at the music store: open that style's tree there (going there from the map
-                // if it's open; otherwise the style's page at home shows the tree).
-                if (_session.CurrentPhase == BuskingSession.Phase.MusicStore) _storeGenre = g;
-                else if (_session.CurrentPhase == BuskingSession.Phase.Map && _session.CanVisitMusicStore())
-                    TravelThen(Career.AtMusicStore, () => { _session.VisitMusicStore(); _storeGenre = g; });
-                else if (_session.CurrentPhase == BuskingSession.Phase.Home) _homeGenre = g;
-                else if (_session.CurrentPhase == BuskingSession.Phase.Map)
-                    TravelThen(Career.Home, () => { _session.GoHome(); _homeGenre = g; });
+                _profileOpen = true;
+                levelUpIcon = false;
                 Event.current.Use();
             }
+
+            ClickNewSkill();
 
             // The last-set summary sits on top of the map: clicks on it are handled here first, so the venue
             // pins and the hero underneath (drawn, and so checked, earlier) don't take them.
             bool summaryUp = _session.CurrentPhase == BuskingSession.Phase.Map && _session.ShowLastSetSummary &&
-                !_profileOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling;
+                !PopupOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling;
             if (!summaryUp) _summaryCard = Rect.zero;
             else if ((Event.current.type == EventType.MouseDown || Event.current.type == EventType.ScrollWheel) &&
                      _summaryCard.Contains(Event.current.mousePosition))
@@ -102,17 +107,30 @@ namespace MusicWorld.UI
                 Event.current.Use();
             }
 
-            // Clicking the hero on the map opens their profile (checked first, so the pin under them doesn't take it).
-            if (_session.CurrentPhase == BuskingSession.Phase.Map && !_profileOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling &&
-                Event.current.type == EventType.MouseDown && _heroBadge.Contains(Event.current.mousePosition - _mapOrigin))
+            // Clicking the hero on the map opens their profile (checked first, so the pin under them doesn't take it). It
+            // opens on release, and only if the map wasn't dragged: they start in the middle, right where a drag begins.
+            if (_session.CurrentPhase == BuskingSession.Phase.Map && !PopupOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling &&
+                Event.current.type == EventType.MouseDown && Event.current.button == 0 && OverHero(Event.current.mousePosition - _mapOrigin) &&
+                !OnMapPanel(Event.current.mousePosition))
             {
-                _profileOpen = true;
+                StartMapDrag(Event.current.mousePosition);
+                _pressedHero = true;
                 Event.current.Use();
             }
-            if (_session.IsPlaying) _profileOpen = false;
+            // So does clicking the fan count in the top bar: the fans by level.
+            if (_session.CurrentPhase != BuskingSession.Phase.Map) _fanLevelsOpen = false;
+            else if (!PopupOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling &&
+                Event.current.type == EventType.MouseDown && _fansButton.Contains(Event.current.mousePosition))
+            {
+                _fanLevelsOpen = true;
+                Event.current.Use();
+            }
+            if (_session.IsPlaying) _profileOpen = _bandOpen = false;
             if (_session.CurrentPhase != BuskingSession.Phase.Map) _heroBadge = Rect.zero;
 
             if (_session.CurrentPhase != BuskingSession.Phase.Map) _choice = null;
+            if (_session.CurrentPhase != BuskingSession.Phase.TownHall) _finesDesk = false;
+            if (_session.CurrentPhase != BuskingSession.Phase.MusicStore) _storeTab = null;
             UpdatePassing();
             // Health or happiness ran out: the busker retires. Game over (once nothing is mid-way).
             if (Career.Retired && !_session.IsPlaying && !Passing && !Travelling && _session.CurrentPhase != BuskingSession.Phase.ChooseStyle)
@@ -135,11 +153,11 @@ namespace MusicWorld.UI
                 DrawCornerClock();
                 return;
             }
-            if (_profileOpen)
+            if (PopupOpen)
             {
                 if (mapFullScreen)
                 {
-                    // The profile is a popup over the map: the map stays behind it, dimmed and not clickable.
+                    // The profile (like the fans) is a popup over the map: the map stays behind it, dimmed and not clickable.
                     _mapInert = true;
                     var wasEnabled = GUI.enabled;
                     GUI.enabled = false;
@@ -149,7 +167,10 @@ namespace MusicWorld.UI
                     Line(new Rect(0f, 0f, _w, _h), new Color(0.16f, 0.18f, 0.24f, 0.35f));
                     DrawTopBar();
                 }
-                DrawProfile();
+                if (_bandOpen) DrawBand();
+                else if (_fanLevelsOpen) DrawFanLevels();
+                else DrawProfile();
+                DrawPassing(); // (points are spent here, and take time)
                 DrawCornerClock();
                 return;
             }
@@ -157,8 +178,9 @@ namespace MusicWorld.UI
             {
                 case BuskingSession.Phase.Playing:
                     DrawGenreButtons();
-                    DrawNowPlaying();
+                    if (!_session.Asleep) DrawNowPlaying();
                     DrawReporterBar();
+                    DrawCountdown();
                     break;
                 case BuskingSession.Phase.ChooseStyle:
                     DrawChooseStyle();
@@ -167,9 +189,16 @@ namespace MusicWorld.UI
                     _showVenueFans = false;
                     DrawMap();
                     DrawTopBar();
+                    DrawPlaceTip();
+                    DrawMapButtonTip();
+                    DrawFineTip();
+                    DrawCantPlayTip();
                     break;
                 case BuskingSession.Phase.Briefing:
                     DrawBriefing();
+                    break;
+                case BuskingSession.Phase.Prep:
+                    DrawPrep();
                     break;
                 case BuskingSession.Phase.TownHall:
                     DrawTownHall();
@@ -188,8 +217,9 @@ namespace MusicWorld.UI
                     break;
             }
             if (paperWaiting) DrawNewspaperIcon();
-            if (levelUpIcon) DrawLevelUpIcon(paperWaiting, pointsFor.Value);
+            if (levelUpIcon) DrawLevelUpIcon(paperWaiting);
             DrawGrumpyNotice();
+            DrawNewSkill();
             DrawPassing();
             DrawCornerClock();
         }
@@ -212,7 +242,7 @@ namespace MusicWorld.UI
                 SetOptionsOpen(!_optionsOpen);
             x = optionsRect.x - 12;
 
-            string money = _session.IsPlaying ? $"Tips £{_session.SetTips}   ·   Cash £{Career.Cash}   ·   " : $"Cash £{Career.Cash}   ·   ";
+            string money = _session.IsPlaying ? $"Tips {Money.Text(_session.SetTips)}   ·   Cash {Money.Text(Career.Cash)}   ·   " : $"Cash {Money.Text(Career.Cash)}   ·   ";
             // Mid-set, energy, food and sleepiness sit in a small pill under the left one. Off stage they're shown
             // as meters on the profile (and at home) instead, so the map stays clear.
             if (_session.IsPlaying)
@@ -231,7 +261,7 @@ namespace MusicWorld.UI
                 EnergyFood(condX + 20, condY, true);
                 SleepySegment(condX + 20 + textW, condY, 36, _small, true);
             }
-            string fans = $"{Career.Fans} fans";
+            string fans = $"{Career.Fans} fan{(Career.Fans == 1 ? "" : "s")}";
             float moneyW = _text.CalcSize(new GUIContent(money)).x;
             const float sleepyW = 0f;
             float fansW = _text.CalcSize(new GUIContent(fans)).x;
@@ -239,6 +269,10 @@ namespace MusicWorld.UI
             var pill = new Rect(x - pillW, 14, pillW, 52);
             Pill(pill, Palette.Cream);
             GUI.Label(new Rect(pill.x + 22, pill.y, moneyW + 4, 52), money, _text);
+            // On the map the fans are a button (see DrawFanLevels; the click is taken in OnGUI, before the map's).
+            _fansButton = _session.CurrentPhase == BuskingSession.Phase.Map ? new Rect(pill.x + 22 + moneyW - 10, pill.y + 7, fansW + 30 + 24, 38) : Rect.zero;
+            if (_fansButton.width > 0f)
+                Pill(_fansButton, !PopupOpen && _fansButton.Contains(Event.current.mousePosition) ? Color.Lerp(Palette.Peach, Color.white, 0.3f) : Color.Lerp(Palette.Peach, Palette.Cream, 0.55f));
             GUI.DrawTexture(new Rect(pill.x + 22 + moneyW + sleepyW, pill.y + 15, 24, 24), _heart);
             GUI.Label(new Rect(pill.x + 22 + moneyW + sleepyW + 30, pill.y, fansW + 10, 52), fans, _text);
 
@@ -489,11 +523,17 @@ namespace MusicWorld.UI
         /// <summary>A plain filled rectangle (Pill's rounded corners make a mess of very thin shapes).</summary>
         static void Line(Rect rect, Color color)
         {
+            if (_painting != null) { _painting.Box(rect, color); return; }
+            if (NothingToDraw) return;
             var old = GUI.color;
+            color.a *= _fade;
             GUI.color = color;
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
             GUI.color = old;
         }
+
+        /// <summary>How solid dots and lines are drawn: below 1 only while the hero's badge is blinking.</summary>
+        static float _fade = 1f;
 
         /// <summary>One booked stretch on the timeline, clipped to what's visible, with its name if there's room.</summary>
         void TimelineBar(Rect row, float x0, float x1, Color color, string label)
@@ -536,7 +576,7 @@ namespace MusicWorld.UI
             bool drums = Career.Instrument == Instrument.Drums;
             (GuitarSynth.SoundPart part, string label)[] music =
             {
-                (GuitarSynth.SoundPart.BackingGuitar, "Guitar chords" + (drums ? "  (guitar only)" : "")),
+                (GuitarSynth.SoundPart.BackingGuitar, Career.Instrument == Instrument.Bass ? "Bass line" : Career.Instrument == Instrument.Keyboard ? "Keyboard chords" : "Guitar chords" + (drums ? "  (guitar only)" : "")),
                 (GuitarSynth.SoundPart.BeatKick, "Beat: kick drum"),
                 (GuitarSynth.SoundPart.BeatSnare, "Beat: snare"),
                 (GuitarSynth.SoundPart.BeatHats, "Beat: hi-hats"),
@@ -585,7 +625,7 @@ namespace MusicWorld.UI
         {
             _quitArmed = 0;
             SetOptionsOpen(false);
-            _profileOpen = false;
+            _profileOpen = _fanLevelsOpen = false;
             _newspaperOpen = false;
             _homeGenre = null;
             _choice = null;
@@ -602,7 +642,7 @@ namespace MusicWorld.UI
             float x = panel.x + 50, w = panel.width - 100, y = panel.y + 40;
             GUI.Label(new Rect(x, y, w, 60), $"{Career.BuskerName} has retired", Centred(_title));
             y += 72;
-            string kit = Career.Instrument == Instrument.Drums ? "drumsticks" : "guitar";
+            string kit = Career.Instrument == Instrument.Drums ? "drumsticks" : Instruments.NameOf(Career.Instrument);
             string why = Career.RetiredFromIllHealth
                 ? $"Worn down and unwell (health {Career.HealthShown}), {Career.BuskerName} hangs up the {kit} for good."
                 : $"Too miserable to carry on (happiness {Career.HappinessShown}), {Career.BuskerName} puts the {kit} away for good.";
@@ -611,14 +651,14 @@ namespace MusicWorld.UI
             y += wh + 10;
             GUI.Label(new Rect(x, y, w, 30), "<b>Game over.</b> Keep an eye on the health and happiness bars at home next time.", Centred(_small));
             y += 50;
-            int best = Genres.All.Select(Career.GenreLevel).Max();
+            var best = Career.BestAttribute;
             (string value, string label)[] stats =
             {
                 ($"{GameClock.DayNumber}", "days"),
                 ($"{Career.SetsPlayed}", "sets played"),
                 ($"{Career.Fans}", "fans"),
-                ($"£{Career.Cash}", "cash"),
-                ($"Lv {best}", "best style"),
+                ($"{Money.Text(Career.Cash)}", "cash"),
+                ($"{Career.Attribute(best)}", $"{AttributeDef.For(best).Name.ToLowerInvariant()} (best)"),
             };
             float gap = 12, cw = (w - gap * (stats.Length - 1)) / stats.Length;
             for (int i = 0; i < stats.Length; i++)
@@ -645,7 +685,7 @@ namespace MusicWorld.UI
 
         void DrawOptions()
         {
-            var panel = Panel(960, 690);
+            var panel = Panel(960, 844);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
             GUI.Label(new Rect(x, y, w, 56), _eachSoundOpen ? "Options: each sound" : "Options", _title);
             if (GuitarSynth.Instance != null &&
@@ -674,6 +714,9 @@ namespace MusicWorld.UI
                 VolumeRow(ref y, x, w, 2, "Sound effects", "Notes, crits, Power Chord  ·  key N", synth.EffectsOn, synth.EffectsVolume, soundOn,
                     on => synth.EffectsOn = on, v => synth.EffectsVolume = v);
             }
+
+            DrawStyleBonusOption(new Rect(x, panel.yMax - 330, w, 62));
+            if (OptionRow(new Rect(x, panel.yMax - 256, w, 62), FpsCounter.Shown, "Show FPS", "frames a second, in the bottom left corner")) FpsCounter.Shown = !FpsCounter.Shown;
 
             // Quitting: back to the start screen (a new game, or load the save), or close the game.
             // Either asks for a second click, since anything not saved is lost.
@@ -707,6 +750,18 @@ namespace MusicWorld.UI
 
             if (Button(new Rect(panel.xMax - 44 - 240, panel.yMax - 100, 240, 66), _session.IsPlaying ? "Back to the set" : "Done", ButtonTeal, true))
                 SetOptionsOpen(false);
+        }
+
+        /// <summary>One row: an on/off checkbox, the name and what it does. True when it's clicked.</summary>
+        bool OptionRow(Rect row, bool on, string name, string desc)
+        {
+            Pill(row, Card);
+            var box = new Rect(row.x + 24, row.y + 13, 36, 36);
+            Pill(box, Palette.UiText);
+            Pill(new Rect(box.x + 4, box.y + 4, box.width - 8, box.height - 8), box.Contains(Event.current.mousePosition) ? Color.white : Palette.Cream);
+            if (on) Pill(new Rect(box.x + 9, box.y + 9, box.width - 18, box.height - 18), Palette.Leaf);
+            GUI.Label(new Rect(box.xMax + 20, row.y, row.width - 90, row.height), $"<b>{name}</b>   <size=18>{desc}</size>", _text);
+            return GUI.Button(row, GUIContent.none, GUIStyle.none);
         }
 
         /// <summary>One row: an on/off checkbox, the name, a volume slider and the percentage.</summary>
@@ -775,7 +830,7 @@ namespace MusicWorld.UI
 
         /// <summary>
         /// The game clock: a 12-hour face in the top-left corner, all game long. During a set it follows the
-        /// set's time, with a bar underneath for how much of the set is left. Drawn last, on top of panels.
+        /// set's time, with a bar underneath for how much of the set is left, in game minutes. Drawn last, on top of panels.
         /// </summary>
         void DrawCornerClock()
         {
@@ -783,11 +838,15 @@ namespace MusicWorld.UI
             // While walking on the map, the hands move on through the trip.
             DrawClockFace(face, _session.ClockMinuteOfDay + PendingMinutes);
             if (!_session.IsPlaying) return;
-            var bar = new Rect(face.x + 8, face.yMax + 16, face.width - 16, 10); // below the am/pm tab
+            var bar = new Rect(face.x + 2, face.yMax + 14, face.width - 4, 22); // below the am/pm tab, above the newspaper
             float left01 = Mathf.Clamp01(_session.TimeLeft / _session.SetLength);
             Pill(new Rect(bar.x - 2, bar.y - 2, bar.width + 4, bar.height + 4), Palette.Cream);
             Pill(bar, Palette.PavingTile);
-            Pill(new Rect(bar.x, bar.y, bar.width * left01, bar.height), Palette.Coral);
+            // The full bar, cut off where the time's got to (so its round end stays round right down to nothing).
+            GUI.BeginGroup(new Rect(bar.x, bar.y, bar.width * left01, bar.height));
+            Pill(new Rect(0, 0, bar.width, bar.height), Palette.Coral);
+            GUI.EndGroup();
+            GUI.Label(bar, $"<size=15><b>{_session.SetMinutesLeft} min left</b></size>", _textCentre);
         }
 
         /// <summary>An analogue 12-hour clock: hour marks, hour and minute hands, and "am"/"pm".</summary>
@@ -885,7 +944,7 @@ namespace MusicWorld.UI
                 if (clicked) _busker.SetGenre(g);
             }
 
-            DrawPowerCooldowns(_h - 70);
+            DrawPowerCooldowns(DrawSkillButtons(_h - 70, x - 20));
 
             int listening = 0;
             foreach (var p in PasserBy.All)
@@ -899,7 +958,7 @@ namespace MusicWorld.UI
             var (story, buzz) = Career.NewsBuzz;
             string news = story != null ? $"In the paper: more {story.Genre} fans about   ·   " : "";
             string chairHint = _busker.ChairOut ? (_busker.IsSitting ? "C: stand up   ·   " : _busker.NearChair ? "C: sit on your chair   ·   " : "") : "";
-            string hint = chairHint + power + news + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   " + (Career.Instrument == Instrument.Drums ? "" : "WASD/arrows: walk   ·   ") + "Keys 1-4: style   ·   M: music   ·   N: effects";
+            string hint = chairHint + power + news + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   " + (!Instruments.CanWalk ? "" : "WASD/arrows: walk   ·   ") + "Keys 1-4: style   ·   M: music   ·   N: effects";
             float hw = _small.CalcSize(new GUIContent(hint)).x + 40;
             var hintRect = new Rect((_w - hw) / 2f, _h - 52, hw, 38);
             Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.9f));
@@ -929,8 +988,7 @@ namespace MusicWorld.UI
 
         void DrawPowerCooldowns(float bottom)
         {
-            var powers = new List<UpgradeId> { UpgradeId.PowerChord, UpgradeId.ChainChord };
-            if (Career.Instrument == Instrument.Drums) powers.Add(UpgradeId.Flam);
+            var powers = new List<UpgradeId> { Career.Instrument == Instrument.Drums ? UpgradeId.Flam : UpgradeId.PowerChord, UpgradeId.ChainChord };
             powers.RemoveAll(id => Career.Level(id, _busker.CurrentGenre) <= 0);
             if (powers.Count == 0) return;
 
@@ -941,10 +999,9 @@ namespace MusicWorld.UI
             {
                 var card = new Rect(x, y, cw, ch);
                 float charge = _busker.PowerCharge(id);
-                bool rolling = id == UpgradeId.PowerChord && _busker.IsRolling;
-                bool ready = charge >= 0.999f && !rolling;
+                bool ready = charge >= 0.999f;
                 Pill(card, ready ? Palette.ReadableFill(c, Palette.UiText) : new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.92f));
-                string state = rolling ? "playing..." : ready ? "READY" : $"{Mathf.CeilToInt(_busker.PowerSecondsLeft(id))}s";
+                string state = ready ? "READY" : $"{Mathf.CeilToInt(_busker.PowerSecondsLeft(id))}s";
                 GUI.Label(new Rect(card.x + 16, card.y + 4, cw - 32, 26), $"<b>{SkillName(id)}</b>", _small);
                 _smallRight ??= new GUIStyle(_small) { alignment = TextAnchor.UpperRight };
                 _smallRight.fontSize = _small.fontSize;
@@ -977,7 +1034,7 @@ namespace MusicWorld.UI
             Pill(bar, Palette.PavingTile);
             Pill(new Rect(bar.x, bar.y, Mathf.Max(22f, bar.width * reporter.Resistance01), bar.height), ReporterBarColor);
             GUI.Label(new Rect(card.x + 24, card.y + 72, card.width - 48, 32),
-                "Hard to impress: play their favourite style and keep at it, or they lose interest.", _small);
+                "Hard to impress: play a style they like and keep at it, or they lose interest.", _small);
         }
 
         static readonly Color ReporterBarColor = new Color(0.32f, 0.36f, 0.5f);
@@ -1011,17 +1068,17 @@ namespace MusicWorld.UI
                 }
             }
             y += 62;
-            GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}: just starting out, with " + (Career.Instrument == Instrument.Drums ? "a second-hand street drum kit." : "a second-hand acoustic guitar."), _small);
+            GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}: just starting out, with " + (Career.Instrument == Instrument.Drums ? "a second-hand street drum kit." : Career.Instrument == Instrument.Bass ? "a second-hand bass guitar and a little battery amp." : Career.Instrument == Instrument.Keyboard ? "a second-hand keyboard on a wobbly stand." : "a second-hand acoustic guitar."), _small);
             y += 50;
 
             GUI.Label(new Rect(x, y, w, 56), "What do you play?", _title);
-            // Instrument: guitar or drums (changes the busker's look, the music and the attack sounds).
-            var instruments = new[] { (Instrument.Guitar, "Guitar"), (Instrument.Drums, "Drums") };
+            // Instrument (changes the busker's look, the music and the attack sounds).
+            var instruments = new[] { (Instrument.Guitar, "Guitar"), (Instrument.Bass, "Bass"), (Instrument.Keyboard, "Keyboard"), (Instrument.Drums, "Drums") };
             for (int i = 0; i < instruments.Length; i++)
             {
                 var (inst, label) = instruments[i];
                 bool on = Career.Instrument == inst;
-                var r = new Rect(x + w - (instruments.Length - i) * 172, y + 2, 160, 52);
+                var r = new Rect(x + w - (instruments.Length - i) * 162, y + 2, 150, 52);
                 if (on) Pill(new Rect(r.x - 5, r.y - 5, r.width + 10, r.height + 10), Palette.Ink);
                 if (Button(r, label, on ? Palette.Butter : Card, true) && !on)
                 {
@@ -1031,8 +1088,8 @@ namespace MusicWorld.UI
             }
             y += 62;
             GUI.Label(new Rect(x, y, w, 60),
-                "Pick the style your busker knows at the start. You can learn the others later with lessons at the music store. " +
-                "Click a style to hear it.", _text);
+                "Pick the instrument your busker owns and the style they know at the start. You can buy the other instruments and learn the " +
+                "other styles later at the music store. Click a style to hear it.", _text);
             y += 84;
 
             const float gap = 20;
@@ -1048,7 +1105,7 @@ namespace MusicWorld.UI
                 Pill(card, selected ? c : Color.Lerp(c, Palette.Cream, 0.55f));
                 GUI.Label(new Rect(card.x, card.y + 26, card.width, 50), g.ToString(), _bigCentre);
                 var lesson = GenreLesson.For(g);
-                string blurb = Career.Instrument == Instrument.Drums ? DrumBeat.For(g).Description : lesson != null ? lesson.Description : "";
+                string blurb = Career.Instrument == Instrument.Drums ? DrumBeat.For(g).Description : Career.Instrument == Instrument.Bass ? BassGuitar.Describe(g) : Career.Instrument == Instrument.Keyboard ? KeyboardParts.For(g).Description : lesson != null ? lesson.Description : "";
                 GUI.Label(new Rect(card.x + 18, card.y + 96, card.width - 36, 80), blurb, _textCentre);
                 GUI.Label(new Rect(card.x + 18, card.y + 190, card.width - 36, 40), $"{Mathf.RoundToInt(style.Bpm)} bpm", Centred(_small));
                 if (selected)
@@ -1087,7 +1144,7 @@ namespace MusicWorld.UI
 
             bool named = !string.IsNullOrWhiteSpace(Career.BuskerName);
             if (Button(new Rect(panel.x + 44 + 340, panel.yMax - 100, panel.width - 88 - 340, 66),
-                    named ? $"Start busking: {_session.PreviewGenre} {(Career.Instrument == Instrument.Drums ? "drums" : "guitar")}" : "Give your busker a name", named ? Palette.Coral : Disabled, named))
+                    named ? $"Start busking: {_session.PreviewGenre} {Instruments.NameOf(Career.Instrument)}" : "Give your busker a name", named ? Palette.Coral : Disabled, named))
             {
                 Career.BuskerName = Career.BuskerName.Trim();
                 _session.ChooseStartingStyle(_session.PreviewGenre);
@@ -1320,10 +1377,9 @@ namespace MusicWorld.UI
         static string RestHereLabel => Career.Energy >= Career.MaxEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.RestEnergyHere:0}";
 
         // The town is always drawn at this size (pixels), however big the screen: a bigger screen shows more of it.
-        const float TownW = 1420f, TownH = 802f;
+        const float TownW = TownLanes.TownW, TownH = TownLanes.TownH;
         bool _mapInert; // the map is only a backdrop this frame (a popup such as the profile is over it)
-        Rect _mapStrip, _mapStripNoteRect;
-        string _mapStripNote;
+        Rect _mapStrip;
 
         /// <summary>The map's controls strip under the top bar: Calendar, Go home, Rest here, and what to do now.
         /// Drawn after the map so the map never shows over it.</summary>
@@ -1352,9 +1408,11 @@ namespace MusicWorld.UI
             (new Vector2(-0.4f, 0.869f), new Vector2(1.0f, 0.869f), 5f),    // north bank promenade
             (new Vector2(-0.4f, 0.992f), new Vector2(1.4f, 0.992f), 5f),    // south bank promenade
             (new Vector2(-0.075f, 0.86f), new Vector2(-0.075f, 1.0f), 6f),  // the footbridge
+            (new Vector2(0f, -0.15f), new Vector2(0f, 0.39f), 4f),          // the lane between the Old Quarter and the town centre
+            (new Vector2(1.005f, -0.15f), new Vector2(1.005f, 0.39f), 4f),  // the lane beside the University
         };
 
-        /// <summary>The first of WalkLines that's a walkway (promenades and footbridge) rather than a street.</summary>
+        /// <summary>The first of WalkLines that's a walkway (promenades, footbridge and lanes) rather than a street.</summary>
         const int FirstWalkway = 10;
 
         /// <summary>How many people stroll round the town by day, and how many are still out late at night.</summary>
@@ -1387,13 +1445,13 @@ namespace MusicWorld.UI
         /// <summary>
         /// Is someone standing here (their feet) behind a building or tree, so it should hide them? Only if their
         /// feet are on the building's plot, or above a tree's foot with the tree in front of them. Anyone whose feet
-        /// are below a building's base is in front of it. (From last frame's buildings, which don't move.)
+        /// are below a building's base is in front of it. 
         /// </summary>
         bool BehindSomething(float x, float y)
         {
-            foreach (var r in _blockedPrev)
+            foreach (var r in _crowdBlocked)
                 if (x > r.x && x < r.xMax && y > r.y + 3f && y < r.yMax - 1f) return true;
-            foreach (var (r, foot) in _treesPrev)
+            foreach (var (r, foot) in _treesNow)
                 if (x + 5f > r.x && x - 5f < r.xMax && y < foot - 1f && y > r.y + r.height * 0.3f) return true;
             return false;
         }
@@ -1478,11 +1536,15 @@ namespace MusicWorld.UI
             public int Next, NextRoad;   // the node it'll head for after To (chosen early, so it can turn smoothly)
             public float At;             // pixels along the way (past the stretch's length while turning at its end)
             public float Speed;          // eased towards the speed it wants
+            public bool GoneIn;          // past the give-way line for the junction ahead, so it carries on through
             public Color Colour;
         }
 
         /// <summary>How far before and after a junction a car's turn starts and ends (pixels), and how fast it takes it.</summary>
         const float CarTurnRadius = 22f, CarTurnSpeed = 0.55f;
+        /// <summary>How far short of the middle of a junction a car gives way to one crossing it, and how far past the
+        /// middle a car is when it's out of everyone's way (pixels).</summary>
+        const float CarGiveWay = 36f, CarClear = 32f;
 
         List<Vector2> _carNodes;
         List<List<(int to, int road)>> _carLinks;
@@ -1515,6 +1577,9 @@ namespace MusicWorld.UI
                 {
                     int n0 = CarNodeAt(points[i]), n1 = CarNodeAt(points[i + 1]);
                     if (n0 == n1) continue;
+                    // The rings' short stubs past the south ring go nowhere: cars don't bother with them.
+                    bool stub = CarLinkLength(n0, n1) < 40f && !IsEdgeNode(n0) && !IsEdgeNode(n1) && (i == 0 || i + 2 == points.Count);
+                    if (stub) continue;
                     _carLinks[n0].Add((n1, r));
                     _carLinks[n1].Add((n0, r));
                 }
@@ -1532,8 +1597,9 @@ namespace MusicWorld.UI
 
         float CarLinkLength(int from, int to)
         {
-            var d = _carNodes[to] - _carNodes[from];
-            return Mathf.Sqrt(d.x * TownW * d.x * TownW + d.y * TownH * d.y * TownH);
+            // (As drawn: the river takes up a little more room on the map than in the town's own measure.)
+            float dx = (_carNodes[to].x - _carNodes[from].x) * TownW, dy = (RY(_carNodes[to].y) - RY(_carNodes[from].y)) * TownH;
+            return Mathf.Sqrt(dx * dx + dy * dy);
         }
 
         /// <summary>
@@ -1592,7 +1658,34 @@ namespace MusicWorld.UI
                     }
                     // The drawbridge: stop short of it while it's up.
                     float stopAt = DrawbridgeStop(car.From, car.To);
-                    if (stopAt >= 0f && TownMap.DrawbridgeUp && car.At <= stopAt) step = Mathf.Min(step, stopAt - car.At);
+                    if (stopAt >= 0f && DrawbridgeUp)
+                    {
+                        float across = stopAt + 2f * CarLength + (RY(TownMap.DrawbridgeBottom) - RY(TownMap.DrawbridgeTop)) * TownH, over = across;
+                        if (car.At <= stopAt) step = Mathf.Min(step, stopAt - car.At);
+                        // On it as it goes up (time can jump): it had just got across, behind anyone already there; or
+                        // if they're queuing back to the bridge, it hadn't set off yet.
+                        else if (car.At < across)
+                        {
+                            float back = stopAt;
+                            for (int j = 0; j < count; j++)
+                            {
+                                var o = _mapCars[j];
+                                if (j == i || o.From != car.From || o.To != car.To) continue;
+                                if (o.At >= across) over = Mathf.Min(over, o.At - CarGap);
+                                else if (o.At <= stopAt) back = Mathf.Min(back, o.At - CarGap);
+                            }
+                            if (over < across) over = Mathf.Max(0f, back);
+                            car.At = over;
+                            step = 0f;
+                        }
+                    }
+                    // Give way: short of a junction, wait for anyone going across it.
+                    float giveWay = length - CarGiveWay;
+                    if (car.Next >= 0 && !car.GoneIn && car.At <= giveWay && car.At + step > giveWay)
+                    {
+                        if (JunctionBusy(i, count)) step = Mathf.Max(0f, giveWay - car.At);
+                        else car.GoneIn = true;
+                    }
                     if (step <= 0f) car.Speed = 0f;
                     car.At += step;
                     // Off the edge of the map: a new car comes in along another road from the edge (the same
@@ -1602,7 +1695,11 @@ namespace MusicWorld.UI
                         var entries = EdgeNodes();
                         int e = entries[UnityEngine.Random.Range(0, entries.Count)];
                         var link = _carLinks[e][0];
-                        car.From = e; car.To = link.to; car.Road = link.road; car.At = -50f;
+                        // (Not on top of one just setting off from there: wait, and try again.)
+                        bool room = true;
+                        for (int j = 0; j < count; j++) if (j != i && _mapCars[j].From == e && _mapCars[j].At < CarGap - 50f) room = false;
+                        if (!room) continue;
+                        car.From = e; car.To = link.to; car.Road = link.road; car.At = -50f; car.GoneIn = false;
                         PickNextTurn(ref car);
                         length = CarLinkLength(car.From, car.To);
                         r = CarR(car);
@@ -1611,7 +1708,7 @@ namespace MusicWorld.UI
                     else if (car.Next >= 0 && car.At >= length + r)
                     {
                         float over = car.At - length;
-                        car.From = car.To; car.To = car.Next; car.Road = car.NextRoad; car.At = over;
+                        car.From = car.To; car.To = car.Next; car.Road = car.NextRoad; car.At = over; car.GoneIn = false;
                         PickNextTurn(ref car);
                         length = CarLinkLength(car.From, car.To);
                         r = CarR(car);
@@ -1641,8 +1738,28 @@ namespace MusicWorld.UI
             }
         }
 
-        /// <summary>At the end of its stretch, where the car goes next: another road at random (or straight on), never
-        /// straight back unless it's a dead end.</summary>
+        /// <summary>Is another car on its way across the junction ahead of this one? (Not one just in front going straight
+        /// on, one coming out into the other lane of this car's own road, or one coming straight the other way while
+        /// this car goes straight on too. Making room on the road it's heading into is seen to separately.)</summary>
+        bool JunctionBusy(int me, int count)
+        {
+            var car = _mapCars[me];
+            bool straight = Straight(car.From, car.To, car.Next);
+            for (int j = 0; j < count; j++)
+            {
+                if (j == me) continue;
+                var o = _mapCars[j];
+                if (o.To == car.To && o.From != car.From && o.GoneIn)
+                {
+                    if (straight && o.Next == car.From && Straight(o.From, o.To, o.Next)) continue;
+                    return true;
+                }
+                if (o.To == car.To && o.From == car.From && o.GoneIn && !Straight(o.From, o.To, o.Next)) return true; // turning, just in front
+                if (o.From == car.To && o.To != car.From && o.At < CarClear) return true;
+            }
+            return false;
+        }
+
         /// <summary>Car.Next for a car driving off the edge of the map.</summary>
         const int OffTheMap = -2;
 
@@ -1664,6 +1781,8 @@ namespace MusicWorld.UI
             return _edgeNodes;
         }
 
+        /// <summary>At the end of its stretch, where the car goes next: another road at random (or straight on), never
+        /// straight back unless it's a dead end.</summary>
         void PickNextTurn(ref MapCar car)
         {
             if (IsEdgeNode(car.To)) { car.Next = OffTheMap; return; } // drive on out of town
@@ -1705,7 +1824,7 @@ namespace MusicWorld.UI
             float lo = Mathf.Min(a.y, b.y), hi = Mathf.Max(a.y, b.y);
             if (lo > TownMap.DrawbridgeTop || hi < TownMap.DrawbridgeBottom) return -1f;
             float edge = a.y < b.y ? TownMap.DrawbridgeTop : TownMap.DrawbridgeBottom;
-            return Mathf.Max(0f, Mathf.Abs(edge - a.y) * TownH - CarLength);
+            return Mathf.Max(0f, Mathf.Abs(RY(edge) - RY(a.y)) * TownH - CarLength);
         }
 
         /// <summary>A car from above (the car parks' car), centred at `centre` and turned clockwise by `degrees` from nose-up.</summary>
@@ -1855,7 +1974,8 @@ namespace MusicWorld.UI
                 }
                 // Where they come from: anywhere round it, 70-150 px off, with a clear way in.
                 Vector2 from = to;
-                for (int attempt = 0; attempt < 60; attempt++)
+                bool way = false;
+                for (int attempt = 0; attempt < 400 && !way; attempt++)
                 {
                     float angle = Rand(seed, 300 + attempt) * Mathf.PI * 2f;
                     float r = Mathf.Lerp(70f, 150f, Mathf.Sqrt(Rand(seed, 400 + attempt)));
@@ -1866,8 +1986,9 @@ namespace MusicWorld.UI
                         if ((o.From - offset).magnitude < 16f) { clash = true; break; }
                     if (clash) continue;
                     from = offset;
-                    break;
+                    way = true;
                 }
+                if (!way) continue; // nowhere to come from: better one fewer than somebody who doesn't walk
                 trips.Add(new CrowdTrip { From = from, To = to });
             }
             _crowdTrips[key] = trips;
@@ -1948,36 +2069,25 @@ namespace MusicWorld.UI
             if (MapIconButton(new Rect(x, tray.y + MapIconPad, MapIconSize, MapIconSize), PlaceholderArt.RestIcon, ButtonTeal,
                     Career.Energy >= Career.MaxEnergy ? "Rest here for an hour" : $"Rest here for an hour (+{Career.RestEnergyHere:0} energy)"))
                 PassTime(60, "Resting", _session.RestHere);
-            if (!string.IsNullOrEmpty(_mapStripNote))
+            x += MapIconSize + MapIconGap;
+            DrawBandTile(new Rect(x, tray.y + MapIconPad, MapIconSize, MapIconSize));
+            x += MapIconSize + MapIconGap;
+            if (Career.Fines.Count > 0)
             {
-                var r = _mapStripNoteRect;
-                Pill(new Rect(r.x + 3f, r.y + 5f, r.width, r.height), new Color(0.24f, 0.26f, 0.34f, 0.14f));
-                Pill(r, Palette.Cream);
-                GUI.Label(new Rect(r.x + 16f, r.y + 8f, r.width - 32f, r.height - 16f), _mapStripNote, _small);
+                DrawFineTile(new Rect(x, tray.y + MapIconPad, MapIconSize, MapIconSize));
+                x += MapIconSize + MapIconGap;
             }
-            // The hovered button's name, under it.
-            if (_mapIconTip != null)
-            {
-                var size = _small.CalcSize(new GUIContent(_mapIconTip));
-                var tip = new Rect(_mapIconTipAt.x - size.x / 2f - 14f, tray.yMax + 8f, size.x + 28f, 38f);
-                tip.x = Mathf.Max(8f, tip.x);
-                Pill(new Rect(tip.x + 2f, tip.y + 4f, tip.width, tip.height), new Color(0.24f, 0.26f, 0.34f, 0.14f));
-                Pill(tip, Palette.Cream);
-                GUI.Label(tip, _mapIconTip, Centred(_small));
-                _mapIconTip = null;
-            }
+            DrawCantPlayTiles(x, tray.y + MapIconPad);
         }
 
         const float MapIconSize = 64f, MapIconGap = 10f, MapIconPad = 8f;
         Rect _mapIconTray;
-        string _mapIconTip;
-        Vector2 _mapIconTipAt;
 
         /// <summary>A square icon button in the style of the map's pins: a cream rim, a coloured square and a picture.</summary>
         bool MapIconButton(Rect r, Texture2D icon, Color color, string tip)
         {
             bool hover = r.Contains(Event.current.mousePosition) && !Passing;
-            if (hover) { _mapIconTip = tip; _mapIconTipAt = new Vector2(r.center.x, r.yMax); }
+            if (hover) { _mapButtonTip = tip; _mapButtonTipAt = r; }
             var body = hover ? new Rect(r.x - 3f, r.y - 3f, r.width + 6f, r.height + 6f) : r;
             Pill(new Rect(body.x + 2f, body.y + 4f, body.width, body.height), new Color(0.24f, 0.26f, 0.34f, 0.2f));
             Pill(body, hover ? Color.Lerp(color, Color.white, 0.25f) : color);
@@ -1994,7 +2104,7 @@ namespace MusicWorld.UI
         /// The town map fills the whole screen when you're not playing. The top bar, the clock and the icons float over it; the map's own controls sit in a strip under the top bar,
         /// the venue card below that on the left and the Open now list on the right.
         /// </summary>
-        /// <summary>Windows to light up over the dark, gathered while the buildings are drawn this frame.</summary>
+        /// <summary>Windows to light up over the dark, gathered while the buildings are painted.</summary>
         readonly List<Rect> _litWindows = new List<Rect>();
         readonly List<(Rect pane, float slope)> _litSheared = new List<(Rect, float)>(); // slanting ones (the church's)
         static readonly Color MapNightShade = new Color(0.1f, 0.08f, 0.26f, 0.5f); // dusky blue-purple, like the scenes' evening light
@@ -2007,39 +2117,34 @@ namespace MusicWorld.UI
             if (GameClock.IsEvening)
             {
                 Line(new Rect(-10f, -10f, _w + 20f, _h + 20f), MapNightShade);
-                foreach (var pane in _litWindows) Line(pane, MapLitWindow);
-                foreach (var (pane, slope) in _litSheared) Sheared(pane, slope, 0f, MapLitWindow);
+                if (_windowPicture == null && _windowShapes != null)
+                {
+                    _windowPicture = _windowShapes.Paint(_groundPicture.width, _groundPicture.height, _paintedScale);
+                    _windowShapes = null;
+                }
+                DrawTownPicture(_windowPicture);
             }
-            _litWindows.Clear();
-            _litSheared.Clear();
         }
 
         void DrawMap()
         {
-            _litWindows.Clear();
-            _litSheared.Clear();
             var map = new Rect(0f, 0f, _w, _h);
             Line(map, MapGrass);
 
-            // The controls: a tray of three icon buttons under the top bar, and a short warning beside it only
-            // when something stops you playing or a fine is due.
+            // The controls: a tray of four icon buttons under the top bar, then a fine ticket while any are owed, a red
+            // tile for each thing that stops you playing, and an amber one when food is low.
             float y = _topBarBottom + 10f;
-            var tray = new Rect(MapLeft, y, 3f * MapIconSize + 2f * MapIconGap + 2f * MapIconPad, MapIconSize + 2f * MapIconPad);
-            _mapIconTray = tray;
-            string note = FinesNote().Replace("   ·   ", "") + (Career.Starving ? (Career.Fines.Count > 0 ? "  " : "") + "You're starving and can't play. Go home and eat."
-                : Career.TooIll ? (Career.Fines.Count > 0 ? "  " : "") + $"Too ill to play (health {Career.HealthShown}): go home, eat and sleep."
-                : !Career.CanGig ? (Career.Fines.Count > 0 ? "  " : "") + $"Too tired to play (energy {Career.EnergyShown}): rest here, or go home."
-                : "");
-            float noteW = Mathf.Min(_w - tray.xMax - OpenListW - 64f, 620f);
-            float noteH = note.Length == 0 ? 0f : _small.CalcHeight(new GUIContent(note), noteW - 32f) + 16f;
-            _mapStripNote = note;
-            _mapStripNoteRect = note.Length == 0 ? Rect.zero : new Rect(tray.xMax + 14f, tray.y + Mathf.Max(0f, (tray.height - noteH) / 2f), noteW, noteH);
-            var strip = note.Length == 0 ? tray : Rect.MinMaxRect(tray.x, tray.y, _mapStripNoteRect.xMax, Mathf.Max(tray.yMax, _mapStripNoteRect.yMax));
+            FindCantPlay();
+            int icons = 4 + (Career.Fines.Count > 0 ? 1 : 0) + _cantPlay.Count;
+            var strip = new Rect(MapLeft, y, icons * MapIconSize + (icons - 1) * MapIconGap + 2f * MapIconPad, MapIconSize + 2f * MapIconPad);
+            _mapIconTray = strip;
             _mapStrip = strip;
 
             // Cards on the map keep inside this: below the strip, clear of the hint along the bottom.
             _mapContent = Rect.MinMaxRect(MapLeft, strip.yMax + 12f, _w - 16f, _h - 60f);
             _visitRect = VisitButtonRect();
+            _placeTip = int.MinValue;
+            _mapButtonTip = null;
             _mapOrigin = new Vector2(map.x, map.y); // the hero's badge is in the map group's coordinates
             if (_showCalendar)
             {
@@ -2049,7 +2154,13 @@ namespace MusicWorld.UI
                 return;
             }
             // Each time the map opens, start with the hero in the middle of the view.
-            if (Time.frameCount > _mapLastFrame + 2) CentreMapOn(MapPositionOf(Career.Location));
+            if (Time.frameCount > _mapLastFrame + 2)
+            {
+                CentreMapOn(MapPositionOf(Career.Location));
+                _blinkWaits = true;
+                _blinkReadyFrame = -1;
+                _blinkFrom = float.NegativeInfinity;
+            }
             _mapLastFrame = Time.frameCount;
             LayOutOpenList(map);
             HandleMapPanning(map);
@@ -2060,101 +2171,36 @@ namespace MusicWorld.UI
             GUI.BeginGroup(map);
             _openListLocal = new Rect(_openList.x - map.x, _openList.y - map.y, _openList.width, _openList.height);
             _mapGroupSize = new Vector2(map.width, map.height);
+            PaintTown();
             var town = new Rect((MapMarginX - _mapPan.x) * TownW, (MapMarginY - _mapPan.y) * TownH, TownW, TownH);
             _town = town;
             _townStatic = town;
-            // Roads first (the river and the bridges go over them), so the junctions join up cleanly.
-            Road(Sub(town, -MapMarginX, 0.4f, 1f + 2f * MapMarginX, 0.05f));
-            Road(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.78f + MapMarginY));  // ends at the river road
-            Road(Sub(town, 0.76f, -MapMarginY, 0.04f, 0.78f + MapMarginY)); // ends at the river road
-            Road(Sub(town, 0.4f, 0.74f, 0.6f, 0.04f));
-            Road(Sub(town, 0.55f, 0.74f, 0.05f, 0.26f)); // the road down to the old bridge
-            DrawOutskirts(town);
-
-            // Town centre scenery: river, park, roads and blocks of buildings.
-            Pill(Sub(town, -MapMarginX - 0.06f, 0.88f, 1f + 2f * MapMarginX + 0.12f, 0.1f), MapRiver); // on past both edges
-            Pill(Sub(town, 0.04f, 0.55f, 0.3f, 0.3f), MapPark);
-            for (int i = 0; i < 7; i++)
-            {
-                // Each clump of the park's trees: two or three of different sizes.
-                var spot = Sub(town, 0.06f + (i % 4) * 0.065f, 0.58f + (i / 4) * 0.12f, 0.05f, 0.08f);
-                MapTree(new Vector2(spot.x + spot.width * 0.3f, spot.y + spot.height * 0.55f), 34f, 300 + i * 3);
-                MapTree(new Vector2(spot.x + spot.width * 0.75f, spot.y + spot.height * 0.7f), 28f, 301 + i * 3);
-                if (i % 2 == 0) MapTree(new Vector2(spot.x + spot.width * 0.5f, spot.yMax), 30f, 302 + i * 3);
-            }
-            DrawBridges(town);
+            // The still parts come from pictures of the town, painted once; whatever moves goes on in between.
+            PlaceTown(town);
+            DrawTownPicture(_groundPicture);
+            DrawMooredBoats(town);
+            DrawHarbourBridge(town);
             DrawMapCars(town);
-            // Keep the way in to each place clear of buildings.
-            _keepClear.Clear();
-            // Last frame's buildings and trees, for working out who's behind them before they're drawn this frame.
-            _blockedPrev.Clear(); _blockedPrev.AddRange(_crowdBlocked);
-            _treesPrev.Clear(); _treesPrev.AddRange(_treesNow);
-            _treesNow.Clear();
-            _crowdBlocked.Clear();
-            _crowdBlocked.Add(ChurchYard(town));
-            foreach (int place in TownMap.Places())
-            {
-                bool shown = !Career.IsWorkplace(place) || Career.HasJob(Career.WorkplaceJob(place));
-                bool hasCorner = TownMap.PathCorner(place, out var corner);
-                bool hasPath = MapPathRects(town, TownMap.PathStart(place), hasCorner ? corner : TownMap.PathJoin(place), out var way, out var plaza);
-                if (shown && hasPath) _keepClear.Add(way);
-                if (shown && hasCorner && MapPathRects(town, corner, TownMap.PathJoin(place), out var way2, out _)) _keepClear.Add(way2);
-                if (IsBuildingPlace(place)) { _keepClear.Add(PlaceBuildingPlot(town, place)); _crowdBlocked.Add(PlaceBuildingPlot(town, place)); }
-                else if (shown) _keepClear.Add(plaza);
-            }
-            // The districts in two passes, so people on the streets go between the ground and the buildings:
-            // a building in front of someone hides them, and they show in front of one behind them.
-            _districtPass = 1;
-            DrawDistricts(town);
             DrawMapWalkers(town, WalkersBehind); // only those truly behind a building or tree: it hides them
-            _districtPass = 2;
-            DrawDistricts(town);
-            _districtPass = 0;
+            DrawTownPicture(_standingPicture);
+            DrawSouthbankShips(town);
             DrawMapWalkers(town, WalkersOnWalkways); // on the promenades and the footbridge, over their paving
             DrawDistrictLabels(town);
-
-            DrawRailway(town);
-
-            // Paths from each place to its nearest road.
-            foreach (int place in TownMap.Places())
-            {
-                if (!Career.IsWorkplace(place) || Career.HasJob(Career.WorkplaceJob(place)))
-                {
-                    // Market Square's path starts at the edge of its own plaza, not in the middle of it.
-                    var from = TownMap.PositionOf(place);
-                    if (place == 0) from.y = 0.215f + 0.17f;
-                    // The footbridge venue is on the bridge itself: no path, no square.
-                    bool onBridge = place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.Footbridge;
-                    if (place == BandstandIndex) DrawBandstandPath(town);
-                    else if (IsBuildingPlace(place))
-                    {
-                        // From the front door: down to the road, along to one at the side, or round the corner.
-                        var door = TownMap.PathStart(place);
-                        if (TownMap.PathCorner(place, out var corner))
-                        {
-                            DrawMapPath(town, door, corner, false);
-                            DrawMapPath(town, corner, TownMap.PathJoin(place), false);
-                        }
-                        else DrawMapPath(town, door, TownMap.PathJoin(place), false);
-                    }
-                    else if (!onBridge) DrawMapPath(town, from, TownMap.PathJoin(place), place != 0);
-                }
-                if (IsBuildingPlace(place)) DrawPlaceBuilding(town, place);
-            }
+            DrawTownPicture(_placePicture);
             _hoverPlace = int.MinValue;
 
             DrawMapWalkers(town, WalkersInFront); // everyone else on the streets, over the buildings behind them
             DrawVenueCrowds(town);
             DrawMapNight(); // evening and night: the town goes dark like the outdoor scenes (pins and labels stay bright)
+            DrawAlleyNeon(town); // over the dark, so it glows
 
             // Venue pins.
-            Venue hovered = null;
             for (int i = 0; i < Venue.All.Length; i++)
             {
                 var v = Venue.All[i];
                 var centre = new Vector2(town.x + v.MapPosition.x * town.width, town.y + RY(v.MapPosition.y) * town.height);
                 bool hover = _mouseInMap && new Rect(centre.x - 90, centre.y - 50, 180, 120).Contains(Event.current.mousePosition);
-                if (hover) { hovered = v; _hoverPlace = i; }
+                if (hover) _hoverPlace = i;
                 bool locked = !v.IsOpen(Career.Fans);
                 float size = hover && !locked ? 80 : 68;
                 Color c = locked ? Disabled : VenueColor(v.Theme);
@@ -2164,44 +2210,9 @@ namespace MusicWorld.UI
                 Dot(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), c);
                 DrawVenueIcon(v, new Rect(centre.x - size * 0.36f, centre.y - size * 0.36f, size * 0.72f, size * 0.72f));
 
-                // Open now? A green dot if so, red if closed (top right of the pin).
-                bool openNow = v.IsOpenAt(GameClock.Minutes);
-                var dot = new Rect(centre.x + size / 2 - 18, centre.y - size / 2 - 6, 24, 24);
-                Dot(dot, Palette.Cream);
-                Dot(new Rect(dot.x + 4, dot.y + 4, 16, 16), openNow ? OpenGreen : ClosedRed);
-
-                // Fans from here: a little heart badge with the count, bottom right of the pin.
-                int fansHere = Career.FansAt(i);
-                if (fansHere > 0)
-                {
-                    string n = fansHere.ToString();
-                    float bw = 38 + _small.CalcSize(new GUIContent(n)).x;
-                    var badge = new Rect(centre.x + size / 2 - 26, centre.y + size / 2 - 24, bw, 30);
-                    Pill(badge, Palette.Cream);
-                    var oldC = GUI.color;
-                    GUI.color = Palette.Heart;
-                    GUI.DrawTexture(new Rect(badge.x + 7, badge.y + 5, 20, 20), _heart);
-                    GUI.color = oldC;
-                    GUI.Label(new Rect(badge.x + 30, badge.y, bw - 32, 30), $"<b>{n}</b>", _small);
-                }
-
-                // Permit: a ticket on the top left, in colour if it's running now, greyed out if it's for later.
-                var current = BuskingSession.CurrentPermit(i);
-                var next = current == null ? BuskingSession.NextPermit(i) : null;
-                if (current != null || next != null)
-                    DrawPermitTicket(new Rect(centre.x - size / 2 - 14, centre.y - size / 2 - 10, 38, 28), current != null);
-
-                string away = i == Career.Location ? "here" : $"{_session.TravelTo(i)} min";
-                string status = locked ? $"Locked · needs {v.FansNeeded} fans ({v.FansNeeded - Career.Fans} more)"
-                    : !v.NeedsPermit ? (openNow ? $"Open mic · £{v.EntryFee} to play · {away}" : $"Closed · {v.HoursText(GameClock.Weekday)} · {away}")
-                    : current != null ? $"Permit now, till {GameClock.FormatHour(current.StartHour + current.Hours)} · {away}"
-                    : next != null ? $"Permit {next.DayText} {next.SlotText} · {away}"
-                    : v.IsClosedAllDay(GameClock.Weekday) ? $"Closed today · {away}"
-                    : $"{(openNow ? "Open" : "Closed")} · {v.HoursText(GameClock.Weekday)} · {away}";
-                string label = $"<b>{v.Name}</b>\n<size=17>{status}</size>";
-                float lw = Mathf.Max(Mathf.Max(_text.CalcSize(new GUIContent(v.Name)).x, _small.CalcSize(new GUIContent(status)).x) + 40, 170);
-                var labelRect = new Rect(centre.x - lw / 2, centre.y + size / 2 + 10, lw, 62);
-                if (hover) ShowPinLabel(labelRect, label);
+                // (Where the hero is, they're drawn over the hero.)
+                if (Travelling || i != Career.Location) DrawPinBadges(i, centre, size);
+                if (hover) PointAtVenue(i, new Rect(centre.x + _mapOrigin.x - 52f, centre.y + _mapOrigin.y - 52f, 104f, 104f), false);
 
                 if (!locked && !Travelling && _choice == null && (_mapClick = MapClick(new Rect(centre.x - 90, centre.y - 50, 180, 130))) != 0)
                 {
@@ -2210,18 +2221,19 @@ namespace MusicWorld.UI
                 }
             }
 
-            // Hovering a row of the open-now list shows that venue as if its pin were hovered: card and route.
-            if (_openListHover >= 0 && _choice == null) { hovered = Venue.All[_openListHover]; _hoverPlace = _openListHover; }
+            // Hovering a row of the open-now list shows that venue as if its pin were hovered: tooltip and route.
+            if (_openListHover >= 0 && _choice == null)
+            {
+                _hoverPlace = _openListHover;
+                PointAtVenue(_openListHover, OpenRow(_openNow.IndexOf(_openListHover)), true);
+            }
 
-            // Where the venue info card will sit (top left), so the other popups keep clear of it.
-            _mapInfoCard = hovered != null && _choice == null ? VenueInfoRect(hovered, new Rect(0, 0, map.width, map.height)) : Rect.zero;
             DrawTownHallPin(town);
             DrawJobCentrePin(town);
             DrawMusicStorePin(town);
             DrawWorkplacePins(town);
             DrawHomePin(town);
             DrawRoutePreview(town);
-            DrawPinLabel();
             DrawHero(town);
             DrawTravelChoice(town);
             GUI.EndGroup();
@@ -2239,48 +2251,68 @@ namespace MusicWorld.UI
             if (_session.ShowLastSetSummary)
             {
                 DrawSetSummary(map);
-                return;
-            }
-
-            // Info card for the venue under the mouse.
-            // (Not while the walk-or-train choice is up: that's what you're looking at.)
-            if (hovered != null && _choice == null)
-            {
-                string stats = VenueInfoStats(hovered);
-                // The card grows to fit the blurb and the stats, however long they are.
-                const float infoW = 450f;
-                float blurbH = _small.CalcHeight(new GUIContent(hovered.Blurb), infoW - 40);
-                float statsH = _small.CalcHeight(new GUIContent(stats), infoW - 40);
-                var info = VenueInfoRect(hovered, map);
-                Pill(info, Palette.Cream);
-                GUI.Label(new Rect(info.x + 20, info.y + 10, info.width - 40, 36), $"<b>{hovered.Name}</b>", _text);
-                GUI.Label(new Rect(info.x + 20, info.y + 44, info.width - 40, blurbH), hovered.Blurb, _small);
-                GUI.Label(new Rect(info.x + 20, info.y + 44 + blurbH + 8, info.width - 40, statsH), stats, _small);
             }
         }
 
-        /// <summary>The venue info card's text under its name: hours, prices, crowd, tips and fans.</summary>
-        string VenueInfoStats(Venue v) =>
-            $"Today {v.HoursText(GameClock.Weekday)}   ·   " + (v.Theme == VenueTheme.Docks ? $"{char.ToUpper(Harbour.StatusText()[0])}{Harbour.StatusText().Substring(1)}   ·   " : "") + (v.NeedsPermit ? $"Permit from £{v.PermitPrice}/h" : $"£{v.EntryFee} to play, no permit") + $"   ·   Crowd x{v.SpawnMultiplier * v.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{v.TipMultiplier:0.#}" +
-            $"   ·   {FansHereText(Career.FansAt(System.Array.IndexOf(Venue.All, v)))}" +
-            (v.IsOpen(Career.Fans) ? "" : $"   ·   {v.FansNeeded - Career.Fans} more fans");
-
-        /// <summary>The venue info card (top left of the map): it grows to fit the blurb and the stats.</summary>
-        Rect VenueInfoRect(Venue v, Rect map)
+        /// <summary>The little marks round a venue's pin: open or not, the fans there and a permit.</summary>
+        void DrawPinBadges(int i, Vector2 centre, float size)
         {
-            const float infoW = 450f;
-            float blurbH = _small.CalcHeight(new GUIContent(v.Blurb), infoW - 40);
-            float statsH = _small.CalcHeight(new GUIContent(VenueInfoStats(v)), infoW - 40);
-            return new Rect(map.x + _mapContent.x, map.y + _mapContent.y, infoW, 44 + blurbH + 8 + statsH + 14); // below the controls strip
+            var v = Venue.All[i];
+            // Open now? A green dot if so, amber if it's off peak, red if closed (top right of the pin).
+            bool openNow = v.IsOpenAt(GameClock.Minutes);
+            var dot = new Rect(centre.x + size / 2 - 18, centre.y - size / 2 - 6, 24, 24);
+            Dot(dot, Palette.Cream);
+            Dot(new Rect(dot.x + 4, dot.y + 4, 16, 16), !openNow ? ClosedRed : v.IsPeakAt(GameClock.Minutes) ? OpenGreen : OffPeakAmber);
+
+            // Fans from here: a little heart badge with the count, bottom right of the pin.
+            int fansHere = Career.FansAt(i);
+            if (fansHere > 0)
+            {
+                string n = fansHere.ToString();
+                float bw = 38 + _small.CalcSize(new GUIContent(n)).x;
+                var badge = new Rect(centre.x + size / 2 - 26, centre.y + size / 2 - 24, bw, 30);
+                Pill(badge, Palette.Cream);
+                var oldC = GUI.color;
+                GUI.color = Palette.Heart;
+                GUI.DrawTexture(new Rect(badge.x + 7, badge.y + 5, 20, 20), _heart);
+                GUI.color = oldC;
+                GUI.Label(new Rect(badge.x + 30, badge.y, bw - 32, 30), $"<b>{n}</b>", _small);
+            }
+
+            // Permit: a ticket on the top left, in colour if it's running now, greyed out if it's for later.
+            var current = BuskingSession.CurrentPermit(i);
+            var next = current == null ? BuskingSession.NextPermit(i) : null;
+            if (current != null || next != null)
+                DrawPermitTicket(new Rect(centre.x - size / 2 - 14, centre.y - size / 2 - 10, 38, 28), current != null);
         }
 
         // ---- Open now: a list down the right of the map ----
 
         Rect _openList, _openListLocal;
         int _openListHover = -1;
-        readonly List<int> _openNow = new List<int>();
+        readonly List<int> _openNow = new List<int>(), _openBefore = new List<int>();
         int _openButLocked;
         const float OpenListW = 340f, OpenRowH = 52f;
+
+        readonly int[] _walkThere = new int[Venue.All.Length]; // minutes to walk to each venue, for sorting the list
+        int _walkFrom = int.MinValue, _walkAt = -1;            // where from and when they were worked out
+
+        /// <summary>Works out the walk to each venue again if the hero or the clock has moved on.</summary>
+        void UpdateWalks()
+        {
+            if (_walkFrom == Career.Location && _walkAt == GameClock.Minutes) return;
+            _walkFrom = Career.Location;
+            _walkAt = GameClock.Minutes;
+            for (int i = 0; i < _walkThere.Length; i++) _walkThere[i] = _session.TravelTo(i);
+        }
+
+        /// <summary>Does this venue go above that one in the open-now list? Busy ones do, then whichever is the shorter walk.</summary>
+        bool ListedAbove(int venue, int other)
+        {
+            bool busy = BuskingSession.BusyNow(Venue.All[venue]) >= BuskingSession.BusyFrom;
+            bool otherBusy = BuskingSession.BusyNow(Venue.All[other]) >= BuskingSession.BusyFrom;
+            return busy != otherBusy ? busy : _walkThere[venue] < _walkThere[other];
+        }
 
         /// <summary>Which venues are open this minute (and unlocked), and where the list sits: top right of the
         /// map, as tall as its rows, clear of the drag hint at the bottom. Also which row the mouse is over.</summary>
@@ -2288,11 +2320,26 @@ namespace MusicWorld.UI
         {
             _openNow.Clear();
             _openButLocked = 0;
+            // Busy ones at the top, then the rest, the nearest to the hero first in each.
+            UpdateWalks();
             for (int i = 0; i < Venue.All.Length; i++)
             {
                 if (!Venue.All[i].IsOpenAt(GameClock.Minutes)) continue;
-                if (Venue.All[i].IsOpen(Career.Fans)) _openNow.Add(i); else _openButLocked++;
+                if (!Venue.All[i].IsOpen(Career.Fans)) { _openButLocked++; continue; }
+                int at = _openNow.Count;
+                while (at > 0 && ListedAbove(i, _openNow[at - 1])) at--;
+                _openNow.Insert(at, i);
             }
+            // Not while they're pointing at it: the rows stay where they were, less any that have closed.
+            if (_openList.Contains(Event.current.mousePosition))
+            {
+                _openBefore.RemoveAll(v => !_openNow.Contains(v));
+                foreach (int v in _openNow) if (!_openBefore.Contains(v)) _openBefore.Add(v);
+                _openNow.Clear();
+                _openNow.AddRange(_openBefore);
+            }
+            _openBefore.Clear();
+            _openBefore.AddRange(_openNow);
             float h = 52f + Mathf.Max(1, _openNow.Count) * OpenRowH + (_openButLocked > 0 ? 34f : 8f);
             float top = _topBarBottom + 10f;
             h = Mathf.Min(h, map.yMax - 60f - top);
@@ -2307,7 +2354,7 @@ namespace MusicWorld.UI
         Rect OpenRow(int r) => new Rect(_openList.x + 8f, _openList.y + 46f + r * OpenRowH, _openList.width - 16f, OpenRowH - 4f);
 
         /// <summary>
-        /// The open-now list: each venue you can play at this minute, with its colour, when it closes and how far
+        /// The open-now list: each venue you can play at this minute, with its colour, when it closes (or its peak hours end) and how far
         /// it is. Locked ones are left out (a line at the bottom says how many). Hover a row to see the venue's
         /// card and the way there; click to go, right-click to choose walking or the train.
         /// </summary>
@@ -2329,11 +2376,16 @@ namespace MusicWorld.UI
                 if (_openListHover == i) Pill(row, Color.Lerp(Palette.Cream, VenueColor(v.Theme), 0.25f));
                 // A small copy of the venue's pin: its colour, with its icon on it.
                 var badge = new Rect(row.x + 2f, row.y + 6f, 34f, 34f);
-                Dot(new Rect(badge.x - 2f, badge.y - 2f, badge.width + 4f, badge.height + 4f), Palette.Cream);
+                // Busy: a gold border round it.
+                bool busyNow = BuskingSession.BusyNow(v) >= BuskingSession.BusyFrom;
+                float edge = busyNow ? 4f : 2f;
+                Dot(new Rect(badge.x - edge, badge.y - edge, badge.width + edge * 2f, badge.height + edge * 2f), busyNow ? BusyGold : Palette.Cream);
                 Dot(badge, VenueColor(v.Theme));
                 DrawVenueIcon(v, new Rect(badge.x + badge.width * 0.14f, badge.y + badge.height * 0.14f, badge.width * 0.72f, badge.height * 0.72f));
                 int close = v.ClosingHour(GameClock.Minutes);
-                string closes = close >= 24 ? "all day" : close == 0 ? "till midnight" : $"till {GameClock.FormatHour(close)}";
+                string closes = close < 0 ? "off peak" : close >= 24 ? "all day" : close == 0 ? "till midnight" : $"till {GameClock.FormatHour(close)}";
+                if (v.AlwaysOpen && close >= 0 && close < 24) closes = "peak " + closes; // (it doesn't close)
+                if (v.Theme == VenueTheme.Docks && close >= 0) closes = Harbour.StatusText(true); // (busy only while a ship's in)
                 string away = i == Career.Location ? "you're here" : $"{_session.TravelTo(i)} min away";
                 // Long names (the underpasses) step down a size so they fit on one line inside the panel.
                 string name = $"<b>{v.Name}</b>";
@@ -2341,7 +2393,7 @@ namespace MusicWorld.UI
                 if (_small.CalcSize(new GUIContent(name)).x > room) name = $"<size=16><b>{v.Name}</b></size>";
                 if (_small.CalcSize(new GUIContent(name)).x > room) name = $"<size=14><b>{v.Name}</b></size>";
                 GUI.Label(new Rect(row.x + 44f, row.y + 1f, row.width - 48f, 26f), name, _small);
-                GUI.Label(new Rect(row.x + 44f, row.y + 23f, row.width - 48f, 24f), $"<size=16>{closes} · {away}{(v.Theme == VenueTheme.Docks ? " · " + Harbour.StatusText(true) : "")}</size>", _small);
+                GUI.Label(new Rect(row.x + 44f, row.y + 23f, row.width - 48f, 24f), $"<size=16>{closes} · {away}</size>", _small);
                 if (Travelling || Passing || i == Career.Location) continue;
                 int venueIndex = i;
                 if (_mapInert) continue;
@@ -2359,7 +2411,6 @@ namespace MusicWorld.UI
         }
 
         /// <summary>The info card's place on the map this frame (map-local), for other popups to avoid.</summary>
-        Rect _mapInfoCard;
 
         bool _showCalendar;
         /// <summary>Calendar filter: only venues you hold permits for, and your shifts.</summary>
@@ -2386,11 +2437,16 @@ namespace MusicWorld.UI
             _mapPan.y = MapMarginY + RY(at.y) - 0.5f * _h / TownH;
             ClampMapPan();
         }
-        float _mapDragDistance;
+        float _mapDragDistance, _mapDragStart;
+        bool _mapHeldSeen, _pressedHero; // the button's been seen down since the press; the press was on the hero
+        /// <summary>Moving less than this between press and release is a click, not a drag.</summary>
+        const float MapClickSlop = 8f;
+        /// <summary>Seconds the mouse's own state may lag behind the press.</summary>
+        const float MapPressLag = 0.25f;
         Vector2 _lastMouse;
 
         /// <summary>A click on the map counts only if the mouse didn't drag the map around first.</summary>
-        bool MapClickOk => _mouseInMap && _mapDragDistance < 8f && !Passing;
+        bool MapClickOk => _mouseInMap && _mapDragDistance < MapClickSlop && !Passing;
 
         /// <summary>The last map click: 1 left (walk there), 2 right (choose how to get there).</summary>
         int _mapClick;
@@ -2421,8 +2477,8 @@ namespace MusicWorld.UI
                 var v = Venue.All[at];
                 int index = at;
                 if (!v.IsOpen(Career.Fans)) return (v.Name, null, $"locked, needs {v.FansNeeded} fans");
-                // A closed pitch can still be looked round (as before); the button just says it's shut.
-                return (v.IsOpenAt(GameClock.Minutes) ? v.Name : v.Name + " (closed now)", () => _session.SelectVenue(index), null);
+                // A closed venue can still be looked round (as before); the button just says it's shut.
+                return (!v.IsOpenAt(GameClock.Minutes) ? v.Name + " (closed now)" : v.IsPeakAt(GameClock.Minutes) ? v.Name : v.Name + " (off peak)", () => _session.SelectVenue(index), null);
             }
             return (null, null, null);
         }
@@ -2473,24 +2529,43 @@ namespace MusicWorld.UI
             return GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk ? 1 : 0;
         }
 
+        /// <summary>Over one of the panels on top of the map (the open-now list, the controls, the visit button).</summary>
+        bool OnMapPanel(Vector2 mouse) => _openList.Contains(mouse) || _mapStrip.Contains(mouse) || _visitRect.Contains(mouse);
+
+        void StartMapDrag(Vector2 mouse)
+        {
+            _mapDragging = true;
+            _mapHeldSeen = false;
+            _pressedHero = false;
+            _mapDragStart = Time.unscaledTime;
+            _mapDragDistance = 0f;
+            _lastMouse = mouse;
+        }
+
         void HandleMapPanning(Rect map)
         {
             var e = Event.current;
-            _mouseInMap = !_mapInert && map.Contains(e.mousePosition) && !_openList.Contains(e.mousePosition) && !_mapStrip.Contains(e.mousePosition) && !_visitRect.Contains(e.mousePosition);
+            _mouseInMap = !_mapInert && map.Contains(e.mousePosition) && !OnMapPanel(e.mousePosition);
             if (_mapInert) return; // behind a popup: no dragging or scrolling
             if (e.type == EventType.MouseDown && e.button == 0 && _mouseInMap)
-            {
-                _mapDragging = true;
-                _mapDragDistance = 0f;
-                _lastMouse = e.mousePosition;
-            }
+                StartMapDrag(e.mousePosition);
             else if (_mapDragging)
             {
                 // Follow the mouse while the left button is held, read from the mouse itself: the map's buttons
                 // (pins, buildings) take the click's own events, so drag and release events can't be relied on.
                 var mouse = UnityEngine.InputSystem.Mouse.current;
-                bool held = mouse != null ? mouse.leftButton.isPressed : e.type != EventType.MouseUp;
-                if (!held) _mapDragging = false;
+                // The mouse itself can be a moment behind the press that started this, so "not held" only counts as
+                // letting go once it has been seen held (or enough time has gone by).
+                bool pressed = mouse != null && mouse.leftButton.isPressed;
+                if (pressed) _mapHeldSeen = true;
+                bool letGo = e.type == EventType.MouseUp ||
+                    mouse != null && !pressed && (_mapHeldSeen || Time.unscaledTime - _mapDragStart > MapPressLag);
+                if (letGo)
+                {
+                    _mapDragging = false;
+                    if (_pressedHero && _mapDragDistance < MapClickSlop && !Passing && !Travelling) _profileOpen = true;
+                    _pressedHero = false;
+                }
                 else if (e.type == EventType.MouseDrag || e.type == EventType.Repaint)
                 {
                     var delta = e.mousePosition - _lastMouse;
@@ -2529,7 +2604,16 @@ namespace MusicWorld.UI
         /// Bridges wherever a road meets water: a stone deck a little wider than the road, with parapets
         /// down both sides. Drawn over the river (and the harbour) so the roads run on across.
         /// </summary>
-        void DrawBridges(Rect town)
+        void DrawFixedBridges(Rect town) => DrawBridges(town, false);
+
+        /// <summary>The drawbridge, drawn live as it opens and shuts.</summary>
+        void DrawHarbourBridge(Rect town) => DrawBridges(town, true);
+
+        /// <summary>The time of day the map is showing: the clock, plus how far into a walk or a wait we are.</summary>
+        int MinuteShown => (GameClock.MinuteOfDay + Mathf.FloorToInt(PendingMinutes)) % GameClock.MinutesPerDay;
+        bool DrawbridgeUp => TownMap.DrawbridgeDownAt(MinuteShown) >= 0;
+
+        void DrawBridges(Rect town, bool drawbridge)
         {
             // (x, road width, top, length), in town fractions: the river runs 0.88-0.98 down, the harbour 0.5-0.98.
             (float x, float w, float top, float len, bool draw)[] spans =
@@ -2545,8 +2629,9 @@ namespace MusicWorld.UI
             const float edge = 0.008f, rail = 0.004f;
             foreach (var b in spans)
             {
+                if (b.draw != drawbridge) continue;
                 float dx = b.x - edge, dw = b.w + 2f * edge;
-                if (b.draw && TownMap.DrawbridgeUp)
+                if (b.draw && DrawbridgeUp)
                 {
                     DrawRaisedDrawbridge(town, b.x, b.w, b.top, b.len, dx, dw);
                     continue;
@@ -2695,6 +2780,27 @@ namespace MusicWorld.UI
                     Dot(new Rect(bx + 1f, q.y + 5f, 3f, 2.5f), Color.Lerp(Palette.Ink, Palette.Cream, 0.45f));
                 }
             }
+            // Containers stacked on the quay, clear of the crane legs.
+            Color[] boxes = { Palette.AwningRed, Palette.Teal, Palette.Butter, new Color(0.35f, 0.5f, 0.75f), Palette.Leaf };
+            foreach (var (cx, stack, seed) in new[] { (0.66f, 2, 1), (0.69f, 1, 2), (0.9f, 2, 3), (0.93f, 1, 4), (1.31f, 2, 5) })
+            {
+                var foot = Sub(town, cx, 0.978f, 0f, 0f);
+                for (int k = 0; k < stack; k++)
+                {
+                    var c = boxes[(seed * 3 + k) % boxes.Length];
+                    var box = new Rect(foot.x, foot.y + 10f - k * 6f, 18f, 9f);
+                    if (k == 0) Line(new Rect(box.x + 3f, box.yMax - 1f, box.width, 3f), new Color(0.2f, 0.22f, 0.3f, 0.25f));
+                    Line(new Rect(box.x - 1f, box.y - 1f, box.width + 2f, box.height + 2f), Color.Lerp(c, Palette.Ink, 0.55f));
+                    Line(box, c);
+                    Line(new Rect(box.x, box.y, box.width, 3f), Color.Lerp(c, Palette.Cream, 0.3f)); // its top
+                    for (float rx = box.x + 3f; rx < box.xMax - 1f; rx += 3f) Line(new Rect(rx, box.y + 3f, 0.75f, box.height - 3f), Color.Lerp(c, Palette.Ink, 0.25f));
+                }
+            }
+        }
+
+        /// <summary>What moves along the Southbank quay: the barge and the cargo ship at their moorings, and the cranes over them.</summary>
+        void DrawSouthbankShips(Rect town)
+        {
             // A barge tied up in the river, and its mooring lines.
             var barge = Sub(town, 0.73f, 0.9525f, 0f, 0f); // (its cabin clear of the crane, which reaches over its containers)
             MapBoat(new Vector2(barge.x, barge.y), 120f, BoatKind.Cargo, false);
@@ -2724,22 +2830,6 @@ namespace MusicWorld.UI
                         var p = Vector2.Lerp(a, b, t);
                         Line(new Rect(p.x - 0.6f, p.y - 0.6f, 1.4f, 1.4f), new Color(0.85f, 0.78f, 0.6f));
                     }
-                }
-            }
-            // Containers stacked on the quay, clear of the crane legs.
-            Color[] boxes = { Palette.AwningRed, Palette.Teal, Palette.Butter, new Color(0.35f, 0.5f, 0.75f), Palette.Leaf };
-            foreach (var (cx, stack, seed) in new[] { (0.66f, 2, 1), (0.69f, 1, 2), (0.9f, 2, 3), (0.93f, 1, 4), (1.31f, 2, 5) })
-            {
-                var foot = Sub(town, cx, 0.978f, 0f, 0f);
-                for (int k = 0; k < stack; k++)
-                {
-                    var c = boxes[(seed * 3 + k) % boxes.Length];
-                    var box = new Rect(foot.x, foot.y + 10f - k * 6f, 18f, 9f);
-                    if (k == 0) Line(new Rect(box.x + 3f, box.yMax - 1f, box.width, 3f), new Color(0.2f, 0.22f, 0.3f, 0.25f));
-                    Line(new Rect(box.x - 1f, box.y - 1f, box.width + 2f, box.height + 2f), Color.Lerp(c, Palette.Ink, 0.55f));
-                    Line(box, c);
-                    Line(new Rect(box.x, box.y, box.width, 3f), Color.Lerp(c, Palette.Cream, 0.3f)); // its top
-                    for (float rx = box.x + 3f; rx < box.xMax - 1f; rx += 3f) Line(new Rect(rx, box.y + 3f, 0.75f, box.height - 3f), Color.Lerp(c, Palette.Ink, 0.25f));
                 }
             }
             // Two dockside cranes: a yellow tower on the quay, its jib reaching out over the water with a hook.
@@ -2907,7 +2997,7 @@ namespace MusicWorld.UI
             var boat = Sub(town, x + w / 2f - 0.035f + drift, mid - 0.018f, 0.07f, 0.036f);
             MapBoat(new Vector2(boat.center.x, boat.center.y), boat.width, BoatKind.Sail, true);
             DrawBridgeTowers(town, top, len, dx, dw, true);
-            int down = TownMap.DrawbridgeDownAt(GameClock.MinuteOfDay);
+            int down = TownMap.DrawbridgeDownAt(MinuteShown);
             MapLabel(town, new Vector2(1.12f, 0.9f), $"Bridge up till {GameClock.Format(down % (24 * 60))}");
         }
 
@@ -2919,6 +3009,8 @@ namespace MusicWorld.UI
         /// <summary>The rest of the town around the centre: room for more venues later.</summary>
         void DrawOutskirts(Rect town)
         {
+            // The lanes' last few steps, over the grass to the roads (which go on top).
+            DrawLanes(town, TownLanes.Paths);
             // Ring roads and roads out of town.
             Road(Sub(town, -MapMarginX, -0.2f, 1f + 2f * MapMarginX, 0.04f));
             Road(Sub(town, -0.26f, -MapMarginY, 0.04f, 1.2f + MapMarginY));
@@ -2945,6 +3037,12 @@ namespace MusicWorld.UI
 
             // Harbour where the river meets the sea in the east.
             Pill(Sub(town, 1.02f, 0.5f, 0.38f, 0.48f), MapRiver);
+            DrawQuay(town);
+        }
+
+        /// <summary>The boats moored in the harbour, bobbing.</summary>
+        void DrawMooredBoats(Rect town)
+        {
             // (The cargo ship ties up at the Southbank quay now: see DrawSouthbankQuay.)
             for (int i = 0; i < 3; i++)
             {
@@ -2953,7 +3051,6 @@ namespace MusicWorld.UI
                 var spot = Sub(town, bx, by, 0.05f, 0.03f); // clear of the docks wharf
                 MapBoat(new Vector2(spot.center.x, spot.center.y), 110f, i == 0 ? BoatKind.Fishing : i == 1 ? BoatKind.Cruiser : BoatKind.Sail, false);
             }
-            DrawQuay(town);
         }
 
         /// <summary>
@@ -3074,7 +3171,7 @@ namespace MusicWorld.UI
                 for (int k = 1; k <= 3; k++)
                     Dot(new Rect(r.x - k * 10f * s * 2f, r.center.y - (3f + k * 2f) * s + 2f, 18f * s * 2f, (6f + k * 4f) * s), new Color(1f, 1f, 1f, 0.35f - k * 0.09f));
             Dot(new Rect(r.x + 6f * s, r.y + 22f * s, r.width * 0.9f, 20f * s), new Color(0.15f, 0.3f, 0.4f, 0.2f)); // shadow on the water
-            GUI.DrawTexture(r, BoatArt.Get(kind));
+            if (!NothingToDraw) GUI.DrawTexture(r, BoatArt.Get(kind));
         }
 
         static readonly Color MapPavement = new Color(0.93f, 0.92f, 0.88f);
@@ -3093,39 +3190,39 @@ namespace MusicWorld.UI
             Color[] warm = { Palette.Peach, Palette.Coral, Palette.Butter };
             Color[] uni = { Palette.Lavender, Palette.Lavender, Palette.Teal };
             // Suburbs, above the north ring.
-            District(town, -0.4f, -0.35f, -0.275f, -0.215f, 1, mixed, true);
-            District(town, -0.205f, -0.35f, 0.385f, -0.215f, 2, mixed, true);
-            District(town, 0.455f, -0.35f, 0.745f, -0.215f, 3, mixed, true);
-            District(town, 0.815f, -0.35f, 1.205f, -0.215f, 4, mixed, true);
-            District(town, 1.275f, -0.35f, 1.4f, -0.215f, 5, mixed, true);
+            District(town, 1, mixed);
+            District(town, 2, mixed);
+            District(town, 3, mixed);
+            District(town, 4, mixed);
+            District(town, 5, mixed);
             // Between the north ring and the high street.
             _oldTown = true; // the Old Quarter, either side of the west ring
             _oldBlendEast = false;
-            District(town, -0.4f, -0.145f, -0.275f, 0.385f, 10, warm, false, 1);
+            District(town, 10, warm, 1);
             _oldBlendEast = true; // its east side meets the town centre
-            District(town, -0.205f, -0.145f, -0.012f, 0.385f, 11, warm, false, 1);   // Old Quarter
+            District(town, 11, warm, 1); // Old Quarter
             _oldTown = false;
-            District(town, 0.012f, -0.145f, 0.385f, 0.385f, 12, mixed, false, 1);    // town centre
-            District(town, 0.455f, -0.145f, 0.745f, 0.385f, 13, mixed, false, 1);
-            District(town, 0.815f, -0.145f, 0.995f, 0.385f, 14, mixed, false, 1);
-            District(town, 1.015f, -0.145f, 1.205f, 0.385f, 16, uni, false, 1);      // University
-            District(town, 1.275f, -0.145f, 1.4f, 0.385f, 15, uni, false, 1);
+            District(town, 12, mixed, 1); // town centre
+            District(town, 13, mixed, 1);
+            District(town, 14, mixed, 1);
+            District(town, 16, uni, 1); // University
+            District(town, 15, uni, 1);
             // Between the high street and the river.
-            District(town, -0.205f, 0.465f, 0.02f, 0.805f, 20, warm, false, 1);      // beside the park
-            District(town, 0.02f, 0.465f, 0.385f, 0.535f, 21, mixed, false, 1);      // above the park
-            District(town, 0.455f, 0.465f, 0.745f, 0.725f, 22, mixed, false, 1);
-            District(town, 0.815f, 0.465f, 0.985f, 0.725f, 23, mixed, false, 1);
+            District(town, 20, warm, 1); // beside the park
+            District(town, 21, mixed, 1); // above the park
+            District(town, 22, mixed, 1);
+            District(town, 23, mixed, 1);
             // Southbank, between the river and the south ring, and below it.
             _industrial = true; // Southbank's riverside: warehouses, yards and tanks
-            District(town, -0.4f, 1.01f, -0.275f, 1.145f, 30, mixed, false, 2);
-            District(town, -0.205f, 1.01f, -0.115f, 1.145f, 31, mixed, false, 2);
-            District(town, -0.035f, 1.01f, 0.535f, 1.145f, 32, mixed, false, 2);
-            District(town, 0.615f, 1.01f, 1.205f, 1.145f, 33, mixed, false, 2);
-            District(town, 1.275f, 1.01f, 1.4f, 1.145f, 34, mixed, false, 2);
+            District(town, 30, mixed, 2);
+            District(town, 31, mixed, 2);
+            District(town, 32, mixed, 2);
+            District(town, 33, mixed, 2);
+            District(town, 34, mixed, 2);
             _industrial = false;
-            District(town, -0.4f, 1.215f, -0.275f, 1.35f, 35, mixed, true);
-            District(town, -0.205f, 1.215f, 1.205f, 1.35f, 36, mixed, true);
-            District(town, 1.275f, 1.215f, 1.4f, 1.35f, 37, mixed, true);
+            District(town, 35, mixed);
+            District(town, 36, mixed);
+            District(town, 37, mixed);
             // The riverside walk below the river road: paving (with the ground, so people walk on it) and trees.
             // In two halves, either side of the road down to the old bridge.
             if (_districtPass != 2)
@@ -3133,6 +3230,7 @@ namespace MusicWorld.UI
                 Tile(Sub(town, 0.455f, 0.795f, 0.08f, 0.075f), MapPavement);
                 Tile(Sub(town, 0.615f, 0.795f, 0.385f, 0.075f), MapPavement);
             }
+            if (_districtPass != 2) DrawLanes(town, TownLanes.Paved);
             if (_districtPass == 1) return; // the ground only
             for (float tx = 0.47f; tx < 0.99f; tx += 0.06f)
                 if (tx + 0.018f < 0.535f || tx > 0.615f)
@@ -3146,10 +3244,12 @@ namespace MusicWorld.UI
             DrawFootbridge(town);
         }
 
-        /// <summary>roadSide: which edge of the area faces a road, for car park entrances (0 none, 1 top, 2 bottom).</summary>
-        void District(Rect town, float x0, float y0, float x1, float y1, int seed, Color[] palette, bool residential, int roadSide = 0)
+        /// <summary>One of TownLanes.Blocks, by its seed. roadSide: which edge of the area faces a road, for car park entrances (0 none, 1 top, 2 bottom).</summary>
+        void District(Rect town, int seed, Color[] palette, int roadSide = 0)
         {
-            var area = Sub(town, x0, y0, x1 - x0, y1 - y0);
+            var block = TownLanes.BlockOf(seed);
+            bool residential = block.Homes;
+            var area = Sub(town, block.X0, block.Y0, block.X1 - block.X0, block.Y1 - block.Y0);
             if (_districtPass != 2)
             {
                 Tile(area, MapPavement);
@@ -3180,10 +3280,7 @@ namespace MusicWorld.UI
             Dot(new Rect(foot.x - size * 0.22f, foot.y - size * 0.1f, size * 0.75f, size * 0.32f), new Color(0.2f, 0.24f, 0.3f, 0.2f));
             var r = new Rect(foot.x - TreeArt.Foot.x * s, foot.y - TreeArt.Foot.y * s, TreeArt.Width * s, TreeArt.Height * s);
             if (_districtPass == 2) _treesNow.Add((r, foot.y));
-            var old = GUI.color;
-            GUI.color = tint;
-            GUI.DrawTexture(r, TreeArt.Get(kind));
-            GUI.color = old;
+            DrawMapPicture(r, TreeArt.Get(kind), WholePicture, tint);
         }
 
         void MapTree(Vector2 foot, float size, int seed) =>
@@ -3206,11 +3303,11 @@ namespace MusicWorld.UI
             var r = new Rect(area.x + 3f, area.y + 3f, area.width - 6f, area.height - 6f);
             if (r.width <= 0f || r.height <= 0f) return;
             var tex = PavingArt.Get(kind);
-            GUI.DrawTextureWithTexCoords(r, tex, new Rect(r.x / tex.width, -r.yMax / tex.height, r.width / tex.width, r.height / tex.height));
+            DrawMapPicture(r, tex, new Rect(r.x / tex.width, -r.yMax / tex.height, r.width / tex.width, r.height / tex.height), Color.white);
         }
 
         /// <summary>The market square in the town centre, open to the road along its south side; Market Square's pin is in the middle.</summary>
-        Rect MarketArea(Rect town) => Sub(town, 0.2f, 0.215f, 0.165f, 0.17f);
+        Rect MarketArea(Rect town) => Sub(town, TownLanes.Market.x, TownLanes.Market.y, TownLanes.Market.width, TownLanes.Market.height);
 
         /// <summary>
         /// The market square: a big paved plaza with a stone border, rows of market stalls (striped awnings over
@@ -3266,7 +3363,7 @@ namespace MusicWorld.UI
         }
 
         /// <summary>The Old Quarter's churchyard, below the supermarket and clear of it.</summary>
-        Rect ChurchYard(Rect town) => Sub(town, -0.2f, 0.19f, 0.125f, 0.185f);
+        Rect ChurchYard(Rect town) => Sub(town, TownLanes.ChurchYard.x, TownLanes.ChurchYard.y, TownLanes.ChurchYard.width, TownLanes.ChurchYard.height);
 
         /// <summary>Whether a building plot would stand on the church's yard or on a path or square to a place.</summary>
         bool KeptClear(Rect cell)
@@ -3344,7 +3441,7 @@ namespace MusicWorld.UI
                 {
                     var pane = new Rect(naveTop.x + shift + first + k * 11f, nwy, 4f, 8f);
                     Sheared(pane, lean, 0f, Color.Lerp(RoofGlass, Color.Lerp(ChurchStone, Palette.Ink, 0.28f), 0.25f));
-                    if (GameClock.IsEvening && (k * 5 & 7) < 5) _litSheared.Add((pane, lean));
+                    if ((k * 5 & 7) < 5) _litSheared.Add((pane, lean));
                 }
             }
             var top = new Rect(tower.x - towerH * 0.45f, tower.y - towerH, tower.width, tower.height);
@@ -3453,35 +3550,17 @@ namespace MusicWorld.UI
         void DistrictArea(Rect area, int seed, Color[] palette, bool residential, int roadSide)
         {
             // A wide block is split in two by a lane running through from the road above to the road below.
-            if (area.width > 300f)
+            if (TownLanes.Split(area.width, seed, out float split))
             {
-                float split = area.width * (0.4f + 0.2f * Rand(seed, 900));
-                DrawLane(new Rect(area.x + split - LaneWidth / 2f, area.y, LaneWidth, area.height), false);
                 DistrictArea(new Rect(area.x, area.y, split - LaneWidth / 2f, area.height), seed * 3 + 1, palette, residential, roadSide);
                 DistrictArea(new Rect(area.x + split + LaneWidth / 2f, area.y, area.width - split - LaneWidth / 2f, area.height), seed * 3 + 2, palette, residential, roadSide);
                 return;
             }
-            const float pad = 5f, gap = 6f, rowGap = 11f;
-            float minRow = residential ? 34f : 44f, minW = residential ? 38f : 46f;
-            // The rows first. So no building is boxed in with buildings on every side, a block three or more rows
-            // deep has a lane across it below every second row (after rows 1, 3, ...): each middle row then fronts
-            // onto a lane that runs out to the roads (or the lane down the middle) at either end.
+            const float pad = TownLanes.BlockPad, gap = 6f;
+            float minW = residential ? 38f : 46f;
+            // The rows first, with the lanes across between them (drawn with the ground: see DrawLanes).
             var rows = new List<(float y, float h)>();
-            {
-                float ry = area.y + pad;
-                int r = 0;
-                while (area.yMax - pad - ry >= minRow * 0.8f)
-                {
-                    float after = r % 2 == 1 ? LaneWidth : rowGap;
-                    float rh = (residential ? 40f : 52f) + (residential ? 14f : 34f) * Rand(seed, 1000 + r);
-                    if (area.yMax - pad - (ry + rh + after) < minRow) rh = area.yMax - pad - ry; // last row takes the rest
-                    rows.Add((ry, rh));
-                    if (r % 2 == 1 && area.yMax - pad - (ry + rh + after) >= minRow * 0.8f)
-                        DrawLane(new Rect(area.x, ry + rh, area.width, LaneWidth), true);
-                    ry += rh + after;
-                    r++;
-                }
-            }
+            TownLanes.Rows(area, seed, residential, rows, new List<float>());
             for (int row = 0; row < rows.Count; row++)
             {
                 float y = rows[row].y, rowH = rows[row].h;
@@ -3503,7 +3582,7 @@ namespace MusicWorld.UI
                         col++;
                         continue; // kept clear
                     }
-                    _crowdBlocked.Add(cell); // somewhere nobody stands about on the map (this runs once a frame, in pass 2)
+                    _crowdBlocked.Add(cell); // somewhere nobody stands about on the map (in pass 2)
                     float pick = Rand(seed, 3000 + k);
                     var colour = Color.Lerp(palette[(int)(Rand(seed, 4000 + k) * palette.Length) % palette.Length], Palette.Cream, 0.35f + 0.15f * Rand(seed, 5000 + k));
                     if (residential)
@@ -3608,15 +3687,31 @@ namespace MusicWorld.UI
             }
         }
 
-        /// <summary>How wide the lanes through a block are (pixels): room to walk, not a squeeze between walls.</summary>
-        const float LaneWidth = 20f;
+        const float LaneWidth = TownLanes.LaneWidth;
+
+        /// <summary>The lanes people walk along between the buildings (see TownLanes), each LaneWidth wide: every edge first and
+        /// then every surface, so they run into each other where they meet.</summary>
+        void DrawLanes(Rect town, List<(Vector2 a, Vector2 b)> lanes)
+        {
+            foreach (var (a, b) in lanes) Line(LaneRect(town, a, b, out _), LaneEdge);
+            foreach (var (a, b) in lanes) DrawLane(LaneRect(town, a, b, out bool across), across);
+        }
+
+        /// <summary>The ground a lane from a to b (town fractions) covers.</summary>
+        Rect LaneRect(Rect town, Vector2 a, Vector2 b, out bool across)
+        {
+            var r = Sub(town, a.x, a.y, b.x - a.x, b.y - a.y);
+            across = r.width > r.height;
+            return across ? new Rect(r.x, r.y - LaneWidth / 2f, r.width, LaneWidth) : new Rect(r.x - LaneWidth / 2f, r.y, LaneWidth, r.height);
+        }
+
+        static Color LaneEdge => Color.Lerp(MapPavement, Palette.Ink, 0.14f);
 
         /// <summary>A paved lane through a block, a little lighter than the block's paving, with an edge either side.</summary>
         void DrawLane(Rect lane, bool across)
         {
-            var edge = Color.Lerp(MapPavement, Palette.Ink, 0.14f);
+            var edge = LaneEdge;
             var fill = Color.Lerp(MapPavement, Palette.Cream, 0.55f);
-            Line(lane, edge);
             var inner = across ? new Rect(lane.x, lane.y + 2f, lane.width, lane.height - 4f) : new Rect(lane.x + 2f, lane.y, lane.width - 4f, lane.height);
             Line(inner, fill);
             // Joints across it every so often.
@@ -3661,13 +3756,8 @@ namespace MusicWorld.UI
         /// <summary>A parked car from above, in its colour; `noseDown` turns it to face down the map.</summary>
         static void DrawCar(Rect r, Color colour, bool noseDown)
         {
-            var old = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.18f);
-            GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1.5f, r.width, r.height), PlaceholderArt.Car);
-            GUI.color = colour;
-            if (noseDown) GUI.DrawTextureWithTexCoords(r, PlaceholderArt.Car, new Rect(0f, 1f, 1f, -1f));
-            else GUI.DrawTexture(r, PlaceholderArt.Car);
-            GUI.color = old;
+            DrawMapPicture(new Rect(r.x + 1f, r.y + 1.5f, r.width, r.height), PlaceholderArt.Car, WholePicture, new Color(0f, 0f, 0f, 0.18f));
+            DrawMapPicture(r, PlaceholderArt.Car, noseDown ? new Rect(0f, 1f, 1f, -1f) : WholePicture, colour);
         }
 
         static Color CarColour(int i)
@@ -3703,6 +3793,8 @@ namespace MusicWorld.UI
         void Tile(Rect rect, Color color)
         {
             if (rect.width <= 0f || rect.height <= 0f) return;
+            if (_painting != null) { _painting.Rounded(rect, color, _tile.border.left); return; }
+            if (NothingToDraw) return;
             var old = GUI.backgroundColor;
             GUI.backgroundColor = color;
             GUI.Box(rect, GUIContent.none, _tile);
@@ -3710,12 +3802,7 @@ namespace MusicWorld.UI
         }
 
         /// <summary>A repeatable 0..1 "random" number for a building's details, so they don't change frame to frame.</summary>
-        static float Rand(int seed, int k)
-        {
-            uint h = (uint)(seed * 73856093) ^ (uint)(k * 19349663) ^ 0x9E3779B9u;
-            h ^= h >> 13; h *= 0x5BD1E995u; h ^= h >> 15;
-            return (h & 0xFFFF) / 65535f;
-        }
+        static float Rand(int seed, int k) => TownLanes.Rand(seed, k);
 
         static readonly Color RoofSolar = new Color(0.27f, 0.35f, 0.55f);
         static readonly Color RoofGlass = new Color(0.74f, 0.88f, 0.95f);
@@ -3782,7 +3869,7 @@ namespace MusicWorld.UI
                         var pane = new Rect(plot.x + shift + first + k * 9f, fy, 5f, Mathf.Min(4f, height / floors - 3f));
                         Line(pane, glass);
                         // At night most windows are lit: drawn again over the dark (see DrawMapNight).
-                        if (GameClock.IsEvening && ((seed * 7 + f * 13 + k * 5) & 7) < 5) _litWindows.Add(pane);
+                        if (((seed * 7 + f * 13 + k * 5) & 7) < 5) _litWindows.Add(pane);
                     }
                 }
             }
@@ -4189,6 +4276,8 @@ namespace MusicWorld.UI
         /// and down by `dyPerX` for each pixel across.</summary>
         static void Sheared(Rect r, float dxPerY, float dyPerX, Color color)
         {
+            if (_painting != null) { _painting.Box(r, color, dxPerY, dyPerX); return; }
+            if (NothingToDraw) return;
             var old = GUI.matrix;
             var shear = Matrix4x4.identity;
             shear.m01 = dxPerY; shear.m03 = -dxPerY * r.y;
@@ -4335,29 +4424,38 @@ namespace MusicWorld.UI
         void AddWalk(int from, int to)
         {
             if (from == to) return;
-            var route = TownMap.Route(from, to);
-            float length = TownMap.RouteLength(route), minutes = TownMap.TravelMinutes(from, to);
             float start = _legMinutes.Count > 0 ? _legMinutes[_legMinutes.Count - 1] : 0f, walked = 0f;
+            int later = Mathf.RoundToInt(start); // after a train ride, the drawbridge may have moved
+            var route = TownMap.Route(from, to, later);
+            float length = TownMap.RouteLength(route), minutes = TownMap.TravelMinutes(from, to, later);
             for (int i = 0; i < route.Count; i++)
             {
                 if (i > 0)
                 {
                     // The bandstand's path curves across the grass: follow it, at the same pace.
-                    bool fromPin = (route[i - 1] - BandstandPin).magnitude < 1e-3f && (route[i] - BandstandJoin).magnitude < 1e-3f;
-                    bool toPin = (route[i] - BandstandPin).magnitude < 1e-3f && (route[i - 1] - BandstandJoin).magnitude < 1e-3f;
-                    if (fromPin || toPin)
+                    if (OnBandstandPath(route[i - 1], route[i], out bool fromPin, out bool north))
                     {
                         float leg = TownMap.Distance(route[i - 1], route[i]);
                         for (int k = 1; k < 8; k++)
                         {
                             float t = k / 8f;
-                            AddPoint(BandstandCurve(fromPin ? t : 1f - t), start + (length > 0f ? (walked + leg * t) / length : 1f) * minutes, false);
+                            AddPoint(BandstandCurve(fromPin ? t : 1f - t, north), start + (length > 0f ? (walked + leg * t) / length : 1f) * minutes, false);
                         }
                     }
                     walked += TownMap.Distance(route[i - 1], route[i]);
                 }
                 AddPoint(route[i], start + (length > 0f ? walked / length : 1f) * minutes, false);
             }
+        }
+
+        /// <summary>Is this stretch of a route one of the bandstand's paths (which curve)? Which one, and does it start at the
+        /// bandstand?</summary>
+        static bool OnBandstandPath(Vector2 a, Vector2 b, out bool fromPin, out bool north)
+        {
+            fromPin = (a - BandstandPin).magnitude < 1e-3f;
+            var end = fromPin ? b : a;
+            north = (end - TownMap.ParkGate).magnitude < 1e-3f;
+            return (fromPin || (b - BandstandPin).magnitude < 1e-3f) && (north || (end - BandstandJoin).magnitude < 1e-3f);
         }
 
         void AddRide(TrainTrip trip)
@@ -4527,32 +4625,6 @@ namespace MusicWorld.UI
         }
 
         /// <summary>The walk-or-train card, by the place that was clicked.</summary>
-        // A place's name and status, shown only while the mouse is over its pin; drawn after all the pins so
-        // none of them covers it.
-        Rect _pinLabelRect;
-        string _pinLabel;
-
-        void ShowPinLabel(Rect rect, string label)
-        {
-            _pinLabelRect = rect;
-            _pinLabel = label;
-        }
-
-        void DrawPinLabel()
-        {
-            if (_pinLabel == null) return;
-            if (_choice == null)
-            {
-                // Clear of the venue info card in the top left.
-                var c = _mapInfoCard;
-                var r = _pinLabelRect;
-                if (c.width > 0f && r.x < c.xMax && r.xMax > c.x && r.y < c.yMax && r.yMax > c.y) _pinLabelRect.x = c.xMax + 10f;
-                Pill(_pinLabelRect, Palette.Cream);
-                GUI.Label(_pinLabelRect, _pinLabel, _textCentre);
-            }
-            _pinLabel = null;
-        }
-
         /// <summary>The map's visible box (inside its scrolling group): popups are kept inside it.</summary>
         Vector2 _mapGroupSize;
 
@@ -4571,13 +4643,6 @@ namespace MusicWorld.UI
             // And clear of the Open now list on the right.
             if (_openListLocal.width > 0f && r.xMax > _openListLocal.x - margin && r.y < _openListLocal.yMax && r.yMax > _openListLocal.y)
                 r.x = Mathf.Max(free.x, _openListLocal.x - margin - width);
-            // Keep clear of the venue info card (top left): below it, or to its right, whichever moves less.
-            if (_mapInfoCard.width > 0f && r.x < _mapInfoCard.xMax && r.xMax > _mapInfoCard.x && r.y < _mapInfoCard.yMax && r.yMax > _mapInfoCard.y)
-            {
-                float downY = _mapInfoCard.yMax + margin, rightX = _mapInfoCard.xMax + margin;
-                if (downY - r.y <= rightX - r.x && downY + height <= _mapGroupSize.y - margin) r.y = downY;
-                else r.x = Mathf.Min(rightX, _mapGroupSize.x - width - margin);
-            }
             return r;
         }
 
@@ -4624,6 +4689,8 @@ namespace MusicWorld.UI
         }
 
         static readonly Color OpenGreen = new Color(0.2f, 0.68f, 0.36f);
+        static readonly Color BusyGold = new Color(1f, 0.76f, 0.08f);
+        static readonly Color OffPeakAmber = new Color(0.96f, 0.68f, 0.2f);
         static readonly Color ClosedRed = new Color(0.86f, 0.24f, 0.2f);
 
         /// <summary>A little permit ticket: coral with a "P" when it's running now, grey when it's for later.</summary>
@@ -4696,8 +4763,8 @@ namespace MusicWorld.UI
         }
 
         /// <summary>Places that are a building of their own on the map: everywhere but the outdoor spots
-        /// (Market Square, the underpasses, the bandstand, the riverside, the docks and the footbridge). Neon Row
-        /// is played on the pavement outside its club, so on the map it's the club.</summary>
+        /// (Market Square, the underpasses, the bandstand, the riverside, the docks, the footbridge
+        /// and Neon Row's alley).</summary>
         static bool IsBuildingPlace(int place) => TownMap.IsBuilding(place);
 
         /// <summary>
@@ -4728,8 +4795,6 @@ namespace MusicWorld.UI
 
         static bool IsSkyTower(int place) => place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.SkyTower;
         const float SkyTowerHeight = 84f;
-
-        static bool IsNeonRow(int place) => place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.NightStrip;
 
         /// <summary>The plot of a place's building: the pin sits on its roof, and its front wall and door show below the pin.</summary>
         Rect PlaceBuildingPlot(Rect town, int place)
@@ -4812,24 +4877,7 @@ namespace MusicWorld.UI
             // The front door, centred under the pin, with a step out to the path.
             float doorH = place == Career.Home ? 9f : 11f;
             var door = new Rect(plot.x + 44f, (docks ? plot.yMax - 10f : plot.yMax) - doorH - 1f, 12f, doorH); // under the pin, where a path from the south arrives
-            bool club = IsNeonRow(place);
-            var doorColour = pub ? new Color(0.45f, 0.29f, 0.2f) : club ? new Color(0.3f, 0.2f, 0.36f) : new Color(0.36f, 0.44f, 0.6f);
-            if (club)
-            {
-                // A neon sign over the door: a dark board with a pink and a teal tube that glow a little after dark.
-                float glow = GameClock.IsEvening ? 0.35f + 0.1f * Mathf.Sin(Time.unscaledTime * 3f) : 0.12f;
-                var board = new Rect(door.center.x - 24f, door.y - 13f, 48f, 9f);
-                Tile(new Rect(board.x - 4f, board.y - 4f, board.width + 8f, board.height + 8f), new Color(1f, 0.45f, 0.75f, glow));
-                Tile(board, new Color(0.22f, 0.16f, 0.28f));
-                Line(new Rect(board.x + 4f, board.y + 2f, board.width - 8f, 2f), new Color(1f, 0.5f, 0.78f));
-                Line(new Rect(board.x + 8f, board.y + 5.5f, board.width - 16f, 1.5f), new Color(0.45f, 0.95f, 0.95f));
-                // Little lit windows either side of the door.
-                for (int w = 0; w < 2; w++)
-                {
-                    var win = new Rect(w == 0 ? door.x - 26f : door.xMax + 12f, door.y + 1f, 14f, 6f);
-                    Tile(win, Color.Lerp(new Color(1f, 0.55f, 0.8f), Palette.Butter, 0.3f + 0.4f * w));
-                }
-            }
+            var doorColour = pub ? new Color(0.45f, 0.29f, 0.2f) : new Color(0.36f, 0.44f, 0.6f);
             Line(new Rect(door.x - 2f, door.yMax, door.width + 4f, 2.5f), MapPavement);                          // the step
             Line(new Rect(door.x - 1.5f, door.y - 1.5f, door.width + 3f, door.height + 1.5f), Color.Lerp(doorColour, Palette.Ink, 0.5f));
             Line(door, doorColour);
@@ -4842,7 +4890,6 @@ namespace MusicWorld.UI
             if (place == Career.AtTownHall) return new Color(0.84f, 0.8f, 0.9f);
             if (place == Career.AtJobCentre) return Palette.Teal;
             if (place == Career.AtMusicStore) return Palette.Coral;
-            if (IsNeonRow(place)) return Color.Lerp(Palette.Heart, Palette.Cream, 0.2f); // the club
             if (place >= 0 && place < Venue.All.Length) return Palette.Lavender; // the Student Union
             string w = JobCentre.All[Career.WorkplaceJob(place)].Workplace;
             if (w.Contains("Café")) return Palette.Butter;
@@ -4857,25 +4904,43 @@ namespace MusicWorld.UI
         static Vector2 BandstandPin => Venue.All[BandstandIndex].MapPosition;
         static Vector2 BandstandJoin => TownMap.PathJoin(BandstandIndex);
 
-        /// <summary>A point on the bandstand's path (town fractions): t = 0 at the bandstand, 1 at the promenade.
+        /// <summary>A point on one of the bandstand's paths (town fractions): t = 0 at the bandstand, 1 at the promenade, or
+        /// at the park's north gate.
         /// A gentle curve, so it wanders between the trees rather than running dead straight.</summary>
-        static Vector2 BandstandCurve(float t)
+        static Vector2 BandstandCurve(float t, bool north = false)
         {
-            Vector2 a = BandstandPin, d = BandstandJoin;
+            Vector2 a = BandstandPin, d = north ? TownMap.ParkGate : BandstandJoin;
             // It swings out to one side and comes back, arriving straight down onto the promenade (so its last
             // stretch, and the flared entrance, line up).
-            var b = a + new Vector2(0.02f, (d.y - a.y) * 0.4f);
+            var b = a + new Vector2(north ? -0.012f : 0.02f, (d.y - a.y) * 0.4f);
             var c = d + new Vector2(0f, -(d.y - a.y) * 0.45f);
             float u = 1f - t;
             return u * u * u * a + 3f * u * u * t * b + 3f * u * t * t * c + t * t * t * d;
         }
 
-        /// <summary>
-        /// The bandstand's path: gravel in soft earthy colours with grassy, uneven edges and no hard outline, curving
-        /// down to the promenade and opening out into a round gravel patch under the bandstand.
-        /// </summary>
+        /// <summary>The park's north gate, where its path meets the way through to the high street.</summary>
+        void DrawParkGate(Rect town)
+        {
+            // The park's north gate: a stone step across the path and a post with a cap either side.
+            var at = new Vector2(town.x + TownMap.ParkGate.x * town.width, town.y + RY(TownMap.ParkGate.y) * town.height);
+            Line(new Rect(at.x - 8f, at.y - 2f, 16f, 4f), FootEdge);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var post = new Rect(at.x + side * 11f - 2.5f, at.y - 9f, 5f, 12f);
+                Line(new Rect(post.x + 2f, post.yMax - 1f, post.width + 2f, 3f), new Color(0.2f, 0.22f, 0.3f, 0.25f));
+                Line(new Rect(post.x - 1f, post.y - 1f, post.width + 2f, post.height + 2f), Color.Lerp(FootEdge, Palette.Ink, 0.5f));
+                Line(post, FootPaving);
+                Line(new Rect(post.x - 1.5f, post.y - 2f, post.width + 3f, 3f), Color.Lerp(FootEdge, Palette.Ink, 0.25f));
+            }
+        }
+
         const float Flare = 18f; // the bandstand path's straight, flaring last stretch onto the promenade
 
+        /// <summary>
+        /// The bandstand's paths: gravel in soft earthy colours with grassy, uneven edges and no hard outline, curving
+        /// down to the promenade and up to the park's north gate, and opening out into a round gravel patch under the
+        /// bandstand.
+        /// </summary>
         void DrawBandstandPath(Rect town)
         {
             Vector2 P(Vector2 f) => new Vector2(town.x + f.x * town.width, town.y + RY(f.y) * town.height);
@@ -4895,6 +4960,15 @@ namespace MusicWorld.UI
                     float r = pass == 0 ? 9f + Rand(912, i) * 2f : 6.5f;
                     if (p.y > promenadeTop - Flare - 2f) break; // the last stretch is the entrance, below
                     Dot(new Rect(p.x - r + wobble, p.y - r * 0.8f, r * 2f, r * 1.6f), pass == 0 ? edge : gravel);
+                }
+                for (int i = 0; i <= steps; i++)
+                {
+                    // The other way, up to the gate (stopping at its step).
+                    var p = P(BandstandCurve(i / (float)steps, true));
+                    float wobble = (Rand(921, i) - 0.5f) * 2.5f * (1f - i / (float)steps);
+                    float r = pass == 0 ? 9f + Rand(922, i) * 2f : 6.5f;
+                    float top = Mathf.Max(p.y - r * 0.8f, P(TownMap.ParkGate).y);
+                    if (p.y + r * 0.8f > top) Dot(Rect.MinMaxRect(p.x - r + wobble, top, p.x + r + wobble, p.y + r * 0.8f), pass == 0 ? edge : gravel);
                 }
                 // The round patch under the bandstand, a little ragged at its rim.
                 var pin = P(BandstandPin);
@@ -5021,14 +5095,21 @@ namespace MusicWorld.UI
         readonly List<Rect> _drawnRoads = new List<Rect>(); // this frame's roads, for paths to meet their edge
         readonly List<Rect> _keepClear = new List<Rect>();   // paths and squares no building may stand on
         readonly List<Rect> _crowdBlocked = new List<Rect>(); // this frame's buildings, gardens and car parks (no crowds there)
-        readonly List<Rect> _blockedPrev = new List<Rect>();
-        readonly List<(Rect r, float foot)> _treesNow = new List<(Rect, float)>(), _treesPrev = new List<(Rect, float)>();
+        readonly List<(Rect r, float foot)> _treesNow = new List<(Rect, float)>();
 
         /// <summary>Hovering a place shows the way there along the roads, as a dotted line.</summary>
         void DrawRoutePreview(Rect town)
         {
             if (Travelling || _choice != null || _hoverPlace == int.MinValue || _hoverPlace == Career.Location) return;
-            var route = TownMap.Route(Career.Location, _hoverPlace);
+            var way = TownMap.Route(Career.Location, _hoverPlace);
+            // The same way the hero will go, round the curve of the bandstand's path.
+            var route = new List<Vector2> { way[0] };
+            for (int i = 1; i < way.Count; i++)
+            {
+                if (OnBandstandPath(way[i - 1], way[i], out bool fromPin, out bool north))
+                    for (int k = 1; k < 8; k++) route.Add(BandstandCurve(fromPin ? k / 8f : 1f - k / 8f, north));
+                route.Add(way[i]);
+            }
             float length = TownMap.RouteLength(route);
             for (float d = 0.03f; d < length - 0.03f; d += 0.025f)
             {
@@ -5037,13 +5118,13 @@ namespace MusicWorld.UI
                 Dot(new Rect(town.x + p.x * town.width - 5, town.y + RY(p.y) * town.height - 5, 10, 10), TitleColor);
             }
 
-            // (Just the dotted route: the pin's label already says how far it is.)
+            // (Just the dotted route: the place's tooltip says how far it is.)
         }
 
         /// <summary>A small house pin for home (not clickable: use Rest or Sleep).</summary>
         void DrawHomePin(Rect map)
         {
-            var centre = new Vector2(map.x + HomeMapPosition.x * map.width, map.y + HomeMapPosition.y * map.height);
+            var centre = new Vector2(map.x + HomeMapPosition.x * map.width, map.y + RY(HomeMapPosition.y) * map.height);
             const float size = 56;
             var body = new Rect(centre.x - size / 2, centre.y - size / 2 + 8, size, size - 8);
             Pill(new Rect(body.x + 3, body.y + 6, body.width, body.height), new Color(0.24f, 0.26f, 0.34f, 0.2f));
@@ -5056,21 +5137,58 @@ namespace MusicWorld.UI
             GUI.color = old;
             Pill(new Rect(centre.x - 9, body.yMax - 24, 18, 24), Palette.Ink); // door
 
-            string status = Career.Location == Career.Home ? "You're here" : $"{_session.TravelTo(Career.Home)} min walk";
+            string status = Career.Location == Career.Home ? "You're here" : WalkText(Career.Home);
             bool hover = _mouseInMap && new Rect(centre.x - 80, centre.y - 50, 160, 160).Contains(Event.current.mousePosition);
             if (hover) _hoverPlace = Career.Home;
-            var labelRect = new Rect(centre.x - 80, body.yMax + 12, 160, 56);
-            if (hover) ShowPinLabel(labelRect, $"<b>Home</b>\n<size=17>{status}</size>");
+            if (hover) PointAtPlace(Career.Home, centre, size, "Home", status);
 
             if (!Travelling && _choice == null && (_mapClick = MapClick(new Rect(centre.x - 80, centre.y - 50, 160, 160))) != 0)
                 TravelThen(Career.Home, _session.GoHome, _mapClick == 2);
         }
 
-        /// <summary>The busker as a little figure standing above the pin where they are, walking when travelling.</summary>
+        /// <summary>How far the hero's feet are above a place's pin when they're there: below its middle, so their badge sits
+        /// right over its icon (standing above it put them in the river at The Docks).</summary>
+        const float OverPin = -32f;
+
+        // The hero blinks softly when the map opens, so you can spot where you are.
+        const float BlinkSeconds = 3f, BlinkEvery = 1f, BlinkFaintest = 0.15f;
+        bool _blinkWaits;          // the map's just opened: the blink's still to come
+        int _blinkReadyFrame = -1; // the first frame the map was in plain view
+        float _blinkFrom = float.NegativeInfinity;
+
+        /// <summary>
+        /// How solid the hero's badge is this frame: it fades out and back three times once the map's in plain view (after
+        /// any pause to paint it, and not behind the set summary or a popup), then stays solid. Setting off ends it.
+        /// </summary>
+        float HeroBlink()
+        {
+            if (Travelling)
+            {
+                _blinkWaits = false;
+                _blinkFrom = float.NegativeInfinity;
+                return 1f;
+            }
+            if (_blinkWaits)
+            {
+                if (_mapInert || Passing || _session.ShowLastSetSummary || Event.current.type != EventType.Repaint) return 1f;
+                if (_blinkReadyFrame < 0) _blinkReadyFrame = Time.frameCount;
+                // (A frame that took long to come was the map being painted: start from one that didn't.)
+                if (Time.frameCount == _blinkReadyFrame || Time.unscaledDeltaTime > 0.3f && Time.frameCount < _blinkReadyFrame + 5) return 1f;
+                _blinkWaits = false;
+                _blinkFrom = Time.unscaledTime;
+            }
+            float t = Time.unscaledTime - _blinkFrom;
+            if (t >= BlinkSeconds) return 1f;
+            float faint = 0.5f - 0.5f * Mathf.Cos(t / BlinkEvery * 2f * Mathf.PI);
+            return Mathf.Lerp(1f, BlinkFaintest, faint * faint * (3f - 2f * faint));
+        }
+
+        /// <summary>The busker as a little figure over the pin where they are, walking when travelling. The venue's icon
+        /// peeps out beside them, so you can still see which it is.</summary>
         void DrawHero(Rect map)
         {
             Vector2 at;
-            float bob = 0f, lift = 46f, minute = 0f;
+            float bob = 0f, lift = OverPin, minute = 0f;
             bool arrived = false, onTrain = false;
             if (Travelling)
             {
@@ -5080,9 +5198,9 @@ namespace MusicWorld.UI
                 at = JourneyAt(minute, out onTrain);
                 bob = onTrain ? 0f : Mathf.Abs(Mathf.Sin((Time.unscaledTime - _travelStart) * 16f)) * 6f;
                 arrived = t >= 1f;
-                // Stand above the pin at each end; walk on the road in between.
+                // Over the pin at each end; feet on the road in between.
                 float fromEnd = Mathf.Min(minute, _travelMinutes - minute);
-                lift = Mathf.Lerp(46f, 12f, Mathf.Clamp01(fromEnd / 4f));
+                lift = Mathf.Lerp(OverPin, 12f, Mathf.Clamp01(fromEnd / 4f));
             }
             else
             {
@@ -5091,11 +5209,11 @@ namespace MusicWorld.UI
 
             if (onTrain) DrawTrain(map, minute);
 
-            // Feet just above the pin.
-            var feet = new Vector2(map.x + at.x * map.width, map.y + at.y * map.height - lift - bob);
+            var feet = new Vector2(map.x + at.x * map.width, map.y + RY(at.y) * map.height - lift - bob);
             Dot(new Rect(feet.x - 22, feet.y + bob - 6, 44, 12), new Color(0.24f, 0.26f, 0.34f, 0.25f)); // shadow
             _heroBadge = Travelling ? Rect.zero : new Rect(feet.x - 30, feet.y - 62, 60, 62);
-            bool hover = _heroBadge.Contains(Event.current.mousePosition) && !Passing;
+            bool hover = OverHero(Event.current.mousePosition) && !Passing;
+            _fade = HeroBlink();
             if (hover) Dot(new Rect(feet.x - 34, feet.y - 66, 68, 68), Palette.Coral);                // hover ring: click for profile
             Dot(new Rect(feet.x - 30, feet.y - 62, 60, 60), Palette.Cream);                              // badge
             // The busker with their guitar, from dots and plain rectangles only (a 9-sliced pill gets squashed
@@ -5121,6 +5239,8 @@ namespace MusicWorld.UI
                     Dot(new Rect(fx + 16 - 9 * t - 1.5f, fy - 38 + 10 * t - 1.5f, 3, 3), Palette.GuitarNeck); // right stick
                 }
             }
+            else if (Career.Instrument == Instrument.Bass) DrawMapBass(fx, fy);
+            else if (Career.Instrument == Instrument.Keyboard) DrawMapKeyboard(fx, fy);
             else
             {
                 // Guitar held the way a right-handed player holds it, seen from the front: the body on their right
@@ -5143,15 +5263,16 @@ namespace MusicWorld.UI
                 Dot(new Rect(fx + 11.5f, fy - 51, 6, 7), Palette.GuitarNeck);         // headstock
                 Dot(new Rect(fx - 8.6f, fy - 25.6f, 5.2f, 5.2f), Palette.UiText);      // sound hole
             }
-            if (hover)
+            _fade = 1f;
+            if (!Travelling && Career.Location >= 0 && Career.Location < Venue.All.Length)
             {
-                const string tip = "Click for your profile";
-                float tw = _small.CalcSize(new GUIContent(tip)).x + 24;
-                var tipRect = new Rect(feet.x - tw / 2f, feet.y - 104, tw, 34);
-                Pill(tipRect, Palette.UiText);
-                GUI.Label(tipRect, $"<color=#FFFFFF>{tip}</color>", Centred(_small));
+                var venue = Venue.All[Career.Location];
+                DrawPinBadges(Career.Location, new Vector2(feet.x, feet.y - 32f), 68f);
+                var badge = HeroVenueIcon(feet);
+                Dot(new Rect(badge.x - 3f, badge.y - 3f, badge.width + 6f, badge.height + 6f), Palette.Cream);
+                Dot(badge, VenueColor(venue.Theme));
+                DrawVenueIcon(venue, new Rect(badge.x + 4f, badge.y + 4f, badge.width - 8f, badge.height - 8f));
             }
-
             if (arrived)
             {
                 var arrive = _travelArrive;
@@ -5160,26 +5281,68 @@ namespace MusicWorld.UI
             }
         }
 
-        /// <summary>A reminder about unpaid fines for status lines ("" if none).</summary>
-        static string FinesNote()
+        /// <summary>The hero's keyboard on the map: on its crossed stand in front of them, with a hand on each half.</summary>
+        void DrawMapKeyboard(float fx, float fy)
         {
-            if (Career.Fines.Count == 0) return "";
-            if (Career.HasOverdueFine) return $"<color=#B03A2E><b>Fine overdue: £{Career.FinesOwed}</b> (+£{Career.LateFeePerDay} a day). Pay at the Town Hall: no permits, and the police will stop your sets.</color>   ·   ";
-            int left = Career.Fines.Min(f => f.DaysLeft);
-            return $"<color=#B03A2E><b>Fine £{Career.FinesOwed}</b> due {(left == 0 ? "today" : left == 1 ? "tomorrow" : $"in {left} days")} at the Town Hall.</color>   ·   ";
+            for (int i = 0; i <= 10; i++)
+            {
+                float t = i / 10f;
+                Dot(new Rect(fx - 11f + 22f * t - 1.5f, fy - 17f + 15f * t - 1.5f, 3f, 3f), new Color(0.6f, 0.63f, 0.7f));
+                Dot(new Rect(fx + 11f - 22f * t - 1.5f, fy - 17f + 15f * t - 1.5f, 3f, 3f), new Color(0.6f, 0.63f, 0.7f));
+            }
+            Line(new Rect(fx - 21f, fy - 29f, 42f, 13f), Palette.UiText);
+            Line(new Rect(fx - 19f, fy - 27.5f, 38f, 6.5f), Palette.Cream);
+            Line(new Rect(fx - 19f, fy - 19f, 38f, 1.5f), Palette.Coral);
+            for (int i = 1; i < 10; i++)
+                if (i != 3 && i != 7) Line(new Rect(fx - 19f + i * 3.8f - 1f, fy - 25f, 2f, 4f), Palette.UiText);
+            Dot(new Rect(fx - 13f, fy - 31f, 7f, 6f), Palette.Skin[0]);
+            Dot(new Rect(fx + 6f, fy - 31f, 7f, 6f), Palette.Skin[0]);
+        }
+
+        /// <summary>The hero's bass on the map, from dots like the guitar: a slim solid body with a horn above and below the
+        /// neck, and a longer neck with its tuners along the headstock.</summary>
+        void DrawMapBass(float fx, float fy)
+        {
+            // Along the neck from the body's foot (0) to the headstock (1), with d pixels off to its upper side.
+            Vector2 At(float t, float d) => new Vector2(fx - 13f + 31f * t - 0.77f * d, fy - 17f - 37f * t - 0.64f * d);
+            void Spot(Vector2 at, float r, Color c) => Dot(new Rect(at.x - r, at.y - r, 2f * r, 2f * r), c);
+            (float t, float d, float r)[] body = { (0f, 0f, 6.5f), (0.12f, 0f, 6.5f), (0.24f, 3.5f, 3.6f), (0.34f, 4.5f, 2.6f), (0.22f, -3.5f, 3.6f), (0.29f, -4.5f, 2.6f) };
+            foreach (var (t, d, r) in body) Spot(At(t, d), r + 1.6f, Color.Lerp(Palette.Bass, Palette.Ink, 0.5f));
+            foreach (var (t, d, r) in body) Spot(At(t, d), r, Palette.Bass);
+            for (int i = 0; i <= 18; i++) Spot(At(0.12f + 0.88f * i / 18f, 0f), 1.8f, Palette.GuitarNeck);
+            for (int i = 0; i < 4; i++) Spot(At(0.9f + 0.055f * i, 3f), 1.2f, Palette.Coin);
+            for (int i = 0; i <= 3; i++) Spot(At(0.9f + 0.055f * i, 0.5f), 2.6f, Palette.GuitarNeck);
+            Spot(At(0.1f, 0f), 2f, Palette.UiText); // pickup
         }
 
         /// <summary>"Open till 5pm", or round the clock in test mode.</summary>
         static string OpenTill(int closeHour) => Career.TestMode ? "Open 24h" : $"Open till {GameClock.FormatHour(closeHour)}";
 
         Rect _heroBadge;
+        /// <summary>The small copy of the venue's icon beside the hero, from where their feet are.</summary>
+        static Rect HeroVenueIcon(Vector2 feet) => new Rect(feet.x - 42f, feet.y - 22f, 30f, 30f);
+        /// <summary>On the hero's round badge, but not the venue's icon beside them (that opens the venue, as the rest of the pin does).</summary>
+        bool OverHero(Vector2 at) =>
+            _heroBadge.width > 0f && Vector2.Distance(at, new Vector2(_heroBadge.center.x, _heroBadge.y + 30f)) <= 30f &&
+            !(Career.Location >= 0 && Career.Location < Venue.All.Length && HeroVenueIcon(new Vector2(_heroBadge.center.x, _heroBadge.yMax)).Contains(at));
         Vector2 _mapOrigin;
         bool _profileOpen;
 
-        /// <summary>The hero's profile: who they are, how they're doing, and each style's powers.</summary>
+        /// <summary>The hero's profile: who they are, how they're doing, their attributes and styles.</summary>
+        /// <summary>Why the bars are falling faster, when energy, food or sleepiness is past the mark on its bar ("" when none is).</summary>
+        static string WearingDownText
+        {
+            get
+            {
+                string low = Career.Hungry && Career.LowEnergy ? "low energy and food" : Career.Hungry ? "low food" : Career.LowEnergy ? "low energy" : "";
+                if (Career.Sleepy) return (low == "" ? "very sleepy" : "very sleepy, " + low) + ": everything drops faster";
+                return low == "" ? "" : low + ": happiness and health drop faster";
+            }
+        }
+
         /// <summary>
-        /// The five needs as a row of meters (name above, bar below, no numbers), each with faint ticks where a
-        /// penalty starts. Used on the profile.
+        /// The needs and inspiration as a row of meters (name above, bar below, no numbers), each with faint ticks where a
+        /// penalty starts, and how fast happiness and health are falling. Used on the profile.
         /// </summary>
         void DrawNeedMeters(Rect area)
         {
@@ -5195,6 +5358,7 @@ namespace MusicWorld.UI
                     Career.FeelingLow ? Palette.Coral : Career.InGreatSpirits ? Palette.Heart : Palette.Peach, new[] { Career.LowHappiness / 100f, Career.HighHappiness / 100f }),
                 ("Health", Career.Health / Career.MaxHealth,
                     Career.Unwell ? Palette.Coral : Palette.Teal, new[] { Career.UnwellHealth / 100f, Career.TooIllHealth / 100f }),
+                ("Inspiration", Career.Inspiration / Career.MaxInspiration, InspirationColour, new[] { Career.LowInspiration / Career.MaxInspiration, Career.PlainInspiration / Career.MaxInspiration }),
             };
             const float gap = 24f;
             float cw = (area.width - gap * (needs.Length - 1)) / needs.Length;
@@ -5203,6 +5367,9 @@ namespace MusicWorld.UI
                 var n = needs[i];
                 float cx = area.x + i * (cw + gap);
                 GUI.Label(new Rect(cx, area.y, cw, 24), $"<b>{n.name}</b>", _small);
+                float drop = n.name == "Happiness" ? Career.HappinessDrop() : n.name == "Health" ? Career.HealthDrop() : 0f;
+                string falling = drop > 0f ? $"-{drop:0}/hour" : i < 2 && Career.Sleepy ? $"drops x{Career.SleepyDrainFactor:0.#}" : "";
+                if (falling != "") GUI.Label(new Rect(cx, area.y, cw, 24), $"<color={WorseColour}>{falling}</color>", new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
                 var bar = new Rect(cx, area.y + 26, cw, 16);
                 Pill(bar, Card);
                 FillBar(bar, Mathf.Clamp01(n.fill), n.colour);
@@ -5213,22 +5380,22 @@ namespace MusicWorld.UI
 
         void DrawProfile()
         {
-            var panel = Panel(1300, 960);
-            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 28;
+            var panel = Panel(1300, 970);
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 22;
             GUI.Label(new Rect(x, y, w, 56), $"{Career.BuskerName}'s profile", _title);
             if (Button(new Rect(panel.xMax - 44 - 200, y + 2, 200, 52), "Close", ButtonTeal, true))
                 _profileOpen = false;
             y += 60;
             string jobs = Career.Jobs.Count == 0 ? "no job" : string.Join(", ", Career.Jobs.Select(id => JobCentre.All[id].Title.ToLowerInvariant()));
-            GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}   ·   street musician ({jobs})   ·   plays {(Career.Instrument == Instrument.Drums ? "drums" : "guitar")}   ·   started out playing {Career.StartingGenre}", _small);
-            y += 44;
+            GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}   ·   street musician ({jobs})   ·   plays {Instruments.NameOf(Career.Instrument)}   ·   started out playing {Career.StartingGenre}", _small);
+            y += 40;
 
             // Career numbers.
             (string value, string label)[] stats =
             {
                 ($"{Career.Fans}", "fans"),
                 ($"{Career.SetsPlayed}", "sets played"),
-                ($"£{Career.Cash}", "cash"),
+                ($"{Money.Text(Career.Cash)}", "cash"),
                 ($"{Career.Clippings.Count}", "news stories"),
                 ($"{Genres.All.Count(Career.Knows)}", "styles known"),
             };
@@ -5240,7 +5407,7 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(r.x, r.y + 6, r.width, 36), stats[i].value, _statNumber);
                 GUI.Label(new Rect(r.x, r.y + 42, r.width, 26), stats[i].label, _statLabel);
             }
-            y += 92;
+            y += 86;
 
             // Condition: a meter for each need, and what they do to the powers right now.
             var effects = new List<string>();
@@ -5250,75 +5417,21 @@ namespace MusicWorld.UI
             if (Career.Grumpy) effects.Add($"grumpy: powers -{Mathf.RoundToInt((1f - Career.GrumpyPowerFactor) * 100)}%");
             if (Career.Unwell) effects.Add($"unwell: powers -{Mathf.RoundToInt((1f - Career.UnwellPowerFactor) * 100)}%" + (Career.TooIll ? ", too ill to play" : ""));
             if (Career.FeelingLow) effects.Add($"feeling low: powers -{Mathf.RoundToInt((1f - Career.LowPowerFactor) * 100)}%");
+            if (WearingDownText != "") effects.Add(WearingDownText);
             GUI.Label(new Rect(x, y, w, 34), "<b>Condition</b>", _text);
             GUI.Label(new Rect(x + 170, y + 4, w - 170, 30), (Career.InGreatSpirits ? $"great spirits: powers +{Mathf.RoundToInt((Career.HappyPowerFactor - 1f) * 100)}%   ·   " : "") +
                 (effects.Count == 0 ? "<b>on top form</b>: no penalties" : $"<color=#B03A2E>{string.Join(", ", effects)}</color>"), _small);
             y += 38;
             DrawNeedMeters(new Rect(x, y, w, 44));
-            y += 58;
+            y += 54;
 
-            // Each style's powers: at best, and right now if different.
-            bool drums = Career.Instrument == Instrument.Drums;
-            // Drums: a bomb's hit in the middle of its blast, as the set works it out (NoteProjectile.Explode).
-            string DamageText(float d) => drums ? $"{d * NoteProjectile.ExplosionCentre:0.0}  <size=14>edge {d * NoteProjectile.ExplosionEdge:0.0}</size>" : $"{d:0.0}";
-            GUI.Label(new Rect(x, y, w, 34), "<b>Powers by style</b>", _text);
-            GUI.Label(new Rect(x + 300, y + 4, w - 300, 30), $"Range {_busker.range * Busker.InstrumentRangeFactor:0.0} for every style" + (Career.Instrument == Instrument.Drums ? $" (bombs -{Mathf.RoundToInt((1f - Busker.DrumFarDamage) * 100)}% at the edge)" : "") + $"   ·   crits hit x{_busker.critMultiplier:0.0} and make fans" + (drums ? "" : $"   ·   walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%"), _small);
-            y += 40;
-            string[] heads = Career.PowersRemoved ? new[] { "Style", "Level", drums ? "Bomb damage" : "Damage / note", drums ? "Hits / sec" : "Notes / sec", "Crit chance" }
-                : new[] { "Style", "Level", "Damage / note", "Notes / sec", "Crit chance", "Upgrades", "Skill points" };
-            float[] cols = { 0f, 0.15f, 0.28f, 0.43f, 0.57f, 0.70f, 0.92f };
-            for (int c = 0; c < heads.Length; c++)
-                GUI.Label(new Rect(x + cols[c] * w, y, w * 0.16f, 28), $"<b>{heads[c]}</b>", _small);
-            y += 32;
-            bool penalised = effects.Count > 0;
-            foreach (var g in Genres.All)
-            {
-                // Every cell (and the style's dot) is centred vertically in its row.
-                var row = new Rect(x - 12, y, w + 24, Career.Knows(g) ? 78 : 52);
-                Pill(row, Card);
-                Dot(new Rect(row.x + 14, row.y + row.height / 2f - 9f, 18, 18), Genres.ColorOf(g));
-                if (!Career.Knows(g))
-                {
-                    GUI.Label(new Rect(x + 30, row.y, w * 0.15f, row.height), $"<b>{g}</b>", _text);
-                    GUI.Label(new Rect(x + cols[1] * w, row.y, w * 0.8f, row.height), $"Not learned yet: take a {g} lesson at the music store.", _small);
-                    y += row.height + 8;
-                    continue;
-                }
-                var best = _busker.StatsFor(g, false);
-                var now = _busker.StatsFor(g, true);
-                var (have, need) = Career.GenreProgress(g);
-                string Now(string bestText, string nowText) => penalised && nowText != bestText ? $"{bestText}\n<color=#B03A2E>now {nowText}</color>" : bestText;
-                string Up(UpgradeId id) => $"{UpgradeDef.For(id).ShortName} {Career.Level(id, g)}";
-                string ups = $"{Up(UpgradeId.Volume)}  {Up(UpgradeId.Strumming)}  {Up(UpgradeId.StagePresence)}\n{Up(UpgradeId.PowerChord)}  {Up(UpgradeId.ChainChord)}" + (Career.Instrument == Instrument.Drums ? $"  {Up(UpgradeId.Flam)}" : "");
-                string[] cells = Career.PowersRemoved ? new[]
-                {
-                    $"<b>{g}</b>",
-                    need > 0 ? $"Lv {Career.GenreLevel(g)}  ({have:0}/{need:0} xp)" : $"Lv {Career.GenreLevel(g)}  (max)",
-                    Now(DamageText(best.damage), DamageText(now.damage)),
-                    Now($"{1f / best.interval:0.0}", $"{1f / now.interval:0.0}"),
-                    Now($"{best.crit * 100f:0}%", $"{now.crit * 100f:0}%"),
-                } : new[]
-                {
-                    $"<b>{g}</b>",
-                    need > 0 ? $"Lv {Career.GenreLevel(g)}  ({have:0}/{need:0} xp)" : $"Lv {Career.GenreLevel(g)}  (max)",
-                    Now(DamageText(best.damage), DamageText(now.damage)),
-                    Now($"{1f / best.interval:0.0}", $"{1f / now.interval:0.0}"),
-                    Now($"{best.crit * 100f:0}%", $"{now.crit * 100f:0}%"),
-                    ups,
-                    $"{Career.SkillPoints(g)}",
-                };
-                for (int c = 0; c < cells.Length; c++)
-                    GUI.Label(new Rect(x + cols[c] * w + (c == 0 ? 30 : 0), row.y, (c == 5 ? 0.22f : 0.13f) * w, row.height), cells[c], c == 0 ? _text : _small);
-                y += row.height + 8;
-            }
-            GUI.Label(new Rect(x, y + 4, w, 30), (drums ? "A bomb hits everyone in its blast: the first number in the middle, the second at its edge. Damage and hits a second include the style's level bonus."
-                : "Damage per note and notes a second include the style's level bonus.") + " A passer-by's favourite style hits harder still." + (Career.PowersRemoved ? "" : " Upgrades are bought at home."), _small);
-            y += 46;
+            y = DrawProfileAttributes(x, y, w);
+            y = DrawProfileSkills(x, y, w);
 
             // Inventory: items in the first slots, then any police fine tickets (these don't use up item slots).
             GUI.Label(new Rect(x, y, w, 34), $"<b>Equipment</b>", _text);
             string finesText = Career.Fines.Count == 0 ? "" : $"   ·   {Career.Fines.Count} fine ticket{(Career.Fines.Count == 1 ? "" : "s")}, £{Career.FinesOwed}: pay at the Town Hall";
-            GUI.Label(new Rect(x + 160, y + 2, w - 160, 30), (Career.Inventory.Count == 0 ? "Nothing yet: buy gear at the music store." :
+            GUI.Label(new Rect(x + 160, y + 2, w - 160, 30), (Career.Inventory.Count == 0 ? "Nothing yet: buy instruments and gear at the music store." :
                 $"{Career.Inventory.Count}/{Career.InventorySlots} slots used" + (Career.Owns(Busker.ChairItem) ? $"   ·   Folding chair: press C by it to sit (range -{Mathf.RoundToInt((1f - Busker.SittingRangeFactor) * 100)}%, +{Busker.SittingEnergyPerSet:0} energy a set)" : "")) + finesText, _small);
             y += 40;
             float sg = 10, sw = Mathf.Min(120f, (w - sg * (Career.InventorySlots - 1)) / Career.InventorySlots);
@@ -5330,8 +5443,19 @@ namespace MusicWorld.UI
                 int fine = i - Career.Inventory.Count;
                 if (i < Career.Inventory.Count)
                 {
+                    string item = Career.Inventory[i];
+                    if (Instruments.FromItem(item) is Instrument inst)
+                    {
+                        // An instrument: the one being played is outlined, and a click plays another.
+                        bool playing = inst == Career.Instrument;
+                        if (playing) Pill(new Rect(slot.x - 4, slot.y - 4, slot.width + 8, slot.height + 8), Palette.Ink);
+                        bool can = !playing && _session.CanSwitchInstrument;
+                        if (Button(slot, $"<size=17>{item}</size>\n<size=14>{(playing ? "playing" : can ? "play this" : "after the set")}</size>", playing ? Palette.Butter : Card, can))
+                            _session.SwitchInstrument(inst);
+                        continue;
+                    }
                     Pill(slot, Card);
-                    GUI.Label(slot, Career.Inventory[i], Centred(_small));
+                    GUI.Label(slot, item, Centred(_small));
                 }
                 else if (fine >= 0 && fine < Career.Fines.Count)
                 {
@@ -5349,9 +5473,10 @@ namespace MusicWorld.UI
                     GUI.Label(slot, "<color=#5F6472>empty</color>", Centred(_small));
                 }
             }
+            DrawStatTip();
         }
 
-        /// <summary>The week ahead: which venues are open when, with today highlighted.</summary>
+        /// <summary>The week ahead: when each venue is open (or busy, for those that never close), with today highlighted.</summary>
         void DrawCalendar(Rect area)
         {
             Pill(area, Card);
@@ -5390,14 +5515,15 @@ namespace MusicWorld.UI
                 var v = Venue.All[i];
                 float y = top + 76 + r * rowH;
                 CalendarRowIcon(new Rect(area.x + 20, y, labelW - 12, rowH - 12), VenueColor(v.Theme), v, null,
-                    v.Theme == VenueTheme.StationUnderpass ? v.Name.Substring(0, 1) : null, $"<b>{v.Name}</b>\n<size=16>{v.HoursText(GameClock.Weekday)} today</size>");
+                    v.Theme == VenueTheme.StationUnderpass ? v.Name.Substring(0, 1) : null, $"<b>{v.Name}</b>\n<size=16>{(v.AlwaysOpen ? $"open any time, {v.HoursLabel(GameClock.Weekday).ToLower()}" : v.HoursText(GameClock.Weekday))} today</size>");
 
                 for (int d = 0; d < 7; d++)
                 {
                     int weekday = (today + d) % 7;
                     bool closed = v.IsClosedAllDay(weekday);
                     var cell = new Rect(area.x + 20 + labelW + d * colW, y, colW - 8, rowH - 12);
-                    Pill(cell, closed ? Disabled : Color.Lerp(VenueColor(v.Theme), Palette.Cream, 0.6f));
+                    bool quiet = v.IsOffPeakAllDay(weekday);
+                    Pill(cell, closed ? Disabled : Color.Lerp(VenueColor(v.Theme), Palette.Cream, quiet ? 0.85f : 0.6f));
 
                     // Permits you hold for this venue on this day.
                     var slots = new System.Text.StringBuilder();
@@ -5412,7 +5538,7 @@ namespace MusicWorld.UI
                         GUI.Label(badge, $"<size=16><b>Permit {slots}</b></size>", _textCentre);
                     }
                     else
-                        GUI.Label(cell, v.HoursText(weekday), Centred(closed ? _small : _text));
+                        GUI.Label(cell, v.HoursText(weekday), Centred(closed || quiet ? _small : _text));
                 }
             }
 
@@ -5458,8 +5584,8 @@ namespace MusicWorld.UI
 
             float footY = top + 76 + (Venue.All.Length + 2) * rowH + 4;
             GUI.Label(new Rect(area.x + 24, footY, area.width - 48 - 330, 60),
-                "Opening hours for the week ahead, with your permits in coral and work shifts in green. Busy times: the underpasses at rush hour (7-10, 4-6pm), " +
-                "the Market 11am-3pm, the Park in the afternoon, the Riverside late in the evening, and the Docks only while a ship is in (9:20am-12pm, 3:20-6pm).", _small);
+                "The week ahead, with permits in coral and work shifts in green. Outdoor places never close: these are their peak hours. Busiest: the underpasses at rush hour (7-10, 4-6pm), " +
+                "the Market 11am-3pm, the Park in the afternoon, the Riverside in the evening, and the Docks while a ship is in (9:20am-12pm, 3:20-6pm).", _small);
             if (Button(new Rect(area.xMax - 24 - 310, footY + 4, 310, 50), _calendarMineOnly ? "Show everything" : "Only permits and jobs",
                     _calendarMineOnly ? Palette.Coral : Palette.Butter, true))
                 _calendarMineOnly = !_calendarMineOnly;
@@ -5516,20 +5642,17 @@ namespace MusicWorld.UI
             return new Rect(r.x + x * r.width, r.y + y * r.height, w * r.width, h * r.height);
         }
 
-        /// <summary>How much wider the river is drawn than its fractions (of the town's height), so two boats fit.</summary>
-        public const float RiverExtra = 0.06f;
-        const float RiverStretchTop = 0.9f, RiverStretchBottom = 0.96f; // open water between the two embankments
-        /// <summary>A town fraction down the map to where it's drawn: unchanged north of the river, stretched across
-        /// the open water, and moved down by RiverExtra south of it.</summary>
-        public static float RY(float y) =>
-            y <= RiverStretchTop ? y
-            : y >= RiverStretchBottom ? y + RiverExtra
-            : y + RiverExtra * (y - RiverStretchTop) / (RiverStretchBottom - RiverStretchTop);
+        const float RiverExtra = TownLanes.RiverExtra;
+        /// <summary>A height on the map as drawn (the river is wider than the fractions say).</summary>
+        public static float RY(float y) => TownLanes.DrawnY(y);
         static Rect _townStatic; // this frame's town rectangle, for Sub
 
         void Dot(Rect rect, Color color)
         {
+            if (_painting != null) { _painting.Disc(rect, color); return; }
+            if (NothingToDraw) return;
             var old = GUI.color;
+            color.a *= _fade;
             GUI.color = color;
             GUI.DrawTexture(rect, _circle);
             GUI.color = old;
@@ -5538,7 +5661,7 @@ namespace MusicWorld.UI
         void DrawTownHallPin(Rect map)
         {
             bool canGo = _session.CanVisitTownHall();
-            var centre = new Vector2(map.x + TownHall.MapPosition.x * map.width, map.y + TownHall.MapPosition.y * map.height);
+            var centre = new Vector2(map.x + TownHall.MapPosition.x * map.width, map.y + RY(TownHall.MapPosition.y) * map.height);
             var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
             bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
             if (hover) _hoverPlace = Career.AtTownHall;
@@ -5557,11 +5680,9 @@ namespace MusicWorld.UI
 
             int weekday = GameClock.Weekday;
             string status = canGo
-                ? (Career.Location == Career.AtTownHall ? "Open · you're here" : $"{OpenTill(TownHall.Hours[weekday].close)} · {_session.TravelTo(Career.AtTownHall)} min")
-                : TownHall.Hours[weekday].open == TownHall.Hours[weekday].close ? "Closed today" : $"Closed · today {TownHall.HoursText(weekday)}";
-            string label = $"<b>{TownHall.Name}</b>\n<size=17>{status}</size>";
-            var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
-            if (hover) ShowPinLabel(labelRect, label);
+                ? OpenTill(TownHall.Hours[weekday].close)
+                : TownHall.Hours[weekday].open == TownHall.Hours[weekday].close ? "Closed today" : $"Closed now, open {TownHall.HoursText(weekday)} today";
+            if (hover) PointAtPlace(Career.AtTownHall, centre, size, TownHall.Name, $"{status} · {WalkText(Career.AtTownHall)}");
 
             if (canGo && !Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
                 TravelThen(Career.AtTownHall, _session.VisitTownHall, _mapClick == 2);
@@ -5570,7 +5691,7 @@ namespace MusicWorld.UI
         void DrawJobCentrePin(Rect map)
         {
             bool canGo = _session.CanVisitJobCentre();
-            var centre = new Vector2(map.x + JobCentre.MapPosition.x * map.width, map.y + JobCentre.MapPosition.y * map.height);
+            var centre = new Vector2(map.x + JobCentre.MapPosition.x * map.width, map.y + RY(JobCentre.MapPosition.y) * map.height);
             var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
             bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
             if (hover) _hoverPlace = Career.AtJobCentre;
@@ -5591,11 +5712,9 @@ namespace MusicWorld.UI
             int weekday = GameClock.Weekday;
             var (open, close) = JobCentre.Hours[weekday];
             string status = canGo
-                ? (Career.Location == Career.AtJobCentre ? "Open · you're here" : $"{OpenTill(close)} · {_session.TravelTo(Career.AtJobCentre)} min")
-                : open == close ? "Closed today" : $"Closed · today {JobCentre.HoursText(weekday)}";
-            string label = $"<b>{JobCentre.Name}</b>\n<size=17>{status}</size>";
-            var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
-            if (hover) ShowPinLabel(labelRect, label);
+                ? OpenTill(close)
+                : open == close ? "Closed today" : $"Closed now, open {JobCentre.HoursText(weekday)} today";
+            if (hover) PointAtPlace(Career.AtJobCentre, centre, size, JobCentre.Name, $"{status} · {WalkText(Career.AtJobCentre)}");
 
             if (canGo && !Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
                 TravelThen(Career.AtJobCentre, _session.VisitJobCentre, _mapClick == 2);
@@ -5604,7 +5723,7 @@ namespace MusicWorld.UI
         void DrawMusicStorePin(Rect map)
         {
             bool canGo = _session.CanVisitMusicStore();
-            var centre = new Vector2(map.x + MusicStore.MapPosition.x * map.width, map.y + MusicStore.MapPosition.y * map.height);
+            var centre = new Vector2(map.x + MusicStore.MapPosition.x * map.width, map.y + RY(MusicStore.MapPosition.y) * map.height);
             var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
             bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
             if (hover) _hoverPlace = Career.AtMusicStore;
@@ -5636,11 +5755,9 @@ namespace MusicWorld.UI
             int weekday = GameClock.Weekday;
             var (open, close) = MusicStore.Hours[weekday];
             string status = canGo
-                ? (Career.Location == Career.AtMusicStore ? "Open · you're here" : $"{OpenTill(close)} · {_session.TravelTo(Career.AtMusicStore)} min")
-                : open == close ? "Closed today" : $"Closed · today {MusicStore.HoursText(weekday)}";
-            string label = $"<b>Music store</b>\n<size=17>{status}</size>";
-            var labelRect = new Rect(centre.x - 105, centre.y + size / 2 + 10, 210, 62);
-            if (hover) ShowPinLabel(labelRect, label);
+                ? OpenTill(close)
+                : open == close ? "Closed today" : $"Closed now, open {MusicStore.HoursText(weekday)} today";
+            if (hover) PointAtPlace(Career.AtMusicStore, centre, size, "Music store", $"{status} · {WalkText(Career.AtMusicStore)}");
 
             if (canGo && !Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
                 TravelThen(Career.AtMusicStore, _session.VisitMusicStore, _mapClick == 2);
@@ -5662,7 +5779,7 @@ namespace MusicWorld.UI
                 if (Button(new Rect(tp.xMax - 44 - 180, ty + 4, 180, 52), "Back", Card, true))
                     _storeGenre = null;
                 ty += 64;
-                GUI.Label(new Rect(tx, ty, tw, 30), $"Take a lesson to add a power or level one up: an hour with a teacher, paid, plus a skill point (one per level the style gains).   ·   {g} Lv {Career.GenreLevel(g)}   ·   cash £{Career.Cash}", _small);
+                GUI.Label(new Rect(tx, ty, tw, 30), $"Take a lesson to add a power or level one up: an hour with a teacher, paid, plus a skill point (one per level the style gains).   ·   {g} Lv {Career.GenreLevel(g)}   ·   cash {Money.Text(Career.Cash)}", _small);
                 ty += 40;
                 DrawPowerTree(g, tx, ty, tw, tp.yMax - 28, true);
                 return;
@@ -5670,13 +5787,14 @@ namespace MusicWorld.UI
             var panel = Panel(1100, 960);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
             GUI.Label(new Rect(x, y, w, 56), $"{MusicStore.Name}: music store", _title);
+            DrawAdBoardButton(new Rect(x + w - 220, y + 2, 220, 52));
             y += 60;
             var week = new System.Text.StringBuilder();
             for (int d = 0; d < 7; d++)
                 week.Append(d == 0 ? "" : "   ").Append(GameClock.ShortDayNames[d]).Append(' ').Append(MusicStore.HoursText(d));
             GUI.Label(new Rect(x, y, w, 30), $"Opening hours: {week}", _small);
             y += 34;
-            GUI.Label(new Rect(x, y, w, 30), $"Gear for your busking: what you buy goes in your equipment (see your profile). More stock arriving soon.   ·   Cash £{Career.Cash}", _small);
+            GUI.Label(new Rect(x, y, w, 30), $"Gear for your busking: what you buy goes in your equipment (see your profile). More stock arriving soon.   ·   Cash {Money.Text(Career.Cash)}", _small);
             y += 40;
 
             // Powers: skill points are spent here (one per style level), on each style's skill tree. (Off for now.)
@@ -5700,32 +5818,11 @@ namespace MusicWorld.UI
             }
 
             float gap = 10, cw = (w - gap) / 2f, ch = 76;
-            for (int i = 0; i < MusicStore.Shelf.Length; i++)
-            {
-                var (name, price, blurb, forSale) = MusicStore.Shelf[i];
-                var card = new Rect(x + (i % 2) * (cw + gap), y + (i / 2) * (ch + gap), cw, ch);
-                Pill(card, Card);
-                GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 200, 36), $"<b>{name}</b>", _text);
-                GUI.Label(new Rect(card.x + 22, card.y + 46, card.width - 200, 40), blurb, _small);
-                var buyRect = new Rect(card.xMax - 170, card.y + (ch - 56) / 2f, 150, 56);
-                if (!forSale)
-                    Button(buyRect, $"£{price}\n<size=16>coming soon</size>", Disabled, false);
-                else if (Career.Owns(name))
-                    Button(buyRect, "Owned", Disabled, false);
-                else
-                {
-                    int cost = MusicStore.PriceNow(price);
-                    bool canBuy = Career.Cash >= cost && Career.Inventory.Count < Career.InventorySlots;
-                    string label = MusicStore.FreeForTesting ? $"Free\n<size=16>(testing; £{price})</size>" : canBuy ? $"Buy £{price}" : $"£{price}\n<size=16>not enough cash</size>";
-                    if (Button(buyRect, label, canBuy ? Palette.Leaf : Disabled, canBuy))
-                        Career.TryBuyItem(name, cost);
-                }
-            }
-            y += Mathf.Ceil(MusicStore.Shelf.Length / 2f) * (ch + gap) + 8;
+            y = DrawStoreGear(x, y, w) + 16;
 
             // Lessons with a teacher: an hour, paid. A style you know: a big chunk of experience (no energy needed).
             // One you don't: learn it, as at home.
-            GUI.Label(new Rect(x, y, w, 36), "<b>Lessons</b>   <size=17>an hour with a teacher: twice the experience of practising at home, and no energy needed</size>", _text);
+            GUI.Label(new Rect(x, y, w, 36), "<b>Style lessons</b>   <size=17>an hour with a teacher: twice the experience of practising at home, and no energy needed</size>", _text);
             y += 42;
             for (int i = 0; i < GenreLesson.All.Length; i++)
             {
@@ -5736,11 +5833,11 @@ namespace MusicWorld.UI
                 int level = Career.GenreLevel(g);
                 string what, label;
                 bool ok;
-                if (known && level >= Career.MaxGenreLevel) { what = "Mastered"; label = "Mastered"; ok = false; }
-                else if (known)
+                if (known)
                 {
                     int price = Career.LessonPrice(g);
-                    what = $"Level {level}   ·   +{Career.LessonXp(g):0} xp";
+                    what = level >= Career.MaxGenreLevel ? $"Mastered   ·   hero +{Career.HeroLessonXp:0} xp"
+                        : $"Level {level}   ·   +{Career.LessonXp(g):0} xp, hero +{Career.HeroLessonXp:0}";
                     ok = Career.Cash >= price;
                     label = ok ? $"Lesson £{price}" : $"£{price}\n<size=16>not enough cash</size>";
                 }
@@ -5769,7 +5866,7 @@ namespace MusicWorld.UI
             foreach (int id in Career.Jobs)
             {
                 var job = JobCentre.All[id];
-                var centre = new Vector2(map.x + job.MapPosition.x * map.width, map.y + job.MapPosition.y * map.height);
+                var centre = new Vector2(map.x + job.MapPosition.x * map.width, map.y + RY(job.MapPosition.y) * map.height);
                 var hit = new Rect(centre.x - 90, centre.y - 50, 180, 130);
                 bool hover = _mouseInMap && hit.Contains(Event.current.mousePosition);
                 if (hover) _hoverPlace = job.Location;
@@ -5792,17 +5889,12 @@ namespace MusicWorld.UI
                     Dot(new Rect(dot.x + 4, dot.y + 4, 16, 16), OpenGreen);
                 }
 
-                string away = Career.Location == job.Location ? "here" : $"{_session.TravelTo(job.Location)} min";
                 int next = job.NextShiftStart(GameClock.Minutes);
                 string when = shiftToday
                     ? (GameClock.MinuteOfDay >= job.StartHour * 60 ? $"Shift now, till {GameClock.FormatHour(job.EndHour)}" : $"Shift today {job.HoursText}")
                     : next == int.MaxValue ? job.ScheduleText
                     : $"Next shift {GameClock.ShortDayNames[(next / GameClock.MinutesPerDay) % 7]} {GameClock.FormatHour(job.StartHour)}";
-                string status = $"{when} · {away}";
-                string label = $"<b>{job.Workplace}</b>\n<size=17>{status}</size>";
-                float lw = Mathf.Max(Mathf.Max(_text.CalcSize(new GUIContent(job.Workplace)).x, _small.CalcSize(new GUIContent(status)).x) + 40, 170);
-                var labelRect = new Rect(centre.x - lw / 2, centre.y + size / 2 + 10, lw, 62);
-                if (hover) ShowPinLabel(labelRect, label);
+                if (hover) PointAtPlace(job.Location, centre, size, job.Workplace, $"{when} · {WalkText(job.Location)}");
 
                 if (!Travelling && _choice == null && (_mapClick = MapClick(hit)) != 0)
                 {
@@ -5873,9 +5965,9 @@ namespace MusicWorld.UI
             y += 64;
             GUI.Label(new Rect(x, y, w, 30), job.Description, _small);
             y += 40;
-            GUI.Label(new Rect(x, y, w, 34), $"Shifts: <b>{job.ScheduleText}</b>   ·   £{job.Pay} a shift   ·   uses {job.Energy:0} energy", _text);
+            GUI.Label(new Rect(x, y, w, 34), $"Shifts: <b>{job.ScheduleText}</b>   ·   £{job.Pay} a shift   ·   uses {job.Energy * Career.SleepyDrain:0} energy", _text);
             y += 46;
-            GUI.Label(new Rect(x, y, w, 34), $"It's {GameClock.DateText}, {GameClock.TimeText}   ·   Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Cash £{Career.Cash}", _text);
+            GUI.Label(new Rect(x, y, w, 34), $"It's {GameClock.DateText}, {GameClock.TimeText}   ·   Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Cash {Money.Text(Career.Cash)}", _text);
             y += 60;
 
             string why = _session.WhyCantWorkShift(job);
@@ -5930,13 +6022,13 @@ namespace MusicWorld.UI
         void DrawSetSummary(Rect map)
         {
             bool fined = _session.SetFine > 0 || (_session.SetOfficerChecked && _session.PlayingWithoutPermit);
-            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
+            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + SummaryHeroHeight + SummarySkillsHeight + SummaryBandHeight + SummaryInspirationHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetFellAsleep ? 60 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
             (string value, string label)[] stats =
             {
-                ($"£{_session.SetTips}", _session.SetEntryFee > 0 ? $"tips (paid £{_session.SetEntryFee} to play)" : "tips"),
+                ($"{Money.Text(_session.SetTips)}", _session.SetEntryFee > 0 ? $"tips (£{_session.SetEntryFee} entry)" : "tips"),
                 ($"{_session.SetListeners}", "listened"),
                 ($"{_session.SetNewFans}", _session.SetReturningFans > 0 ? $"new fans, {_session.SetReturningFans} back" : "new fans"),
                 ($"{_session.SetLikedIt}", "loved style"),
@@ -5960,6 +6052,14 @@ namespace MusicWorld.UI
             xp.Append(xp.Length == 0 ? "No experience this set" : "").Append($"   ·   Happiness {(dh >= 0f ? "+" : "")}{Mathf.RoundToInt(dh)} (now {Career.HappinessShown})");
             GUI.Label(new Rect(card.x + 22, card.y + 204, card.width - 44, 56), xp.ToString(), _small);
             float noteY = card.y + 262;
+            DrawSummaryHero(card.x + 22, noteY, card.width - 44);
+            noteY += SummaryHeroHeight;
+            DrawSummarySkills(card.x + 22, noteY, card.width - 44);
+            noteY += SummarySkillsHeight;
+            DrawSummaryBand(card.x + 22, noteY, card.width - 44);
+            noteY += SummaryBandHeight;
+            DrawSummaryInspiration(card.x + 22, noteY, card.width - 44);
+            noteY += SummaryInspirationHeight;
             DrawSummarySongs(card.x + 22, noteY, card.width - 44);
             noteY += SummarySongsHeight;
             if (_session.SetReporterVisited)
@@ -5972,6 +6072,12 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(card.x + 22, noteY, card.width - 44, 34),
                     $"<color=#B03A2E><b>£{_session.SetFine} fine ticket</b></color> for busking without a permit: pay at the Town Hall within {Career.FineDays} days.", _small);
                 noteY += 34;
+            }
+            if (_session.SetFellAsleep)
+            {
+                GUI.Label(new Rect(card.x + 22, noteY, card.width - 44, 60),
+                    "<color=#B03A2E><b>You ran out of energy</b></color> and fell asleep, so the set ended early. Rest or sleep before the next one.", _small);
+                noteY += 60;
             }
             if (_session.SetStoppedByPolice)
                 GUI.Label(new Rect(card.x + 22, noteY, card.width - 44, 60),
@@ -5991,6 +6097,8 @@ namespace MusicWorld.UI
         /// <summary>The Town Hall's permit desk: pick a venue and a day, then buy hour-long slots.</summary>
         void DrawTownHall()
         {
+            if (_finesDesk && Career.Fines.Count > 0) { DrawFinesDesk(); return; }
+            _finesDesk = false; // (all paid: back to the permits)
             var panel = Panel(1300, 960);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
 
@@ -6003,10 +6111,10 @@ namespace MusicWorld.UI
             y += 30;
             if (Career.HasOverdueFine)
             {
-                GUI.Label(new Rect(x, y, w, 30), $"<color=#B03A2E><b>You have an overdue fine.</b> No new permits until it's paid (the button at the bottom).</color>", _small);
+                GUI.Label(new Rect(x, y, w, 30), $"<color=#B03A2E><b>You have an overdue fine.</b> No new permits until it's paid (Pay fines, at the bottom).</color>", _small);
                 y += 30;
             }
-            GUI.Label(new Rect(x, y, w, 30), $"Permits are for one venue: 1, 2 or 4 hours, or all day (longer is cheaper per hour). A set takes an hour; play as many as fit. Buy up to {TownHall.DaysAhead - 1} days ahead.", _small);
+            GUI.Label(new Rect(x, y, w, 30), $"Permits are for one venue: by the hour, or all its peak hours (longer is cheaper per hour). A set takes an hour. Buy up to {TownHall.DaysAhead - 1} days ahead.", _small);
             y += 44;
 
             // Venue tabs, up to 4 per row.
@@ -6052,7 +6160,7 @@ namespace MusicWorld.UI
                 int len = TownHall.Lengths[k];
                 bool allDayTab = len == 0;
                 int price = allDayTab ? (hasAllDay ? TownHall.PriceFor(venue, allDayHours, true) : 0) : TownHall.PriceFor(venue, len, false);
-                string name = allDayTab ? (hasAllDay ? $"All day  £{price}" : "All day  (n/a)") : $"{len} hour{(len == 1 ? "" : "s")}  £{price}";
+                string name = allDayTab ? (hasAllDay ? $"Peak hours  £{price}" : "Peak hours  (n/a)") : $"{len} hour{(len == 1 ? "" : "s")}  £{price}";
                 Color c = k == _deskLength ? Palette.Butter : Card;
                 if (Button(new Rect(x + k * (lenW + 8), y, lenW, 52), name, c, true))
                     _deskLength = k;
@@ -6063,19 +6171,22 @@ namespace MusicWorld.UI
             bool allDay = length == 0;
             var hours = allDay ? new System.Collections.Generic.List<int>() : TownHall.AvailableHours(_deskVenue, chosenDay, length);
             GUI.Label(new Rect(x, y, w, 34),
-                $"<b>{venue.Name}</b>, {GameClock.DayNames[chosenDay % 7]}: open {venue.HoursText(chosenDay % 7)}   ·   you have £{Career.Cash}", _text);
+                $"<b>{venue.Name}</b>, {GameClock.DayNames[chosenDay % 7]}: {venue.HoursLabel(chosenDay % 7).ToLower()}   ·   you have {Money.Text(Career.Cash)}", _text);
             y += 44;
             if (allDay)
             {
                 if (!hasAllDay)
-                    GUI.Label(new Rect(x, y, w, 40), venue.IsClosedAllDay(chosenDay % 7) ? "Closed all day." : "Not enough of the day left for an all-day permit.", _text);
+                {
+                    GUI.Label(new Rect(x, y, w, 40), venue.IsOffPeakAllDay(chosenDay % 7) ? "It's off peak all day: pick a length in hours instead." : "Not enough of the peak hours left: pick a length in hours instead.", _text);
+                    y += 40;
+                }
                 else
                 {
                     int price = TownHall.PriceFor(venue, allDayHours, true);
                     bool taken = BuskingSession.Overlaps(_deskVenue, chosenDay, allDayStart, allDayHours);
                     bool affordable = !taken && Career.Cash >= price && !Career.HasOverdueFine;
                     string label = taken ? "You already have a permit in that window" :
-                        $"Buy all day: {GameClock.FormatHours(allDayStart, allDayStart + allDayHours)} ({allDayHours} hours)  £{price}";
+                        $"Buy the peak hours: {GameClock.FormatHours(allDayStart, allDayStart + allDayHours)} ({allDayHours} hours)  £{price}";
                     if (Button(new Rect(x, y, Mathf.Min(w, 760), 56), label, affordable ? ButtonTeal : Disabled, affordable))
                         _session.TryBuyPermit(_deskVenue, chosenDay, allDayStart, allDayHours, true);
                     y += 62;
@@ -6083,21 +6194,25 @@ namespace MusicWorld.UI
             }
             else if (hours.Count == 0)
             {
-                GUI.Label(new Rect(x, y, w, 40), venue.IsClosedAllDay(chosenDay % 7) ? "Closed all day." : "No slots of that length left.", _text);
+                GUI.Label(new Rect(x, y, w, 40), "No slots of that length left.", _text);
+                y += 40;
             }
             else
             {
-                const float sw = 150, sh = 52, sg = 10;
-                int perRow = Mathf.Max(1, Mathf.FloorToInt((w + sg) / (sw + sg)));
+                // Up to 24 of them (a place that never closes): three rows of eight.
+                const float sh = 46, sg = 8;
+                const int perRow = 8;
+                float sw = (w - sg * (perRow - 1)) / perRow;
                 for (int k = 0; k < hours.Count; k++)
                 {
                     int h = hours[k];
                     var r = new Rect(x + (k % perRow) * (sw + sg), y + (k / perRow) * (sh + sg), sw, sh);
                     bool owned = BuskingSession.Overlaps(_deskVenue, chosenDay, h, length);
                     bool affordable = !owned && Career.Cash >= TownHall.PriceFor(venue, length, false) && !Career.HasOverdueFine;
-                    Color c = owned ? Palette.Coral : affordable ? ButtonTeal : Disabled;
+                    bool peak = venue.IsPeakAt(chosenDay * GameClock.MinutesPerDay + h * 60);
+                    Color c = owned ? Palette.Coral : !affordable ? Disabled : peak ? ButtonTeal : Color.Lerp(ButtonTeal, Palette.Cream, 0.65f); // (off peak: paler)
                     string slotLabel = length == 1 ? GameClock.FormatHour(h) : GameClock.FormatHours(h, h + length);
-                    if (Button(r, owned ? $"{slotLabel} yours" : slotLabel, c, affordable))
+                    if (Button(r, $"<size=19>{(owned && length == 1 ? $"{slotLabel} yours" : slotLabel)}</size>", c, affordable))
                         _session.TryBuyPermit(_deskVenue, chosenDay, h, length);
                 }
                 y += Mathf.Ceil(hours.Count / (float)perRow) * (sh + sg);
@@ -6110,28 +6225,32 @@ namespace MusicWorld.UI
             var sorted = new System.Collections.Generic.List<Permit>(Career.Permits);
             sorted.Sort((a, b) => a.StartMinutes.CompareTo(b.StartMinutes));
             if (sorted.Count == 0)
-                GUI.Label(new Rect(x, y, w, 30), "None yet. Pick a slot above (coral = already yours).", _small);
+                GUI.Label(new Rect(x, y, w, 30), "None yet. Pick a slot above (coral = already yours, pale = off peak).", _small);
             float listBottom = panel.yMax - 120;
-            for (int k = 0; k < sorted.Count && y + 40 <= listBottom; k++)
+            int room = Mathf.Max(1, Mathf.FloorToInt((listBottom - y + 6) / 46)) * 3;
+            for (int k = 0; k < sorted.Count && k < room; k++)
             {
                 var p = sorted[k];
                 var r = new Rect(x + (k % 3) * (w / 3), y + (k / 3) * 46, w / 3 - 10, 40);
+                if (k == room - 1 && sorted.Count > room)
+                {
+                    GUI.Label(new Rect(r.x + 16, r.y, r.width - 20, r.height), $"+{sorted.Count - k} more (see the map's calendar)", _small);
+                    break;
+                }
                 Pill(r, Color.Lerp(VenueColor(p.Venue.Theme), Palette.Cream, 0.55f));
                 GUI.Label(new Rect(r.x + 16, r.y, r.width - 20, r.height), $"<b>{p.DayText}</b> {p.SlotText} · {p.Venue.Name}", _small);
             }
 
-            // Fines are paid here (oldest first, as far as your cash goes).
+            // Fines are paid at their own desk.
             float bw = panel.width - 88;
             if (Career.Fines.Count > 0)
             {
                 bw = (panel.width - 88 - 16) / 2f;
                 int left = Career.Fines.Min(f => f.DaysLeft);
                 string due = Career.HasOverdueFine ? "overdue!" : left == 0 ? "due today" : left == 1 ? "due tomorrow" : $"due in {left} days";
-                bool canPay = Career.Cash >= Career.Fines[0].Amount;
                 if (Button(new Rect(panel.x + 44 + bw + 16, panel.yMax - 100, bw, 66),
-                        canPay ? $"Pay fines £{Career.FinesOwed}  <size=18>({Career.Fines.Count}, {due})</size>" : $"Fines £{Career.FinesOwed} ({due}): not enough cash",
-                        canPay ? Palette.Butter : Disabled, canPay))
-                    Career.PayFines();
+                        $"Pay fines £{Career.FinesOwed}  <size=18>({Career.Fines.Count}, {due})</size>", Palette.Butter, true))
+                    _finesDesk = true;
             }
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, bw, 66), "Back to map", Palette.Coral, true))
                 _session.ShowMap();
@@ -6142,7 +6261,7 @@ namespace MusicWorld.UI
         {
             if (_songsOpen) { DrawSongs(); return; }
             var panel = Panel(1120, 970);
-            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
+            float x = panel.x + 44, w = panel.width - 88, y = panel.y + 24;
 
             GUI.Label(new Rect(x, y, w, 56), "Home", _title);
             if (Button(new Rect(panel.xMax - 44 - 200 * 3 - 12 * 2, y + 2, 200, 52), "Songs", Palette.Butter, true))
@@ -6157,7 +6276,7 @@ namespace MusicWorld.UI
             }
             y += 62;
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>" +
-                (Career.NearRetiring ? $"   ·   <color=#B03A2E>careful: below {Career.RetireBelow:0} health or happiness and you'll retire</color>" : Career.Starving ? "   ·   starving: eat before you play" : Career.TooIll ? "   ·   too ill to play: eat, rest and sleep" : !Career.CanGig ? "   ·   too tired to play" : Career.WornOut ? $"   ·   worn out: you'll play weaker (a set uses {Career.GigEnergyCost:0})" : ""), _text);
+                (Career.NearRetiring ? $"   ·   <color=#B03A2E>careful: below {Career.RetireBelow:0} health or happiness and you'll retire</color>" : Career.Starving ? "   ·   starving: eat before you play" : Career.TooIll ? "   ·   too ill to play: eat, rest and sleep" : !Career.CanGig ? "   ·   too tired to play" : Career.WornOut ? $"   ·   worn out: you'll play weaker (below {Career.WornOutBelow:0} energy)" : ""), _text);
             y += 38;
             // Three labelled bars: name on the left, value on the right.
             const float labelW = 130f, valueW = 90f;
@@ -6205,17 +6324,16 @@ namespace MusicWorld.UI
             Line(new Rect(healthBar.x + healthBar.width * Career.TooIllHealth / 100f, healthBar.y - 3, 2, healthBar.height + 6), Palette.UiTextSoft);
             y += 30;
 
-            // Food: sandwiches are quick, a hot meal takes half an hour.
+            // Food: a sandwich takes half an hour, a hot meal an hour.
             float fw = (w - 12) / 2;
             foreach (var (food, fx) in new[] { (Career.Sandwich, x), (Career.HotMeal, x + fw + 12) })
             {
                 bool canEat = Career.CanBuy(food);
-                string what = $"{food.Name}  {(food.Price == 0 ? "free" : "£" + food.Price)}  +{food.Fills:0}" + (food.Minutes > 0 ? $"  ({food.Minutes} min)" : "");
+                string what = $"{food.Name}  {(food.Price == 0 ? "free" : "£" + food.Price)}  +{food.Fills:0}" + (food.Minutes == 60 ? "  (1 hour)" : food.Minutes > 0 ? $"  ({food.Minutes} min)" : "");
                 if (Button(new Rect(fx, y, fw, 52), what, canEat ? Palette.Butter : Disabled, canEat))
                 {
                     var eat = food;
-                    if (eat.Minutes > 0) PassTime(eat.Minutes, "Eating", () => Career.TryEat(eat));
-                    else Career.TryEat(eat);
+                    PassTime(eat.Minutes, "Eating", () => _session.EatAtHome(eat));
                 }
             }
             y += 64;
@@ -6223,24 +6341,25 @@ namespace MusicWorld.UI
             bool canRest = _session.CanRest;
             float bw = (w - 12) / 2;
             bool fullEnergy = Career.Energy >= Career.MaxEnergy;
-            if (Button(new Rect(x, y, bw, 66), fullEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
+            if (Button(new Rect(x, y, bw, 58), fullEnergy ? "Rest 1 hour" : $"Rest 1 hour  +{Career.NapEnergy:0}", canRest ? Palette.Peach : Disabled, canRest))
                 PassTime(_session.TravelTo(Career.Home) + 60, "Resting", _session.RestAtHome);
             // Sleep until rested (energy back quickly, sleepiness more slowly, up to 8 hours), from whenever you choose.
             int sleepMinutes = Career.SleepMinutesToRested;
             bool rested = sleepMinutes <= 0;
             string sleepLabel = rested ? "Fully rested"
                 : $"Sleep till rested\n<size=16>{(sleepMinutes >= 60 ? $"{sleepMinutes / 60}h{(sleepMinutes % 60 > 0 ? $" {sleepMinutes % 60}m" : "")}" : $"{sleepMinutes}m")}, wake {GameClock.Format((GameClock.MinuteOfDay + sleepMinutes) % GameClock.MinutesPerDay)}</size>";
-            if (Button(new Rect(x + bw + 12, y, bw, 66), sleepLabel, rested ? Disabled : Palette.Lavender, !rested))
+            if (Button(new Rect(x + bw + 12, y, bw, 58), sleepLabel, rested ? Disabled : Palette.Lavender, !rested))
                 PassTime(sleepMinutes, "Sleeping", _session.SleepUntilRested, "Wake up", _session.SleepFor);
-            y += 76;
-            string sleepNote = Career.Grumpy ? "<color=#B03A2E><b>Grumpy</b> from lack of sleep: powers down until you sleep an hour or more.</color>"
-                : Career.Sleepy ? "<color=#B03A2E>Very sleepy: you may turn grumpy. Sleepiness builds while you're awake and peaks at night.</color>"
+            y += 68;
+            string sleepNote = Career.Grumpy ? $"<color={WorseColour}><b>Grumpy</b> from lack of sleep: powers down until you sleep an hour or more.{(Career.Sleepy ? " Everything drops faster too." : "")}</color>"
+                : Career.Sleepy ? $"<color={WorseColour}>V{WearingDownText.Substring(1)}. {(Career.Starving ? "Eat, then sleep." : "Get some sleep.")}</color>"
+                : WearingDownText != "" ? $"<color={WorseColour}>L{WearingDownText.Substring(1)}. {(Career.Hungry && Career.LowEnergy ? "Eat, then rest or sleep." : Career.Hungry ? "Have something to eat." : "Rest or sleep.")}</color>"
                 : "Sleepiness: builds while awake, drains in sleep, and follows your body clock (sleepiest 2-6am, most alert early evening).";
             GUI.Label(new Rect(x, y, w, 30), sleepNote != "" ? sleepNote : $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping lasts until your energy is full.", _small);
-            y += 44;
+            y += 38;
 
             if (_homeGenre.HasValue) DrawGenreDetails(_homeGenre.Value, x, y, w, panel.yMax - 28);
-            else DrawSkills(x, y, w);
+            else DrawSkills(x, DrawAttributeCards(x, DrawHeroLevel(x, y, w), w), w);
         }
 
         Genre? _homeGenre;
@@ -6276,12 +6395,11 @@ namespace MusicWorld.UI
             var lesson = GenreLesson.For(g);
             if (known)
             {
-                bool maxed = level >= Career.MaxGenreLevel;
-                bool rested = Career.Energy >= Career.PracticeEnergy;
-                bool ok = atHome && !maxed && rested;
-                string label = maxed ? "Mastered" : rested ? $"Practise  +{Career.PracticeXp(g):0} xp" : "Too tired to practise";
+                bool rested = !Career.TooTiredToPractise;
+                bool ok = atHome && rested;
+                string label = rested ? $"Practise {g}" : "Too tired, rest first";
                 if (Button(act, label, ok ? Genres.ColorOf(g) : Disabled, ok))
-                    PassTime(60, "Practising", () => _session.TakeLesson(lesson));
+                    PassTime(60, $"Practising {g}", () => _session.TakeLesson(lesson));
             }
             else
             {
@@ -6291,7 +6409,10 @@ namespace MusicWorld.UI
 
             string sub = !known ? $"{(lesson != null ? lesson.Description : "")}   ·   take a lesson at {MusicStore.Name}, the music store, to learn it"
                 : (level >= Career.MaxGenreLevel ? "Mastered" : $"{have:0}/{need:0} xp to Lv {level + 1}") +
-                  $"   ·   +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}% damage, +{(Career.GenreSpeedMultiplier(g) - 1f) * 100f:0}% speed with {g}   ·   practice: 1 hour, -{Career.PracticeEnergy:0} energy";
+                  $"   ·   new songs: quality {Career.SongQualityRange(g).low}-{Career.SongQualityRange(g).high}" +
+                  (Career.StyleBonuses ? $"   ·   +{(Career.GenreDamageMultiplier(g) - 1f) * 100f:0}% damage, +{(Career.GenreSpeedMultiplier(g) - 1f) * 100f:0}% speed" : "") +
+                  $"   ·   practice: 1 hour, -{Career.PracticeEnergy:0} energy, " +
+                  (level >= Career.MaxGenreLevel ? "" : $"{g} +{Career.PracticeXp(g):0} xp, ") + $"hero +{Career.HeroPracticeXp:0} xp";
             GUI.Label(new Rect(head.x + 24, head.y + 56, w - 48, 26), sub, _small);
             var bar = new Rect(head.x + 24, head.y + 90, w - 48, 14);
             Pill(bar, Palette.Cream);
@@ -6356,10 +6477,11 @@ namespace MusicWorld.UI
                 int price = Career.PowerLessonPrice(def, g);
                 int practice = BuskingSession.PowerPracticeMinutes(def, g);
                 string label = maxed ? "Maxed" : !unlocked ? $"Needs Lv {needLvNext}" : points < 1 ? "No points"
+                    : atHome && Career.TooTiredToPractise ? "Too tired\n<size=15>rest first</size>"
                     : atHome ? $"Practise (free)\n<size=15>1 pt · {practice / 60} hours</size>"
                     : !canSpend ? "At home or the store"
                     : Career.Cash < price ? $"Lesson £{price}\n<size=15>not enough cash</size>" : $"Lesson £{price}\n<size=15>1 pt · 1 hour</size>";
-                if (!(canSpend || atHome) || (canSpend && Career.Cash < price)) affordable = false;
+                if (!(canSpend || atHome) || (atHome && Career.TooTiredToPractise) || (canSpend && Career.Cash < price)) affordable = false;
                 var btn = new Rect(tile.xMax - 20 - 200, tile.yMax - 58, 200, 46);
                 bool canClick = affordable && mouseInView;
                 var lessonDef = def;
@@ -6384,7 +6506,7 @@ namespace MusicWorld.UI
             fans.Sort((a, b) => a.Hour != b.Hour ? a.Hour.CompareTo(b.Hour) : string.CompareOrdinal(a.Name, b.Name));
             const float rowH = 34f;
             int rows = Mathf.Max(1, (fans.Count + 1) / 2);
-            var panel = Panel(1120, 230 + rows * rowH);
+            var panel = Panel(1300, 250 + rows * rowH);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
             GUI.Label(new Rect(x, y, w, 56), $"Fans at {_session.CurrentVenue.Name}", _title);
             y += 62;
@@ -6400,10 +6522,46 @@ namespace MusicWorld.UI
                 bool now = f.Day < GameClock.DayIndex && Career.FanHourWeight(f, GameClock.Hour) >= 0.5f;
                 string when = GameClock.FormatHours(f.Hour - 1, f.Hour + 2);
                 GUI.Label(new Rect(cx, cy, colW, rowH),
-                    $"<b>{f.Name}</b>, {f.Age}  ·  likes {(Genre)f.Genre}  ·  around {when}" + (now ? "  <color=#2E7D4F><b>Likely now</b></color>" : ""), _small);
+                    $"<b>{f.Name}</b>, {f.Age}{(f.Level > 0 ? $"  ·  Lv {f.Level}" : "")}  ·  {LikesText(f)}  ·  {when}" + (now ? "  <color=#2E7D4F><b>Likely now</b></color>" : ""), _small);
             }
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back", Card, true))
                 _showVenueFans = false;
+        }
+
+        /// <summary>"likes Folk, Blues", for the list of a venue's fans.</summary>
+        static string LikesText(FanRecord fan)
+        {
+            var liked = Taste.Of(fan).Liked;
+            return liked.Count == 0 ? "easy-going" : "likes " + string.Join(", ", liked);
+        }
+
+        /// <summary>What's stopping the hero playing, or will make them play worse, before a set ("" when they're fine).</summary>
+        static string PlayingShapeNote()
+        {
+            if (Career.Starving) return "<color=#B03A2E><b>Too hungry to play.</b></color> Grab a snack here, or go home and eat.";
+            if (Career.TooIll) return $"<color=#B03A2E><b>Too ill to play.</b></color> Health {Career.HealthShown}: go home to eat, rest and sleep it off.";
+            if (!Career.CanGig) return $"<color=#B03A2E><b>Too tired to play.</b></color> Rest here (+{Career.RestEnergyHere:0}), or go home where resting does more.";
+            string runsOut = Career.Energy < Career.GigEnergyCost ? " You'll run out before the set ends." : "";
+            if (Career.WornOut)
+                return $"<color=#B03A2E><b>Worn out:</b></color> your powers are down {Mathf.RoundToInt((1f - Career.WornOutFactor) * 100)}% and get weaker as you tire.{(runsOut != "" ? runsOut : " Resting first helps.")}";
+            string slower = Career.LowEnergy && Career.Hungry ? "<b>Tired and hungry:</b> both slow your playing down."
+                : Career.LowEnergy ? "<b>Tired:</b> you'll strum more slowly." : Career.Hungry ? "<b>Hungry:</b> it slows your playing down." : "";
+            return slower + (slower == "" ? runsOut.TrimStart() : runsOut);
+        }
+
+        /// <summary>A need before a set: its name and numbers over a bar like the profile's, with a tick where a penalty
+        /// starts. The lighter end of the fill is what the set (or whatever `right` says) will use.</summary>
+        void SetNeedMeter(Rect area, string name, float have, int shown, float most, float uses, float tick, Color colour, string right = null)
+        {
+            var row = new Rect(area.x, area.y - 2f, area.width, 24f);
+            GUI.Label(row, $"<b>{name} {shown}</b>", _small);
+            right ??= $"this set uses about {uses:0}";
+            GUI.Label(row, right, new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
+            var bar = new Rect(area.x, area.y + 25f, area.width, 16f);
+            Pill(bar, Card);
+            FillBar(bar, have / most, Color.Lerp(colour, Color.white, 0.4f));
+            FillBar(bar, (have - uses) / most, colour);
+            Line(new Rect(bar.x + bar.width * tick / most, bar.y - 3f, 2f, bar.height + 6f), Palette.UiTextSoft);
         }
 
         void DrawBriefing()
@@ -6412,7 +6570,9 @@ namespace MusicWorld.UI
             // A long blurb (The Local's) wraps onto a second line: the panel grows to make room.
             float blurbH = Mathf.Max(30f, _small.CalcHeight(new GUIContent(_session.CurrentVenue.Blurb), 1120 - 88));
             bool market = _session.CurrentVenue.Theme == VenueTheme.MarketSquare;
-            var panel = Panel(1120, 660 + blurbH - 30f + (market ? 54f : 0f));
+            bool offPeak = !_session.CurrentVenue.IsPeakAt(GameClock.Minutes) && _session.CurrentVenue.AlwaysOpen;
+            string shape = PlayingShapeNote();
+            var panel = Panel(1120, 672 + blurbH - 30f + (shape != "" ? 34f : 0f) + (market ? 54f : 0f) + (offPeak ? 34f : 0f));
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
 
             var permit = _session.ActivePermit;
@@ -6420,6 +6580,7 @@ namespace MusicWorld.UI
             bool pub = !venueHere.NeedsPermit;
             if (pub) permit = null;
             GUI.Label(new Rect(x, y, w, 56), pub ? "Open mic night" : permit != null ? "Busking permit" : "No permit here", _title);
+            DrawAdBoardButton(new Rect(x + w - 220, y + 2, 220, 52));
             y += 62;
             GUI.Label(new Rect(x, y, w, blurbH), _session.CurrentVenue.Blurb, _small);
             y += blurbH + 2;
@@ -6427,25 +6588,25 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 40), slot, _statNumber);
             y += 44;
             bool tooTired = !Career.CanGig;
-            GUI.Label(new Rect(x, y, w, 30), Career.Starving
-                ? "<color=#B03A2E><b>Too hungry to play.</b></color> Grab a snack from the kiosk, or go home and eat."
-                : Career.TooIll
-                ? $"<color=#B03A2E><b>Too ill to play.</b></color> Health {Career.HealthShown}: go home to eat, rest and sleep it off."
-                : tooTired
-                ? $"<color=#B03A2E><b>Too tired to play.</b></color> Energy {Career.EnergyShown}. Rest here (+{Career.RestEnergyHere:0}), or go home where resting does more."
-                : Career.WornOut
-                ? $"<color=#B03A2E><b>Worn out:</b></color> energy {Career.EnergyShown}, less than a set's {Career.GigEnergyCost:0}. You can still play, but your powers are down {Mathf.RoundToInt((1f - Career.WornOutFactor) * 100)}% and get weaker as you tire. Resting first helps."
-                : $"Energy {Career.EnergyShown}: this set will use about {Career.GigEnergyCost:0}." +
-                  (Career.Energy < Career.TiredThreshold ? " You're tired, so you'll strum more slowly." : "") +
-                  (Career.Hungry ? " You're hungry, which slows you down too." : ""), _small);
-            y += 34;
+            if (shape != "")
+            {
+                GUI.Label(new Rect(x, y, w, 30), shape, _small);
+                y += 34;
+            }
+            // Energy and food, with what this set will use, and beside each the way to get some back.
+            const float topUpW = 260f;
+            float setFood = (Career.GigHunger + Career.HungerPerHour) * Career.SleepyDrain;
+            SetNeedMeter(new Rect(x, y, w - topUpW - 24f, 44), "Energy", Career.Energy, Career.EnergyShown, Career.MaxEnergy, Career.GigEnergyCost,
+                Career.TiredThreshold, Career.LowEnergy ? Palette.Coral : Palette.Leaf);
+            if (Button(new Rect(x + w - topUpW, y, topUpW, 44), RestHereLabel, ButtonTeal, true))
+                PassTime(60, "Resting", _session.RestHere);
+            y += 52;
+            SetNeedMeter(new Rect(x, y, w - topUpW - 24f, 44), "Food", Career.Fullness, Career.FullnessShown, Career.MaxFullness, setFood,
+                Career.HungryThreshold, Career.Hungry ? Palette.Coral : Palette.Butter);
             // A kiosk by the pitch sells snacks; the Market Square has its food stalls instead (cheaper, more choice).
             bool canSnack = Career.CanBuy(Career.Snack);
-            GUI.Label(new Rect(x, y, w - 520, 44), $"Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   a set uses about {Career.GigHunger + Career.HungerPerHour:0}", _small);
-            if (!market && Button(new Rect(x + w - 260, y, 260, 44), $"Snack £{Career.Snack.Price}  +{Career.Snack.Fills:0}", canSnack ? Palette.Butter : Disabled, canSnack))
+            if (!market && Button(new Rect(x + w - topUpW, y, topUpW, 44), $"Snack £{Career.Snack.Price}  +{Career.Snack.Fills:0}", canSnack ? Palette.Butter : Disabled, canSnack))
                 Career.TryEat(Career.Snack);
-            if (Button(new Rect(x + w - 260 - (market ? 0 : 12 + 240), y, market ? 260 : 240, 44), RestHereLabel, ButtonTeal, true))
-                PassTime(60, "Resting", _session.RestHere);
             y += 54;
             if (market)
             {
@@ -6473,29 +6634,31 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(x, y, w, 30), pubClosed
                     ? $"<color=#B03A2E><b>{venueHere.Name} is closed.</b></color> Today it's open {venueHere.HoursText(GameClock.Weekday)}: come back then."
                     : cantPay
-                    ? $"<color=#B03A2E><b>It's £{venueHere.EntryFee} to play</b></color> and you have £{Career.Cash}. Earn some busking outside first."
+                    ? $"<color=#B03A2E><b>It's £{venueHere.EntryFee} to play</b></color> and you have {Money.Text(Career.Cash)}. Earn some busking outside first."
                     : $"Pay <b>£{venueHere.EntryFee}</b> at the bar to play a set. No permit needed indoors, and no police. The regulars are in already.", _small);
                 y += 34;
             }
             else if (permit == null)
             {
                 var next = BuskingSession.NextPermit(Career.VenueIndex);
-                var v = _session.CurrentVenue;
                 GUI.Label(new Rect(x, y, w, 30), $"<color={Palette.WarningHex}><b>No permit for now.</b></color> You can still busk, but if a police officer checks, you get a £{BuskingSession.NoPermitFine} fine ticket." +
-                    (next != null ? $" Your permit here is for {next.DayText} {next.SlotText}." : "") +
-                    (v.IsOpenAt(GameClock.Minutes) ? "" : $" It's outside opening hours ({v.HoursText(GameClock.Weekday)}), so it's quieter."), _small);
+                    (next != null ? $" Your permit here is for {next.DayText} {next.SlotText}." : ""), _small);
                 y += 34;
             }
             else if (early)
             {
-                GUI.Label(new Rect(x, y, w, 30), $"It's {GameClock.TimeText}. You're early: wait until {GameClock.Format(permit.StartHour * 60)} for your permit, or play now without it (£{BuskingSession.NoPermitFine} fine if the police check).", _small);
+                GUI.Label(new Rect(x, y, w, 30), $"It's {GameClock.TimeText}. You're early: wait until {GameClock.Format(permit.StartHour * 60)} for your permit, or set up now without it (£{BuskingSession.NoPermitFine} fine if the police check).", _small);
                 y += 34;
             }
             else if (permit != null && permit.Hours > 1)
             {
-                int setMins = permit.SetMinutesAt(GameClock.Minutes);
-                string thisSet = setMins >= GameClock.SetMinutes ? "this set is an hour" : $"only {setMins} minutes left, so this set is short";
-                GUI.Label(new Rect(x, y, w, 30), $"Permit until {GameClock.Format(permit.StartHour * 60 + permit.Hours * 60)}: {thisSet}. Leave and come back any time before then.", _small);
+                GUI.Label(new Rect(x, y, w, 30), $"Permit until {GameClock.Format(permit.StartHour * 60 + permit.Hours * 60)}: {permit.EndMinutes - GameClock.Minutes} minutes left, including setting up. Leave and come back any time before then.", _small);
+                y += 34;
+            }
+            if (offPeak)
+            {
+                GUI.Label(new Rect(x, y, w, 30), $"<b>It's off peak</b>, so not many people will come by. " +
+                    (venueHere.IsOffPeakAllDay(GameClock.Weekday) ? "It's quiet here all day today." : $"Peak hours today are {venueHere.HoursText(GameClock.Weekday)}."), _small);
                 y += 34;
             }
             if (_session.IsEvening && !pub)
@@ -6517,8 +6680,8 @@ namespace MusicWorld.UI
             const string howTo =
                 "Your music does the work (walk with WASD or the arrows, but your powers dip while moving). Notes fly at passers-by and wear down their " +
                 "resistance. At zero they stop, listen and tip. Win someone over with a critical hit and they become a fan.\n" +
-                "Everyone secretly likes one style. The right one hits harder and keeps listeners around; " +
-                "the wrong one makes them wander off. Learn more styles at home.";
+                "Everyone has styles they like and styles they can't stand. The right one hits harder and keeps listeners around; " +
+                "the wrong one makes them wander off. Learn more styles at the music store.";
             float hh = _text.CalcHeight(new GUIContent(howTo), w);
             GUI.Label(new Rect(x, y, w, hh), howTo, _text);
             y += hh + 18;
@@ -6537,30 +6700,30 @@ namespace MusicWorld.UI
             if (early)
             {
                 float half = (sw - 12) / 2;
-                if (Button(new Rect(sx, panel.yMax - 100, half, 66), blocked ? blockedLabel : "Play now, no permit", blocked ? Disabled : Palette.Butter, !blocked))
-                    _session.StartSet(false);
+                if (Button(new Rect(sx, panel.yMax - 100, half, 66), blocked ? blockedLabel : "Set up now, no permit", blocked ? Disabled : Palette.Butter, !blocked))
+                    _session.BeginPrep(false);
                 // Waiting rests you (energy back at the resting rate), so it can get you past "too tired".
                 int waitMins = permit.StartMinutes - GameClock.Minutes;
                 float waitGain = Mathf.Min(Career.MaxEnergy - Career.Energy, BuskingSession.WaitRestEnergy(waitMins));
                 bool waitBlocked = Career.Starving || Career.TooIll || Career.Energy + waitGain < Career.MinGigEnergy;
                 string waitLabel = waitBlocked ? blockedLabel
-                    : $"Wait until {GameClock.Format(permit.StartHour * 60)} and start" + (waitGain >= 1f ? $"\n<size=16>resting  +{waitGain:0} energy</size>" : "");
+                    : $"Set up for {GameClock.Format(permit.StartHour * 60)}" + (waitGain >= 1f ? $"\n<size=16>then rest till it starts</size>" : "");
                 if (Button(new Rect(sx + half + 12, panel.yMax - 100, half, 66), waitLabel, waitBlocked ? Disabled : Palette.Coral, !waitBlocked))
-                    PassTime(waitMins, "Waiting (resting)", () => _session.StartSet());
+                    _session.BeginPrep(true);
             }
             else if (Button(new Rect(sx, panel.yMax - 100, sw, 66),
-                    blocked ? blockedLabel : pub ? $"Pay £{venueHere.EntryFee} and play" : permit == null ? "Start set without a permit" : "Start set",
+                    blocked ? blockedLabel : pub ? $"Set up to play (£{venueHere.EntryFee})" : permit == null ? "Set up without a permit" : "Set up",
                     blocked ? Disabled : permit == null ? Palette.Butter : Palette.Coral, !blocked))
-                _session.StartSet(permit != null);
+                _session.BeginPrep(permit != null);
         }
 
         /// <summary>
-        /// Home's Skills section: a card per style with its level and an xp bar. Click a card to open that style's
+        /// Home's Styles section: a card per style with its level and an xp bar. Click a card to open that style's
         /// page (practise or learn it there, and its skill tree).
         /// </summary>
         float DrawSkills(float x, float y, float w)
         {
-            GUI.Label(new Rect(x, y, w, 40), "Skills", _statNumberLeft);
+            GUI.Label(new Rect(x, y, w, 40), "Styles", _statNumberLeft);
             y += 46;
 
             const int columns = 4;
@@ -6600,7 +6763,7 @@ namespace MusicWorld.UI
             }
             int rows = Mathf.CeilToInt(GenreLesson.All.Length / (float)columns);
             y += rows * (cardH + gap) + 2;
-            GUI.Label(new Rect(x, y, w, 30), "Click a style to practise it, learn it, or see its powers (powers are added and levelled up at the music store).", _small);
+            GUI.Label(new Rect(x, y, w, 30), "Click a style to practise it: it earns experience for the style (better songs) and for you. New ones are learned at the music store.", _small);
             y += 34;
             return y;
         }
@@ -6624,14 +6787,6 @@ namespace MusicWorld.UI
         }
 
         /// <summary>A folded paper with a "NEW" badge, bobbing gently until it's clicked.</summary>
-        /// <summary>The first style (in order) with skill points to spend, or null.</summary>
-        static Genre? StyleWithPoints()
-        {
-            foreach (var g in Genres.All)
-                if (Career.Knows(g) && Career.SkillPoints(g) > 0) return g;
-            return null;
-        }
-
         /// <summary>Under the newspaper when that's showing too.</summary>
         Rect LevelUpIconRect(bool belowPaper)
         {
@@ -6640,7 +6795,7 @@ namespace MusicWorld.UI
         }
 
         /// <summary>"Level up!": a gold badge with an up arrow and the points to spend, bobbing on the left.</summary>
-        void DrawLevelUpIcon(bool belowPaper, Genre first)
+        void DrawLevelUpIcon(bool belowPaper)
         {
             var area = LevelUpIconRect(belowPaper);
             bool hover = area.Contains(Event.current.mousePosition);
@@ -6648,15 +6803,13 @@ namespace MusicWorld.UI
             var badge = new Rect(area.x + 25, area.y + 12 + bob, 100, 100);
             Dot(new Rect(badge.x + 4, badge.y + 7, badge.width, badge.height), PanelShadow);
             Dot(badge, hover ? Color.Lerp(Palette.Butter, Color.white, 0.4f) : Palette.Butter);
-            Dot(new Rect(badge.x + 8, badge.y + 8, badge.width - 16, badge.height - 16), Genres.ColorOf(first));
+            Dot(new Rect(badge.x + 8, badge.y + 8, badge.width - 16, badge.height - 16), Palette.Leaf);
             Tri(new Rect(badge.x + 24, badge.y + 18, 52, 32), Palette.Cream, true);
             Line(new Rect(badge.x + 39, badge.y + 49, 22, 32), Palette.Cream);
-            int points = Genres.All.Where(Career.Knows).Sum(Career.SkillPoints);
             var count = new Rect(badge.xMax - 34, badge.y - 10, 48, 32);
             Pill(count, Palette.Coral);
-            GUI.Label(count, $"<size=17>+{points}</size>", _buttonText);
-            string where = _session.CurrentPhase == BuskingSession.Phase.Home ? "Spend points" : _session.CurrentPhase == BuskingSession.Phase.Map ? "Go spend them" : "Spend at home";
-            GUI.Label(new Rect(area.x - 10, badge.yMax + 10, area.width + 20, 28), hover ? where : "Level up!", Centred(_small));
+            GUI.Label(count, $"<size=17>+{Career.AttributePoints}</size>", _buttonText);
+            GUI.Label(new Rect(area.x - 10, badge.yMax + 10, area.width + 20, 28), hover ? "Spend points" : "Level up!", Centred(_small));
         }
 
         void DrawNewspaperIcon()
@@ -6781,6 +6934,8 @@ namespace MusicWorld.UI
         void Pill(Rect rect, Color color)
         {
             if (rect.width <= 0f) return;
+            if (_painting != null) { _painting.Rounded(rect, color, _box.border.left); return; }
+            if (NothingToDraw) return;
             var old = GUI.backgroundColor;
             GUI.backgroundColor = color;
             GUI.Box(rect, GUIContent.none, _box);

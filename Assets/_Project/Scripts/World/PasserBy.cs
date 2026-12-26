@@ -9,7 +9,7 @@ namespace MusicWorld.World
 {
     /// <summary>
     /// Someone walking past the busker. The music wears down their resistance;
-    /// at zero they stop to listen and tip. Beaten with a critical hit, they become a fan.
+    /// at zero they stop to listen and tip. Beaten with a critical hit (or by the busker's charisma), they become a fan.
     /// </summary>
     public class PasserBy : MonoBehaviour
     {
@@ -39,9 +39,12 @@ namespace MusicWorld.World
         static readonly string[] HappyLeaveLines = { "Cheers!", "Lovely, thanks!", "Keep it up!" };
 
         // Hidden from the player: they find out by watching the hits.
-        public Genre PreferredGenre { get; private set; }
-        /// <summary>The style they like least: it hits them for much less, and they moan about it.</summary>
-        public Genre LeastFavouriteGenre { get; private set; }
+        /// <summary>What they think of each style. It can be changed during a set: their border, pace and mood keep up.</summary>
+        public Taste Taste { get; private set; }
+        /// <summary>They like, or can't stand, the style being played.</summary>
+        bool LikesThis => Taste.Likes(_busker.CurrentGenre);
+        bool DislikesThis => Taste.Dislikes(_busker.CurrentGenre);
+
         float _nextMoan;
         static readonly string[] MoanLines = { "Ugh, not this...", "Turn it off!", "I hate this stuff", "Make it stop!", "Seriously?", "*groans*", "My ears!" };
         public State CurrentState { get; private set; } = State.Walking;
@@ -74,7 +77,7 @@ namespace MusicWorld.World
         float _destinationDirection;
         float _laneY;
         bool _alreadyCounted; // stopped by the busker: the tally already has them
-        int _tipBase;
+        float _tipBase; // what they usually give, in pounds
         float _listenTimeLeft;
         float _boredom;
         float _patience;
@@ -89,7 +92,7 @@ namespace MusicWorld.World
         /// style). Was a flat 70% / 90%.</summary>
         public static float TipChanceFor(int level, bool liked) =>
             Mathf.Min(liked ? 0.95f : 0.8f, 0.3f + 0.05f * (Mathf.Max(1, level) - 1) + (liked ? 0.2f : 0f));
-        /// <summary>Chance a happy listener drops an extra £1 on the way out.</summary>
+        /// <summary>Chance a happy listener tips again on the way out.</summary>
         const float BonusTipChance = 0.08f, BonusTipChanceFan = 0.35f; // (was 15% for listeners)
         Vector3 _listenSpot;
         float _flashTimer;
@@ -102,12 +105,14 @@ namespace MusicWorld.World
         Busker _busker;
         BuskingSession _session;
 
-        /// <summary>People walking together. They act as one: if one stops to listen, the rest come too.</summary>
+        /// <summary>People walking together. They act as one: if one stops to listen, the rest come too, and they walk
+        /// and leave together at one pace. (Only fans stay behind, to the end of the set.)</summary>
         public sealed class Group
         {
             public readonly List<PasserBy> Members = new List<PasserBy>();
             public bool HasSpot;
             public Vector3 Spot; // where the group gathers in the crowd
+            public bool Moaned;  // someone has said they want to get away from the music
             public bool HasDoor;
             public Vector3 Door;  // the shop or pub door the group is heading for
 
@@ -186,7 +191,7 @@ namespace MusicWorld.World
         const float CrowdSlowRadius = 1.8f;
 
         public static PasserBy Spawn(Busker busker, BuskingSession session, Vector3 position, float direction,
-            float resistance, float speed, int tipBase, Genre preferredGenre, Group group = null)
+            float resistance, float speed, float tipBase, Genre preferredGenre, Group group = null)
         {
             var go = new GameObject("PasserBy");
             go.transform.position = position;
@@ -210,7 +215,7 @@ namespace MusicWorld.World
         /// for a while yet. The group must be a patrons' group with its Door (the way out) set.
         /// </summary>
         public static PasserBy SpawnRegular(Busker busker, BuskingSession session, VenueScene.Interest at, int seat,
-            float stayFor, float resistance, float speed, int tipBase, Genre preferredGenre, Group group)
+            float stayFor, float resistance, float speed, float tipBase, Genre preferredGenre, Group group)
         {
             var p = Spawn(busker, session, at.SeatPosition(seat), Random.value < 0.5f ? 1f : -1f, resistance, speed, tipBase, preferredGenre, group);
             at.TakeSeat(p, seat);
@@ -224,7 +229,7 @@ namespace MusicWorld.World
             return p;
         }
 
-        void Init(Busker busker, BuskingSession session, float direction, float resistance, float speed, int tipBase, Genre preferredGenre)
+        void Init(Busker busker, BuskingSession session, float direction, float resistance, float speed, float tipBase, Genre leaning)
         {
             _busker = busker;
             _session = session;
@@ -253,29 +258,13 @@ namespace MusicWorld.World
             gameObject.name = $"PasserBy: {Profile}";
             _speed = speed * Profile.SpeedFactor;
             _tipBase = tipBase;
-            PreferredGenre = preferredGenre;
-            // Least favourite: any other style (a returning fan's is remembered).
-            if (_spawningFan != null && _spawningFan.Hated >= 0 && (Genre)_spawningFan.Hated != preferredGenre)
-                LeastFavouriteGenre = (Genre)_spawningFan.Hated;
-            else
-            {
-                var others = new List<Genre>(Genres.All);
-                others.Remove(preferredGenre);
-                LeastFavouriteGenre = others[Random.Range(0, others.Count)];
-            }
+            // A returning fan's taste is remembered. (A reporter is won over with the one style they like, so they always have one.)
+            Taste = fan != null ? Taste.Of(fan) : Taste.Roll(leaning, _spawningReporter);
             _patience = Random.Range(1.5f, 3f) * Profile.PatienceFactor;
 
             // Clothes and looks are random and say nothing about their taste.
             _rig = CharacterRig.Build(transform, _shirt, _skin, _hair, _scale, Profile.Gender, Profile.Age, _lookSeed,
                 allowDress: !_spawningOfficer); // officers wear uniform trousers
-
-            // A soft glow in their favourite style's colour, shown while that style is playing (see UpdateGlow).
-            Color gc = Genres.ColorOf(preferredGenre);
-            _glowOuter = PlaceholderArt.CreateShape("TasteGlow", PlaceholderArt.Circle, new Color(gc.r, gc.g, gc.b, 0f), transform,
-                new Vector3(0f, 0.55f, 0f), new Vector2(1.05f, 1.45f), 0);
-            _glowInner = PlaceholderArt.CreateShape("TasteGlowCore", PlaceholderArt.Circle, new Color(gc.r, gc.g, gc.b, 0f), transform,
-                new Vector3(0f, 0.55f, 0f), new Vector2(0.75f, 1.1f), 0);
-            _glowOuter.enabled = _glowInner.enabled = false;
 
             // Fans wear a little heart above their head.
             _fanMarker = PlaceholderArt.CreateShape("FanHeart", PlaceholderArt.Heart, Palette.Heart, _rig.Body,
@@ -305,8 +294,6 @@ namespace MusicWorld.World
             All.Add(this);
         }
 
-        /// <summary>Walk along this line from now on (they drift over to it), e.g. to pass through a ticket gate.</summary>
-        public void KeepToLane(float y) => _laneY = y;
 
         float _startleTimer;
 
@@ -328,9 +315,10 @@ namespace MusicWorld.World
             All.Remove(this);
         }
 
-        SpriteRenderer _glowOuter, _glowInner;
-        float _glow; // 0..1, fades in and out
-        Color _glowColor;
+        float _border; // 0..1, fades in and out
+        Color _borderColor;
+        static readonly Color LikeBorder = new Color(1f, 0.78f, 0.1f);     // gold
+        static readonly Color DislikeBorder = new Color(0.03f, 0.03f, 0.05f); // black
         static readonly Color HateRed = new Color(0.9f, 0.16f, 0.16f);
         static readonly Color DamageGold = new Color(1f, 0.8f, 0.2f);
         static readonly Color DamageGreen = new Color(0.3f, 0.8f, 0.36f);
@@ -338,22 +326,18 @@ namespace MusicWorld.World
         /// <summary>Their taste is only shown once the music has hit them (a returning fan's is already known).</summary>
         bool _tasteRevealed;
 
-        /// <summary>Glow in their favourite style's colour while the busker is playing it (fading in and out, gently pulsing).</summary>
-        void UpdateGlow(float dt)
+        /// <summary>A border round them that shows what they think of the style being played: gold if they
+        /// like it, black if they dislike it, none in between (fading in and out).</summary>
+        void UpdateBorder(float dt)
         {
-            if (_glowOuter == null) return;
-            bool active = _tasteRevealed && _busker != null && _session != null && _session.IsPlaying && CurrentState != State.GoingInside;
-            bool loves = active && _busker.CurrentGenre == PreferredGenre;
-            bool hates = active && _busker.CurrentGenre == LeastFavouriteGenre; // their least favourite: a red glow
-            if (loves || hates) _glowColor = hates ? HateRed : Genres.ColorOf(PreferredGenre);
-            _glow = Mathf.MoveTowards(_glow, loves || hates ? 1f : 0f, dt * 3f);
-            bool show = _glow > 0.001f;
-            _glowOuter.enabled = _glowInner.enabled = show;
-            if (!show) return;
-            float pulse = 0.85f + 0.15f * Mathf.Sin(Time.time * 4f + _patience * 7f);
-            Color c = _glowColor;
-            _glowOuter.color = new Color(c.r, c.g, c.b, 0.18f * _glow * pulse);
-            _glowInner.color = new Color(c.r, c.g, c.b, 0.28f * _glow * pulse);
+            bool active = _tasteRevealed && _busker != null && _session != null && _session.MusicPlaying && CurrentState != State.GoingInside;
+            bool loves = active && LikesThis;
+            bool hates = active && DislikesThis;
+            if (loves || hates) _borderColor = hates ? DislikeBorder : LikeBorder;
+            float was = _border;
+            _border = Mathf.MoveTowards(_border, loves || hates ? 1f : 0f, dt * 5f);
+            if (_border <= 0f && was <= 0f) return;
+            _rig.SetBorder(new Color(_borderColor.r, _borderColor.g, _borderColor.b, _border));
         }
 
         // Where this frame's walking is heading (if anywhere in particular): props the goal is in are not
@@ -361,12 +345,43 @@ namespace MusicWorld.World
         bool _hasGoal;
         Vector3 _goal;
 
-        /// <summary>A step towards a spot (steered round props at the end of the frame: see Update).</summary>
+        /// <summary>A step towards a spot (steered round props at the end of the frame: see Update). At a station that's
+        /// by way of the ticket gates, if they're in between.</summary>
         void MoveToward(Vector3 target, float maxStep)
         {
+            var scene = _session != null ? _session.Scene : null;
+            if (scene != null) target = scene.Way(transform.position, target);
             _hasGoal = true;
             _goal = target;
             transform.position = Vector3.MoveTowards(transform.position, target, maxStep);
+        }
+
+        /// <summary>
+        /// On along the street the way they're going, drifting (back) into their lane, or as near to it as is clear
+        /// of the props ahead.
+        /// </summary>
+        void WalkOn(float speed, float dt)
+        {
+            var p = transform.position;
+            var scene = _session != null ? _session.Scene : null;
+            if (scene != null && scene.HasTicketGates)
+            {
+                // Would the way to their lane go through the gates or the railing? Then round by the gate first.
+                float along = Mathf.Max(2f, 2f * Mathf.Abs(_laneY - p.y));
+                if (Mathf.Abs(p.x + _direction * along - VenueScene.GateX) < 1f) along += 2f;
+                var ahead = new Vector3(p.x + _direction * along, _laneY, 0f);
+                if ((scene.Way(p, ahead) - ahead).sqrMagnitude > 1e-6f)
+                {
+                    MoveToward(ahead, speed * dt);
+                    return;
+                }
+            }
+            bool lower = _laneY < BuskingSession.StreetMinY;
+            float lane = Obstacles.ClearLane(p.x, p.y, _direction, _laneY,
+                lower ? VenueScene.LowerPathMinY : BuskingSession.StreetMinY, lower ? VenueScene.LowerPathMaxY : BuskingSession.StreetMaxY);
+            p.x += _direction * speed * dt;
+            p.y = Mathf.MoveTowards(p.y, lane, speed * 0.5f * dt);
+            transform.position = p;
         }
 
         // Stuck check: someone trying to walk who has hardly moved for a while slips past the props for a moment.
@@ -409,7 +424,7 @@ namespace MusicWorld.World
         void UpdateMoving()
         {
             float dt = Time.deltaTime;
-            UpdateGlow(dt);
+            UpdateBorder(dt);
 
             if (_flashTimer > 0f)
             {
@@ -433,21 +448,15 @@ namespace MusicWorld.World
             {
                 case State.Walking:
                     if (MyGroup.Patrons) { UpdatePatron(dt); break; }
-                    float speed = GroupWalkSpeed();
+                    bool hurrying = GroupUpset;
+                    float speed = GroupWalkSpeed() * (hurrying ? HurryFactor : GroupLikesThis ? LikesItFactor : 1f);
                     // A stop on the way: a bench, a tree, a bin, a shop window...
-                    if (MyGroup.HasVisit && !MyGroup.VisitDone && (MyGroup.Visit.Stand.x - transform.position.x) * _direction < VisitTurnDistance)
+                    if (!hurrying && MyGroup.HasVisit && !MyGroup.VisitDone && (MyGroup.Visit.Stand.x - transform.position.x) * _direction < VisitTurnDistance)
                     {
                         CurrentState = State.Visiting;
                         break;
                     }
-                    // Drift back into their lane after a stop.
-                    if (Mathf.Abs(transform.position.y - _laneY) > 0.01f && !(MyGroup.HasDoor && (MyGroup.Door.x - transform.position.x) * _direction < DoorTurnDistance))
-                    {
-                        var lp = transform.position;
-                        lp.y = Mathf.MoveTowards(lp.y, _laneY, speed * 0.5f * dt);
-                        transform.position = lp;
-                    }
-                    if (MyGroup.HasDoor && (MyGroup.Door.x - transform.position.x) * _direction < DoorTurnDistance)
+                    if (TurnsInAtDoor())
                     {
                         // Turn off the street towards the door.
                         var doorstep = MyGroup.Door + new Vector3(_doorOffset, -0.05f, 0f);
@@ -461,7 +470,7 @@ namespace MusicWorld.World
                     }
                     else
                     {
-                        transform.position += new Vector3(_direction * speed * dt, 0f, 0f);
+                        WalkOn(speed, dt);
                     }
                     _rig.Walk(speed, dt);
                     if (BuskingSession.PastView(transform.position.x, _direction))
@@ -489,8 +498,8 @@ namespace MusicWorld.World
                         _rig.StandStill();
                         _rig.Sway(Time.time + _patience);
                     }
-                    // Enjoying their favourite style: they stay much longer.
-                    bool enjoying = _busker.CurrentGenre == PreferredGenre;
+                    // Enjoying a style they like: they stay much longer.
+                    bool enjoying = LikesThis;
                     // Fans stay until the end of the set, whatever is playing.
                     if (!IsFan) _listenTimeLeft -= dt * (enjoying ? EnjoyingTimeRate : 1f);
                     if (enjoying) _enjoyedTime += dt;
@@ -498,16 +507,15 @@ namespace MusicWorld.World
                     // Listeners who don't like the current style get bored and drift off.
                     if (!enjoying && !IsFan)
                     {
-                        _boredom += dt;
-                        if (_boredom > _patience)
+                        bool dislikes = DislikesThis;
+                        _boredom += dt * (dislikes ? DislikeBoredomRate : 1f);
+                        // The group goes as one, unless a friend is loving this: then they wait for them.
+                        if (_boredom > _patience && !FriendWantsToStay())
                         {
-                            bool inGroup = GroupSize() > 1;
-                            FloatingText.Bubble(transform, Pick(inGroup ? GroupBoredLines : BoredLines),
+                            FloatingText.Bubble(transform, Pick(GroupSize() > 1 ? GroupBoredLines : BoredLines),
                                 new Color(0.45f, 0.47f, 0.55f), 1.6f, 15);
-                            _session.OnWalkedAway();
-                            Leave();
-                            // The whole group wanders off with them.
-                            if (inGroup) LeaveWithGroup();
+                            GoTogether(true);
+                            break;
                         }
                     }
                     else
@@ -515,26 +523,22 @@ namespace MusicWorld.World
                         _boredom = Mathf.Max(0f, _boredom - dt);
                     }
 
-                    if (CurrentState == State.Listening && _listenTimeLeft <= 0f)
+                    if (_listenTimeLeft <= 0f && !_heardEnough)
                     {
+                        _heardEnough = true;
                         // Happy listeners who enjoyed their style throw in an extra tip on the way out.
                         if (_enjoyedTime >= BonusTipAfter && Random.value < (IsFan ? BonusTipChanceFan : BonusTipChance))
                         {
                             // They pop a coin in the case on their way out.
                             FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.55f, 0.38f), 1.5f, 15);
-                            _tipToDrop = 1;
-                            _leaveAfterTip = true;
-                            SayGoodbyeToFans(this, 0.8f);
+                            _tipToDrop = Money.Tip(_tipBase);
                             break;
                         }
-                        else if (Random.value < 0.5f)
-                        {
+                        if (Random.value < 0.5f)
                             FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.55f, 0.38f), 1.5f, 15);
-                        }
-                        // Leaving a fan friend behind? They have a quick chat.
-                        SayGoodbyeToFans(this, 0.8f);
-                        Leave();
                     }
+                    // Off once all the friends who stopped have heard enough.
+                    if (_heardEnough && !FriendStillListening()) GoTogether(false);
                     break;
 
                 case State.Following:
@@ -551,9 +555,18 @@ namespace MusicWorld.World
                         _session.OnPassedBy();
                         Leave();
                     }
+                    else if (IsAngry && !MyGroup.Patrons && !FriendWantsToStay()) GoTogether(true);
                     break;
 
                 case State.Visiting:
+                    if (!MyGroup.Patrons && GroupUpset)
+                    {
+                        // Never mind that: the whole group gets going.
+                        MyGroup.VisitDone = true;
+                        EndVisitProps();
+                        CurrentState = State.Walking;
+                        break;
+                    }
                     UpdateVisit(dt);
                     break;
 
@@ -580,7 +593,7 @@ namespace MusicWorld.World
                 case State.Leaving:
                 {
                     // Back on their way to where they were going before the busker stopped them.
-                    float leaveSpeed = _speed * 1.2f;
+                    float leaveSpeed = GroupLeaveSpeed();
                     _rig.ResetSway();
                     _rig.Walk(leaveSpeed, dt);
                     if (MyGroup.HasDoor)
@@ -595,12 +608,9 @@ namespace MusicWorld.World
                     }
                     else
                     {
-                        // On along the street the way they were going, drifting back into their lane.
-                        var p = transform.position;
-                        p.x += _direction * leaveSpeed * dt;
-                        p.y = Mathf.MoveTowards(p.y, _laneY, leaveSpeed * 0.5f * dt);
-                        transform.position = p;
-                        if (BuskingSession.PastView(p.x, _direction)) Destroy(gameObject);
+                        // On along the street the way they were going.
+                        WalkOn(leaveSpeed, dt);
+                        if (BuskingSession.PastView(transform.position.x, _direction)) Destroy(gameObject);
                     }
                     break;
                 }
@@ -886,6 +896,16 @@ namespace MusicWorld.World
             }
         }
 
+        bool _turnedToDoor;
+
+        /// <summary>Close enough to their door to turn towards it? Once they have, they keep to it, even if going round
+        /// something in the way takes them back a step.</summary>
+        bool TurnsInAtDoor()
+        {
+            if (!MyGroup.HasDoor) return _turnedToDoor = false;
+            return _turnedToDoor |= (MyGroup.Door.x - transform.position.x) * _direction < DoorTurnDistance;
+        }
+
         /// <summary>Maybe head for a shop or pub door further along the street, depending on their agenda.</summary>
         void PickDoor()
         {
@@ -919,6 +939,15 @@ namespace MusicWorld.World
             return slowest;
         }
 
+        /// <summary>Leaving the busker they go a little quicker, still at the slowest one's pace.</summary>
+        float GroupLeaveSpeed()
+        {
+            float slowest = _speed;
+            foreach (var m in MyGroup.Members)
+                if (m != null && m.CurrentState == State.Leaving) slowest = Mathf.Min(slowest, m._speed);
+            return slowest * (_hurriesOff ? HurryFactor : 1.2f);
+        }
+
         /// <summary>The crowd gets in the way: walkers near listeners slow down.</summary>
         float CrowdSlowFactor()
         {
@@ -936,14 +965,14 @@ namespace MusicWorld.World
             : IsOfficer ? CurrentState == State.Patrolling && !OfficerWon && !_officerVerdict
             : !_wonOver && (CurrentState == State.Walking || CurrentState == State.Following || CurrentState == State.Visiting);
 
-        /// <summary>Angry: they've been hit this set with the style they like least, and it's still playing.
+        /// <summary>Angry: they've been hit this set with a style they dislike, and it's still playing.
         /// An angry person can still be won over, but never tips or becomes a fan.</summary>
-        public bool IsAngry => _hitByHated && _busker != null && _session != null && _session.IsPlaying && CanBeHit
-            && _busker.CurrentGenre == LeastFavouriteGenre;
-        bool _hitByHated;
+        public bool IsAngry => _hitWith != 0 && _busker != null && _session != null && _session.MusicPlaying && CanBeHit
+            && (_hitWith & 1 << (int)_busker.CurrentGenre) != 0 && DislikesThis;
+        int _hitWith; // the styles they've been hit with this set, a bit for each
         bool _wonWhileAngry;
 
-        /// <summary>The face shows the mood: angry (red cheeks, scowl, frown) while their least favourite style is
+        /// <summary>The face shows the mood: angry (red cheeks, scowl, frown) while a style they dislike is
         /// playing and they can hear it; a smile once won over (not if they were won over grudgingly, while angry).</summary>
         void UpdateMood()
         {
@@ -953,31 +982,31 @@ namespace MusicWorld.World
             _rig.Tick(Time.deltaTime);
         }
 
-        public void TakeHit(float damage, bool critical, Genre genre)
+        public void TakeHit(float damage, bool critical, Genre genre, bool sameNote = false, bool byBand = false)
         {
             if (!CanBeHit) return;
 
-            // The reporter is a mini boss: hard to impress, and only their favourite style really gets through.
-            if (IsReporter && genre != PreferredGenre) damage *= ReporterOffStyleFactor;
+            // The reporter is a mini boss: hard to impress, and only a style they like really gets through.
+            if (IsReporter && !Taste.Likes(genre)) damage *= ReporterOffStyleFactor;
             _lastHitTime = Time.time;
             _tasteRevealed = true; // the hit shows what they like
-            if (genre == LeastFavouriteGenre) _hitByHated = true; // now they look angry (while it keeps playing)
+            _hitWith |= 1 << (int)genre; // if they dislike it they look angry (while it keeps playing)
             Resistance -= damage;
-            if (_session != null) _session.OnHit(genre);
+            if (_session != null) _session.OnHit(genre, sameNote, byBand);
             _barRoot.gameObject.SetActive(true);
             _flashTimer = 0.08f;
 
-            bool liked = genre == PreferredGenre;
-            // Their least favourite style: a moan (not every hit).
-            if (genre == LeastFavouriteGenre && Time.time >= _nextMoan && Resistance > 0f)
+            bool liked = Taste.Likes(genre), hated = Taste.Dislikes(genre);
+            // A style they dislike: a moan (not every hit).
+            if (hated && Time.time >= _nextMoan && Resistance > 0f)
             {
                 FloatingText.Bubble(transform, Pick(MoanLines), new Color(0.45f, 0.47f, 0.55f), 1.6f, 15);
                 _nextMoan = Time.time + 4f;
             }
             string label = damage.ToString("0.0"); // one decimal place, so a style level's +5% shows
             if (critical) label = "CRIT " + label;
-            // Damage numbers: gold for a crit, green when they like the style, red when it's their least favourite, grey otherwise.
-            Color color = critical ? DamageGold : liked ? DamageGreen : genre == LeastFavouriteGenre ? HateRed : DamageGrey;
+            // Damage numbers: gold for a crit, green when they like the style, red when they dislike it, grey otherwise.
+            Color color = critical ? DamageGold : liked ? DamageGreen : hated ? HateRed : DamageGrey;
             FloatingText.Popup(transform.position, label, color, critical ? 20 : liked ? 17 : 13);
 
             if (Resistance <= 0f)
@@ -985,7 +1014,12 @@ namespace MusicWorld.World
                 Resistance = 0f;
                 if (IsReporter) WinOverReporter();
                 else if (IsOfficer) WinOverOfficer(genre);
-                else Defeat(critical, liked, genre == LeastFavouriteGenre);
+                else Defeat(critical, liked, hated);
+            }
+            else if (IsAngry && !MyGroup.Patrons && !IsReporter && !IsOfficer && !MyGroup.Moaned && GroupSize() > 1)
+            {
+                MyGroup.Moaned = true;
+                FloatingText.Bubble(transform, Pick(GroupBoredLines), new Color(0.45f, 0.47f, 0.55f), 1.6f, 15, false, 0.8f);
             }
             UpdateBar();
         }
@@ -998,14 +1032,16 @@ namespace MusicWorld.World
             CurrentState = State.Listening;
             _barRoot.gameObject.SetActive(false);
 
-            // Most who stop to listen give a small tip. Their favourite style makes them likelier to, and a bit more
+            // Most who stop to listen give a small tip. A style they like makes them likelier to, and a bit more
             // generous; new fans always tip.
-            float tipChance = critical ? 1f : TipChanceFor(Level, liked);
-            int tipAmount = Random.value < tipChance
-                ? Mathf.Max(1, Mathf.RoundToInt(_tipBase * (liked ? 1.5f : 1f) * (critical ? 1.5f : 1f)))
-                : 0;
-            IsFan = critical && !hated;
-            // Won over in the style they like least: they'll listen, grudgingly, but never tip or become a fan.
+            // A crit makes a fan, and now and then the busker's charisma does without one.
+            bool charmed = critical || Random.value < Career.CharmFanChanceAt(Career.Attribute(HeroAttribute.Charisma));
+            float tipChance = charmed ? 1f : TipChanceFor(Level, liked);
+            decimal tipAmount = Random.value < tipChance
+                ? Career.CharmedTip(_tipBase * (liked ? 1.5f : 1f) * (critical ? 1.5f : 1f))
+                : 0m;
+            IsFan = charmed && !hated;
+            // Won over in a style they dislike: they'll listen, grudgingly, but never tip or become a fan.
             if (hated) { tipAmount = 0; _wonWhileAngry = true; }
 
             if (IsFan)
@@ -1017,8 +1053,8 @@ namespace MusicWorld.World
                 Career.AddFan(new FanRecord
                 {
                     Venue = Career.VenueIndex, Hour = GameClock.Hour, Day = GameClock.DayIndex, Name = Profile.Name, Age = Profile.Age,
-                    Gender = (int)Profile.Gender, Agenda = (int)Profile.Agenda, Genre = (int)PreferredGenre, Hated = (int)LeastFavouriteGenre, Seed = _lookSeed,
-                    Tip = _tipBase, Scale = _scale, Shirt = _shirt, Skin = _skin, Hair = _hair,
+                    Gender = (int)Profile.Gender, Agenda = (int)Profile.Agenda, Genre = (int)Taste.Favourite, Tastes = Taste.ToArray(), Seed = _lookSeed,
+                    Level = Level, Scale = _scale, Shirt = _shirt, Skin = _skin, Hair = _hair,
                 });
             }
             else
@@ -1080,7 +1116,7 @@ namespace MusicWorld.World
         /// <summary>A fan who belongs to this venue turns up again: same person, same look, and they come straight
         /// over, happy to see you, to tip and listen for the rest of the set.</summary>
         public static PasserBy SpawnReturningFan(Busker busker, BuskingSession session, Vector3 position, float direction,
-            FanRecord fan, float speed, int tip, Group group)
+            FanRecord fan, float speed, float tip, Group group)
         {
             _spawningFan = fan;
             var p = Spawn(busker, session, position, direction, 1f, speed, tip, (Genre)fan.Genre, group);
@@ -1103,7 +1139,7 @@ namespace MusicWorld.World
             _barRoot.gameObject.SetActive(false);
             FloatingText.Bubble(transform, string.Format(Pick(WelcomeBackLines), Career.BuskerName), Palette.Heart, 2.6f, 20, true);
             // Always a tip, and a generous one.
-            _tipToDrop = Mathf.Max(1, Mathf.RoundToInt(_tipBase * 1.5f));
+            _tipToDrop = Career.CharmedTip(_tipBase * 1.5f);
             _caseSide = transform.position.x < _busker.CasePosition.x ? -1f : 1f;
             JoinCrowd();
             _listenTimeLeft = 999f; // fans stay to the end of the set
@@ -1112,15 +1148,14 @@ namespace MusicWorld.World
 
         // ---- Tipping at the guitar case, and keeping near the busker ----
 
-        int _tipToDrop;
-        bool _leaveAfterTip;
+        decimal _tipToDrop;
         float _caseSide = 1f, _dropPause;
 
         /// <summary>A tip still on its way to the case (counted at the end of the set if they don't get there).</summary>
-        public int PendingTip => _tipToDrop;
+        public decimal PendingTip => _tipToDrop;
         public void ForgetPendingTip() => _tipToDrop = 0;
 
-        /// <summary>Walk to the side of the guitar case, pause, drop the coins in, then go back to listening (or leave).</summary>
+        /// <summary>Walk to the side of the guitar case, pause, drop the coins in, then go back to the others.</summary>
         void WalkToCase(float dt)
         {
             var spot = _busker.CasePosition + new Vector3(_caseSide * 0.85f, 0.1f, 0f);
@@ -1134,11 +1169,10 @@ namespace MusicWorld.World
             _rig.StandStill();
             _dropPause -= dt;
             if (_dropPause > 0f) return;
-            int tip = _tipToDrop;
+            decimal tip = _tipToDrop;
             _tipToDrop = 0;
-            FloatingText.Popup(_busker.CasePosition + Vector3.up * 0.3f, "+$" + tip, Palette.Leaf, 18);
+            FloatingText.Popup(_busker.CasePosition + Vector3.up * 0.3f, "+" + Money.Text(tip), Palette.Leaf, 18);
             _session.OnTipDropped(tip);
-            if (_leaveAfterTip) Leave();
         }
 
         /// <summary>Furthest a listening group stands from the busker (across; less up and down), well inside the range.</summary>
@@ -1170,7 +1204,9 @@ namespace MusicWorld.World
         {
             int index = Mathf.Max(0, MyGroup.Members.IndexOf(this));
             var offset = new Vector3((index % 2 == 0 ? -0.35f : 0.35f) * (MyGroup.Members.Count > 1 ? 1f : 0f), (index / 2) * -0.45f, 0f);
-            return Obstacles.OutOfTheWay(MyGroup.Spot + offset);
+            var spot = Obstacles.OutOfTheWay(MyGroup.Spot + offset);
+            if (_session != null) spot = _session.ClearOfBand(spot);
+            return _session != null && _session.Scene != null ? _session.Scene.ClearOfGates(spot, _busker.transform.position) : spot;
         }
 
         int GroupSize()
@@ -1181,24 +1217,90 @@ namespace MusicWorld.World
             return n + (CurrentState == State.Leaving ? 1 : 0);
         }
 
-        /// <summary>A bored member takes their friends with them (fans stay, and say so).</summary>
-        void LeaveWithGroup()
+        // ---- Leaving together, and getting away from music they can't stand ----
+
+        /// <summary>How much faster someone on their own walks to get away from their least favourite style, and how much
+        /// faster a whole group does when one of them can't stand it.</summary>
+        const float HurryFactorAlone = 1.6f, HurryFactorGroup = 1.3f;
+        /// <summary>How much sooner a listener gives up on their least favourite style.</summary>
+        const float DislikeBoredomRate = 3f;
+
+        float HurryFactor
         {
-            SayGoodbyeToFans(this, 1.4f);
+            get
+            {
+                foreach (var m in MyGroup.Members)
+                    if (m != null && m != this && m.CurrentState == CurrentState) return HurryFactorGroup;
+                return HurryFactorAlone;
+            }
+        }
+
+        bool _hurriesOff;   // left the busker with someone who can't stand this style
+        bool _heardEnough;  // listened for as long as they wanted to; waiting for any friends who haven't
+
+        /// <summary>Someone in the group has been hit with the style they can't stand, and it's still playing.</summary>
+        bool GroupUpset
+        {
+            get
+            {
+                foreach (var m in MyGroup.Members) if (m != null && m.IsAngry) return true;
+                return false;
+            }
+        }
+
+        /// <summary>Walking past music they like, someone slows down a little to hear more, and their group with them.</summary>
+        const float LikesItFactor = 0.8f;
+
+        /// <summary>Someone walking likes the style playing in the group, and they've heard it (the gold
+        /// border). Anyone who can't stand it wins: see GroupUpset.</summary>
+        bool GroupLikesThis
+        {
+            get
+            {
+                if (_session == null || !_session.IsPlaying) return false;
+                foreach (var m in MyGroup.Members)
+                    if (m != null && m.CurrentState == State.Walking && m._tasteRevealed && m.LikesThis) return true;
+                return false;
+            }
+        }
+
+        /// <summary>A friend who has stopped to listen is loving this style, or still has a tip to drop off: the group waits.</summary>
+        bool FriendWantsToStay()
+        {
+            foreach (var m in MyGroup.Members)
+                if (m != null && m != this && !m.IsFan && m.CurrentState == State.Listening &&
+                    (m._tipToDrop > 0 || (!m._heardEnough && m.LikesThis))) return true;
+            return false;
+        }
+
+        bool FriendStillListening()
+        {
+            foreach (var m in MyGroup.Members)
+                if (m != null && m != this && !m.IsFan && m.CurrentState == State.Listening && (m._tipToDrop > 0 || !m._heardEnough)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Everyone from the group who's at the busker goes, won over or not. Only fans stay (and say so). Fed up, anyone
+        /// who hadn't heard enough counts as walking out.
+        /// </summary>
+        void GoTogether(bool fedUp)
+        {
+            SayGoodbyeToFans(this, fedUp ? 1.4f : 0.8f);
+            var going = new List<PasserBy>();
+            bool hurry = false;
             foreach (var m in MyGroup.Members)
             {
-                if (m == null || m == this || m.IsFan) continue; // fans stay put
-                if (m.CurrentState == State.Listening)
-                {
-                    _session.OnWalkedAway();
-                    m.Leave();
-                }
-                else if (m.CurrentState == State.Following)
-                {
-                    m._barRoot.gameObject.SetActive(false);
-                    _session.OnPassedBy();
-                    m.Leave();
-                }
+                if (m == null || m.IsFan || (m.CurrentState != State.Listening && m.CurrentState != State.Following)) continue;
+                going.Add(m);
+                hurry |= m.DislikesThis;
+            }
+            foreach (var m in going)
+            {
+                m._hurriesOff = hurry;
+                if (m.CurrentState == State.Following) _session.OnPassedBy();
+                else if (fedUp && !m._heardEnough) _session.OnWalkedAway();
+                m.Leave();
             }
         }
 
@@ -1284,8 +1386,8 @@ namespace MusicWorld.World
             gameObject.name = $"Reporter: {Profile.Name}";
             // A trench coat, a hat with a press card in the band, and a notepad.
             _rig.SetShirtColor(TrenchCoat); // (a dress's hem too)
-            PlaceholderArt.CreateRounded("HatBrim", 0.03f, Palette.Ink, _rig.Body, new Vector3(0f, 1.07f, 0f), new Vector2(0.54f, 0.06f), 5);
-            PlaceholderArt.CreateRounded("HatCrown", 0.06f, Palette.Ink, _rig.Body, new Vector3(0f, 1.16f, 0f), new Vector2(0.32f, 0.16f), 5);
+            _rig.Edged(PlaceholderArt.CreateRounded("HatBrim", 0.03f, Palette.Ink, _rig.Body, new Vector3(0f, 1.07f, 0f), new Vector2(0.54f, 0.06f), 5), 0.03f);
+            _rig.Edged(PlaceholderArt.CreateRounded("HatCrown", 0.06f, Palette.Ink, _rig.Body, new Vector3(0f, 1.16f, 0f), new Vector2(0.32f, 0.16f), 5), 0.06f);
             PlaceholderArt.CreateRounded("PressCard", 0.01f, Palette.Cream, _rig.Body, new Vector3(0.08f, 1.14f, 0f), new Vector2(0.1f, 0.07f), 6);
             // They stand a little to the busker's front side, on the side they came from.
             _listenSpot = _busker.transform.position + new Vector3(-_direction * 2.4f, -0.7f, 0f);
@@ -1545,7 +1647,7 @@ namespace MusicWorld.World
             g.Members.Add(this);
             MyGroup = g;
             _alreadyCounted = true;
-            _leaveAfterTip = false;
+            _heardEnough = false;
             _boredom = 0f;
             _rig.ResetSway();
             if (_barRoot != null) _barRoot.gameObject.SetActive(!_wonOver && Resistance < _maxResistance);

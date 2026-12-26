@@ -51,17 +51,20 @@ namespace MusicWorld.UI
                 return;
             }
             y += 62;
-            GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}", _text);
+            GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Sleepiness {Career.SleepinessShown}   ·   Health {Career.HealthShown}", _text);
             y += 42;
 
-            DrawWriteSong(new Rect(x, y, w, 300));
-            y += 316;
+            float writeH = 384f + (Career.SongConditionPenalty > 0f ? SongConditionH : 0f);
+            DrawWriteSong(new Rect(x, y, w, writeH));
+            y += writeH + 16f;
 
             GUI.Label(new Rect(x, y, w, 30), _songNote != "" ? _songNote
                 : "Win people over while a song is playing and it gets better known. Some songs catch on far more than others.", _small);
             y += 38;
             DrawSongList(new Rect(x, y, w, panel.yMax - 28 - y));
         }
+
+        const float SongConditionH = 32f;
 
         void DrawWriteSong(Rect card)
         {
@@ -110,10 +113,28 @@ namespace MusicWorld.UI
             }
             y += 76;
 
+            // How inspired the hero is, with what writing would use.
+            float lift = Career.InspirationQuality;
+            SetNeedMeter(new Rect(x, y, w, 44), "Inspiration", Career.Inspiration, Career.InspirationShown, Career.MaxInspiration, Career.WriteSongInspirationNow,
+                Career.PlainInspiration, InspirationColour, $"writing uses {Career.WriteSongInspirationNow:0}");
+            GUI.Label(new Rect(x, y + 46, w, 26), $"<size=16>Sets raise it, most at a venue you haven't played for {Career.InspirationDays} days. More than {Career.SetsInARowAllowed} in a row at one venue, or a day without a set, lowers it.</size>", _small);
+            y += 84;
+
+            // What writing in this condition would cost, so they can eat, rest or sleep first.
+            if (Career.SongConditionPenalty > 0f)
+            {
+                float worse = Career.SongConditionPenalty;
+                string most = worse >= Career.SongConditionLimit ? " (the most it can)" : "";
+                GUI.Label(new Rect(x, y - 4, w, 28), $"<color={WorseColour}><b>Your condition makes it {worse * 100f:0}% worse{most}:</b></color> " +
+                    string.Join(", ", Career.SongConditions().ConvertAll(c => $"{c.name} {c.worse * 100f:0}%")), _small);
+                y += SongConditionH;
+            }
+
             var (low, high) = Career.SongQualityRange(_songStyle);
-            GUI.Label(new Rect(x, y, w - 380, 54), $"Quality will be <b>{low} to {high}</b>. A higher {_songStyle} level writes better songs.", _small);
+            GUI.Label(new Rect(x, y, w - 380, 54), $"Quality <b>{low} to {high}</b>: +{Career.StyleSongQuality(_songStyle):0.#} {_songStyle}, +{Career.SongwritingQualityAt(Career.Attribute(HeroAttribute.Songwriting)):0.#} songwriting, +{Career.CreativityQualityAt(Career.Attribute(HeroAttribute.Creativity)):0.#} creativity, {(lift < 0f ? "-" : "+")}{Mathf.Abs(lift):0.#} inspiration.\n" +
+                $"Writing it earns {Career.HeroWriteSongXp:0} hero xp.", _small);
             string why = Career.WhyCantWriteSong(_songName, _songStyle);
-            string label = why ?? $"Write it\n<size=16>{Career.WriteSongMinutes / 60} hours  ·  -{Career.WriteSongEnergy:0} energy</size>";
+            string label = why ?? $"Write it\n<size=16>{Career.WriteSongMinutes / 60} hours  ·  -{Career.WriteSongEnergy:0.#} energy</size>";
             if (Button(new Rect(card.xMax - 24 - 360, y, 360, 58), label, why == null ? Palette.Coral : Disabled, why == null))
             {
                 string name = _songName;
@@ -138,7 +159,7 @@ namespace MusicWorld.UI
             return Button(r, label, !enabled ? Disabled : picked ? color : Color.Lerp(color, Palette.Cream, 0.6f), enabled) && !picked;
         }
 
-        /// <summary>Every song, newest first: how good and how well known it is, whether it's in the set, and polishing.</summary>
+        /// <summary>Every song, newest first: how good, how well known and how well rehearsed it is, whether it's in the set, and working on it.</summary>
         void DrawSongList(Rect view)
         {
             GUI.Label(new Rect(view.x, view.y, view.width, 36), $"<b>In your set: {Career.SongsInSet} of {Career.MaxSongsInSet}</b>", _text);
@@ -148,7 +169,7 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(view.x, view.y, view.width, 30), "No songs yet, so your sets are all covers. Write your first one above.", _small);
                 return;
             }
-            const float rowH = 92f, gap = 10f;
+            const float rowH = 134f, gap = 10f;
             var content = new Rect(0, 0, view.width - 24, Career.Songs.Count * (rowH + gap) - gap);
             // Clicks only count inside the visible box, not on rows scrolled out of sight.
             bool mouseInView = view.Contains(Event.current.mousePosition);
@@ -164,20 +185,31 @@ namespace MusicWorld.UI
                 float half = (tw - 20) / 2;
                 SongMeter(new Rect(tx, row.y + 44, half, 40), $"Quality {song.Quality}", song.Quality / 100f, Palette.Butter);
                 SongMeter(new Rect(tx + half + 20, row.y + 44, half, 40), $"Popularity {song.PopularityShown}   ·   {song.FameName}", song.Popularity / 100f, Palette.Heart);
+                SongMeter(new Rect(tx, row.y + 86, tw, 40), $"Rehearsed {song.RehearsedShown}   ·   +{song.RehearsedBonus * 100f:0.#}% to your hits while it plays", song.Rehearsed / 100f, Palette.Leaf);
 
                 bool canAdd = song.InSet || Career.SongsInSet < Career.MaxSongsInSet;
-                if (Button(new Rect(row.xMax - 20 - 175, row.y + 18, 175, 54), song.InSet ? "In set" : canAdd ? "Add to set" : "Set is full",
+                if (Button(new Rect(row.xMax - 20 - 362, row.y + 12, 362, 48), song.InSet ? "In set" : canAdd ? "Add to set" : "Set is full",
                         song.InSet ? Palette.Leaf : canAdd ? Card : Disabled, canAdd && mouseInView))
                     Career.ToggleInSet(song);
 
                 string why = Career.WhyCantPolish(song);
-                if (Button(new Rect(row.xMax - 20 - 175 - 12 - 175, row.y + 18, 175, 54),
-                        why ?? $"Polish\n<size=15>{Career.PolishSongMinutes / 60} hours  ·  -{Career.PolishSongEnergy:0} energy</size>",
+                if (Button(new Rect(row.xMax - 20 - 175 - 12 - 175, row.y + 70, 175, 52),
+                        why ?? $"Polish\n<size=15>{Career.PolishSongMinutes / 60} hours  ·  -{Career.PolishSongEnergy:0.#} energy</size>",
                         why == null ? Palette.Butter : Disabled, why == null && mouseInView))
                     PassTime(Career.PolishSongMinutes, "Polishing", () =>
                     {
                         int gain = _session.PolishSong(song);
                         if (gain > 0) _songNote = $"<b>{Plain(song.Name)}</b> is better for it: quality +{gain}, now {song.Quality}.";
+                    });
+
+                string whyNot = Career.WhyCantRehearse(song);
+                if (Button(new Rect(row.xMax - 20 - 175, row.y + 70, 175, 52),
+                        whyNot ?? $"Rehearse\n<size=15>{Career.RehearseMinutes / 60} hour  ·  -{Career.RehearseEnergy:0.#} energy</size>",
+                        whyNot == null ? Palette.Teal : Disabled, whyNot == null && mouseInView))
+                    PassTime(Career.RehearseMinutes, "Rehearsing", () =>
+                    {
+                        float gain = _session.RehearseSong(song);
+                        if (gain > 0f) _songNote = $"You know <b>{Plain(song.Name)}</b> better: rehearsed {song.RehearsedShown}, +{song.RehearsedBonus * 100f:0.#}% to your hits while it plays.";
                     });
             }
             GUI.EndScrollView();
@@ -198,11 +230,23 @@ namespace MusicWorld.UI
         void DrawNowPlaying()
         {
             var song = _session.CurrentSong;
-            string text = song != null ? $"Playing <b>{Plain(song.Name)}</b>   ·   popularity {song.PopularityShown}"
+            string text = song != null ? $"Playing <b>{Plain(song.Name)}</b>   ·   popularity {song.PopularityShown}   ·   rehearsed {song.RehearsedShown}"
                 : Career.Songs.Count == 0 ? "Playing a cover   ·   write your own songs at home" : "Playing a cover";
             var r = new Rect(InfoLeft, 114, _small.CalcSize(new GUIContent(text)).x + 40, 36);
             Pill(r, song != null ? Palette.ReadableFill(Color.Lerp(Genres.ColorOf(song.Style), Palette.Cream, 0.5f), Palette.UiText) : Palette.Cream);
             GUI.Label(r, text, Centred(_small));
+        }
+
+        static readonly Color InspirationBlue = new Color(0.42f, 0.56f, 0.86f);
+        /// <summary>Its bar goes coral, like the other needs', once it's low.</summary>
+        static Color InspirationColour => Career.Uninspired ? Palette.Coral : InspirationBlue;
+
+        const float SummaryInspirationHeight = 30f;
+
+        void DrawSummaryInspiration(float x, float y, float w)
+        {
+            int change = Mathf.RoundToInt(_session.SetInspirationChange);
+            GUI.Label(new Rect(x, y, w, SummaryInspirationHeight), $"<b>Inspiration</b> {(change > 0 ? "+" : "")}{change}, now {Career.InspirationShown}   ·   <size=16>{_session.SetInspirationWhy}</size>", _small);
         }
 
         const float SummarySongH = 26f;

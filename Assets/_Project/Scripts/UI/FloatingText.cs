@@ -21,6 +21,7 @@ namespace MusicWorld.UI
             public bool IsBubble;
             public bool Heart;
             public int FontSize;
+            public float Drift; // how far to the side it goes as it rises
         }
 
         static readonly List<Entry> Entries = new List<Entry>();
@@ -58,6 +59,16 @@ namespace MusicWorld.UI
             });
         }
 
+        /// <summary>A sleeper's "z": it drifts slowly up and a little to the side as it fades.</summary>
+        public static void Zs(Vector3 worldPosition, string text, int fontSize)
+        {
+            Entries.Add(new Entry
+            {
+                Position = worldPosition + new Vector3(Random.Range(-0.1f, 0.15f), 0f, 0f),
+                Text = text, Color = new Color(0.82f, 0.88f, 1f), Life = 2f, FontSize = fontSize, Drift = 0.35f
+            });
+        }
+
         public static void Clear() => Entries.Clear();
 
         public static void Tick(float deltaTime)
@@ -81,7 +92,7 @@ namespace MusicWorld.UI
             {
                 if (e.Age < 0f) continue; // not said yet
                 float t = e.Age / e.Life;
-                Vector3 world = e.Position + Vector3.up * (e.IsBubble ? BubbleHeight : PopupHeight + t * 0.8f);
+                Vector3 world = e.Position + Vector3.up * (e.IsBubble ? BubbleHeight : PopupHeight + t * 0.8f) + new Vector3(e.Drift * t, 0f, 0f);
                 Vector3 screen = cam.WorldToScreenPoint(world);
                 if (screen.z < 0f) continue;
 

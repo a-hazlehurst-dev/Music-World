@@ -130,7 +130,7 @@ namespace MusicWorld.Music
 
         // ---- Shared with the audio thread ----
         volatile int _requestedGenre;
-        volatile int _instrument; // Instrument: guitar or drums
+        volatile int _instrument; // which Instrument
         volatile bool _playing;
         readonly ConcurrentQueue<int> _melodyRequests = new ConcurrentQueue<int>(); // 0 note, 1 crit, 2 power chord
 
@@ -141,7 +141,7 @@ namespace MusicWorld.Music
         const float ReleaseSeconds = 0.03f;
         const float MaxRingSeconds = 2.5f;
         const int MaxPending = 64;
-        const int MaxDelay = 2048;
+        const int MaxDelay = 4096;    // (long enough for a bass's lowest string at 96 kHz)
 
         sealed class Voice
         {
@@ -156,6 +156,10 @@ namespace MusicWorld.Music
             public bool IsEffect; // attack sound rather than backing music
             public float Env;   // 0..1 envelope: short fade-in on pluck, short fade-out on release
             public float Age;
+            public float Ring;  // how long it may sound before it's let go (samples)
+            // A keyboard note is a pair of sine waves instead of a string.
+            public bool Keys;
+            public float Phase, PhaseStep, Level, Fade, Bright, BrightFade;
         }
 
         struct PendingNote
@@ -167,6 +171,7 @@ namespace MusicWorld.Music
             public float Brightness;
             public float Pan;
             public bool IsEffect;
+            public float KeySeconds; // a keyboard note, held this long (0: a plucked string)
         }
 
         readonly Voice[] _voices = new Voice[MaxVoices];
@@ -176,6 +181,8 @@ namespace MusicWorld.Music
         int _sampleRate = 48000;
         DrumKit _drums;
         bool Drums => _instrument == (int)Instrument.Drums;
+        bool Bass => _instrument == (int)Instrument.Bass;
+        bool Keyboard => _instrument == (int)Instrument.Keyboard;
         long _sampleClock;
         long _nextStepTime;
         int _step;
@@ -325,12 +332,36 @@ namespace MusicWorld.Music
         }
 
         // Follow the busker's instrument (picked at the start of the game).
-        void Update() => _instrument = (int)MusicWorld.Core.Career.Instrument;
+        void Update()
+        {
+            _instrument = (int)MusicWorld.Core.Career.Instrument;
+            int band = 0;
+            foreach (var member in MusicWorld.Core.Career.Band) band |= 1 << (int)member.Instrument;
+            _band = band & ~(1 << _instrument);
+        }
+
+        volatile int _band; // the other instruments in the band, a bit for each Instrument
+        bool InBand(Instrument instrument) => (_band & 1 << (int)instrument) != 0;
+
+        /// <summary>One step of the style from the rest of the band, each on their own instrument's part.</summary>
+        void PlayBandStep(GenreStyle style, int[] chord, int step)
+        {
+            if (_band == 0) return;
+            if (InBand(Instrument.Drums))
+            {
+                int hands = _drums.PlayStep(DrumBeat.For((Genre)_activeGenre), step, _bar, _beatDrumOn ??= BeatDrumOn);
+                if (hands != 0) _beatStrokes = (((_beatStrokes >> 2) + 1) << 2) | hands;
+            }
+            if (!IsOn(SoundPart.BackingGuitar)) return;
+            if (InBand(Instrument.Guitar)) PlayStep(style, chord, style.Pattern[step % style.Pattern.Length], step);
+            if (InBand(Instrument.Bass)) PlayBassStep(chord, step);
+            if (InBand(Instrument.Keyboard)) PlayKeyboardStep(chord, step);
+        }
 
         // ---- Main-thread API ----
 
         public void SetGenre(Genre genre) => _requestedGenre = (int)genre;
-        /// <summary>Guitar or drums: the backing beat and the attack sounds follow it.</summary>
+        /// <summary>The busker's instrument: the backing beat and the attack sounds follow it.</summary>
         public void SetInstrument(Instrument instrument) => _instrument = (int)instrument;
         public void SetPlaying(bool playing) => _playing = playing;
         public void PlayAttackNote() { if (IsOn(SoundPart.AttackNotes)) _melodyRequests.Enqueue(0); }
@@ -347,8 +378,9 @@ namespace MusicWorld.Music
         public void PlayRollHit() => _melodyRequests.Enqueue(0);
         /// <summary>Drums: a flam (a soft grace stroke just before an accented one), voiced for the style.</summary>
         public void PlayFlam() { if (IsOn(SoundPart.Flam)) _melodyRequests.Enqueue(3); }
-        /// <summary>Drums: a snare roll lasting this many seconds, building up, with no closing hit.</summary>
-        public void PlayDrumRoll(float seconds) { if (IsOn(SoundPart.PowerSkill)) _melodyRequests.Enqueue(1000 + Mathf.Clamp(Mathf.RoundToInt(seconds * 100f), 10, 400)); }
+        /// <summary>Drums: a snare roll lasting this many seconds, building up, with no closing hit. Sloppiness, 0 to 1,
+        /// makes the strokes uneven.</summary>
+        public void PlayDrumRoll(float seconds, float sloppiness = 0f) { _rollSloppiness = Mathf.Clamp01(sloppiness); if (IsOn(SoundPart.PowerSkill)) _melodyRequests.Enqueue(1000 + Mathf.Clamp(Mathf.RoundToInt(seconds * 100f), 10, 400)); }
 
         // ---- Coin drop: a bright little "clink-clink" when a tip lands in the guitar case ----
 
@@ -426,7 +458,6 @@ namespace MusicWorld.Music
             float stepFade = 1f / (_sampleRate * 0.5f);
             float attackStep = 1f / (_sampleRate * AttackSeconds);
             float releaseStep = 1f / (_sampleRate * ReleaseSeconds);
-            float maxRing = _sampleRate * MaxRingSeconds;
 
             TakeCoinRequests();
             for (int f = 0; f < frames; f++)
@@ -451,12 +482,17 @@ namespace MusicWorld.Music
                     var voice = _voices[v];
                     if (!voice.Active) continue;
 
-                    int i = voice.Index;
-                    int next = i + 1 >= voice.Length ? 0 : i + 1;
-                    float s = voice.Buffer[i];
-                    // Karplus-Strong: average two neighbours and lose a little energy each pass.
-                    voice.Buffer[i] = (s + voice.Buffer[next]) * 0.5f * voice.Decay;
-                    voice.Index = next;
+                    float s;
+                    if (voice.Keys) s = KeySample(voice);
+                    else
+                    {
+                        int i = voice.Index;
+                        int next = i + 1 >= voice.Length ? 0 : i + 1;
+                        s = voice.Buffer[i];
+                        // Karplus-Strong: average two neighbours and lose a little energy each pass.
+                        voice.Buffer[i] = (s + voice.Buffer[next]) * 0.5f * voice.Decay;
+                        voice.Index = next;
+                    }
 
                     // Fade in over a couple of milliseconds (no click on the pluck), and fade
                     // out smoothly when a note is released or stolen (no click on the cut).
@@ -487,7 +523,7 @@ namespace MusicWorld.Music
                     }
 
                     voice.Age += 1f;
-                    if (!voice.Releasing && voice.Age > maxRing) voice.Releasing = true;
+                    if (!voice.Releasing && voice.Age > voice.Ring) voice.Releasing = true;
                 }
 
                 float coin = CoinSample() * effectsVol; // not faded with the set: a tip can land as it ends
@@ -528,6 +564,7 @@ namespace MusicWorld.Music
 
             if (playing)
             {
+                PlayBandStep(style, style.Chords[_bar % style.Chords.Length], _step);
                 if (Drums)
                 {
                     int hands = _drums.PlayStep(DrumBeat.For((Genre)_activeGenre), _step, _bar, _beatDrumOn ??= BeatDrumOn);
@@ -565,7 +602,12 @@ namespace MusicWorld.Music
                 else
                 {
                     var chord = style.Chords[_bar % style.Chords.Length];
-                    if (IsOn(SoundPart.BackingGuitar)) PlayStep(style, chord, style.Pattern[_step % style.Pattern.Length], _step);
+                    if (IsOn(SoundPart.BackingGuitar))
+                    {
+                        if (Bass) PlayBassStep(chord, _step);
+                        else if (Keyboard) PlayKeyboardStep(chord, _step);
+                        else PlayStep(style, chord, style.Pattern[_step % style.Pattern.Length], _step);
+                    }
                     _stepChord = chord;
                     if (_armedNote != 0) GuitarAttackNote(true);
                     _midStepAt = _sampleClock + (long)(length * 0.5f);
@@ -600,7 +642,9 @@ namespace MusicWorld.Music
                     if (_melodyPos + d < scale.Length && InChord(scale[_melodyPos + d], _stepChord)) { _melodyPos += d; break; }
                 }
             }
-            Schedule(0, scale[_melodyPos], onStep ? 0.5f : 0.4f, 0.9993f, 0.6f, 0.65f, true);
+            if (Bass) BassNote(scale[_melodyPos] - BassMelodyDrop, onStep ? 0.85f : 0.7f, true);
+            else if (Keyboard) KeyNote(0, scale[_melodyPos], onStep ? 0.5f : 0.4f, 0.6f, 0.62f, true);
+            else Schedule(0, scale[_melodyPos], onStep ? 0.5f : 0.4f, 0.9993f, 0.6f, 0.65f, true);
         }
 
         static bool InChord(int midi, int[] chord)
@@ -629,6 +673,77 @@ namespace MusicWorld.Music
             _lastHitBeat = _lateHitBeat;
             _lastHitLate = 1;
             _drumHits++;
+        }
+
+        /// <summary>How far below the guitar's melody the bass plays its own: two octaves, high up its neck, so it stands
+        /// out from the line underneath.</summary>
+        const int BassMelodyDrop = 24;
+
+        /// <summary>One step of the style's bass line, with the first beat of the bar leaned on.</summary>
+        void PlayBassStep(int[] chord, int step)
+        {
+            int note = BassGuitar.NoteAt((Genre)_activeGenre, step, LowestNote(chord));
+            if (note >= 0) BassNote(note, step == 0 ? 0.8f : step % 2 == 0 ? 0.68f : 0.58f, false);
+        }
+
+        readonly int[] _keys = new int[5]; // the right hand's chord (reused, so the audio thread doesn't allocate)
+
+        /// <summary>One step of the style for the keyboard: the left hand's note, and the right hand's chord or single note.</summary>
+        void PlayKeyboardStep(int[] chord, int step)
+        {
+            var parts = KeyboardParts.For((Genre)_activeGenre);
+            float accent = step % 4 == 0 ? 1f : 0.82f;
+            int left = parts.Left[step % parts.Left.Length], right = parts.Right[step % parts.Right.Length];
+            if (left != KeyboardParts.Rest) KeyNote(0, LowestNote(chord) + left, 0.36f * accent, 0.45f, 0.4f, false);
+            if (right == KeyboardParts.Rest) return;
+            int count = KeyboardParts.Voicing(chord, _keys);
+            if (right != KeyboardParts.Chord) KeyNote(0, _keys[right % count], 0.3f, parts.Hold, 0.55f, false);
+            else
+                for (int k = 0; k < count; k++) // (never quite together, like real fingers)
+                    KeyNote((long)(_sampleRate * 0.003f * k), _keys[k], 0.2f * accent, parts.Hold, 0.5f + 0.04f * k, false);
+        }
+
+        void KeyNote(long delaySamples, int midi, float velocity, float seconds, float pan, bool isEffect)
+        {
+            if (_pendingCount >= MaxPending) return;
+            _pending[_pendingCount++] = new PendingNote
+            {
+                Time = _sampleClock + delaySamples, Midi = midi, Velocity = velocity, Pan = pan, IsEffect = isEffect, KeySeconds = seconds
+            };
+        }
+
+        /// <summary>An electric piano: a sine wave bent by itself, a lot as the key is struck (a bell-like ring) and less as the
+        /// note dies away. Harder notes ring brighter, and high ones die sooner.</summary>
+        void StrikeKey(Voice voice, PendingNote note, float freq)
+        {
+            voice.Keys = true;
+            voice.Phase = 0f;
+            voice.PhaseStep = 2f * Mathf.PI * freq / _sampleRate;
+            voice.Level = 0.5f;
+            voice.Fade = Mathf.Exp(-1f / (_sampleRate * Mathf.Lerp(1.1f, 0.45f, Mathf.InverseLerp(40f, 90f, note.Midi))));
+            voice.Bright = 0.7f + 1.6f * note.Velocity;
+            voice.BrightFade = Mathf.Exp(-1f / (_sampleRate * 0.25f));
+            voice.Ring = _sampleRate * note.KeySeconds;
+        }
+
+        static float KeySample(Voice voice)
+        {
+            float s = Mathf.Sin(voice.Phase + voice.Bright * Mathf.Sin(voice.Phase)) + 0.18f * voice.Bright * Mathf.Sin(voice.Phase * 4f);
+            voice.Phase += voice.PhaseStep;
+            if (voice.Phase > 6.2831853f) voice.Phase -= 6.2831853f;
+            s *= voice.Level;
+            voice.Level *= voice.Fade;
+            voice.Bright *= voice.BrightFade;
+            return s;
+        }
+
+        /// <summary>A finger-plucked bass string: rounder than the guitar, in the middle of the mix. Only one of the line's
+        /// notes sounds at a time (and one of the melody's), as low notes ringing over each other turn to mud.</summary>
+        void BassNote(int midi, float velocity, bool isEffect)
+        {
+            foreach (var v in _voices)
+                if (v.Active && v.IsEffect == isEffect) v.Releasing = true;
+            Schedule(0, midi, velocity, 0.996f, isEffect ? -0.06f : -0.14f, 0.5f, isEffect);
         }
 
         void PlayStep(GenreStyle style, int[] chord, StepAction action, int step)
@@ -703,6 +818,16 @@ namespace MusicWorld.Music
                     continue;
                 }
                 var scale = _style.MelodyScale;
+                if (Bass)
+                {
+                    BassEffect(kind, scale);
+                    continue;
+                }
+                if (Keyboard)
+                {
+                    KeyboardEffect(kind, scale);
+                    continue;
+                }
                 switch (kind)
                 {
                     case 0:
@@ -724,6 +849,36 @@ namespace MusicWorld.Music
             }
         }
 
+        /// <summary>The bass's sounds off the beat: a melody note (when the backing isn't running), and a crit's high octave pop.</summary>
+        void BassEffect(int kind, int[] scale)
+        {
+            if (kind == 1)
+            {
+                // Plucked straight on top of the note that landed it, so without cutting that off.
+                Schedule(0, scale[scale.Length - 1] - BassMelodyDrop, 0.75f, 0.997f, 0.05f, 0.55f, true);
+                Schedule((long)(_sampleRate * 0.07f), scale[scale.Length - 1] - BassMelodyDrop + 12, 0.7f, 0.997f, 0.3f, 0.45f, true);
+                return;
+            }
+            int move = (int)(NextRandom() * 5f) - 2;
+            _melodyPos = Mathf.Clamp(_melodyPos + (move == 0 ? 1 : move), 0, scale.Length - 1);
+            BassNote(scale[_melodyPos] - BassMelodyDrop, 0.85f, true);
+        }
+
+        /// <summary>The keyboard's sounds off the beat: a melody note (when the backing isn't running), and a crit's quick run up to
+        /// a high note.</summary>
+        void KeyboardEffect(int kind, int[] scale)
+        {
+            if (kind == 1)
+            {
+                for (int k = 0; k < 3; k++)
+                    KeyNote((long)(_sampleRate * 0.055f * k), scale[scale.Length - 5 + 2 * k], 0.4f + 0.08f * k, 0.7f, 0.5f + 0.08f * k, true);
+                return;
+            }
+            int move = (int)(NextRandom() * 5f) - 2;
+            _melodyPos = Mathf.Clamp(_melodyPos + (move == 0 ? 1 : move), 0, scale.Length - 1);
+            KeyNote(0, scale[_melodyPos], 0.5f, 0.6f, 0.62f, true);
+        }
+
         /// <summary>Drummer's attacks: tom and snare hits that wander round the kit, a crash for a crit,
         /// and a big kick, snare and crash together for the power move.</summary>
         int _pendingHatCount = -1; // a counted hi-hat waiting for the next eighth note
@@ -736,6 +891,7 @@ namespace MusicWorld.Music
         int _rollStrokesLeft, _rollStrokes;
         long _rollNextStroke;
         Genre _rollGenre;
+        volatile float _rollSloppiness; // set by the game, read by the audio thread
 
         static float RollStrokesPerSecond(Genre g) =>
             g == Genre.Folk ? 16f : g == Genre.Rock ? 20f : g == Genre.Blues ? 18f : 24f;
@@ -752,7 +908,8 @@ namespace MusicWorld.Music
             int done = _rollStrokes - _rollStrokesLeft;
             _rollStrokesLeft--;
             float progress = done / (float)Mathf.Max(1, _rollStrokes - 1);
-            float jitter = 0.92f + 0.16f * NextRandom();
+            float sloppy = _rollSloppiness;
+            float jitter = (0.92f + 0.16f * NextRandom()) * (1f - 0.55f * sloppy * NextRandom());
             float swell = Mathf.Lerp(0.22f, 0.75f, progress * progress);
             float hand = done % 2 == 0 ? -0.03f : 0.03f;
             float gap = _sampleRate / RollStrokesPerSecond(_rollGenre);
@@ -790,6 +947,7 @@ namespace MusicWorld.Music
                     gap *= second ? 0.92f : 1.08f;             // slightly uneven, like real hands
                     break;
             }
+            gap *= 1f + sloppy * 1.7f * (NextRandom() - 0.5f); // a beginner's strokes stumble and bunch up
             _rollNextStroke = _sampleClock + (long)gap;
         }
 
@@ -894,11 +1052,21 @@ namespace MusicWorld.Music
             if (voice == null) return;
 
             float freq = 440f * Mathf.Pow(2f, (note.Midi - 69) / 12f);
+            voice.Gain = note.Velocity * 1.5f;
+            voice.Pan = note.Pan;
+            voice.Age = 0f;
+            voice.Env = 0f;
+            voice.IsEffect = note.IsEffect;
+            voice.Releasing = false;
+            voice.Active = true;
+            if (note.KeySeconds > 0f) { StrikeKey(voice, note, freq); return; }
+            voice.Keys = false;
+            voice.Ring = _sampleRate * MaxRingSeconds;
             int length = Mathf.Clamp(Mathf.RoundToInt(_sampleRate / freq - 0.5f), 2, MaxDelay);
 
             // Fill the string with a burst of noise, softened by a two-pole low-pass so the
             // pluck sounds like a finger or pick rather than a hiss. Brightness sets the tone.
-            float smooth = Mathf.Lerp(0.9f, 0.55f, note.Brightness);
+            float smooth = Mathf.LerpUnclamped(0.9f, 0.55f, note.Brightness); // (below 0 for a bass: rounder still)
             float p1 = 0f, p2 = 0f, sum = 0f, peak = 0f;
             for (int i = 0; i < length; i++)
             {
@@ -921,13 +1089,6 @@ namespace MusicWorld.Music
             voice.Length = length;
             voice.Index = 0;
             voice.Decay = note.Decay;
-            voice.Gain = note.Velocity * 1.5f;
-            voice.Pan = note.Pan;
-            voice.Age = 0f;
-            voice.Env = 0f;
-            voice.IsEffect = note.IsEffect;
-            voice.Releasing = false;
-            voice.Active = true;
         }
 
         int LowestNote(int[] chord)

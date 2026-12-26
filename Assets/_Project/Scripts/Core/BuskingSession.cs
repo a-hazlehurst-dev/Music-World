@@ -9,10 +9,10 @@ namespace MusicWorld.Core
     /// <summary>
     /// Runs one busking set: the permit's time slot, spawning passers-by and the tally.
     /// Flow: ChooseStyle (once) -> Map -> TownHall (buy permits) -> Map -> venue with a permit -> Briefing (shop)
-    /// -> Playing (timed set) -> straight back to the Map, with a summary of the set...
+    /// -> Prep (place the busker and their things: see BuskingSession.Prep.cs) -> Playing (timed set) -> straight back to the Map, with a summary of the set...
     /// Picking a venue on the map rebuilds the busking spot for that venue.
     /// </summary>
-    public class BuskingSession : MonoBehaviour
+    public partial class BuskingSession : MonoBehaviour
     {
         public enum Phase
         {
@@ -24,6 +24,7 @@ namespace MusicWorld.Core
             Workplace,
             Home,
             Briefing,
+            Prep,
             Playing
         }
 
@@ -60,7 +61,7 @@ namespace MusicWorld.Core
         {
             float limit = Mathf.Max(0f, VenueScene.RoomHalfWidth - 0.5f - ViewHalfWidth);
             float highest = Mathf.Min(CameraTopY, SceneTopY - ViewHalfHeight);
-            float lowest = Mathf.Min(highest, VenueScene.RoomBottom + 0.3f + ViewHalfHeight);
+            float lowest = Mathf.Min(highest, VenueScene.ViewBottom + 0.3f + ViewHalfHeight);
             return new Vector2(Mathf.Clamp(x, -limit, limit), Mathf.Clamp(y, lowest, highest));
         }
 
@@ -74,7 +75,7 @@ namespace MusicWorld.Core
         /// <summary>Mouse wheel at a venue: up zooms in, down zooms out, a step at a time, eased.</summary>
         void UpdateZoom(Camera cam)
         {
-            bool atVenue = CurrentPhase == Phase.Playing || CurrentPhase == Phase.Briefing;
+            bool atVenue = CurrentPhase == Phase.Playing || CurrentPhase == Phase.Briefing || CurrentPhase == Phase.Prep;
             var mouse = UnityEngine.InputSystem.Mouse.current;
             if (atVenue && Time.timeScale > 0f && mouse != null)
             {
@@ -122,11 +123,8 @@ namespace MusicWorld.Core
             UpdateZoom(cam);
             ViewHalfHeight = cam.orthographicSize;
             ViewHalfWidth = cam.orthographicSize * cam.aspect;
-            var b = _busker.transform.position;
-            if (b.x > _camTargetX + DeadZoneHalfWidth) _camTargetX = b.x - DeadZoneHalfWidth;
-            else if (b.x < _camTargetX - DeadZoneHalfWidth) _camTargetX = b.x + DeadZoneHalfWidth;
-            if (b.y > _camTargetY + DeadZoneHalfHeight) _camTargetY = b.y - DeadZoneHalfHeight;
-            else if (b.y < _camTargetY - DeadZoneHalfHeight) _camTargetY = b.y + DeadZoneHalfHeight;
+            if (CurrentPhase == Phase.Prep) PanPrepCamera(); // looking for a spot: the view goes where the player takes it
+            else FollowBusker(_busker.transform.position);
             var target = ClampCamera(_camTargetX, _camTargetY);
             _camTargetX = target.x;
             _camTargetY = target.y;
@@ -141,6 +139,14 @@ namespace MusicWorld.Core
             cam.transform.position = p;
             CameraX = p.x;
             CameraY = p.y;
+        }
+
+        void FollowBusker(Vector3 b)
+        {
+            if (b.x > _camTargetX + DeadZoneHalfWidth) _camTargetX = b.x - DeadZoneHalfWidth;
+            else if (b.x < _camTargetX - DeadZoneHalfWidth) _camTargetX = b.x + DeadZoneHalfWidth;
+            if (b.y > _camTargetY + DeadZoneHalfHeight) _camTargetY = b.y - DeadZoneHalfHeight;
+            else if (b.y < _camTargetY - DeadZoneHalfHeight) _camTargetY = b.y + DeadZoneHalfHeight;
         }
 
         /// <summary>
@@ -168,7 +174,7 @@ namespace MusicWorld.Core
         public float TimeLeft { get; private set; }
 
         // This set's tally.
-        public int SetTips { get; private set; }
+        public decimal SetTips { get; private set; }
         public int SetNewFans { get; private set; }
         /// <summary>How much the last set changed the busker's happiness.</summary>
         public float SetHappinessChange { get; private set; }
@@ -193,8 +199,6 @@ namespace MusicWorld.Core
         /// </summary>
         public static float ReporterChance => Career.TestMode ? 1f : 0.33f;
         float _reporterAt = -1f;
-        /// <summary>Outside a venue's opening hours (busking without a permit) the street is quieter.</summary>
-        public const float ClosedCrowdFactor = 0.5f;
         /// <summary>Chance a police officer on patrol comes by during a set (rare).</summary>
         public static float OfficerChance => Career.TestMode ? 0.6f : 0.25f;
         float _officerAt = -1f; // seconds left on the set when the officer arrives; below 0 = none this set
@@ -232,6 +236,35 @@ namespace MusicWorld.Core
             if (Career.AddGenreXp(genre, xp) > 0)
                 FloatingText.Popup(_busker.transform.position + new Vector3(0f, 2.2f, 0f),
                     $"{genre} level {Career.GenreLevel(genre)}!", Genres.ColorOf(genre), 24);
+        }
+
+        /// <summary>Hero experience earned this set, and how many levels it brought.</summary>
+        public float SetHeroXp { get; private set; }
+        public int SetHeroLevels { get; private set; }
+
+        /// <summary>Skills used this set: how often, and how much better the hero got.</summary>
+        public readonly System.Collections.Generic.Dictionary<HeroSkill, (int uses, float gain)> SetSkillUses = new System.Collections.Generic.Dictionary<HeroSkill, (int, float)>();
+
+        /// <summary>The hero used a skill: they get a little better at it. Returns how much.</summary>
+        public float OnSkillUsed(HeroSkill id)
+        {
+            float gain = Career.PractiseSkill(id);
+            SetSkillUses.TryGetValue(id, out var had);
+            SetSkillUses[id] = (had.uses + 1, had.gain + gain);
+            return gain;
+        }
+
+        void EarnHeroXp(float xp)
+        {
+            SetHeroXp += xp;
+            int levels = Career.AddHeroXp(xp);
+            if (levels <= 0) return;
+            SetHeroLevels += levels;
+            FloatingText.Popup(_busker.transform.position + new Vector3(0f, 2.9f, 0f),
+                $"LEVEL {Career.HeroLevel}!  +{levels * Career.PointsPerLevel} points", Palette.Coral, 26);
+            foreach (var def in HeroSkillDef.All)
+                if (Career.HasSkill(def) && def.Level > Career.HeroLevel - levels)
+                    FloatingText.Popup(_busker.transform.position + new Vector3(0f, 3.5f, 0f), $"NEW SKILL: {def.Name}! Press {def.KeyName}", Palette.Coral, 24);
         }
 
         /// <summary>
@@ -288,7 +321,7 @@ namespace MusicWorld.Core
 
         public bool PractisePowerAtHome(UpgradeDef def, Genre genre)
         {
-            if (CurrentPhase != Phase.Home) return false;
+            if (CurrentPhase != Phase.Home || Career.TooTiredToPractise) return false;
             int minutes = PowerPracticeMinutes(def, genre); // (before the level goes up)
             if (!Career.TryUnlock(def, genre)) return false;
             GameClock.Advance(minutes);
@@ -313,6 +346,40 @@ namespace MusicWorld.Core
             int gain = Career.TryPolishSong(song);
             if (gain > 0) SpendTimeAtHome(Career.PolishSongMinutes);
             return gain;
+        }
+
+        /// <summary>At home: run through a song. Returns how much better rehearsed it is.</summary>
+        public float RehearseSong(Song song)
+        {
+            if (CurrentPhase != Phase.Home) return 0f;
+            float gain = Career.TryRehearseSong(song);
+            if (gain > 0f) SpendTimeAtHome(Career.RehearseMinutes);
+            return gain;
+        }
+
+        /// <summary>
+        /// Anywhere but on stage, and not on low energy: put points into an attribute, half an hour each. Stopped early, only the points
+        /// finished in the time that passed are spent; the rest are kept.
+        /// </summary>
+        public void TrainAttribute(HeroAttribute id, int minutes)
+        {
+            if (IsPlaying || CurrentPhase == Phase.ChooseStyle || minutes <= 0 || Career.TooTiredToPractise || !Career.CanPractise(AttributeDef.For(id))) return;
+            int points = Career.SpendAttributePoints(id, minutes / Career.MinutesPerAttributePoint);
+            Career.Energy = Mathf.Max(0f, Career.Energy - points * Career.AttributePracticeEnergy);
+            GameClock.Advance(minutes);
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+            // Shut while you were at it: back out to the map.
+            if ((CurrentPhase == Phase.TownHall && !CanVisitTownHall()) || (CurrentPhase == Phase.JobCentre && !CanVisitJobCentre()) ||
+                (CurrentPhase == Phase.MusicStore && !CanVisitMusicStore())) ShowMap();
+        }
+
+        /// <summary>Eat something at home: the time goes by as they do.</summary>
+        public void EatAtHome(Career.Food food)
+        {
+            if (!Career.TryEat(food)) return;
+            DropExpiredPermits();
+            RefreshTimeOfDay();
         }
 
         void SpendTimeAtHome(int minutes)
@@ -340,6 +407,8 @@ namespace MusicWorld.Core
         /// </summary>
         void UpdateSong(float dt)
         {
+            // Playing a song in front of people rehearses it too.
+            if (CurrentSong != null && _songGenre == _busker.CurrentGenre) Career.AddRehearsal(CurrentSong, Career.RehearsePerSetSecond * Mathf.Min(dt, _songTimeLeft));
             _songTimeLeft -= dt;
             if (_songTimeLeft > 0f && _songGenre == _busker.CurrentGenre) return;
             _songGenre = _busker.CurrentGenre;
@@ -415,6 +484,9 @@ namespace MusicWorld.Core
                 return _playingStartMinute + elapsed01 * _setMinutes;
             }
         }
+
+        /// <summary>In-game minutes left of the set, counting the one that's running: 0 only when it's over.</summary>
+        public int SetMinutesLeft => IsPlaying ? Mathf.CeilToInt(Mathf.Clamp01(TimeLeft / SetLength) * _setMinutes - 0.001f) : 0;
 
         /// <summary>In-game clock shown during the set, e.g. "12:35".</summary>
         public string Clock
@@ -590,6 +662,9 @@ namespace MusicWorld.Core
         public static int ShiftPayFromNow(Job job) =>
             Mathf.RoundToInt(job.Pay * ShiftMinutesLeft(job) / (job.ShiftHours * 60f));
 
+        /// <summary>Energy the rest of today's shift takes, starting as sleepy as you are now.</summary>
+        static float ShiftEnergy(Job job) => job.Energy * Career.SleepyDrain * ShiftMinutesLeft(job) / (job.ShiftHours * 60f);
+
         /// <summary>Why today's shift can't be worked from here and now, or null if it can.</summary>
         public string WhyCantWorkShift(Job job)
         {
@@ -599,7 +674,7 @@ namespace MusicWorld.Core
             if (GameClock.MinuteOfDay >= job.EndHour * 60) return "Shift's over";
             if (Career.Starving) return "Too hungry";
             if (Career.TooIll) return "Too ill";
-            if (Career.Energy < job.Energy * ShiftMinutesLeft(job) / (job.ShiftHours * 60f)) return "Too tired";
+            if (Career.Energy < ShiftEnergy(job)) return "Too tired";
             return null;
         }
 
@@ -613,13 +688,13 @@ namespace MusicWorld.Core
             int minutes = ShiftMinutesLeft(job);
             int pay = ShiftPayFromNow(job);
             bool late = GameClock.MinuteOfDay > job.StartHour * 60;
-            float share = minutes / (job.ShiftHours * 60f);
+            float energy = ShiftEnergy(job);
             int wait = Mathf.Max(0, job.StartHour * 60 - GameClock.MinuteOfDay);
-            GameClock.Advance(wait);    // early: wait for the shift to start, resting meanwhile
+            GameClock.Advance(wait, true);    // early: wait for the shift to start, resting meanwhile
             Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Career.RestEnergyHere * wait / 60f);
             GameClock.Advance(minutes); // (the usual hunger as time passes)
             Career.GetHungry(JobCentre.HungerPerWorkHour * minutes / 60f);
-            Career.Energy = Mathf.Max(0f, Career.Energy - job.Energy * share);
+            Career.Energy = Mathf.Max(0f, Career.Energy - energy);
             Career.Cash += pay;
             Career.ShiftWorkedDay[job.Id] = GameClock.DayIndex;
             DropExpiredPermits();
@@ -646,9 +721,12 @@ namespace MusicWorld.Core
         }
 
         /// <summary>Do we already hold a permit for this venue covering any of these hours?</summary>
-        public static bool Overlaps(int venueIndex, int day, int hour, int hours) =>
-            Career.Permits.Exists(p => p.VenueIndex == venueIndex && p.Day == day &&
-                                       hour < p.StartHour + p.Hours && p.StartHour < hour + hours);
+        public static bool Overlaps(int venueIndex, int day, int hour, int hours)
+        {
+            // (By the clock, as a permit can run on past midnight into the next day.)
+            int start = day * GameClock.MinutesPerDay + hour * 60, end = start + hours * 60;
+            return Career.Permits.Exists(p => p.VenueIndex == venueIndex && start < p.EndMinutes && p.StartMinutes < end);
+        }
 
         /// <summary>Throws away permits with no room left for a full set.</summary>
         public static void DropExpiredPermits() =>
@@ -690,7 +768,7 @@ namespace MusicWorld.Core
         {
             if (!CanRest) return;
             Walk(Career.Home);
-            GameClock.Advance(60);
+            GameClock.Advance(60, true);
             Career.Location = Career.Home;
             Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Career.NapEnergy);
             Career.ChangeHealth(Career.HealthPerRest);
@@ -702,7 +780,7 @@ namespace MusicWorld.Core
         public void RestHere()
         {
             float gain = Career.RestEnergyHere;
-            GameClock.Advance(60);
+            GameClock.Advance(60, true);
             Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + gain);
             Career.ChangeHealth(Career.HealthPerRest * 0.5f); // not as good as resting at home
             DropExpiredPermits();
@@ -799,7 +877,7 @@ namespace MusicWorld.Core
             ClearStreet();
             _busker.ClearCoins();
             LoadVenue(venue);
-            _busker.ReturnToPitch();
+            RestoreSpot(); // where they set up here last time, or the usual pitch
             SnapCamera();
             CurrentPhase = Phase.Briefing;
         }
@@ -807,6 +885,7 @@ namespace MusicWorld.Core
         public void ShowMap()
         {
             if (!IsPlaying) UnloadVenue();
+            HideBand();
             CurrentPhase = Phase.Map;
             DropExpiredPermits();
             if (_scene != null) _scene.ApplyTimeOfDay(IsEvening);
@@ -823,12 +902,25 @@ namespace MusicWorld.Core
             }
         }
 
+        /// <summary>Play another instrument the hero owns from now on. Not in the middle of a set.</summary>
+        public bool SwitchInstrument(Instrument instrument)
+        {
+            if (!CanSwitchInstrument || instrument == Career.Instrument || !Career.Owns(Instruments.ItemOf(instrument))) return false;
+            Career.Instrument = instrument;
+            _busker.RebuildLook();
+            if (CurrentPhase == Phase.Prep) _busker.SetPitch(_busker.Pitch); // the range goes with the instrument
+            return true;
+        }
+
+        public bool CanSwitchInstrument => !IsPlaying && CurrentPhase != Phase.ChooseStyle;
+
         public Genre PreviewGenre { get; private set; } = Genre.Folk;
 
         /// <summary>Locks in the style the busker knows at the start.</summary>
         public void ChooseStartingStyle(Genre genre)
         {
             Career.ChooseStartingGenre(genre);
+            Career.OwnInstrument();
             if (Career.TestMode) Career.GrantTestModeEverything(); // (after: choosing a style resets the known styles)
             _busker.SetGenre(genre);
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
@@ -845,12 +937,13 @@ namespace MusicWorld.Core
             _busker.ShowPermitTicket(false);
             _busker.ShowFineTicket(false);
             _busker.SetChairOut(false);
+            HideBand();
             ActivePermit = null;
             CurrentSong = null;
             ShowLastSetSummary = false;
             Career.Reset();
             _busker.RebuildLook();
-            _busker.ReturnToPitch();
+            _busker.SetPitch(_buskerPosition);
             LoadVenue(CurrentVenue);
             SnapCamera();
             RefreshTimeOfDay();
@@ -887,10 +980,33 @@ namespace MusicWorld.Core
         /// <summary>The police found an overdue fine and ended this set early.</summary>
         public bool SetStoppedByPolice { get; private set; }
 
-        /// <summary>The officer ends the set: the clock only moves on by the time actually played.</summary>
+        /// <summary>The officer ends the set.</summary>
         public void StopSetByPolice()
         {
-            if (!IsPlaying) return;
+            if (IsPlaying) EndSetEarly();
+        }
+
+        /// <summary>The busker ran out of energy and fell asleep, which ends this set early.</summary>
+        public bool SetFellAsleep { get; private set; }
+        /// <summary>Asleep on the pitch now: no music, till the set ends.</summary>
+        public bool Asleep => IsPlaying && SetFellAsleep;
+        /// <summary>There's music to hear (they're playing, and awake).</summary>
+        public bool MusicPlaying => IsPlaying && !SetFellAsleep;
+        /// <summary>How long they doze (the Zs) before the set ends.</summary>
+        public const float DozeSeconds = 4f;
+        float _dozeLeft;
+
+        void FallAsleep()
+        {
+            SetFellAsleep = true;
+            _dozeLeft = DozeSeconds;
+            CurrentSong = null;
+            if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
+        }
+
+        /// <summary>Ends the set now: the clock only moves on by the time actually played.</summary>
+        void EndSetEarly()
+        {
             float played = SetLength > 0f ? 1f - TimeLeft / SetLength : 1f;
             _setMinutes = Mathf.Max(5, Mathf.RoundToInt(played * _setMinutes / 5f) * 5);
             TimeLeft = 0f;
@@ -907,35 +1023,44 @@ namespace MusicWorld.Core
 
         public void StartSet(bool usePermit = true)
         {
+            // Setting up comes first: the set is ready to go this many minutes from now.
+            int prepMinutes = CurrentPhase == Phase.Prep ? PrepMinutes : 0;
+            int readyAt = GameClock.Minutes + prepMinutes;
             // Too tired now, but waiting for the permit would rest you enough? That's fine.
-            bool willWait = usePermit && ActivePermit != null && GameClock.Minutes < ActivePermit.StartMinutes;
-            float energyAtStart = Career.Energy + (willWait ? WaitRestEnergy(ActivePermit.StartMinutes - GameClock.Minutes) : 0f);
+            bool willWait = usePermit && ActivePermit != null && readyAt < ActivePermit.StartMinutes;
+            float energyAtStart = Career.Energy + (willWait ? WaitRestEnergy(ActivePermit.StartMinutes - readyAt) : 0f);
             if (Career.Starving || Career.TooIll || energyAtStart < Career.MinGigEnergy) return;
             var venue = CurrentVenue;
             // Indoors (the pub): pay at the bar to play. No permit needed, and no police.
             if (!venue.IsOpen(Career.Fans)) return; // not unlocked yet
             if (venue.Indoors)
             {
-                if (Career.Cash < venue.EntryFee || !venue.IsOpenAt(GameClock.Minutes)) return; // (closed: the door's locked)
+                if (Career.Cash < venue.EntryFee || !venue.IsOpenAt(readyAt)) return; // (closed: the door's locked)
                 Career.Cash -= venue.EntryFee;
                 usePermit = false;
             }
             SetEntryFee = venue.Indoors ? venue.EntryFee : 0;
-            var permit = usePermit && ActivePermit != null && ActivePermit.HasRoomForSetAt(GameClock.Minutes) ? ActivePermit : null;
+            var permit = usePermit && ActivePermit != null && ActivePermit.HasRoomForSetAt(readyAt) ? ActivePermit : null;
+            GameClock.Advance(prepMinutes);
+            RememberSpot();
             PlayingWithoutPermit = permit == null && venue.NeedsPermit;
             // Arrived early? Wait for the permit's start. A set is an hour, or whatever's left of the permit.
             // Waiting is resting: energy comes back at the resting rate for wherever you are.
             if (permit != null && GameClock.Minutes < permit.StartMinutes)
             {
                 Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + WaitRestEnergy(permit.StartMinutes - GameClock.Minutes));
-                GameClock.AdvanceTo(permit.StartMinutes);
+                GameClock.AdvanceTo(permit.StartMinutes, true);
             }
             RefreshTimeOfDay();
             ClearStreet();
             _startedWornOut = Career.WornOut;
-            SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = SetReturningFans = 0;
+            SetTips = 0m;
+            SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = SetReturningFans = 0;
             _fansSeenThisSet.Clear();
             SetXp.Clear();
+            SetHeroXp = 0f;
+            SetSkillUses.Clear();
+            SetHeroLevels = 0;
             SetSongGains.Clear();
             System.Array.Clear(_nextSong, 0, _nextSong.Length);
             CurrentSong = null;
@@ -943,7 +1068,7 @@ namespace MusicWorld.Core
             SetReporterVisited = SetReporterWon = false;
             _setMinutes = permit != null ? permit.SetMinutesAt(GameClock.Minutes) : GameClock.SetMinutes;
             SetFine = 0;
-            SetStoppedByPolice = false;
+            SetStoppedByPolice = SetFellAsleep = false;
             TimeLeft = SetLength;
             // Now and then the local paper sends someone along to listen.
             bool reporterDone = Career.ReporterWonDay == GameClock.DayIndex; // one story a day
@@ -957,7 +1082,8 @@ namespace MusicWorld.Core
             SnapCamera(); // hero in the middle of the screen
             _busker.ShowPermitTicket(permit != null);
             _busker.ShowFineTicket(false);
-            _busker.SetChairOut(true); // (only if you own one)
+            _busker.SetChairOut(ChairPlaced); // (only if you own one, and set it out)
+            ShowBand();
             if (venue.Indoors) SeatRegulars();
             else PopulateStreet();
             _spawnTimer = 0.5f;
@@ -965,21 +1091,44 @@ namespace MusicWorld.Core
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(true);
         }
 
-        /// <summary>A passer-by took a hit from this style: a little experience for it.</summary>
-        public void OnHit(Genre genre) => EarnXp(genre, Career.HitXp);
+        /// <summary>A passer-by took a hit from this style: a little experience for it, and for the hero.</summary>
+        /// <param name="sameNote">The note has already hit someone else (a bass's cone of sound).</param>
+        /// <param name="byBand">A band member's note: the experience is for what the hero plays.</param>
+        public void OnHit(Genre genre, bool sameNote = false, bool byBand = false)
+        {
+            if (byBand) return;
+            EarnXp(genre, Career.HitXp * Instruments.XpPerHit);
+            // A drummer's bomb hits a whole group in one frame, and a cone of sound one after another: only the first hit counts for the hero, so every
+            // instrument levels up at the same pace.
+            if (sameNote || _heroHitFrame == Time.frameCount) return;
+            _heroHitFrame = Time.frameCount;
+            EarnHeroXp(Career.HeroXpPerHit);
+        }
+
+        int _heroHitFrame = -1;
 
         /// <summary>The reporter has been won over: worth the same as winning over anyone else.</summary>
         public void OnReporterWonOver()
         {
             EarnXp(_busker.CurrentGenre, Career.DefeatXp);
+            EarnHeroXp(Career.HeroXpPerWin);
             SpreadCurrentSong(true, true);
         }
 
+        /// <summary>What the last set did for the hero's inspiration, and why.</summary>
+        public float SetInspirationChange { get; private set; }
+        public string SetInspirationWhy { get; private set; } = "";
+
         void EndSet()
         {
-            // Playing a set right through is worth some experience (not when the police cut it short).
-            if (!SetStoppedByPolice) EarnXp(_busker.CurrentGenre, Career.SetCompleteXp);
+            // Playing a set right through is worth some experience (not when it was cut short).
+            if (!SetStoppedByPolice && !SetFellAsleep)
+            {
+                EarnXp(_busker.CurrentGenre, Career.SetCompleteXp);
+                EarnHeroXp(Career.HeroXpPerSet);
+            }
             Career.SetsPlayed++;
+            (SetInspirationChange, SetInspirationWhy) = Career.InspireFromSet(Career.VenueIndex, _setMinutes, SetStoppedByPolice || SetFellAsleep);
             CurrentSong = null;
             GameClock.Advance(_setMinutes);
             Career.GetHungry(Career.GigHunger * _setMinutes / GameClock.SetMinutes);
@@ -992,6 +1141,7 @@ namespace MusicWorld.Core
             foreach (var p in PasserBy.All)
                 if (p != null && p.PendingTip > 0) { OnTipDropped(p.PendingTip); p.ForgetPendingTip(); }
             ClearStreet();
+            PayBand();
             // Playing a whole set worn out takes it out of you.
             if (_startedWornOut) Career.ChangeHealth(-Career.WornOutSetHealth);
             // How the set left the busker feeling.
@@ -1017,6 +1167,13 @@ namespace MusicWorld.Core
         {
             FloatingText.Tick(Time.deltaTime);
             if (!IsPlaying) return;
+            if (Asleep)
+            {
+                // The set's clock stops while they doze, and nobody new comes along.
+                _dozeLeft -= Time.deltaTime;
+                if (_dozeLeft <= 0f) EndSetEarly();
+                return;
+            }
 
             TimeLeft -= Time.deltaTime;
             // Playing is tiring: a full set uses up GigEnergyCost.
@@ -1029,6 +1186,12 @@ namespace MusicWorld.Core
             {
                 TimeLeft = 0f;
                 EndSet();
+                return;
+            }
+            // Nothing left: they nod off where they stand. (Sitting on the chair gives energy back, so it never comes to that.)
+            if (Career.Energy <= 0f)
+            {
+                FallAsleep();
                 return;
             }
 
@@ -1061,11 +1224,16 @@ namespace MusicWorld.Core
                 int groupSize = SpawnGroup();
                 // Busier as the slot goes on, and a little busier each set.
                 float progress = 1f - TimeLeft / SetLength;
-                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / (CurrentVenue.SpawnMultiplier * CurrentVenue.CrowdAt(GameClock.Hour) * (CurrentVenue.IsOpenAt(GameClock.Minutes) ? 1f : ClosedCrowdFactor) * NewsCrowdFactor(CurrentVenue));
+                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / BusyNow(CurrentVenue);
                 // Bigger groups mean a longer gap before the next, so the street doesn't flood.
                 _spawnTimer = interval * Random.Range(0.7f, 1.3f) * (1f + 0.6f * (groupSize - 1));
             }
         }
+
+        /// <summary>How many people a venue draws right now, compared to an ordinary venue at an ordinary hour (1).</summary>
+        public static float BusyNow(Venue venue) => venue.SpawnMultiplier * venue.CrowdAt(GameClock.Hour) * NewsCrowdFactor(venue);
+        /// <summary>From this, a venue counts as busy (a gold border in the open-now list).</summary>
+        public const float BusyFrom = 1.4f;
 
         /// <summary>Most groups already out on the street at the start of a set.</summary>
         public const int MaxGroupsAtStart = 6;
@@ -1079,7 +1247,7 @@ namespace MusicWorld.Core
         void PopulateStreet()
         {
             var venue = CurrentVenue;
-            float busy = venue.SpawnMultiplier * venue.CrowdAt(GameClock.Hour) * (venue.IsOpenAt(GameClock.Minutes) ? 1f : ClosedCrowdFactor) * NewsCrowdFactor(venue);
+            float busy = BusyNow(venue);
             float interval = 1.6f / (1f + 0.08f * Career.SetsPlayed) / Mathf.Max(0.05f, busy);
             float meanGap = interval * 1.6f;                          // an average group is about two people
             float walk = 2f * (ViewHalfWidth + 1.2f);                  // from one spawn point to the other side
@@ -1148,7 +1316,7 @@ namespace MusicWorld.Core
                 Genre genre = i == 0 || Random.value < GroupSharedTasteChance ? groupGenre : venue.RollPreferredGenre();
                 int level = RollLevel(venue);
                 float resistance = HitPointsFor(level) * venue.ResistanceMultiplier;
-                int tip = TipFor(level, venue);
+                float tip = TipFor(level, venue);
                 PasserBy.Spawn(_busker, this, pos, dir, resistance, speed * Random.Range(0.97f, 1.03f), tip, genre, group).SetLevel(level);
             }
             return size;
@@ -1160,12 +1328,12 @@ namespace MusicWorld.Core
 
         /// <summary>
         /// How hard a newcomer is to win over, 1-20: they get tougher as your career goes on (about one level every
-        /// two sets) and at the bigger venues (a level for every 5 fans the venue needed to open), give or take one,
+        /// five sets, so a hero who levels steadily keeps up) and at the bigger venues (a level for every 5 fans the venue needed to open), give or take one,
         /// up to the venue's cap (the Market Square's people are level 1-3).
         /// </summary>
         public static int RollLevel(Venue venue)
         {
-            float level = 1f + Career.SetsPlayed * 0.5f + (venue != null ? venue.FansNeeded / 5f : 0f) + Random.Range(-1f, 1f);
+            float level = 1f + Career.SetsPlayed * 0.2f + (venue != null ? venue.FansNeeded / 5f : 0f) + Random.Range(-1f, 1f);
             int cap = venue != null ? System.Math.Min(MaxPersonLevel, venue.MaxPersonLevel) : MaxPersonLevel;
             return System.Math.Max(1, System.Math.Min(cap, (int)System.Math.Round(level)));
         }
@@ -1173,18 +1341,20 @@ namespace MusicWorld.Core
         /// <summary>A person's "hit points" (resistance) at a level, before the venue's multiplier: +45% a level.</summary>
         public static float HitPointsFor(int level) => Random.Range(18f, 30f) * (1f + 0.45f * (level - 1));
 
-        /// <summary>A person's tip: £1 at level 1, 30% more each level (about £3 at level 10, £5 at level 20),
-        /// scaled by the venue.</summary>
-        public static int TipFor(int level, Venue venue) =>
-            Mathf.Max(1, Mathf.RoundToInt(Random.Range(0.6f, 1f) * (1f + 0.3f * (level - 1)) * venue.TipMultiplier)); // (was 1-1.45, +15% a level)
+        /// <summary>What a person usually tips, in pounds: small change at level 1 (about 50p), climbing faster and faster
+        /// (about £1 at level 5, £1.90 at level 10, £4.50 at level 20), scaled by the venue.</summary>
+        public static float TipFor(int level, Venue venue)
+        {
+            int above = level - 1;
+            return (0.5f + 0.1f * above + 0.006f * above * above) * venue.TipMultiplier; // (was about £1, +30% a level, in whole pounds)
+        }
 
         /// <summary>A newcomer's level, toughness and tip, as for anyone passing by.</summary>
-        (float resistance, int tip, int level) PersonStats(Venue venue)
+        (float resistance, float tip, int level) PersonStats(Venue venue)
         {
-            int set = Career.SetsPlayed;
             int level = RollLevel(venue);
             float resistance = HitPointsFor(level) * venue.ResistanceMultiplier;
-            int tip = TipFor(level, venue);
+            float tip = TipFor(level, venue);
             return (resistance, tip, level);
         }
 
@@ -1244,8 +1414,8 @@ namespace MusicWorld.Core
                 dir = Random.value < 0.5f ? 1f : -1f;
                 pos = new Vector3(SpawnX(dir), PickLane().lane, 0f);
             }
-            int set = Career.SetsPlayed;
-            int tip = Mathf.Max(fan.Tip, Mathf.RoundToInt(Random.Range(1f, 1.45f) * (1f + 0.04f * Mathf.Min(set, 25)) * venue.TipMultiplier));
+            Career.SetFanLevel(fan, RollLevel(venue)); // (only if it isn't known: an older save)
+            float tip = TipFor(fan.Level, venue); // by their own level, like everyone
             PasserBy.SpawnReturningFan(_busker, this, pos, dir, fan, speed, tip, group);
             return true;
         }
@@ -1325,7 +1495,7 @@ namespace MusicWorld.Core
 
         // Called by passers-by.
         /// <param name="grudging">Won over in the style they like least: they won't be humming the song.</param>
-        public void OnDefeated(int tip, bool becameFan, bool likedGenre, bool grudging = false)
+        public void OnDefeated(decimal tip, bool becameFan, bool likedGenre, bool grudging = false)
         {
             if (!grudging) SpreadCurrentSong(likedGenre, becameFan);
             if (tip > 0) _busker.AddCoin();
@@ -1334,8 +1504,10 @@ namespace MusicWorld.Core
             SetListeners++;
             if (likedGenre) SetLikedIt++;
             EarnXp(_busker.CurrentGenre, Career.DefeatXp);
+            EarnHeroXp(Career.HeroXpPerWin);
             if (becameFan)
             {
+                EarnHeroXp(Career.HeroXpPerFan);
                 EarnXp(_busker.CurrentGenre, Career.FanXp);
                 SetNewFans++;
                 Career.Fans++;
@@ -1353,7 +1525,7 @@ namespace MusicWorld.Core
 
         /// <summary>Extra tip from a listener who enjoyed their favourite style.</summary>
         /// <summary>A listener has dropped a tip in the guitar case.</summary>
-        public void OnTipDropped(int tip)
+        public void OnTipDropped(decimal tip)
         {
             if (tip <= 0) return;
             SetTips += tip;
