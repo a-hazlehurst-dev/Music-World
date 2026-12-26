@@ -39,6 +39,7 @@ namespace MusicWorld.UI
             _session = session;
             _busker = busker;
             _cam = cam;
+            useGUILayout = false; // nothing here uses GUILayout, and without it the whole HUD is gone through once a frame, not twice
         }
 
         void OnGUI()
@@ -511,6 +512,8 @@ namespace MusicWorld.UI
         /// <summary>A plain filled rectangle (Pill's rounded corners make a mess of very thin shapes).</summary>
         static void Line(Rect rect, Color color)
         {
+            if (_painting != null) { _painting.Box(rect, color); return; }
+            if (NothingToDraw) return;
             var old = GUI.color;
             GUI.color = color;
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
@@ -1423,13 +1426,13 @@ namespace MusicWorld.UI
         /// <summary>
         /// Is someone standing here (their feet) behind a building or tree, so it should hide them? Only if their
         /// feet are on the building's plot, or above a tree's foot with the tree in front of them. Anyone whose feet
-        /// are below a building's base is in front of it. (From last frame's buildings, which don't move.)
+        /// are below a building's base is in front of it. 
         /// </summary>
         bool BehindSomething(float x, float y)
         {
-            foreach (var r in _blockedPrev)
+            foreach (var r in _crowdBlocked)
                 if (x > r.x && x < r.xMax && y > r.y + 3f && y < r.yMax - 1f) return true;
-            foreach (var (r, foot) in _treesPrev)
+            foreach (var (r, foot) in _treesNow)
                 if (x + 5f > r.x && x - 5f < r.xMax && y < foot - 1f && y > r.y + r.height * 0.3f) return true;
             return false;
         }
@@ -2030,7 +2033,7 @@ namespace MusicWorld.UI
         /// The town map fills the whole screen when you're not playing. The top bar, the clock and the icons float over it; the map's own controls sit in a strip under the top bar,
         /// the venue card below that on the left and the Open now list on the right.
         /// </summary>
-        /// <summary>Windows to light up over the dark, gathered while the buildings are drawn this frame.</summary>
+        /// <summary>Windows to light up over the dark, gathered while the buildings are painted.</summary>
         readonly List<Rect> _litWindows = new List<Rect>();
         readonly List<(Rect pane, float slope)> _litSheared = new List<(Rect, float)>(); // slanting ones (the church's)
         static readonly Color MapNightShade = new Color(0.1f, 0.08f, 0.26f, 0.5f); // dusky blue-purple, like the scenes' evening light
@@ -2043,17 +2046,17 @@ namespace MusicWorld.UI
             if (GameClock.IsEvening)
             {
                 Line(new Rect(-10f, -10f, _w + 20f, _h + 20f), MapNightShade);
-                foreach (var pane in _litWindows) Line(pane, MapLitWindow);
-                foreach (var (pane, slope) in _litSheared) Sheared(pane, slope, 0f, MapLitWindow);
+                if (_windowPicture == null && _windowShapes != null)
+                {
+                    _windowPicture = _windowShapes.Paint(_groundPicture.width, _groundPicture.height, _paintedScale);
+                    _windowShapes = null;
+                }
+                DrawTownPicture(_windowPicture);
             }
-            _litWindows.Clear();
-            _litSheared.Clear();
         }
 
         void DrawMap()
         {
-            _litWindows.Clear();
-            _litSheared.Clear();
             var map = new Rect(0f, 0f, _w, _h);
             Line(map, MapGrass);
 
@@ -2089,87 +2092,23 @@ namespace MusicWorld.UI
             GUI.BeginGroup(map);
             _openListLocal = new Rect(_openList.x - map.x, _openList.y - map.y, _openList.width, _openList.height);
             _mapGroupSize = new Vector2(map.width, map.height);
+            PaintTown();
             var town = new Rect((MapMarginX - _mapPan.x) * TownW, (MapMarginY - _mapPan.y) * TownH, TownW, TownH);
             _town = town;
             _townStatic = town;
-            // Roads first (the river and the bridges go over them), so the junctions join up cleanly.
-            Road(Sub(town, -MapMarginX, 0.4f, 1f + 2f * MapMarginX, 0.05f));
-            Road(Sub(town, 0.4f, -MapMarginY, 0.04f, 0.78f + MapMarginY));  // ends at the river road
-            Road(Sub(town, 0.76f, -MapMarginY, 0.04f, 0.78f + MapMarginY)); // ends at the river road
-            Road(Sub(town, 0.4f, 0.74f, 0.6f, 0.04f));
-            Road(Sub(town, 0.55f, 0.74f, 0.05f, 0.26f)); // the road down to the old bridge
-            DrawOutskirts(town);
-
-            // Town centre scenery: river, park, roads and blocks of buildings.
-            Pill(Sub(town, -MapMarginX - 0.06f, 0.88f, 1f + 2f * MapMarginX + 0.12f, 0.1f), MapRiver); // on past both edges
-            Pill(Sub(town, 0.04f, 0.55f, 0.3f, 0.3f), MapPark);
-            for (int i = 0; i < 7; i++)
-            {
-                // Each clump of the park's trees: two or three of different sizes.
-                var spot = Sub(town, 0.06f + (i % 4) * 0.065f, 0.58f + (i / 4) * 0.12f, 0.05f, 0.08f);
-                MapTree(new Vector2(spot.x + spot.width * 0.3f, spot.y + spot.height * 0.55f), 34f, 300 + i * 3);
-                MapTree(new Vector2(spot.x + spot.width * 0.75f, spot.y + spot.height * 0.7f), 28f, 301 + i * 3);
-                if (i % 2 == 0) MapTree(new Vector2(spot.x + spot.width * 0.5f, spot.yMax), 30f, 302 + i * 3);
-            }
-            DrawBridges(town);
+            // The still parts come from pictures of the town, painted once; whatever moves goes on in between.
+            PlaceTown(town);
+            DrawTownPicture(_groundPicture);
+            DrawMooredBoats(town);
+            DrawHarbourBridge(town);
             DrawMapCars(town);
-            // Keep the way in to each place clear of buildings.
-            _keepClear.Clear();
-            // Last frame's buildings and trees, for working out who's behind them before they're drawn this frame.
-            _blockedPrev.Clear(); _blockedPrev.AddRange(_crowdBlocked);
-            _treesPrev.Clear(); _treesPrev.AddRange(_treesNow);
-            _treesNow.Clear();
-            _crowdBlocked.Clear();
-            _crowdBlocked.Add(ChurchYard(town));
-            foreach (int place in TownMap.Places())
-            {
-                bool shown = !Career.IsWorkplace(place) || Career.HasJob(Career.WorkplaceJob(place));
-                bool hasCorner = TownMap.PathCorner(place, out var corner);
-                bool hasPath = MapPathRects(town, TownMap.PathStart(place), hasCorner ? corner : TownMap.PathJoin(place), out var way, out var plaza);
-                if (shown && hasPath) _keepClear.Add(way);
-                if (shown && hasCorner && MapPathRects(town, corner, TownMap.PathJoin(place), out var way2, out _)) _keepClear.Add(way2);
-                if (IsBuildingPlace(place)) { _keepClear.Add(PlaceBuildingPlot(town, place)); _crowdBlocked.Add(PlaceBuildingPlot(town, place)); }
-                else if (shown) _keepClear.Add(plaza);
-            }
-            // The districts in two passes, so people on the streets go between the ground and the buildings:
-            // a building in front of someone hides them, and they show in front of one behind them.
-            _districtPass = 1;
-            DrawDistricts(town);
             DrawMapWalkers(town, WalkersBehind); // only those truly behind a building or tree: it hides them
-            _districtPass = 2;
-            DrawDistricts(town);
-            _districtPass = 0;
+            DrawTownPicture(_standingPicture);
+            DrawSouthbankShips(town);
             DrawMapWalkers(town, WalkersOnWalkways); // on the promenades and the footbridge, over their paving
             DrawDistrictLabels(town);
-
-            DrawRailway(town);
-
-            // Paths from each place to its nearest road.
-            foreach (int place in TownMap.Places())
-            {
-                if (!Career.IsWorkplace(place) || Career.HasJob(Career.WorkplaceJob(place)))
-                {
-                    // Market Square's path starts at the edge of its own plaza, not in the middle of it.
-                    var from = TownMap.PositionOf(place);
-                    if (place == 0) from.y = 0.215f + 0.17f;
-                    // The footbridge venue is on the bridge itself: no path, no square.
-                    bool onBridge = place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.Footbridge;
-                    if (place == BandstandIndex) DrawBandstandPath(town);
-                    else if (IsBuildingPlace(place))
-                    {
-                        // From the front door: down to the road, along to one at the side, or round the corner.
-                        var door = TownMap.PathStart(place);
-                        if (TownMap.PathCorner(place, out var corner))
-                        {
-                            DrawMapPath(town, door, corner, false);
-                            DrawMapPath(town, corner, TownMap.PathJoin(place), false);
-                        }
-                        else DrawMapPath(town, door, TownMap.PathJoin(place), false);
-                    }
-                    else if (!onBridge) DrawMapPath(town, from, TownMap.PathJoin(place), place != 0);
-                }
-                if (IsBuildingPlace(place)) DrawPlaceBuilding(town, place);
-            }
+            DrawTownPicture(_placePicture);
+            DrawNeonSign(town);
             _hoverPlace = int.MinValue;
 
             DrawMapWalkers(town, WalkersInFront); // everyone else on the streets, over the buildings behind them
@@ -2582,7 +2521,12 @@ namespace MusicWorld.UI
         /// Bridges wherever a road meets water: a stone deck a little wider than the road, with parapets
         /// down both sides. Drawn over the river (and the harbour) so the roads run on across.
         /// </summary>
-        void DrawBridges(Rect town)
+        void DrawFixedBridges(Rect town) => DrawBridges(town, false);
+
+        /// <summary>The drawbridge, drawn live as it opens and shuts.</summary>
+        void DrawHarbourBridge(Rect town) => DrawBridges(town, true);
+
+        void DrawBridges(Rect town, bool drawbridge)
         {
             // (x, road width, top, length), in town fractions: the river runs 0.88-0.98 down, the harbour 0.5-0.98.
             (float x, float w, float top, float len, bool draw)[] spans =
@@ -2598,6 +2542,7 @@ namespace MusicWorld.UI
             const float edge = 0.008f, rail = 0.004f;
             foreach (var b in spans)
             {
+                if (b.draw != drawbridge) continue;
                 float dx = b.x - edge, dw = b.w + 2f * edge;
                 if (b.draw && TownMap.DrawbridgeUp)
                 {
@@ -2748,6 +2693,27 @@ namespace MusicWorld.UI
                     Dot(new Rect(bx + 1f, q.y + 5f, 3f, 2.5f), Color.Lerp(Palette.Ink, Palette.Cream, 0.45f));
                 }
             }
+            // Containers stacked on the quay, clear of the crane legs.
+            Color[] boxes = { Palette.AwningRed, Palette.Teal, Palette.Butter, new Color(0.35f, 0.5f, 0.75f), Palette.Leaf };
+            foreach (var (cx, stack, seed) in new[] { (0.66f, 2, 1), (0.69f, 1, 2), (0.9f, 2, 3), (0.93f, 1, 4), (1.31f, 2, 5) })
+            {
+                var foot = Sub(town, cx, 0.978f, 0f, 0f);
+                for (int k = 0; k < stack; k++)
+                {
+                    var c = boxes[(seed * 3 + k) % boxes.Length];
+                    var box = new Rect(foot.x, foot.y + 10f - k * 6f, 18f, 9f);
+                    if (k == 0) Line(new Rect(box.x + 3f, box.yMax - 1f, box.width, 3f), new Color(0.2f, 0.22f, 0.3f, 0.25f));
+                    Line(new Rect(box.x - 1f, box.y - 1f, box.width + 2f, box.height + 2f), Color.Lerp(c, Palette.Ink, 0.55f));
+                    Line(box, c);
+                    Line(new Rect(box.x, box.y, box.width, 3f), Color.Lerp(c, Palette.Cream, 0.3f)); // its top
+                    for (float rx = box.x + 3f; rx < box.xMax - 1f; rx += 3f) Line(new Rect(rx, box.y + 3f, 0.75f, box.height - 3f), Color.Lerp(c, Palette.Ink, 0.25f));
+                }
+            }
+        }
+
+        /// <summary>What moves along the Southbank quay: the barge and the cargo ship at their moorings, and the cranes over them.</summary>
+        void DrawSouthbankShips(Rect town)
+        {
             // A barge tied up in the river, and its mooring lines.
             var barge = Sub(town, 0.73f, 0.9525f, 0f, 0f); // (its cabin clear of the crane, which reaches over its containers)
             MapBoat(new Vector2(barge.x, barge.y), 120f, BoatKind.Cargo, false);
@@ -2777,22 +2743,6 @@ namespace MusicWorld.UI
                         var p = Vector2.Lerp(a, b, t);
                         Line(new Rect(p.x - 0.6f, p.y - 0.6f, 1.4f, 1.4f), new Color(0.85f, 0.78f, 0.6f));
                     }
-                }
-            }
-            // Containers stacked on the quay, clear of the crane legs.
-            Color[] boxes = { Palette.AwningRed, Palette.Teal, Palette.Butter, new Color(0.35f, 0.5f, 0.75f), Palette.Leaf };
-            foreach (var (cx, stack, seed) in new[] { (0.66f, 2, 1), (0.69f, 1, 2), (0.9f, 2, 3), (0.93f, 1, 4), (1.31f, 2, 5) })
-            {
-                var foot = Sub(town, cx, 0.978f, 0f, 0f);
-                for (int k = 0; k < stack; k++)
-                {
-                    var c = boxes[(seed * 3 + k) % boxes.Length];
-                    var box = new Rect(foot.x, foot.y + 10f - k * 6f, 18f, 9f);
-                    if (k == 0) Line(new Rect(box.x + 3f, box.yMax - 1f, box.width, 3f), new Color(0.2f, 0.22f, 0.3f, 0.25f));
-                    Line(new Rect(box.x - 1f, box.y - 1f, box.width + 2f, box.height + 2f), Color.Lerp(c, Palette.Ink, 0.55f));
-                    Line(box, c);
-                    Line(new Rect(box.x, box.y, box.width, 3f), Color.Lerp(c, Palette.Cream, 0.3f)); // its top
-                    for (float rx = box.x + 3f; rx < box.xMax - 1f; rx += 3f) Line(new Rect(rx, box.y + 3f, 0.75f, box.height - 3f), Color.Lerp(c, Palette.Ink, 0.25f));
                 }
             }
             // Two dockside cranes: a yellow tower on the quay, its jib reaching out over the water with a hook.
@@ -2998,6 +2948,12 @@ namespace MusicWorld.UI
 
             // Harbour where the river meets the sea in the east.
             Pill(Sub(town, 1.02f, 0.5f, 0.38f, 0.48f), MapRiver);
+            DrawQuay(town);
+        }
+
+        /// <summary>The boats moored in the harbour, bobbing.</summary>
+        void DrawMooredBoats(Rect town)
+        {
             // (The cargo ship ties up at the Southbank quay now: see DrawSouthbankQuay.)
             for (int i = 0; i < 3; i++)
             {
@@ -3006,7 +2962,6 @@ namespace MusicWorld.UI
                 var spot = Sub(town, bx, by, 0.05f, 0.03f); // clear of the docks wharf
                 MapBoat(new Vector2(spot.center.x, spot.center.y), 110f, i == 0 ? BoatKind.Fishing : i == 1 ? BoatKind.Cruiser : BoatKind.Sail, false);
             }
-            DrawQuay(town);
         }
 
         /// <summary>
@@ -3127,7 +3082,7 @@ namespace MusicWorld.UI
                 for (int k = 1; k <= 3; k++)
                     Dot(new Rect(r.x - k * 10f * s * 2f, r.center.y - (3f + k * 2f) * s + 2f, 18f * s * 2f, (6f + k * 4f) * s), new Color(1f, 1f, 1f, 0.35f - k * 0.09f));
             Dot(new Rect(r.x + 6f * s, r.y + 22f * s, r.width * 0.9f, 20f * s), new Color(0.15f, 0.3f, 0.4f, 0.2f)); // shadow on the water
-            GUI.DrawTexture(r, BoatArt.Get(kind));
+            if (!NothingToDraw) GUI.DrawTexture(r, BoatArt.Get(kind));
         }
 
         static readonly Color MapPavement = new Color(0.93f, 0.92f, 0.88f);
@@ -3233,10 +3188,7 @@ namespace MusicWorld.UI
             Dot(new Rect(foot.x - size * 0.22f, foot.y - size * 0.1f, size * 0.75f, size * 0.32f), new Color(0.2f, 0.24f, 0.3f, 0.2f));
             var r = new Rect(foot.x - TreeArt.Foot.x * s, foot.y - TreeArt.Foot.y * s, TreeArt.Width * s, TreeArt.Height * s);
             if (_districtPass == 2) _treesNow.Add((r, foot.y));
-            var old = GUI.color;
-            GUI.color = tint;
-            GUI.DrawTexture(r, TreeArt.Get(kind));
-            GUI.color = old;
+            DrawMapPicture(r, TreeArt.Get(kind), WholePicture, tint);
         }
 
         void MapTree(Vector2 foot, float size, int seed) =>
@@ -3259,7 +3211,7 @@ namespace MusicWorld.UI
             var r = new Rect(area.x + 3f, area.y + 3f, area.width - 6f, area.height - 6f);
             if (r.width <= 0f || r.height <= 0f) return;
             var tex = PavingArt.Get(kind);
-            GUI.DrawTextureWithTexCoords(r, tex, new Rect(r.x / tex.width, -r.yMax / tex.height, r.width / tex.width, r.height / tex.height));
+            DrawMapPicture(r, tex, new Rect(r.x / tex.width, -r.yMax / tex.height, r.width / tex.width, r.height / tex.height), Color.white);
         }
 
         /// <summary>The market square in the town centre, open to the road along its south side; Market Square's pin is in the middle.</summary>
@@ -3397,7 +3349,7 @@ namespace MusicWorld.UI
                 {
                     var pane = new Rect(naveTop.x + shift + first + k * 11f, nwy, 4f, 8f);
                     Sheared(pane, lean, 0f, Color.Lerp(RoofGlass, Color.Lerp(ChurchStone, Palette.Ink, 0.28f), 0.25f));
-                    if (GameClock.IsEvening && (k * 5 & 7) < 5) _litSheared.Add((pane, lean));
+                    if ((k * 5 & 7) < 5) _litSheared.Add((pane, lean));
                 }
             }
             var top = new Rect(tower.x - towerH * 0.45f, tower.y - towerH, tower.width, tower.height);
@@ -3556,7 +3508,7 @@ namespace MusicWorld.UI
                         col++;
                         continue; // kept clear
                     }
-                    _crowdBlocked.Add(cell); // somewhere nobody stands about on the map (this runs once a frame, in pass 2)
+                    _crowdBlocked.Add(cell); // somewhere nobody stands about on the map (in pass 2)
                     float pick = Rand(seed, 3000 + k);
                     var colour = Color.Lerp(palette[(int)(Rand(seed, 4000 + k) * palette.Length) % palette.Length], Palette.Cream, 0.35f + 0.15f * Rand(seed, 5000 + k));
                     if (residential)
@@ -3714,13 +3666,8 @@ namespace MusicWorld.UI
         /// <summary>A parked car from above, in its colour; `noseDown` turns it to face down the map.</summary>
         static void DrawCar(Rect r, Color colour, bool noseDown)
         {
-            var old = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.18f);
-            GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1.5f, r.width, r.height), PlaceholderArt.Car);
-            GUI.color = colour;
-            if (noseDown) GUI.DrawTextureWithTexCoords(r, PlaceholderArt.Car, new Rect(0f, 1f, 1f, -1f));
-            else GUI.DrawTexture(r, PlaceholderArt.Car);
-            GUI.color = old;
+            DrawMapPicture(new Rect(r.x + 1f, r.y + 1.5f, r.width, r.height), PlaceholderArt.Car, WholePicture, new Color(0f, 0f, 0f, 0.18f));
+            DrawMapPicture(r, PlaceholderArt.Car, noseDown ? new Rect(0f, 1f, 1f, -1f) : WholePicture, colour);
         }
 
         static Color CarColour(int i)
@@ -3756,6 +3703,8 @@ namespace MusicWorld.UI
         void Tile(Rect rect, Color color)
         {
             if (rect.width <= 0f || rect.height <= 0f) return;
+            if (_painting != null) { _painting.Rounded(rect, color, _tile.border.left); return; }
+            if (NothingToDraw) return;
             var old = GUI.backgroundColor;
             GUI.backgroundColor = color;
             GUI.Box(rect, GUIContent.none, _tile);
@@ -3835,7 +3784,7 @@ namespace MusicWorld.UI
                         var pane = new Rect(plot.x + shift + first + k * 9f, fy, 5f, Mathf.Min(4f, height / floors - 3f));
                         Line(pane, glass);
                         // At night most windows are lit: drawn again over the dark (see DrawMapNight).
-                        if (GameClock.IsEvening && ((seed * 7 + f * 13 + k * 5) & 7) < 5) _litWindows.Add(pane);
+                        if (((seed * 7 + f * 13 + k * 5) & 7) < 5) _litWindows.Add(pane);
                     }
                 }
             }
@@ -4242,6 +4191,8 @@ namespace MusicWorld.UI
         /// and down by `dyPerX` for each pixel across.</summary>
         static void Sheared(Rect r, float dxPerY, float dyPerX, Color color)
         {
+            if (_painting != null) { _painting.Box(r, color, dxPerY, dyPerX); return; }
+            if (NothingToDraw) return;
             var old = GUI.matrix;
             var shear = Matrix4x4.identity;
             shear.m01 = dxPerY; shear.m03 = -dxPerY * r.y;
@@ -4869,13 +4820,7 @@ namespace MusicWorld.UI
             var doorColour = pub ? new Color(0.45f, 0.29f, 0.2f) : club ? new Color(0.3f, 0.2f, 0.36f) : new Color(0.36f, 0.44f, 0.6f);
             if (club)
             {
-                // A neon sign over the door: a dark board with a pink and a teal tube that glow a little after dark.
-                float glow = GameClock.IsEvening ? 0.35f + 0.1f * Mathf.Sin(Time.unscaledTime * 3f) : 0.12f;
-                var board = new Rect(door.center.x - 24f, door.y - 13f, 48f, 9f);
-                Tile(new Rect(board.x - 4f, board.y - 4f, board.width + 8f, board.height + 8f), new Color(1f, 0.45f, 0.75f, glow));
-                Tile(board, new Color(0.22f, 0.16f, 0.28f));
-                Line(new Rect(board.x + 4f, board.y + 2f, board.width - 8f, 2f), new Color(1f, 0.5f, 0.78f));
-                Line(new Rect(board.x + 8f, board.y + 5.5f, board.width - 16f, 1.5f), new Color(0.45f, 0.95f, 0.95f));
+                // (Its neon sign is drawn live: see DrawNeonSign.)
                 // Little lit windows either side of the door.
                 for (int w = 0; w < 2; w++)
                 {
@@ -4888,6 +4833,23 @@ namespace MusicWorld.UI
             Line(door, doorColour);
             Line(new Rect(door.center.x - 0.5f, door.y + 1f, 1f, door.height - 1f), Color.Lerp(doorColour, Palette.Ink, 0.35f)); // double doors
             Line(new Rect(door.x + 2f, door.y + door.height * 0.55f, 1.5f, 1.5f), Palette.Butter);                // handle
+        }
+
+        /// <summary>The neon sign over the club's door: a dark board with a pink and a teal tube that glow a little after dark.</summary>
+        void DrawNeonSign(Rect town)
+        {
+            if (NothingToDraw) return;
+            for (int i = 0; i < Venue.All.Length; i++)
+            {
+                if (!IsNeonRow(i)) continue;
+                var plot = PlaceBuildingPlot(town, i);
+                float glow = GameClock.IsEvening ? 0.35f + 0.1f * Mathf.Sin(Time.unscaledTime * 3f) : 0.12f;
+                var board = new Rect(plot.x + 26f, plot.yMax - 25f, 48f, 9f);
+                Tile(new Rect(board.x - 4f, board.y - 4f, board.width + 8f, board.height + 8f), new Color(1f, 0.45f, 0.75f, glow));
+                Tile(board, new Color(0.22f, 0.16f, 0.28f));
+                Line(new Rect(board.x + 4f, board.y + 2f, board.width - 8f, 2f), new Color(1f, 0.5f, 0.78f));
+                Line(new Rect(board.x + 8f, board.y + 5.5f, board.width - 16f, 1.5f), new Color(0.45f, 0.95f, 0.95f));
+            }
         }
 
         static Color PlaceBuildingColour(int place)
@@ -5074,8 +5036,7 @@ namespace MusicWorld.UI
         readonly List<Rect> _drawnRoads = new List<Rect>(); // this frame's roads, for paths to meet their edge
         readonly List<Rect> _keepClear = new List<Rect>();   // paths and squares no building may stand on
         readonly List<Rect> _crowdBlocked = new List<Rect>(); // this frame's buildings, gardens and car parks (no crowds there)
-        readonly List<Rect> _blockedPrev = new List<Rect>();
-        readonly List<(Rect r, float foot)> _treesNow = new List<(Rect, float)>(), _treesPrev = new List<(Rect, float)>();
+        readonly List<(Rect r, float foot)> _treesNow = new List<(Rect, float)>();
 
         /// <summary>Hovering a place shows the way there along the roads, as a dotted line.</summary>
         void DrawRoutePreview(Rect town)
@@ -5533,6 +5494,8 @@ namespace MusicWorld.UI
 
         void Dot(Rect rect, Color color)
         {
+            if (_painting != null) { _painting.Disc(rect, color); return; }
+            if (NothingToDraw) return;
             var old = GUI.color;
             GUI.color = color;
             GUI.DrawTexture(rect, _circle);
@@ -6780,6 +6743,8 @@ namespace MusicWorld.UI
         void Pill(Rect rect, Color color)
         {
             if (rect.width <= 0f) return;
+            if (_painting != null) { _painting.Rounded(rect, color, _box.border.left); return; }
+            if (NothingToDraw) return;
             var old = GUI.backgroundColor;
             GUI.backgroundColor = color;
             GUI.Box(rect, GUIContent.none, _box);

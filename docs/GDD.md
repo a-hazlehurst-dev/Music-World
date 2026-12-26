@@ -596,7 +596,8 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   or the buildings' screens (home, Town Hall, Job Centre, Music Store, work), which sit on a plain backdrop.
   The start screen, where you choose your first style, still plays in front of a street. The profile (click
   the hero on the map) is a popup over the map, which stays behind it dimmed and not clickable.
-  When you're not playing, the town map fills the whole screen (no panel around it). The town is drawn at a
+  When you're not playing, the town map fills the whole screen (no panel around it). (The parts of the town that never move are painted once
+  into a few pictures when the map first opens, and again if you take or leave a job or resize the window; only what moves is drawn each frame.) The town is drawn at a
   fixed size, so a bigger screen just shows more of it. Everything else floats over it and stays visible:
   the top bar (who and where, the timeline, cash and fans, Options), the clock, the newspaper and level-up
   icons and the drag hint. (There's no condition bar on the map: the needs are on the profile.) The map's controls (Calendar, Go home, Rest
