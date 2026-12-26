@@ -83,7 +83,9 @@ namespace MusicWorld.UI
             if (played > 0)
             {
                 float next = Career.NextSetInspiration(i);
-                _placeTipLines.Add($"Played {(played == 1 ? "once" : $"{played} times")} in {Career.InspirationDays} days, next set {(next > 0f ? "+" : "")}{next:0} inspiration");
+                if (Career.TooManyInARow(i))
+                    _placeTipLines.Add($"Next set is the {Career.Ordinal(Career.SetsInARowAt(i) + 1)} in a row here: {next:0} inspiration");
+                else _placeTipLines.Add($"Played {(played == 1 ? "once" : $"{played} times")} in {Career.InspirationDays} days, next set {(next > 0f ? "+" : "")}{next:0} inspiration");
             }
             if (v.FavouredGenres.Length > 0) _placeTipLines.Add($"Likes {string.Join(" and ", v.FavouredGenres)}");
         }

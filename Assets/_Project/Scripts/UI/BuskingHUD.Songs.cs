@@ -114,7 +114,7 @@ namespace MusicWorld.UI
             float lift = Career.InspirationQuality;
             SetNeedMeter(new Rect(x, y, w, 44), "Inspiration", Career.Inspiration, Career.InspirationShown, Career.MaxInspiration, Career.WriteSongInspirationNow,
                 Career.PlainInspiration, InspirationColour, $"writing uses {Career.WriteSongInspirationNow:0}");
-            GUI.Label(new Rect(x, y + 46, w, 26), $"<size=16>Sets raise it, most at a venue you haven't played for {Career.InspirationDays} days. The same venue too often, or a day without a set, lowers it.</size>", _small);
+            GUI.Label(new Rect(x, y + 46, w, 26), $"<size=16>Sets raise it, most at a venue you haven't played for {Career.InspirationDays} days. More than {Career.SetsInARowAllowed} in a row at one venue, or a day without a set, lowers it.</size>", _small);
             y += 84;
 
             var (low, high) = Career.SongQualityRange(_songStyle);

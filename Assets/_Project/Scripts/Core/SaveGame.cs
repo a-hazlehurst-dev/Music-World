@@ -31,6 +31,7 @@ namespace MusicWorld.Core
         public float Inspiration = -1f; // -1: a save from before inspiration
         public int InspirationDay;
         public List<VenueDay> RecentSets = new List<VenueDay>();
+        public int SetsInARow;
         public bool Grumpy, TestMode, HasChosenStartingGenre;
         public int StartingGenre, CurrentGenre, Instrument, Gender;
         public string Name;

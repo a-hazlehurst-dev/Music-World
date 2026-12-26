@@ -335,14 +335,17 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   - **Playing raises it, by venue:** counting today and the two days before, the first set at a venue gives +10, the second +5 and
     the third +2. After that it's worn thin: the fourth takes 4 and each one more takes 8. The 3 days is one number
     (`InspirationDays`). A set shorter than an hour gives a share of its gain; one stopped by the police or by falling asleep gives none.
-  - **Few venues open:** while fewer than 4 venues are open to the hero, going back never gives less than +5.
+  - **No more than two in a row:** the third set in a row at one venue takes 4, the fourth 8, and the fifth and later 12 each, over any number of
+    days. Playing anywhere else ends the run, and so does 3 days away. It applies to everyone, except while only one venue is open to them.
+  - **Few venues open:** while fewer than 4 venues are open to the hero, going back after playing somewhere else never gives less than +5.
   - **A day without a set** takes 10, counted at midnight. (A set counts for the day it starts.)
   - **Writing a song uses 25**, or whatever's left. It never stops the hero writing. Before it's used, it changes the song's
     quality by 0.15 for each point above or below 60: -9 with none, +6 when full. Polishing and rehearsing neither use it nor depend on it.
-  - The last-set card says how it changed and why ("played here 3 times in 3 days"). The map's tooltip for a venue played in
+  - The last-set card says how it changed and why ("3rd set in a row here", "played here 3 times in 3 days"). The map's tooltip for a venue played in
     the last 3 days says what the next set there would do.
   - Balance: someone playing three sets a day around their nearest venues and writing every other day writes songs of the same quality as
-    before (23.8 on average for a new hero, 23 without inspiration). Always at one venue: 14.6. Always moving on: 28.9.
+    before (about 23.5 on average for a new hero, 23 without inspiration). Always at one venue: 14.4. Always moving on: 28.9. With only 2 or 3 venues open,
+    moving on after two sets keeps it at 28-29; three sets a day at one place, a different one each day, gives 19-25.
   - It's separate from creativity, which gives a new song a hidden chance of being a catchy one. A save from before inspiration starts at 60.
 - **Polishing:** 2 hours and 10 energy adds 5-9 quality the first time, 2 less each time after, plus up to 4 from songwriting, up to three times a song. **[Prototype]**
 - **Rehearsed** (0-100): how well the hero knows a song. A new one starts at 0. An hour's rehearsal at home (5 energy, on the Songs page, not under 40 energy) adds 20, and playing it
