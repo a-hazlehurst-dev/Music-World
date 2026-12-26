@@ -319,9 +319,11 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 - Walk along the street past the busker. Each has a resistance bar (their "defence") that only shows above their head once your music first hits them. **[Prototype]**
 - People walk round scenery, never through it: every solid prop (benches, trees, lamps, bins, stalls, flower
   beds, ticket booths, vending machines, pillars, signposts, picnic tables, barrels, the rope, the pub's bar,
-  tables, stools and amp) has an oval footprint on the ground. Walkers look about a metre ahead and bend round
-  anything in the way, on the side they're already on, and slide along its edge rather than into it. The prop
-  they're going to sit at (a bench, a stool) doesn't count. Other people are not obstacles. **[Prototype]**
+  tables, stools and amp) has an oval footprint on the ground. Props too close together to walk
+  between (a table and its stools, two crates) count as one. Along the street, walkers look a couple of metres ahead
+  and move over in good time to the nearest clear line past anything in their lane. Going to a seat, they come round
+  to its side of the table or bench and straight in, and getting up they step out the short way. Dogs go round props
+  too, and sit beside their owner's bench. Other people are not obstacles. **[Prototype]**
 - Each has a level, 1-20, shown above their head ("LV 3", hidden once they're won over; police and returning fans have none). **[Prototype]**
   - Level = 1 + a fifth of the sets you've played (was half: they climb slower now the hero does too) + 1 per 5 fans the venue needed to open, give or take 1, rounded and capped at 20. The Market Square is the easy starting spot: its people are never above level 3.
   - Their resistance ("hit points") = 18-30 x (1 + 0.45 per level above 1) x the venue's resistance multiplier (the reporter's x their toughness on top).
@@ -658,8 +660,10 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   The drawbridge opens to let boats through at 9am, noon, 3pm, 6pm and 9pm, for 20 minutes each time. While
   it's up, the map shows the two leaves raised (short stubs with shadows on the water), open water with a boat
   going through, flashing red lights and "Bridge up till 12:20". Nobody can cross it: any walk that would be on
-  the bridge while it's up (checked against the whole walk, so nobody is caught on it when it opens) goes round
-  by the old bridge instead, and the minutes shown are for the longer way. Trains are unaffected. The two centre roads
+  the bridge while it's up (checked for the minutes they'd be crossing, with 2 to spare either side) goes round
+  by the old bridge instead, and the minutes shown are for the longer way. Trains are unaffected
+  (a walk from the station at the far end counts from when the train gets in). The bridge on the map follows the time
+  shown while walking or waiting. The two centre roads
   now stop at the river road, with no dead-end stubs down to the water. **[Prototype]**
   On a venue's briefing, a **Fans here (N)** button lists that venue's fans: name, age, level when they became a fan, the styles they like and
   when they tend to come by (around the hour they became a fan, from an hour before to two after), sorted by
@@ -763,12 +767,13 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   queue and the others wait beside them. If the queue is full they walk on, and after 18 s of waiting
   they give up ("I'll pay on the train"). **[Prototype]**
 - **Turnstiles:** a row of turnstile gates across the walkway to the right of the pitch (5 lanes between
-  barrier cabinets), with an "ENTRANCE > / < EXIT" sign. People coming and going line up with a lane as they
-  reach it, and each person pushing through turns that lane's three-armed turnstile a third of a turn (its
+  barrier cabinets), with an "ENTRANCE > / < EXIT" sign. Everyone goes through the middle of a lane, never a
+  cabinet: passers-by, and also listeners, friends, reporters and police on their way to or from the busker. Each person pushing through turns that lane's three-armed turnstile a third of a turn (its
   lights go green while it turns, red when it's still). **[Prototype]**
 - **Railing:** from the front turnstile along to the end of the station, a railing ("TICKETS ONLY" signs)
   closes off the walkway beyond the gates, so the platform tunnels (all on that side) can only be reached
-  through the turnstiles. Tunnels before the gates are the way out. Passers-by don't plan stops or doors on
+  through the turnstiles. Anyone whose way crosses it goes round by the gates, and nobody stands to listen in
+  the gates or on the railing. Tunnels before the gates are the way out. Passers-by don't plan stops or doors on
   the far side of the railing from them. **[Prototype]**
 - Favoured styles are twice as likely to be the one a passer-by leans towards there.
 
@@ -1042,7 +1047,7 @@ The town is British: money shows as pounds (£) everywhere (amounts unchanged), 
 
 ## Cars on the map
 
-Just for show: 8 cars by day (3 late at night) drive round the town's roads (the streets and ring roads, not the footbridge or the promenades), in the left-hand lane (DriveOnLeft in BuskingHUD switches it), using the car parks' car turned to face the way it's going. At each junction a car turns at random or carries on, never straight back unless it's a dead end. Roads that reach the edge of the map run straight on past it (square to the edge, kerbs and dashes carrying on; the river too), and a car that reaches the edge drives off it; a new one comes in along another edge road out of sight, so the count stays the same. Each turn is a smooth curve (a cubic Bézier) from its lane on one road into its lane on the next, starting and ending 22 px either side of the junction; the car faces along the curve and eases down to about half speed for it, then back up. At a dead end in town (the rings' short stubs) it swings round in a wider U-turn into the other lane. Before turning it waits for room on the road it's turning into. They keep a gap behind the car in front and hold back at a junction while another car is pulling out of it, and they wait short of the harbour drawbridge while it's up. Drawn on the roads under everything else, and take no clicks.
+Just for show: 8 cars by day (3 late at night) drive round the town's roads (the streets and ring roads, not the footbridge or the promenades), in the left-hand lane (DriveOnLeft in BuskingHUD switches it), using the car parks' car turned to face the way it's going. At each junction a car turns at random or carries on, never straight back unless it's a dead end. Roads that reach the edge of the map run straight on past it (square to the edge, kerbs and dashes carrying on; the river too), and a car that reaches the edge drives off it; a new one comes in along another edge road out of sight, so the count stays the same. Each turn is a smooth curve (a cubic Bézier) from its lane on one road into its lane on the next, starting and ending 22 px either side of the junction; the car faces along the curve and eases down to about half speed for it, then back up. At a dead end in town it swings round in a wider U-turn into the other lane. Before turning it waits for room on the road it's turning into. They keep a gap behind the car in front and give way at junctions to anyone already crossing or turning, so they never drive through each other, and they wait short of the harbour drawbridge while it's up (one on it as it opens has just got across). They don't use the rings' short stubs below the south ring. Drawn on the roads under everything else, and take no clicks.
 
 **Stations.** At a busy station underpass, half arrive the same way (fade in somewhere round it, walk to the entrance under the pin and fade out going in) and half do the opposite: fade in at the entrance and walk off to a spot of their own, fading out there. Same numbers and cap as the other venues.
 

@@ -4,13 +4,17 @@ using UnityEngine;
 namespace MusicWorld.World
 {
     /// <summary>
-    /// A row of station turnstiles across the walkway. Passers-by line up with a lane as they reach it, and
-    /// each one who goes through turns that lane's three-armed turnstile a third of a turn (light green while it turns).
+    /// A row of station turnstiles across the walkway. People go through the middle of a lane (see
+    /// VenueScene.Way), and each one who goes through turns that lane's three-armed turnstile a third of a turn (light green while it turns).
     /// </summary>
     public class TicketGates : MonoBehaviour
     {
-        /// <summary>Lane width (between posts) and how far either side of the gates people line up with a lane.</summary>
-        const float LaneWidth = 0.8f, PostWidth = 0.3f, LineUpDistance = 1.8f, OpenDistance = 0.9f;
+        /// <summary>Lane width (between posts), and how near the gates someone in a lane turns its turnstile.</summary>
+        const float LaneWidth = 0.8f, OpenDistance = 0.7f;
+        static int Posts => Mathf.RoundToInt((BuskingSession.StreetMaxY - BuskingSession.StreetMinY) / LaneWidth) + 1;
+        static int LaneAt(float y) => Mathf.Clamp(Mathf.FloorToInt((y - BuskingSession.StreetMinY) / LaneWidth), 0, Posts - 2);
+        /// <summary>The middle of the lane nearest y: the way through, clear of the cabinets.</summary>
+        public static float LaneMiddle(float y) => BuskingSession.StreetMinY + (LaneAt(y) + 0.5f) * LaneWidth;
         const float HubLift = 0.42f, ArmLength = 0.5f, CabinetLength = 1.1f;
         /// <summary>How fast a turnstile turns (degrees a second); each person turns it 120.</summary>
         const float TurnSpeed = 300f;
@@ -30,7 +34,7 @@ namespace MusicWorld.World
             go.transform.SetParent(scene.transform, false);
             var gates = go.AddComponent<TicketGates>();
             gates._x = x;
-            int posts = Mathf.RoundToInt((BuskingSession.StreetMaxY - BuskingSession.StreetMinY) / LaneWidth) + 1;
+            int posts = Posts;
             gates._postY = new float[posts];
             gates._lights = new SpriteRenderer[posts];
             gates._arms = new Transform[posts - 1, 3];
@@ -114,19 +118,13 @@ namespace MusicWorld.World
             foreach (var set in _through) set.RemoveWhere(p => p == null || Mathf.Abs(p.transform.position.x - _x) > OpenDistance);
             foreach (var p in PasserBy.All)
             {
-                if (p == null || p.CurrentState != PasserBy.State.Walking) continue;
+                if (p == null || p.CurrentState == PasserBy.State.GoingInside) continue;
                 var pos = p.transform.position;
-                float dx = Mathf.Abs(pos.x - _x);
-                if (dx > LineUpDistance) continue;
-                int lane = Mathf.Clamp(Mathf.FloorToInt((pos.y - _postY[0]) / LaneWidth), 0, lanes - 1);
-                // Line up with the middle of the lane, so nobody walks through a cabinet.
-                p.KeepToLane(_postY[lane] + LaneWidth / 2f);
-                if (dx < OpenDistance)
-                {
-                    busy[lane] = true;
-                    // Pushing through: a third of a turn per person.
-                    if (_through[lane].Add(p)) _target[lane] += 120f;
-                }
+                if (Mathf.Abs(pos.x - _x) > OpenDistance || pos.y < _postY[0]) continue;
+                int lane = LaneAt(pos.y);
+                busy[lane] = true;
+                // Pushing through: a third of a turn per person.
+                if (_through[lane].Add(p)) _target[lane] += 120f;
             }
             for (int lane = 0; lane < lanes; lane++)
                 _angle[lane] = Mathf.MoveTowards(_angle[lane], _target[lane], TurnSpeed * dt);

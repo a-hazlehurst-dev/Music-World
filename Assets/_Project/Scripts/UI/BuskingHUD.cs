@@ -1518,11 +1518,15 @@ namespace MusicWorld.UI
             public int Next, NextRoad;   // the node it'll head for after To (chosen early, so it can turn smoothly)
             public float At;             // pixels along the way (past the stretch's length while turning at its end)
             public float Speed;          // eased towards the speed it wants
+            public bool GoneIn;          // past the give-way line for the junction ahead, so it carries on through
             public Color Colour;
         }
 
         /// <summary>How far before and after a junction a car's turn starts and ends (pixels), and how fast it takes it.</summary>
         const float CarTurnRadius = 22f, CarTurnSpeed = 0.55f;
+        /// <summary>How far short of the middle of a junction a car gives way to one crossing it, and how far past the
+        /// middle a car is when it's out of everyone's way (pixels).</summary>
+        const float CarGiveWay = 36f, CarClear = 32f;
 
         List<Vector2> _carNodes;
         List<List<(int to, int road)>> _carLinks;
@@ -1555,6 +1559,9 @@ namespace MusicWorld.UI
                 {
                     int n0 = CarNodeAt(points[i]), n1 = CarNodeAt(points[i + 1]);
                     if (n0 == n1) continue;
+                    // The rings' short stubs past the south ring go nowhere: cars don't bother with them.
+                    bool stub = CarLinkLength(n0, n1) < 40f && !IsEdgeNode(n0) && !IsEdgeNode(n1) && (i == 0 || i + 2 == points.Count);
+                    if (stub) continue;
                     _carLinks[n0].Add((n1, r));
                     _carLinks[n1].Add((n0, r));
                 }
@@ -1572,8 +1579,9 @@ namespace MusicWorld.UI
 
         float CarLinkLength(int from, int to)
         {
-            var d = _carNodes[to] - _carNodes[from];
-            return Mathf.Sqrt(d.x * TownW * d.x * TownW + d.y * TownH * d.y * TownH);
+            // (As drawn: the river takes up a little more room on the map than in the town's own measure.)
+            float dx = (_carNodes[to].x - _carNodes[from].x) * TownW, dy = (RY(_carNodes[to].y) - RY(_carNodes[from].y)) * TownH;
+            return Mathf.Sqrt(dx * dx + dy * dy);
         }
 
         /// <summary>
@@ -1632,7 +1640,34 @@ namespace MusicWorld.UI
                     }
                     // The drawbridge: stop short of it while it's up.
                     float stopAt = DrawbridgeStop(car.From, car.To);
-                    if (stopAt >= 0f && TownMap.DrawbridgeUp && car.At <= stopAt) step = Mathf.Min(step, stopAt - car.At);
+                    if (stopAt >= 0f && DrawbridgeUp)
+                    {
+                        float across = stopAt + 2f * CarLength + (RY(TownMap.DrawbridgeBottom) - RY(TownMap.DrawbridgeTop)) * TownH, over = across;
+                        if (car.At <= stopAt) step = Mathf.Min(step, stopAt - car.At);
+                        // On it as it goes up (time can jump): it had just got across, behind anyone already there; or
+                        // if they're queuing back to the bridge, it hadn't set off yet.
+                        else if (car.At < across)
+                        {
+                            float back = stopAt;
+                            for (int j = 0; j < count; j++)
+                            {
+                                var o = _mapCars[j];
+                                if (j == i || o.From != car.From || o.To != car.To) continue;
+                                if (o.At >= across) over = Mathf.Min(over, o.At - CarGap);
+                                else if (o.At <= stopAt) back = Mathf.Min(back, o.At - CarGap);
+                            }
+                            if (over < across) over = Mathf.Max(0f, back);
+                            car.At = over;
+                            step = 0f;
+                        }
+                    }
+                    // Give way: short of a junction, wait for anyone going across it.
+                    float giveWay = length - CarGiveWay;
+                    if (car.Next >= 0 && !car.GoneIn && car.At <= giveWay && car.At + step > giveWay)
+                    {
+                        if (JunctionBusy(i, count)) step = Mathf.Max(0f, giveWay - car.At);
+                        else car.GoneIn = true;
+                    }
                     if (step <= 0f) car.Speed = 0f;
                     car.At += step;
                     // Off the edge of the map: a new car comes in along another road from the edge (the same
@@ -1642,7 +1677,11 @@ namespace MusicWorld.UI
                         var entries = EdgeNodes();
                         int e = entries[UnityEngine.Random.Range(0, entries.Count)];
                         var link = _carLinks[e][0];
-                        car.From = e; car.To = link.to; car.Road = link.road; car.At = -50f;
+                        // (Not on top of one just setting off from there: wait, and try again.)
+                        bool room = true;
+                        for (int j = 0; j < count; j++) if (j != i && _mapCars[j].From == e && _mapCars[j].At < CarGap - 50f) room = false;
+                        if (!room) continue;
+                        car.From = e; car.To = link.to; car.Road = link.road; car.At = -50f; car.GoneIn = false;
                         PickNextTurn(ref car);
                         length = CarLinkLength(car.From, car.To);
                         r = CarR(car);
@@ -1651,7 +1690,7 @@ namespace MusicWorld.UI
                     else if (car.Next >= 0 && car.At >= length + r)
                     {
                         float over = car.At - length;
-                        car.From = car.To; car.To = car.Next; car.Road = car.NextRoad; car.At = over;
+                        car.From = car.To; car.To = car.Next; car.Road = car.NextRoad; car.At = over; car.GoneIn = false;
                         PickNextTurn(ref car);
                         length = CarLinkLength(car.From, car.To);
                         r = CarR(car);
@@ -1681,8 +1720,28 @@ namespace MusicWorld.UI
             }
         }
 
-        /// <summary>At the end of its stretch, where the car goes next: another road at random (or straight on), never
-        /// straight back unless it's a dead end.</summary>
+        /// <summary>Is another car on its way across the junction ahead of this one? (Not one just in front going straight
+        /// on, one coming out into the other lane of this car's own road, or one coming straight the other way while
+        /// this car goes straight on too. Making room on the road it's heading into is seen to separately.)</summary>
+        bool JunctionBusy(int me, int count)
+        {
+            var car = _mapCars[me];
+            bool straight = Straight(car.From, car.To, car.Next);
+            for (int j = 0; j < count; j++)
+            {
+                if (j == me) continue;
+                var o = _mapCars[j];
+                if (o.To == car.To && o.From != car.From && o.GoneIn)
+                {
+                    if (straight && o.Next == car.From && Straight(o.From, o.To, o.Next)) continue;
+                    return true;
+                }
+                if (o.To == car.To && o.From == car.From && o.GoneIn && !Straight(o.From, o.To, o.Next)) return true; // turning, just in front
+                if (o.From == car.To && o.To != car.From && o.At < CarClear) return true;
+            }
+            return false;
+        }
+
         /// <summary>Car.Next for a car driving off the edge of the map.</summary>
         const int OffTheMap = -2;
 
@@ -1704,6 +1763,8 @@ namespace MusicWorld.UI
             return _edgeNodes;
         }
 
+        /// <summary>At the end of its stretch, where the car goes next: another road at random (or straight on), never
+        /// straight back unless it's a dead end.</summary>
         void PickNextTurn(ref MapCar car)
         {
             if (IsEdgeNode(car.To)) { car.Next = OffTheMap; return; } // drive on out of town
@@ -1745,7 +1806,7 @@ namespace MusicWorld.UI
             float lo = Mathf.Min(a.y, b.y), hi = Mathf.Max(a.y, b.y);
             if (lo > TownMap.DrawbridgeTop || hi < TownMap.DrawbridgeBottom) return -1f;
             float edge = a.y < b.y ? TownMap.DrawbridgeTop : TownMap.DrawbridgeBottom;
-            return Mathf.Max(0f, Mathf.Abs(edge - a.y) * TownH - CarLength);
+            return Mathf.Max(0f, Mathf.Abs(RY(edge) - RY(a.y)) * TownH - CarLength);
         }
 
         /// <summary>A car from above (the car parks' car), centred at `centre` and turned clockwise by `degrees` from nose-up.</summary>
@@ -1895,7 +1956,8 @@ namespace MusicWorld.UI
                 }
                 // Where they come from: anywhere round it, 70-150 px off, with a clear way in.
                 Vector2 from = to;
-                for (int attempt = 0; attempt < 60; attempt++)
+                bool way = false;
+                for (int attempt = 0; attempt < 400 && !way; attempt++)
                 {
                     float angle = Rand(seed, 300 + attempt) * Mathf.PI * 2f;
                     float r = Mathf.Lerp(70f, 150f, Mathf.Sqrt(Rand(seed, 400 + attempt)));
@@ -1906,8 +1968,9 @@ namespace MusicWorld.UI
                         if ((o.From - offset).magnitude < 16f) { clash = true; break; }
                     if (clash) continue;
                     from = offset;
-                    break;
+                    way = true;
                 }
+                if (!way) continue; // nowhere to come from: better one fewer than somebody who doesn't walk
                 trips.Add(new CrowdTrip { From = from, To = to });
             }
             _crowdTrips[key] = trips;
@@ -2534,6 +2597,10 @@ namespace MusicWorld.UI
         /// <summary>The drawbridge, drawn live as it opens and shuts.</summary>
         void DrawHarbourBridge(Rect town) => DrawBridges(town, true);
 
+        /// <summary>The time of day the map is showing: the clock, plus how far into a walk or a wait we are.</summary>
+        int MinuteShown => (GameClock.MinuteOfDay + Mathf.FloorToInt(PendingMinutes)) % GameClock.MinutesPerDay;
+        bool DrawbridgeUp => TownMap.DrawbridgeDownAt(MinuteShown) >= 0;
+
         void DrawBridges(Rect town, bool drawbridge)
         {
             // (x, road width, top, length), in town fractions: the river runs 0.88-0.98 down, the harbour 0.5-0.98.
@@ -2552,7 +2619,7 @@ namespace MusicWorld.UI
             {
                 if (b.draw != drawbridge) continue;
                 float dx = b.x - edge, dw = b.w + 2f * edge;
-                if (b.draw && TownMap.DrawbridgeUp)
+                if (b.draw && DrawbridgeUp)
                 {
                     DrawRaisedDrawbridge(town, b.x, b.w, b.top, b.len, dx, dw);
                     continue;
@@ -2918,7 +2985,7 @@ namespace MusicWorld.UI
             var boat = Sub(town, x + w / 2f - 0.035f + drift, mid - 0.018f, 0.07f, 0.036f);
             MapBoat(new Vector2(boat.center.x, boat.center.y), boat.width, BoatKind.Sail, true);
             DrawBridgeTowers(town, top, len, dx, dw, true);
-            int down = TownMap.DrawbridgeDownAt(GameClock.MinuteOfDay);
+            int down = TownMap.DrawbridgeDownAt(MinuteShown);
             MapLabel(town, new Vector2(1.12f, 0.9f), $"Bridge up till {GameClock.Format(down % (24 * 60))}");
         }
 
@@ -4347,17 +4414,16 @@ namespace MusicWorld.UI
         void AddWalk(int from, int to)
         {
             if (from == to) return;
-            var route = TownMap.Route(from, to);
-            float length = TownMap.RouteLength(route), minutes = TownMap.TravelMinutes(from, to);
             float start = _legMinutes.Count > 0 ? _legMinutes[_legMinutes.Count - 1] : 0f, walked = 0f;
+            int later = Mathf.RoundToInt(start); // after a train ride, the drawbridge may have moved
+            var route = TownMap.Route(from, to, later);
+            float length = TownMap.RouteLength(route), minutes = TownMap.TravelMinutes(from, to, later);
             for (int i = 0; i < route.Count; i++)
             {
                 if (i > 0)
                 {
                     // The bandstand's path curves across the grass: follow it, at the same pace.
-                    bool fromPin = (route[i - 1] - BandstandPin).magnitude < 1e-3f && (route[i] - BandstandJoin).magnitude < 1e-3f;
-                    bool toPin = (route[i] - BandstandPin).magnitude < 1e-3f && (route[i - 1] - BandstandJoin).magnitude < 1e-3f;
-                    if (fromPin || toPin)
+                    if (OnBandstandPath(route[i - 1], route[i], out bool fromPin))
                     {
                         float leg = TownMap.Distance(route[i - 1], route[i]);
                         for (int k = 1; k < 8; k++)
@@ -4370,6 +4436,13 @@ namespace MusicWorld.UI
                 }
                 AddPoint(route[i], start + (length > 0f ? walked / length : 1f) * minutes, false);
             }
+        }
+
+        /// <summary>Is this stretch of a route the bandstand's path (which curves), and does it start at the bandstand?</summary>
+        static bool OnBandstandPath(Vector2 a, Vector2 b, out bool fromPin)
+        {
+            fromPin = (a - BandstandPin).magnitude < 1e-3f && (b - BandstandJoin).magnitude < 1e-3f;
+            return fromPin || ((b - BandstandPin).magnitude < 1e-3f && (a - BandstandJoin).magnitude < 1e-3f);
         }
 
         void AddRide(TrainTrip trip)
@@ -5052,7 +5125,15 @@ namespace MusicWorld.UI
         void DrawRoutePreview(Rect town)
         {
             if (Travelling || _choice != null || _hoverPlace == int.MinValue || _hoverPlace == Career.Location) return;
-            var route = TownMap.Route(Career.Location, _hoverPlace);
+            var way = TownMap.Route(Career.Location, _hoverPlace);
+            // The same way the hero will go, round the curve of the bandstand's path.
+            var route = new List<Vector2> { way[0] };
+            for (int i = 1; i < way.Count; i++)
+            {
+                if (OnBandstandPath(way[i - 1], way[i], out bool fromPin))
+                    for (int k = 1; k < 8; k++) route.Add(BandstandCurve(fromPin ? k / 8f : 1f - k / 8f));
+                route.Add(way[i]);
+            }
             float length = TownMap.RouteLength(route);
             for (float d = 0.03f; d < length - 0.03f; d += 0.025f)
             {

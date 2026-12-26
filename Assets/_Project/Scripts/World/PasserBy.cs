@@ -294,8 +294,6 @@ namespace MusicWorld.World
             All.Add(this);
         }
 
-        /// <summary>Walk along this line from now on (they drift over to it), e.g. to pass through a ticket gate.</summary>
-        public void KeepToLane(float y) => _laneY = y;
 
         float _startleTimer;
 
@@ -347,12 +345,43 @@ namespace MusicWorld.World
         bool _hasGoal;
         Vector3 _goal;
 
-        /// <summary>A step towards a spot (steered round props at the end of the frame: see Update).</summary>
+        /// <summary>A step towards a spot (steered round props at the end of the frame: see Update). At a station that's
+        /// by way of the ticket gates, if they're in between.</summary>
         void MoveToward(Vector3 target, float maxStep)
         {
+            var scene = _session != null ? _session.Scene : null;
+            if (scene != null) target = scene.Way(transform.position, target);
             _hasGoal = true;
             _goal = target;
             transform.position = Vector3.MoveTowards(transform.position, target, maxStep);
+        }
+
+        /// <summary>
+        /// On along the street the way they're going, drifting (back) into their lane, or as near to it as is clear
+        /// of the props ahead.
+        /// </summary>
+        void WalkOn(float speed, float dt)
+        {
+            var p = transform.position;
+            var scene = _session != null ? _session.Scene : null;
+            if (scene != null && scene.HasTicketGates)
+            {
+                // Would the way to their lane go through the gates or the railing? Then round by the gate first.
+                float along = Mathf.Max(2f, 2f * Mathf.Abs(_laneY - p.y));
+                if (Mathf.Abs(p.x + _direction * along - VenueScene.GateX) < 1f) along += 2f;
+                var ahead = new Vector3(p.x + _direction * along, _laneY, 0f);
+                if ((scene.Way(p, ahead) - ahead).sqrMagnitude > 1e-6f)
+                {
+                    MoveToward(ahead, speed * dt);
+                    return;
+                }
+            }
+            bool lower = _laneY < BuskingSession.StreetMinY;
+            float lane = Obstacles.ClearLane(p.x, p.y, _direction, _laneY,
+                lower ? VenueScene.LowerPathMinY : BuskingSession.StreetMinY, lower ? VenueScene.LowerPathMaxY : BuskingSession.StreetMaxY);
+            p.x += _direction * speed * dt;
+            p.y = Mathf.MoveTowards(p.y, lane, speed * 0.5f * dt);
+            transform.position = p;
         }
 
         // Stuck check: someone trying to walk who has hardly moved for a while slips past the props for a moment.
@@ -427,13 +456,6 @@ namespace MusicWorld.World
                         CurrentState = State.Visiting;
                         break;
                     }
-                    // Drift back into their lane after a stop.
-                    if (Mathf.Abs(transform.position.y - _laneY) > 0.01f && !(MyGroup.HasDoor && (MyGroup.Door.x - transform.position.x) * _direction < DoorTurnDistance))
-                    {
-                        var lp = transform.position;
-                        lp.y = Mathf.MoveTowards(lp.y, _laneY, speed * 0.5f * dt);
-                        transform.position = lp;
-                    }
                     if (MyGroup.HasDoor && (MyGroup.Door.x - transform.position.x) * _direction < DoorTurnDistance)
                     {
                         // Turn off the street towards the door.
@@ -448,7 +470,7 @@ namespace MusicWorld.World
                     }
                     else
                     {
-                        transform.position += new Vector3(_direction * speed * dt, 0f, 0f);
+                        WalkOn(speed, dt);
                     }
                     _rig.Walk(speed, dt);
                     if (BuskingSession.PastView(transform.position.x, _direction))
@@ -586,12 +608,9 @@ namespace MusicWorld.World
                     }
                     else
                     {
-                        // On along the street the way they were going, drifting back into their lane.
-                        var p = transform.position;
-                        p.x += _direction * leaveSpeed * dt;
-                        p.y = Mathf.MoveTowards(p.y, _laneY, leaveSpeed * 0.5f * dt);
-                        transform.position = p;
-                        if (BuskingSession.PastView(p.x, _direction)) Destroy(gameObject);
+                        // On along the street the way they were going.
+                        WalkOn(leaveSpeed, dt);
+                        if (BuskingSession.PastView(transform.position.x, _direction)) Destroy(gameObject);
                     }
                     break;
                 }
@@ -1175,7 +1194,8 @@ namespace MusicWorld.World
         {
             int index = Mathf.Max(0, MyGroup.Members.IndexOf(this));
             var offset = new Vector3((index % 2 == 0 ? -0.35f : 0.35f) * (MyGroup.Members.Count > 1 ? 1f : 0f), (index / 2) * -0.45f, 0f);
-            return Obstacles.OutOfTheWay(MyGroup.Spot + offset);
+            var spot = Obstacles.OutOfTheWay(MyGroup.Spot + offset);
+            return _session != null && _session.Scene != null ? _session.Scene.ClearOfGates(spot, _busker.transform.position) : spot;
         }
 
         int GroupSize()
