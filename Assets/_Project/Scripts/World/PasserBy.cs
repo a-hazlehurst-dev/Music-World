@@ -269,14 +269,6 @@ namespace MusicWorld.World
             _rig = CharacterRig.Build(transform, _shirt, _skin, _hair, _scale, Profile.Gender, Profile.Age, _lookSeed,
                 allowDress: !_spawningOfficer); // officers wear uniform trousers
 
-            // A soft glow in their favourite style's colour, shown while that style is playing (see UpdateGlow).
-            Color gc = Genres.ColorOf(preferredGenre);
-            _glowOuter = PlaceholderArt.CreateShape("TasteGlow", PlaceholderArt.Circle, new Color(gc.r, gc.g, gc.b, 0f), transform,
-                new Vector3(0f, 0.55f, 0f), new Vector2(1.05f, 1.45f), 0);
-            _glowInner = PlaceholderArt.CreateShape("TasteGlowCore", PlaceholderArt.Circle, new Color(gc.r, gc.g, gc.b, 0f), transform,
-                new Vector3(0f, 0.55f, 0f), new Vector2(0.75f, 1.1f), 0);
-            _glowOuter.enabled = _glowInner.enabled = false;
-
             // Fans wear a little heart above their head.
             _fanMarker = PlaceholderArt.CreateShape("FanHeart", PlaceholderArt.Heart, Palette.Heart, _rig.Body,
                 new Vector3(0f, 1.32f, 0f), Vector2.one * 0.26f, 6);
@@ -328,9 +320,10 @@ namespace MusicWorld.World
             All.Remove(this);
         }
 
-        SpriteRenderer _glowOuter, _glowInner;
-        float _glow; // 0..1, fades in and out
-        Color _glowColor;
+        float _border; // 0..1, fades in and out
+        Color _borderColor;
+        static readonly Color LikeBorder = new Color(1f, 0.78f, 0.1f);     // gold
+        static readonly Color DislikeBorder = new Color(0.03f, 0.03f, 0.05f); // black
         static readonly Color HateRed = new Color(0.9f, 0.16f, 0.16f);
         static readonly Color DamageGold = new Color(1f, 0.8f, 0.2f);
         static readonly Color DamageGreen = new Color(0.3f, 0.8f, 0.36f);
@@ -338,22 +331,18 @@ namespace MusicWorld.World
         /// <summary>Their taste is only shown once the music has hit them (a returning fan's is already known).</summary>
         bool _tasteRevealed;
 
-        /// <summary>Glow in their favourite style's colour while the busker is playing it (fading in and out, gently pulsing).</summary>
-        void UpdateGlow(float dt)
+        /// <summary>A border round them that shows what they think of the style being played: gold for their
+        /// favourite, black for their least favourite, none for the rest (fading in and out).</summary>
+        void UpdateBorder(float dt)
         {
-            if (_glowOuter == null) return;
             bool active = _tasteRevealed && _busker != null && _session != null && _session.IsPlaying && CurrentState != State.GoingInside;
             bool loves = active && _busker.CurrentGenre == PreferredGenre;
-            bool hates = active && _busker.CurrentGenre == LeastFavouriteGenre; // their least favourite: a red glow
-            if (loves || hates) _glowColor = hates ? HateRed : Genres.ColorOf(PreferredGenre);
-            _glow = Mathf.MoveTowards(_glow, loves || hates ? 1f : 0f, dt * 3f);
-            bool show = _glow > 0.001f;
-            _glowOuter.enabled = _glowInner.enabled = show;
-            if (!show) return;
-            float pulse = 0.85f + 0.15f * Mathf.Sin(Time.time * 4f + _patience * 7f);
-            Color c = _glowColor;
-            _glowOuter.color = new Color(c.r, c.g, c.b, 0.18f * _glow * pulse);
-            _glowInner.color = new Color(c.r, c.g, c.b, 0.28f * _glow * pulse);
+            bool hates = active && _busker.CurrentGenre == LeastFavouriteGenre;
+            if (loves || hates) _borderColor = hates ? DislikeBorder : LikeBorder;
+            float was = _border;
+            _border = Mathf.MoveTowards(_border, loves || hates ? 1f : 0f, dt * 5f);
+            if (_border <= 0f && was <= 0f) return;
+            _rig.SetBorder(new Color(_borderColor.r, _borderColor.g, _borderColor.b, _border));
         }
 
         // Where this frame's walking is heading (if anywhere in particular): props the goal is in are not
@@ -409,7 +398,7 @@ namespace MusicWorld.World
         void UpdateMoving()
         {
             float dt = Time.deltaTime;
-            UpdateGlow(dt);
+            UpdateBorder(dt);
 
             if (_flashTimer > 0f)
             {
@@ -1286,8 +1275,8 @@ namespace MusicWorld.World
             gameObject.name = $"Reporter: {Profile.Name}";
             // A trench coat, a hat with a press card in the band, and a notepad.
             _rig.SetShirtColor(TrenchCoat); // (a dress's hem too)
-            PlaceholderArt.CreateRounded("HatBrim", 0.03f, Palette.Ink, _rig.Body, new Vector3(0f, 1.07f, 0f), new Vector2(0.54f, 0.06f), 5);
-            PlaceholderArt.CreateRounded("HatCrown", 0.06f, Palette.Ink, _rig.Body, new Vector3(0f, 1.16f, 0f), new Vector2(0.32f, 0.16f), 5);
+            _rig.Edged(PlaceholderArt.CreateRounded("HatBrim", 0.03f, Palette.Ink, _rig.Body, new Vector3(0f, 1.07f, 0f), new Vector2(0.54f, 0.06f), 5), 0.03f);
+            _rig.Edged(PlaceholderArt.CreateRounded("HatCrown", 0.06f, Palette.Ink, _rig.Body, new Vector3(0f, 1.16f, 0f), new Vector2(0.32f, 0.16f), 5), 0.06f);
             PlaceholderArt.CreateRounded("PressCard", 0.01f, Palette.Cream, _rig.Body, new Vector3(0.08f, 1.14f, 0f), new Vector2(0.1f, 0.07f), 6);
             // They stand a little to the busker's front side, on the side they came from.
             _listenSpot = _busker.transform.position + new Vector3(-_direction * 2.4f, -0.7f, 0f);

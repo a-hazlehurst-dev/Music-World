@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MusicWorld.Core;
 using UnityEngine;
 
@@ -66,6 +67,71 @@ namespace MusicWorld.World
             }
         }
 
+        // ---- The border: the whole figure's outline in one colour ----
+
+        /// <summary>How far the border shows past the figure (about 4-5 pixels at 1080p).</summary>
+        const float BorderWidth = 0.045f;
+
+        // The parts that make the figure's silhouette, with the corner radius of the rounded ones (0: another shape).
+        readonly List<(SpriteRenderer part, float radius)> _edges = new List<(SpriteRenderer, float)>();
+        readonly List<SpriteRenderer> _border = new List<SpriteRenderer>();
+        SpriteRenderer _shadow;
+
+        /// <summary>Counts a part (also one added later, like a hat) in the border. Returns it.</summary>
+        public SpriteRenderer Edged(SpriteRenderer part, float radius = 0f)
+        {
+            _edges.Add((part, radius));
+            return part;
+        }
+
+        /// <summary>A border all round the figure, moving with it. Alpha 0 hides it.</summary>
+        public void SetBorder(Color color)
+        {
+            bool show = color.a > 0.001f;
+            if (show && _border.Count == 0) BuildBorder(); // (only for those who ever show one)
+            foreach (var b in _border)
+            {
+                b.enabled = show;
+                b.color = color;
+            }
+        }
+
+        /// <summary>A slightly bigger copy of each part, all behind the figure, so only the rim shows.</summary>
+        void BuildBorder()
+        {
+            const float t = BorderWidth;
+            _shadow.sortingOrder = -1; // under the border
+            foreach (var (part, radius) in _edges)
+            {
+                SpriteRenderer b;
+                if (radius > 0f)
+                    // (On the part itself, so it follows the legs.)
+                    b = PlaceholderArt.CreateRounded("Border", radius + t, Color.clear, part.transform, Vector3.zero, part.size + Vector2.one * (2f * t), 0);
+                else
+                {
+                    Vector3 at = part.transform.localPosition, size = part.transform.localScale;
+                    var grown = new Vector2(size.x + 2f * t, size.y + 2f * t);
+                    if (part.sprite == PlaceholderArt.HalfCircle)
+                    {
+                        // Drawn up from its flat edge, at half its size: start lower to go round that edge too.
+                        at.y -= t;
+                        grown.y = size.y + 4f * t;
+                    }
+                    else if (part.sprite == PlaceholderArt.Triangle)
+                    {
+                        // A skirt, point up (its height is negative): the same slope, moved out by the border's width on every side.
+                        float half = size.x / 2f, height = -size.y, slope = half / height;
+                        float newHalf = half + t * (Mathf.Sqrt(1f + slope * slope) + slope), newHeight = newHalf / slope;
+                        at.y += -height / 2f - t + newHeight / 2f;
+                        grown = new Vector2(newHalf * 2f, -newHeight);
+                    }
+                    b = PlaceholderArt.CreateShape("Border", part.sprite, Color.clear, part.transform.parent, at, grown, 0);
+                }
+                PlaceholderArt.MakeUnlit(b); // as clear at dusk as by day
+                _border.Add(b);
+            }
+        }
+
         const float LegY = 0.17f;
 
         static readonly Color[] GreyHair = { new Color(0.78f, 0.78f, 0.8f), new Color(0.92f, 0.91f, 0.9f), new Color(0.62f, 0.62f, 0.66f) };
@@ -88,7 +154,7 @@ namespace MusicWorld.World
             bool balding = !female && age >= 50 && rng.NextDouble() < 0.45;
             bool walkingStick = age >= 72;
 
-            PlaceholderArt.CreateShape("Shadow", PlaceholderArt.Circle, Palette.Shadow, parent,
+            rig._shadow = PlaceholderArt.CreateShape("Shadow", PlaceholderArt.Circle, Palette.Shadow, parent,
                 Vector3.zero, new Vector2(0.62f, 0.18f) * scale, 0);
 
             var body = new GameObject("Body").transform;
@@ -96,10 +162,10 @@ namespace MusicWorld.World
             body.localScale = Vector3.one * scale;
             rig.Body = body;
 
-            rig.LegLeft = PlaceholderArt.CreateRounded("LegL", 0.07f, Palette.Ink, body,
-                new Vector3(-0.09f, LegY, 0f), new Vector2(0.14f, 0.34f), 1).transform;
-            rig.LegRight = PlaceholderArt.CreateRounded("LegR", 0.07f, Palette.Ink, body,
-                new Vector3(0.09f, LegY, 0f), new Vector2(0.14f, 0.34f), 1).transform;
+            rig.LegLeft = rig.Edged(PlaceholderArt.CreateRounded("LegL", 0.07f, Palette.Ink, body,
+                new Vector3(-0.09f, LegY, 0f), new Vector2(0.14f, 0.34f), 1), 0.07f).transform;
+            rig.LegRight = rig.Edged(PlaceholderArt.CreateRounded("LegR", 0.07f, Palette.Ink, body,
+                new Vector3(0.09f, LegY, 0f), new Vector2(0.14f, 0.34f), 1), 0.07f).transform;
 
             if (dress)
             {
@@ -109,6 +175,7 @@ namespace MusicWorld.World
                 // An A-line hem: a triangle flipped point-up, narrow under the dress and widest at the bottom.
                 rig.Skirt = PlaceholderArt.CreateShape("Skirt", PlaceholderArt.Triangle, shirt, body,
                     new Vector3(0f, 0.36f, 0f), new Vector2(0.62f, -0.32f), 2);
+                rig.Edged(rig.Skirt);
             }
             else
             {
@@ -117,30 +184,33 @@ namespace MusicWorld.World
                     new Vector3(0f, 0.5f, 0f), new Vector2(female ? 0.42f : 0.48f, 0.42f), 2);
             }
 
+            rig.Edged(rig.Shirt, 0.14f);
+
             // Long hair falls behind the head and over the shoulders.
             if (female)
             {
                 // From the crown down to somewhere between the chin and the shoulders.
                 float top = 0.96f;
                 float bottom = age >= 60 ? 0.74f : 0.58f + (float)rng.NextDouble() * 0.1f;
-                PlaceholderArt.CreateRounded("HairBack", 0.18f, hair, body,
-                    new Vector3(0f, (top + bottom) / 2f, 0f), new Vector2(0.5f, top - bottom), 2);
+                rig.Edged(PlaceholderArt.CreateRounded("HairBack", 0.18f, hair, body,
+                    new Vector3(0f, (top + bottom) / 2f, 0f), new Vector2(0.5f, top - bottom), 2), 0.18f);
             }
 
             rig._skin = skin;
             rig._head = PlaceholderArt.CreateShape("Head", PlaceholderArt.Circle, skin, body,
                 new Vector3(0f, 0.9f, 0f), Vector2.one * 0.42f, 3);
+            rig.Edged(rig._head);
 
             if (balding)
             {
                 // Hair only round the sides.
-                PlaceholderArt.CreateShape("HairL", PlaceholderArt.Circle, hair, body, new Vector3(-0.19f, 0.9f, 0f), new Vector2(0.1f, 0.2f), 4);
-                PlaceholderArt.CreateShape("HairR", PlaceholderArt.Circle, hair, body, new Vector3(0.19f, 0.9f, 0f), new Vector2(0.1f, 0.2f), 4);
+                rig.Edged(PlaceholderArt.CreateShape("HairL", PlaceholderArt.Circle, hair, body, new Vector3(-0.19f, 0.9f, 0f), new Vector2(0.1f, 0.2f), 4));
+                rig.Edged(PlaceholderArt.CreateShape("HairR", PlaceholderArt.Circle, hair, body, new Vector3(0.19f, 0.9f, 0f), new Vector2(0.1f, 0.2f), 4));
             }
             else
             {
-                PlaceholderArt.CreateShape("Hair", PlaceholderArt.HalfCircle, hair, body,
-                    new Vector3(0f, 0.93f, 0f), new Vector2(0.45f, female ? 0.48f : 0.42f), 4);
+                rig.Edged(PlaceholderArt.CreateShape("Hair", PlaceholderArt.HalfCircle, hair, body,
+                    new Vector3(0f, 0.93f, 0f), new Vector2(0.45f, female ? 0.48f : 0.42f), 4));
             }
 
             if (beard)
@@ -175,10 +245,10 @@ namespace MusicWorld.World
 
             if (walkingStick)
             {
-                PlaceholderArt.CreateRounded("Stick", 0.03f, Palette.GuitarNeck, body,
-                    new Vector3(0.3f, 0.27f, 0f), new Vector2(0.06f, 0.56f), 6);
-                PlaceholderArt.CreateRounded("StickHandle", 0.03f, Palette.GuitarNeck, body,
-                    new Vector3(0.25f, 0.54f, 0f), new Vector2(0.14f, 0.06f), 6);
+                rig.Edged(PlaceholderArt.CreateRounded("Stick", 0.03f, Palette.GuitarNeck, body,
+                    new Vector3(0.3f, 0.27f, 0f), new Vector2(0.06f, 0.56f), 6), 0.03f);
+                rig.Edged(PlaceholderArt.CreateRounded("StickHandle", 0.03f, Palette.GuitarNeck, body,
+                    new Vector3(0.25f, 0.54f, 0f), new Vector2(0.14f, 0.06f), 6), 0.03f);
             }
 
             return rig;

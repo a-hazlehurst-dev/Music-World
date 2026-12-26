@@ -346,15 +346,15 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 - Listeners who don't like the current style get bored and walk away ("Not my thing..."). **[Prototype]**
 - **Least favourite style:** everyone also has a style they like least (any other than their favourite, at
   random; a returning fan keeps theirs). Hits in it do x0.35 (other styles x0.7, their favourite x1.5), and they
-  moan about it ("Ugh, not this...", "Turn it off!", at most every 4 s). Once they've been hit, they glow
-  red while it's playing (like the taste glow below). **[Prototype]**
+  moan about it ("Ugh, not this...", "Turn it off!", at most every 4 s). Once they've been hit, they get
+  a black border while it's playing (see Taste border below). **[Prototype]**
 - **Bombs grow with power:** a drummer's bombs are drawn bigger the harder they hit: (1 + 0.25 x Bigger Drums
   level) x the style-level bonus x the power's own scale, to the power 0.4, kept between x0.75 and x1.9.
   **[Prototype]**
-- **Taste glow:** once someone has been hit (the hit reveals their taste; a returning fan's is already known),
-  while the busker plays their favourite style they glow softly in that style's colour
-  (two translucent ovals behind them, gently pulsing, fading in and out as the style changes). Officers don't
-  glow. So after a hit, switching styles shows who likes what. **[Prototype]**
+- **Taste border:** once someone has been hit (the hit reveals their taste; a returning fan's is already known),
+  while the busker plays their favourite style they have a gold border all round them, and while it's their least favourite a
+  black one (fading in and out as the style changes; none for the other styles). Officers don't
+  have one. So after a hit, switching styles shows who likes what. **[Prototype]**
 - Listeners enjoying their favourite style stay much longer (their listening time runs at about a third
   of the speed), and if they enjoyed it for a while they may drop about £1 more when they leave (15%, fans 35%). **[Prototype]**
 - Tips are small change: a base of about £1-2 (a little more as you play more sets, capped after 25), times the venue's tip
