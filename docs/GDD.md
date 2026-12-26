@@ -335,8 +335,11 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 - Groups act together: when one member is won over and stops to listen, the whole group walks over
   and stands with them. The others still have to be won over one by one (they stay hittable while
   waiting), and if everyone listening from the group leaves, the rest leave too. **[Prototype]**
-- If any listening member of a group gets bored with the style, the whole group wanders off together,
-  and the bored one says something like "I've had enough" or "Let's go". **[Prototype]**
+- **Walking out:** a listener who gets bored with the style leaves and asks the group to come too ("I've had enough", "Let's go"). Each friend goes along 75%
+  of the time, or 25% if the style is their favourite. Fans never do. Friends not won over yet who stay behind walk on by themselves. **[Prototype]**
+- **Music they can't stand:** when someone's least favourite style is playing, a listener gives up on it three times as fast and leaves at x1.6 speed. Someone
+  passing by who gets hit with it stops what they're doing and hurries on at x1.6 speed, and talks friends into hurrying with them at the same chances. Switch style and they
+  calm down to a normal walk. They can still be won over, but aren't pulled in when a friend stops to listen. Not in the pub, where nobody leaves because of the busker. **[Prototype]**
 - Each one has a hidden favourite genre. The player has to work it out. **[Prototype]**
   - Matching genre: music hits harder (x1.5). Other genres: weaker (x0.7). **[Prototype]**
   - Feedback: damage numbers are gold for a critical hit, green when they like the style (and bigger), red when it's their least favourite, and grey for an ordinary hit. **[Prototype]**
