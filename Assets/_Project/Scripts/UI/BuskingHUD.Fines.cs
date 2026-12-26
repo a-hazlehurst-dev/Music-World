@@ -3,23 +3,41 @@ using UnityEngine;
 
 namespace MusicWorld.UI
 {
-    /// <summary>The fine ticket on the map's message panel with the list of fines it shows on hover, and the Town Hall's fines desk.</summary>
+    /// <summary>The fine ticket in the map's tray of buttons with the list of fines it shows on hover, and the Town Hall's fines desk.</summary>
     public partial class BuskingHUD
     {
         const float FineIconW = 38f, FineIconH = 28f;
         const float FineTipDelay = 1f;
         /// <summary>Most fines listed one by one; any more are counted underneath.</summary>
         const int FineTipMost = 8;
-        Rect _fineIcon;      // where the ticket is on the panel (zero when nothing's owed)
+        Rect _fineIcon;      // the ticket's tile on the map (last drawn)
         float _fineTipSince = -1f, _fineTipSeen;
+
+        static readonly Color FineRed = new Color(0.75f, 0.2f, 0.16f);
+
+        /// <summary>The fourth tile in the map's tray while anything's owed: the ticket, on red once a fine is overdue. Its
+        /// list comes up on hover (see DrawFineTip), or straight away with a click.</summary>
+        void DrawFineTile(Rect r)
+        {
+            _fineIcon = r;
+            bool hover = r.Contains(Event.current.mousePosition) && !Passing;
+            var body = hover ? new Rect(r.x - 3f, r.y - 3f, r.width + 6f, r.height + 6f) : r;
+            var color = Career.HasOverdueFine ? FineRed : Card;
+            Pill(new Rect(body.x + 2f, body.y + 4f, body.width, body.height), new Color(0.24f, 0.26f, 0.34f, 0.2f));
+            Pill(body, hover ? Color.Lerp(color, Color.white, 0.25f) : color);
+            const float size = 1.25f;
+            DrawTicket(new Rect(body.center.x - FineIconW * size / 2f, body.center.y - FineIconH * size / 2f, FineIconW * size, FineIconH * size));
+            if (GUI.Button(r, GUIContent.none, GUIStyle.none) && !Passing) _fineTipSince = Time.unscaledTime - FineTipDelay;
+        }
 
         /// <summary>A little yellow ticket with a red band, like the one the police leave by the guitar case.</summary>
         void DrawTicket(Rect r)
         {
+            float k = r.height / FineIconH;
             SmallBox(new Rect(r.x + 2f, r.y + 3f, r.width, r.height), new Color(0.24f, 0.26f, 0.34f, 0.25f));
             SmallBox(r, new Color(0.98f, 0.86f, 0.36f));
-            Line(new Rect(r.x + 5f, r.y + 4f, r.width - 10f, 4f), new Color(0.75f, 0.2f, 0.16f));
-            GUI.Label(new Rect(r.x, r.y + 7f, r.width, r.height - 7f), "<size=17><b>£</b></size>", _textCentre);
+            Line(new Rect(r.x + 5f * k, r.y + 4f * k, r.width - 10f * k, 4f * k), FineRed);
+            GUI.Label(new Rect(r.x, r.y + 7f * k, r.width, r.height - 7f * k), $"<size={Mathf.RoundToInt(17f * k)}><b>£</b></size>", _textCentre);
         }
 
         /// <summary>A box with small corners.</summary>
@@ -38,7 +56,7 @@ namespace MusicWorld.UI
             if (Event.current.type != EventType.Repaint) return;
             var mouse = Event.current.mousePosition;
             bool over = Career.Fines.Count > 0 && !Passing && !Travelling && _choice == null && !_summaryCard.Contains(mouse) &&
-                new Rect(_fineIcon.x - 6f, _fineIcon.y - 6f, _fineIcon.width + 12f, _fineIcon.height + 12f).Contains(mouse);
+                _fineIcon.Contains(mouse);
             // (Not drawn for a moment: another screen was open, so the second starts again.)
             if (!over) _fineTipSince = -1f;
             else if (_fineTipSince < 0f || Time.unscaledTime - _fineTipSeen > 0.5f) _fineTipSince = Time.unscaledTime;
@@ -47,7 +65,7 @@ namespace MusicWorld.UI
 
             int listed = Mathf.Min(Career.Fines.Count, FineTipMost), more = Career.Fines.Count - listed;
             const float width = 500f, pad = 20f, fineH = 58f, rowH = 28f;
-            var box = new Rect(Mathf.Clamp(_fineIcon.x - 16f, 10f, _w - width - 10f), _mapStripNoteRect.yMax + 10f, width,
+            var box = new Rect(Mathf.Clamp(_fineIcon.x - 16f, 10f, _w - width - 10f), _mapStrip.yMax + 8f, width,
                 pad * 2f + 38f + listed * fineH + (more > 0 ? rowH : 0f) + 12f + rowH * 2f);
             Pill(new Rect(box.x - 3f, box.y - 3f, box.width + 6f, box.height + 10f), new Color(0.24f, 0.26f, 0.34f, 0.35f));
             Pill(box, Palette.Cream);

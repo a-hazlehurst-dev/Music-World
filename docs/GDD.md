@@ -531,8 +531,9 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   "Start set without a permit" (a one-hour set, right away). If a police officer checks while you're playing
   without one, you get a **£10 fine ticket** (not taken from your cash on the spot): a yellow ticket with a red band
   lands on the pavement left of the guitar case for the rest of the set, and the Last set card says to pay at the
-  Town Hall within 7 days. Unpaid fines show in red on the map's status line ("Fine £10 due in 5 days"), beside
-  a little fine ticket: rest the mouse on it for 1 second to list every fine (where, how much, when it was given and is due, any late fee) and the total. Each unpaid
+  Town Hall within 7 days. While any fine is unpaid, a **fine
+  ticket** is the fourth tile beside the map's Calendar, Go home and Rest buttons (on red once one is overdue): rest the mouse on it for 1 second, or click it, to
+  list every fine (where, how much, when it was given and is due, any late fee) and the total. Each unpaid
   ticket sits in the profile's **Equipment** after your items (yellow with a red band, like the one on the
   pavement) showing the amount and the day to pay by ("£10 fine, by Tue, day 8"), or OVERDUE in red. Tickets
   don't use up item slots, and they disappear once paid. At the

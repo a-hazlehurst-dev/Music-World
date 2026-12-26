@@ -1971,19 +1971,14 @@ namespace MusicWorld.UI
             if (MapIconButton(new Rect(x, tray.y + MapIconPad, MapIconSize, MapIconSize), PlaceholderArt.RestIcon, ButtonTeal,
                     Career.Energy >= Career.MaxEnergy ? "Rest here for an hour" : $"Rest here for an hour (+{Career.RestEnergyHere:0} energy)"))
                 PassTime(60, "Resting", _session.RestHere);
+            x += MapIconSize + MapIconGap;
+            if (Career.Fines.Count > 0) DrawFineTile(new Rect(x, tray.y + MapIconPad, MapIconSize, MapIconSize));
             if (!string.IsNullOrEmpty(_mapStripNote))
             {
                 var r = _mapStripNoteRect;
                 Pill(new Rect(r.x + 3f, r.y + 5f, r.width, r.height), new Color(0.24f, 0.26f, 0.34f, 0.14f));
                 Pill(r, Palette.Cream);
-                float left = 16f;
-                if (Career.Fines.Count > 0)
-                {
-                    _fineIcon = new Rect(r.x + left, r.center.y - FineIconH / 2f, FineIconW, FineIconH);
-                    DrawTicket(_fineIcon);
-                    left += FineIconW + 12f;
-                }
-                GUI.Label(new Rect(r.x + left, r.y + 8f, r.width - left - 16f, r.height - 16f), _mapStripNote, _small);
+                GUI.Label(new Rect(r.x + 16f, r.y + 8f, r.width - 32f, r.height - 16f), _mapStripNote, _small);
             }
             // The hovered button's name, under it.
             if (_mapIconTip != null)
@@ -2051,18 +2046,18 @@ namespace MusicWorld.UI
             var map = new Rect(0f, 0f, _w, _h);
             Line(map, MapGrass);
 
-            // The controls: a tray of three icon buttons under the top bar, and a short warning beside it only
-            // when something stops you playing or a fine is due.
+            // The controls: a tray of three icon buttons under the top bar (and a fine ticket while any are owed), and a
+            // short warning beside it only when something stops you playing.
             float y = _topBarBottom + 10f;
-            var tray = new Rect(MapLeft, y, 3f * MapIconSize + 2f * MapIconGap + 2f * MapIconPad, MapIconSize + 2f * MapIconPad);
+            int icons = Career.Fines.Count > 0 ? 4 : 3;
+            var tray = new Rect(MapLeft, y, icons * MapIconSize + (icons - 1) * MapIconGap + 2f * MapIconPad, MapIconSize + 2f * MapIconPad);
             _mapIconTray = tray;
-            string note = FinesNote().Replace("   ·   ", "") + (Career.Starving ? (Career.Fines.Count > 0 ? "  " : "") + "You're starving and can't play. Go home and eat."
-                : Career.TooIll ? (Career.Fines.Count > 0 ? "  " : "") + $"Too ill to play (health {Career.HealthShown}): go home, eat and sleep."
-                : !Career.CanGig ? (Career.Fines.Count > 0 ? "  " : "") + $"Too tired to play (energy {Career.EnergyShown}): rest here, or go home."
-                : "");
+            string note = Career.Starving ? "You're starving and can't play. Go home and eat."
+                : Career.TooIll ? $"Too ill to play (health {Career.HealthShown}): go home, eat and sleep."
+                : !Career.CanGig ? $"Too tired to play (energy {Career.EnergyShown}): rest here, or go home."
+                : "";
             float noteW = Mathf.Min(_w - tray.xMax - OpenListW - 64f, 620f);
-            float noteLeft = Career.Fines.Count > 0 ? FineIconW + 12f : 0f; // room for the fine ticket
-            float noteH = note.Length == 0 ? 0f : Mathf.Max(noteLeft > 0f ? FineIconH + 16f : 0f, _small.CalcHeight(new GUIContent(note), noteW - 32f - noteLeft) + 16f);
+            float noteH = note.Length == 0 ? 0f : _small.CalcHeight(new GUIContent(note), noteW - 32f) + 16f;
             _mapStripNote = note;
             _mapStripNoteRect = note.Length == 0 ? Rect.zero : new Rect(tray.xMax + 14f, tray.y + Mathf.Max(0f, (tray.height - noteH) / 2f), noteW, noteH);
             var strip = note.Length == 0 ? tray : Rect.MinMaxRect(tray.x, tray.y, _mapStripNoteRect.xMax, Mathf.Max(tray.yMax, _mapStripNoteRect.yMax));
@@ -5189,15 +5184,6 @@ namespace MusicWorld.UI
                 _travelArrive = null;
                 arrive();
             }
-        }
-
-        /// <summary>A reminder about unpaid fines for status lines ("" if none).</summary>
-        static string FinesNote()
-        {
-            if (Career.Fines.Count == 0) return "";
-            if (Career.HasOverdueFine) return $"<color=#B03A2E><b>Fine overdue: £{Career.FinesOwed}</b> (+£{Career.LateFeePerDay} a day). Pay at the Town Hall: no permits, and the police will stop your sets.</color>   ·   ";
-            int left = Career.Fines.Min(f => f.DaysLeft);
-            return $"<color=#B03A2E><b>Fine £{Career.FinesOwed}</b> due {(left == 0 ? "today" : left == 1 ? "tomorrow" : $"in {left} days")} at the Town Hall.</color>   ·   ";
         }
 
         /// <summary>"Open till 5pm", or round the clock in test mode.</summary>
