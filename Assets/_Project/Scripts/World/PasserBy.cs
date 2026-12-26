@@ -41,26 +41,9 @@ namespace MusicWorld.World
         // Hidden from the player: they find out by watching the hits.
         /// <summary>What they think of each style. It can be changed during a set: their border, pace and mood keep up.</summary>
         public Taste Taste { get; private set; }
-        /// <summary>The player has seen their taste: the music's hit them, or they're a returning fan.</summary>
-        public bool TasteKnown => _tasteRevealed;
         /// <summary>They like, or can't stand, the style being played.</summary>
         bool LikesThis => Taste.Likes(_busker.CurrentGenre);
         bool DislikesThis => Taste.Dislikes(_busker.CurrentGenre);
-
-        /// <summary>Whoever's body is at (or near) this spot, or null.</summary>
-        public static PasserBy At(Vector3 world)
-        {
-            PasserBy best = null;
-            float bestSqr = 0.65f * 0.65f;
-            foreach (var p in All)
-            {
-                if (p == null || p.CurrentState == State.GoingInside) continue;
-                float dx = p.transform.position.x - world.x, dy = (p.transform.position.y + 0.55f - world.y) * 0.8f;
-                float sqr = dx * dx + dy * dy;
-                if (sqr < bestSqr) { bestSqr = sqr; best = p; }
-            }
-            return best;
-        }
 
         float _nextMoan;
         static readonly string[] MoanLines = { "Ugh, not this...", "Turn it off!", "I hate this stuff", "Make it stop!", "Seriously?", "*groans*", "My ears!" };

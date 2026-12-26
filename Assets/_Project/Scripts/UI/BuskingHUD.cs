@@ -176,7 +176,6 @@ namespace MusicWorld.UI
                     DrawGenreButtons();
                     DrawNowPlaying();
                     DrawReporterBar();
-                    DrawTasteCard();
                     DrawCountdown();
                     break;
                 case BuskingSession.Phase.ChooseStyle:
@@ -6378,6 +6377,13 @@ namespace MusicWorld.UI
             }
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back", Card, true))
                 _showVenueFans = false;
+        }
+
+        /// <summary>"likes Folk, Blues", for the list of a venue's fans.</summary>
+        static string LikesText(FanRecord fan)
+        {
+            var liked = Taste.Of(fan).Liked;
+            return liked.Count == 0 ? "easy-going" : "likes " + string.Join(", ", liked);
         }
 
         void DrawBriefing()

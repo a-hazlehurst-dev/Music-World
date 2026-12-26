@@ -350,10 +350,9 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   neutral, so someone can like or dislike several styles, or none. It's hidden until they're first hit (a returning fan's is known). **[Prototype]**
   - The values belong to the person and can change during a set: their border, pace, face and group follow at once. Nothing changes them yet; later,
     skills may. **[Later]**
-  - **Taste card:** during a set, point at someone (or click them) for a small card beside them with a meter for each style, marked at 30 and 70: gold
-    when they like it, black when they dislike it, grey in between. The style playing is in bold. **[Prototype]**
+  - The values aren't shown: the taste border, damage numbers and what people say give them away. **[Prototype]**
   - New people lean towards one style (likelier a style the venue favours): 85% like it, and the rest are neutral about it. Each other style is disliked
-    by a third of them and liked by 5%. That averages one style liked and one disliked each, as before the meters. **[Prototype]**
+    by a third of them and liked by 5%. That averages one style liked and one disliked each. **[Prototype]**
   - Matching genre: music hits harder (x1.5). Other genres: weaker (x0.7). **[Prototype]**
   - Feedback: damage numbers are gold for a critical hit, green when they like the style (and bigger), red when they dislike it, and grey for an ordinary hit. **[Prototype]**
 - Resistance reaches zero, so they're "defeated":
