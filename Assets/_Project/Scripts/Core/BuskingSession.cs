@@ -355,6 +355,14 @@ namespace MusicWorld.Core
                 (CurrentPhase == Phase.MusicStore && !CanVisitMusicStore())) ShowMap();
         }
 
+        /// <summary>Eat something at home: the time goes by as they do.</summary>
+        public void EatAtHome(Career.Food food)
+        {
+            if (!Career.TryEat(food)) return;
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+        }
+
         void SpendTimeAtHome(int minutes)
         {
             GameClock.Advance(minutes);

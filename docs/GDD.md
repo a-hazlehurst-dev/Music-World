@@ -49,7 +49,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - **Hunger (food):** the busker has 100 food. It drops 4 per in-game hour awake, 6 extra per set,
   and 15 overnight. Below 30 they're hungry and strum more slowly (down to 75% when empty, on top
   of tiredness); at 0 they're starving and can't start a set. Food at home is always free: a Sandwich
-  (+25, instant) or a Hot meal (+60, 30 minutes). Out and about it costs: a Snack from a venue's kiosk (£2, +15),
+  (+25, 30 minutes) or a Hot meal (+60, 1 hour). The food counts first and then the time, sitting down, so eating always leaves you better off. Out and about it costs: a Snack from a venue's kiosk (£2, +15),
   or the Market Square's cheaper stalls.
   Food shows in the top bar (red when hungry), on the Home screen and on the permit screen. **[Prototype]**
 - Instrument: a standard acoustic guitar, plus vocals. **[Prototype, placeholder shapes]**
@@ -787,7 +787,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
     a lavender sleepiness bar on the Home screen with the same mark, a little grey rain cloud over the hero's head while grumpy, and a notice when it starts. **[Prototype]**
   - The game starts with the hero not tired at all (sleepiness 0). On a normal day it rises to about 40 by
     11pm and is back near 0 after a night's sleep. **[Prototype]**
-- Time never jumps: waiting, resting, eating a hot meal, a lesson, a work shift and sleeping all run the clock
+- Time never jumps: waiting, resting, eating, a lesson, a work shift and sleeping all run the clock
   forward over a moment (about 1.5 seconds per game hour, 1 to 5 seconds), with the clock hands and the timeline
   moving along and a small "Resting… 10:40 am" card with a progress bar. Buttons wait until it's done. **[Prototype]**
 - Venues have opening hours per weekday; a set can only start if the venue stays open for the whole hour: **[Prototype]**

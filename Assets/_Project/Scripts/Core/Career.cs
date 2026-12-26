@@ -356,10 +356,11 @@ namespace MusicWorld.Core
             public int Price;
             public float Fills;
             public int Minutes;
+            public bool Hot; // a proper meal: better for happiness and health
         }
 
-        public static readonly Food Sandwich = new Food { Name = "Sandwich", Price = 0, Fills = 25f, Minutes = 0 };
-        public static readonly Food HotMeal = new Food { Name = "Hot meal", Price = 0, Fills = 60f, Minutes = 30 };
+        public static readonly Food Sandwich = new Food { Name = "Sandwich", Price = 0, Fills = 25f, Minutes = 30 };
+        public static readonly Food HotMeal = new Food { Name = "Hot meal", Price = 0, Fills = 60f, Minutes = 60, Hot = true };
         public static readonly Food Snack = new Food { Name = "Snack", Price = 2, Fills = 15f, Minutes = 0 };
         /// <summary>The Market Square's stalls: cheaper than anywhere else, and more to choose from.</summary>
         public static readonly Food[] MarketFoods =
@@ -367,7 +368,7 @@ namespace MusicWorld.Core
             new Food { Name = "Fruit", Price = 1, Fills = 10f, Minutes = 0 },
             new Food { Name = "Pastry", Price = 1, Fills = 15f, Minutes = 0 },
             new Food { Name = "Market roll", Price = 2, Fills = 25f, Minutes = 0 },
-            new Food { Name = "Hot pie", Price = 5, Fills = 50f, Minutes = 20 },
+            new Food { Name = "Hot pie", Price = 5, Fills = 50f, Minutes = 20, Hot = true },
         };
 
         public static bool CanBuy(Food food) => Cash >= food.Price && Fullness < MaxFullness;
@@ -376,10 +377,11 @@ namespace MusicWorld.Core
         {
             if (!CanBuy(food)) return false;
             Cash -= food.Price;
-            if (food.Minutes > 0) GameClock.Advance(food.Minutes);
+            // The food first, then the time it takes, sitting down: the meal's never lost to going hungry while eating it.
             Fullness = UnityEngine.Mathf.Min(MaxFullness, Fullness + food.Fills);
-            ChangeHappiness(food.Minutes > 0 ? 6f : 2f); // a hot meal cheers you up more than a sandwich
-            if (food.Minutes > 0) ChangeHealth(HealthPerHotMeal);
+            if (food.Minutes > 0) GameClock.Advance(food.Minutes, true);
+            ChangeHappiness(food.Hot ? 6f : 2f); // a hot meal cheers you up more than a sandwich
+            if (food.Hot) ChangeHealth(HealthPerHotMeal);
             return true;
         }
         public static int EnergyShown => UnityEngine.Mathf.RoundToInt(Energy);

@@ -6176,17 +6176,16 @@ namespace MusicWorld.UI
             Line(new Rect(healthBar.x + healthBar.width * Career.TooIllHealth / 100f, healthBar.y - 3, 2, healthBar.height + 6), Palette.UiTextSoft);
             y += 30;
 
-            // Food: sandwiches are quick, a hot meal takes half an hour.
+            // Food: a sandwich takes half an hour, a hot meal an hour.
             float fw = (w - 12) / 2;
             foreach (var (food, fx) in new[] { (Career.Sandwich, x), (Career.HotMeal, x + fw + 12) })
             {
                 bool canEat = Career.CanBuy(food);
-                string what = $"{food.Name}  {(food.Price == 0 ? "free" : "£" + food.Price)}  +{food.Fills:0}" + (food.Minutes > 0 ? $"  ({food.Minutes} min)" : "");
+                string what = $"{food.Name}  {(food.Price == 0 ? "free" : "£" + food.Price)}  +{food.Fills:0}" + (food.Minutes == 60 ? "  (1 hour)" : food.Minutes > 0 ? $"  ({food.Minutes} min)" : "");
                 if (Button(new Rect(fx, y, fw, 52), what, canEat ? Palette.Butter : Disabled, canEat))
                 {
                     var eat = food;
-                    if (eat.Minutes > 0) PassTime(eat.Minutes, "Eating", () => Career.TryEat(eat));
-                    else Career.TryEat(eat);
+                    PassTime(eat.Minutes, "Eating", () => _session.EatAtHome(eat));
                 }
             }
             y += 64;
