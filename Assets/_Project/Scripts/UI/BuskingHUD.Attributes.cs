@@ -34,8 +34,8 @@ namespace MusicWorld.UI
         }
 
         /// <summary>
-        /// A card per attribute, side by side: value out of 100 and what it gives, with buttons to spend points (and
-        /// the time each takes) while there are any. Returns the y below.
+        /// A card per attribute, side by side: value out of 100 and what it gives, with a Practise button to spend
+        /// a point (and the time it takes) while there are any. Returns the y below.
         /// </summary>
         float DrawAttributeCards(float x, float y, float w)
         {
@@ -66,29 +66,17 @@ namespace MusicWorld.UI
                     Button(new Rect(cx, card.y + 118, cw, 54), "<size=18>Mastered</size>", Disabled, false);
                     continue;
                 }
-                // One point, or a level's worth (or as many as are left).
-                int more = Mathf.Min(Career.PointsPerLevel, Mathf.Min(Career.AttributePoints, Career.MaxAttribute - value));
-                float bw = more > 1 ? (cw - 6) / 2f : cw;
-                if (Button(new Rect(cx, card.y + 118, bw, 54), PointsLabel(1, bw), def.Color, true)) TrainAttribute(def, 1);
-                if (more > 1 && Button(new Rect(cx + bw + 6, card.y + 118, bw, 54), PointsLabel(more, bw), def.Color, true)) TrainAttribute(def, more);
+                var button = new Rect(cx, card.y + 118, cw, 54);
+                if (Button(button, $"<size=18>Practise</size>\n<size=15>{Career.MinutesPerAttributePoint} min</size>", def.Color, true)) PractiseAttribute(def);
             }
             return y + cardH + 12;
         }
 
-        /// <summary>"+5" over "2h 30m" (smaller on the narrow cards at home).</summary>
-        static string PointsLabel(int points, float width)
+        /// <summary>One point: the time goes by, then it's in.</summary>
+        void PractiseAttribute(AttributeDef def)
         {
-            int minutes = points * Career.MinutesPerAttributePoint, h = minutes / 60, m = minutes % 60;
-            return $"<size=20>+{points}</size>\n<size={(width < 64f ? 13 : 15)}>{(h == 0 ? $"{m} min" : m == 0 ? $"{h}h" : $"{h}h {m}m")}</size>";
-        }
-
-        /// <summary>The time goes by, then the points are in. Several can be stopped part-way, keeping those that are done.</summary>
-        void TrainAttribute(AttributeDef def, int points)
-        {
-            int minutes = points * Career.MinutesPerAttributePoint;
-            if (points == 1) PassTime(minutes, $"Working on {def.Name.ToLowerInvariant()}", () => _session.TrainAttribute(def.Id, minutes));
-            else PassTime(minutes, $"Working on {def.Name.ToLowerInvariant()}", () => _session.TrainAttribute(def.Id, minutes),
-                "Stop here", passed => _session.TrainAttribute(def.Id, passed));
+            int minutes = Career.MinutesPerAttributePoint;
+            PassTime(minutes, $"Practising {def.Name.ToLowerInvariant()}", () => _session.TrainAttribute(def.Id, minutes));
         }
 
         /// <summary>Profile: the attributes, what they add up to in a set right now, and the styles.</summary>

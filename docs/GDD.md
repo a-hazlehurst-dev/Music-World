@@ -104,7 +104,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
     counts even when it doesn't save a hit on someone. Powers all unlock by Lv 10; Lv 11-20 add damage and skill points.
     **[Prototype]**
   - **Practice sessions** (they replaced paid lessons in a known style): practise a known style from its
-    page (click its card in **Skills**), with the **Practise** button next to Back. Practising is
+    page (click its card in **Skills**), with the **Practise Folk** (or whichever style) button next to Back, so it isn't mistaken for an attribute's Practise button. Practising is
     free, takes an hour at home and uses 10 energy, and gives half what a lesson gave: 30% of the current
     level's requirement (at least 50 xp). "Too tired" shows below 10 energy. Paid lessons are only for
     learning a new style. **[Prototype]**
@@ -279,9 +279,8 @@ the damage and speed that style levels gave. **[Prototype]**
   that, writing a song twice that, polishing one once. Mastered styles can still be practised for hero xp.
 - **Levels** need 100 + level² xp: 101 for the first (less than a set), 200 at level 10, 1,000 at level 30. So about a level a set for the first ten sets
   and level 20 or so after forty. Filling every attribute takes level 134, so a hero has to specialise.
-- **Spending:** +1 or +5 on an attribute's card, at home or on the profile. Each point takes **30 minutes** of the hero's day (a level's five: 2 hours 30), shown on the
-  buttons. It costs no energy, but hunger and sleepiness build as usual and permits can run out. It can run on past midnight. Several points can be stopped part-way, keeping the ones
-  that are done. If the Town Hall, Job Centre or music store shuts meanwhile, you're back on the map. Unspent points are kept. A "Level up!" badge shows on the left of the
+- **Spending:** one **Practise** button on each attribute's card, at home or on the profile. A press spends one point, takes **30 minutes** of the hero's day (shown on the
+  button) and adds 1. It costs no energy, but hunger and sleepiness build as usual and permits can run out. It can run on past midnight. If the Town Hall, Job Centre or music store shuts meanwhile, you're back on the map. Unspent points are kept. A "Level up!" badge shows on the left of the
   screen while there are any (not during a set, or at home where the cards show them), and opens the profile. Points can't be taken back.
 - **Styles** keep their levels, but a level now only makes for better songs (see Songwriting). Crowds still have favourite styles.
 - **Options > Style bonuses too** (off by default): style levels give damage and speed as well, on top of the attributes, to compare the two ways to play.

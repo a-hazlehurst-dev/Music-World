@@ -6233,9 +6233,9 @@ namespace MusicWorld.UI
             {
                 bool rested = Career.Energy >= Career.PracticeEnergy;
                 bool ok = atHome && rested;
-                string label = rested ? "Practise" : "Too tired to practise";
+                string label = rested ? $"Practise {g}" : "Too tired to practise";
                 if (Button(act, label, ok ? Genres.ColorOf(g) : Disabled, ok))
-                    PassTime(60, "Practising", () => _session.TakeLesson(lesson));
+                    PassTime(60, $"Practising {g}", () => _session.TakeLesson(lesson));
             }
             else
             {
