@@ -331,6 +331,9 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 
 - **Writing** (Home > Songs): pick a name (typed, or "New idea" for a suggestion that fits), a known style and a mood. It takes
   3 hours and 15 energy. Quality (1-100) is 20 + 1.5 x the style's level (up to 30) + 0.3 x the hero's songwriting (up to 30) + a little for creativity (up to 7.6), plus or minus a little for inspiration (-9 to +6), give or take 12: 11-35 for a new hero, 76-100 with all three at the top. **[Prototype]**
+- **Condition:** writing in poor condition makes the song worse, by a share of its quality: energy under 40, food under 30, sleepiness from 60 and
+  health under 50 each take 5% at the mark on their meter, rising to 15% at the very end. They add up, to 40% at most. Happiness doesn't count, and
+  polishing and rehearsing aren't affected. The Songs page shows the cost and the reasons before writing. **[Prototype]**
 - **Inspiration** (0-100, starts at 60): how full of ideas the hero is. Shown on the profile and the Songs page. **[Prototype]**
   - **Playing raises it, by venue:** counting today and the two days before, the first set at a venue gives +10, the second +5 and
     the third +2. After that it's worn thin: the fourth takes 4 and each one more takes 8. The 3 days is one number

@@ -101,13 +101,45 @@ namespace MusicWorld.Core
         /// <summary>What a style's level adds to a new song's quality: 1.5 a level, up to 30.</summary>
         public static float StyleSongQuality(Genre genre) => 1.5f * GenreLevel(genre);
 
+        /// <summary>Each thing wrong with the hero makes a new song this much worse: the first as soon as it's past the mark on its meter, up to the second at the very end.</summary>
+        const float SongConditionLeast = 0.05f, SongConditionMost = 0.15f;
+        /// <summary>However bad things are, a song is never made worse than this by them.</summary>
+        public const float SongConditionLimit = 0.4f;
+
+        /// <summary>What's wrong with the hero that would make a song worse if it was written now, and by how much (0.1 is 10%). Happiness doesn't count.</summary>
+        public static List<(string name, float worse)> SongConditions()
+        {
+            var list = new List<(string, float)>();
+            void Add(bool wrong, string name, float howBad01)
+            {
+                if (wrong) list.Add((name, Mathf.Lerp(SongConditionLeast, SongConditionMost, howBad01)));
+            }
+            Add(LowEnergy, "low energy", 1f - Energy / TiredThreshold);
+            Add(Hungry, "hungry", 1f - Fullness / HungryThreshold);
+            Add(Sleepy, "very sleepy", (Sleepiness - GrumpyFrom) / (100f - GrumpyFrom));
+            Add(Unwell, "unwell", 1f - Health / UnwellHealth);
+            return list;
+        }
+
+        /// <summary>The share of its quality a song written now would lose to the hero's condition, 0 to SongConditionLimit.</summary>
+        public static float SongConditionPenalty
+        {
+            get
+            {
+                float sum = 0f;
+                foreach (var c in SongConditions()) sum += c.worse;
+                return Mathf.Min(SongConditionLimit, sum);
+            }
+        }
+
         /// <summary>
         /// The middle of the range a new song's quality falls in: 20, plus up to 30 from the style's level and up to
-        /// 30 from the hero's songwriting, and a few more or less for how inspired they are. 23 for a new hero, 80 with both at the top.
+        /// 30 from the hero's songwriting, a few more for creativity, and a few more or less for how inspired they are. 23 for a new
+        /// hero, 88 with everything at the top. Writing in poor condition takes a share off all of it.
         /// </summary>
         static int SongQualityMiddle(Genre genre) =>
-            Mathf.RoundToInt(20f + StyleSongQuality(genre) + SongwritingQualityAt(Attribute(HeroAttribute.Songwriting)) +
-                CreativityQualityAt(Attribute(HeroAttribute.Creativity)) + InspirationQuality);
+            Mathf.RoundToInt((1f - SongConditionPenalty) * (20f + StyleSongQuality(genre) + SongwritingQualityAt(Attribute(HeroAttribute.Songwriting)) +
+                CreativityQualityAt(Attribute(HeroAttribute.Creativity)) + InspirationQuality));
 
         /// <summary>The range a new song in this style would fall in.</summary>
         public static (int low, int high) SongQualityRange(Genre genre)
@@ -133,7 +165,7 @@ namespace MusicWorld.Core
         }
 
         /// <summary>
-        /// Writes a song: quality comes from the style's level, the hero's songwriting and inspiration, and luck. It goes straight into the set if there's
+        /// Writes a song: quality comes from the style's level, the hero's songwriting, creativity and inspiration, the condition they're in, and luck. It goes straight into the set if there's
         /// room. A catchy one (creativity makes it likelier) could be a much bigger hit, but the player isn't told:
         /// playing it is how they find out. (The hours are spent by the caller.) Returns null if it couldn't be written.
         /// </summary>

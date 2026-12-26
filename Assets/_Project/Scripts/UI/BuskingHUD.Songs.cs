@@ -51,17 +51,20 @@ namespace MusicWorld.UI
                 return;
             }
             y += 62;
-            GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}", _text);
+            GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Sleepiness {Career.SleepinessShown}   ·   Health {Career.HealthShown}", _text);
             y += 42;
 
-            DrawWriteSong(new Rect(x, y, w, 384));
-            y += 400;
+            float writeH = 384f + (Career.SongConditionPenalty > 0f ? SongConditionH : 0f);
+            DrawWriteSong(new Rect(x, y, w, writeH));
+            y += writeH + 16f;
 
             GUI.Label(new Rect(x, y, w, 30), _songNote != "" ? _songNote
                 : "Win people over while a song is playing and it gets better known. Some songs catch on far more than others.", _small);
             y += 38;
             DrawSongList(new Rect(x, y, w, panel.yMax - 28 - y));
         }
+
+        const float SongConditionH = 32f;
 
         void DrawWriteSong(Rect card)
         {
@@ -116,6 +119,16 @@ namespace MusicWorld.UI
                 Career.PlainInspiration, InspirationColour, $"writing uses {Career.WriteSongInspirationNow:0}");
             GUI.Label(new Rect(x, y + 46, w, 26), $"<size=16>Sets raise it, most at a venue you haven't played for {Career.InspirationDays} days. More than {Career.SetsInARowAllowed} in a row at one venue, or a day without a set, lowers it.</size>", _small);
             y += 84;
+
+            // What writing in this condition would cost, so they can eat, rest or sleep first.
+            if (Career.SongConditionPenalty > 0f)
+            {
+                float worse = Career.SongConditionPenalty;
+                string most = worse >= Career.SongConditionLimit ? " (the most it can)" : "";
+                GUI.Label(new Rect(x, y - 4, w, 28), $"<color={WorseColour}><b>Your condition makes it {worse * 100f:0}% worse{most}:</b></color> " +
+                    string.Join(", ", Career.SongConditions().ConvertAll(c => $"{c.name} {c.worse * 100f:0}%")), _small);
+                y += SongConditionH;
+            }
 
             var (low, high) = Career.SongQualityRange(_songStyle);
             GUI.Label(new Rect(x, y, w - 380, 54), $"Quality <b>{low} to {high}</b>: +{Career.StyleSongQuality(_songStyle):0.#} {_songStyle}, +{Career.SongwritingQualityAt(Career.Attribute(HeroAttribute.Songwriting)):0.#} songwriting, +{Career.CreativityQualityAt(Career.Attribute(HeroAttribute.Creativity)):0.#} creativity, {(lift < 0f ? "-" : "+")}{Mathf.Abs(lift):0.#} inspiration.\n" +
