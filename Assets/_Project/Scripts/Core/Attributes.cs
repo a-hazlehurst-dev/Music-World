@@ -109,8 +109,8 @@ namespace MusicWorld.Core
         public static float PowerDamageAt(float value) => 1f + (Instrument == Instrument.Drums ? 0.006f : 0.01f) * Above(value);
         /// <summary>Rhythm: 1% faster a point.</summary>
         public static float RhythmSpeedAt(float value) => 1f + 0.01f * Above(value);
-        /// <summary>Timing: crit chance, 10% for a new hero up to 19.5% at 100.</summary>
-        public static float CritChanceAt(float value) => 0.10f + 0.001f * Above(value);
+        /// <summary>Timing: crit chance, 5% for a new hero up to 19.5% at 100 (about 0.15% a point).</summary>
+        public static float CritChanceAt(float value) => 0.05f + 0.145f * Above(value) / (MaxAttribute - StartingAttribute);
         /// <summary>Timing, drums only: the chance a hit slips behind the beat, 40% for a new hero and never from 55.</summary>
         public static float BeatMissChanceAt(float value) => Mathf.Clamp01(0.4f - 0.008f * Above(value));
         /// <summary>Charisma: tips are 0.5% bigger a point.</summary>

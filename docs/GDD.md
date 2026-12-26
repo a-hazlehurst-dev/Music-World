@@ -264,7 +264,7 @@ the damage and speed that style levels gave. **[Prototype]**
 
 | Attribute | What it gives | At 5 | At 100 |
 |---|---|---|---|
-| Timing | Critical chance; for drummers, fewer hits that slip behind the beat (none from 55) | 10% crits, 40% late | 19.5% crits, 0% late |
+| Timing | Critical chance; for drummers, fewer hits that slip behind the beat (none from 55) | 5% crits, 40% late | 19.5% crits, 0% late |
 | Power | Damage: +1% a point (+0.6% for drums, whose bombs hit groups) | x1 | x1.95 (drums x1.57) |
 | Rhythm | Speed: +1% a point | x1 | x1.95 |
 | Stamina | A set uses less energy (-0.4% a point); nothing else changes, and you're still worn out below 20 energy | 20 energy a set | 12.4 energy a set |
