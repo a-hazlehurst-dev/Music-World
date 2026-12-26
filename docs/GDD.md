@@ -106,7 +106,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   - **Practice sessions** (they replaced paid lessons in a known style): practise a known style from its
     page (click its card in **Skills**), with the **Practise Folk** (or whichever style) button next to Back, so it isn't mistaken for an attribute's Practise button. Practising is
     free, takes an hour at home and uses 10 energy, and gives half what a lesson gave: 30% of the current
-    level's requirement (at least 50 xp). "Too tired" shows below 10 energy. Paid lessons are only for
+    level's requirement (at least 50 xp). "Too tired, rest first" shows below 40 energy. Paid lessons are only for
     learning a new style. **[Prototype]**
   - **Each style has its own skill tree of powers.** Every power (Louder Amp, Faster Strumming, Stage
     Presence, Power Chord, Chain Chord) can be had in every style, but is unlocked separately for each style with
@@ -281,7 +281,7 @@ the damage and speed that style levels gave. **[Prototype]**
 - **Levels** need 50 + 90 x level xp: 140 for the first (a set or so), 500 at level 5, 950 at level 10. So about level 5 after ten sets and level 10 or 11 after
   forty (half the earlier speed, which felt too quick). That's about 50 points in forty sets, so a hero has to specialise.
 - **Spending:** one **Practise** button on each attribute's card, at home or on the profile. A press spends one point, takes **30 minutes** of the hero's day (shown on the
-  button) and adds 1. It costs no energy, but hunger and sleepiness build as usual and permits can run out. It can run on past midnight. If the Town Hall, Job Centre or music store shuts meanwhile, you're back on the map. Unspent points are kept. A "Level up!" badge shows on the left of the
+  button) and adds 1. It costs no energy, but it can't be done on low energy (under 40): the buttons say "Too tired, rest first" and the points keep. Hunger and sleepiness build as usual and permits can run out. It can run on past midnight. If the Town Hall, Job Centre or music store shuts meanwhile, you're back on the map. Unspent points are kept. A "Level up!" badge shows on the left of the
   screen while there are any (not during a set, or at home where the cards show them), and opens the profile. Points can't be taken back.
 - **Styles** keep their levels, but a level now only makes for better songs (see Songwriting). Crowds still have favourite styles.
 - **Options > Style bonuses too** (off by default): style levels give damage and speed as well, on top of the attributes, to compare the two ways to play.
@@ -297,7 +297,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 - **Writing** (Home > Songs): pick a name (typed, or "New idea" for a suggestion that fits), a known style and a mood. It takes
   3 hours and 15 energy. Quality (1-100) is 20 + 1.5 x the style's level (up to 30) + 0.3 x the hero's songwriting (up to 30), give or take 12: 11-35 for a new hero, 68-92 with both at the top. **[Prototype]**
 - **Polishing:** 2 hours and 10 energy adds 5-9 quality the first time, 2 less each time after, plus up to 4 from songwriting, up to three times a song. **[Prototype]**
-- **Rehearsed** (0-100): how well the hero knows a song. A new one starts at 0. An hour's rehearsal at home (5 energy, on the Songs page) adds 20, and playing it
+- **Rehearsed** (0-100): how well the hero knows a song. A new one starts at 0. An hour's rehearsal at home (5 energy, on the Songs page, not under 40 energy) adds 20, and playing it
   in a set adds 3 for each full 12-second turn. It never fades. **[Prototype]**
 - **Moods:** Cheerful (best 6am-12pm), Rebellious (12pm-5pm), Romantic (5pm-9pm), Wistful (9pm-6am). At its best time a song's
   popularity grows 1.5x as fast. **[Prototype]**

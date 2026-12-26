@@ -67,6 +67,12 @@ namespace MusicWorld.UI
                     continue;
                 }
                 var button = new Rect(cx, card.y + 118, cw, 54);
+                if (Career.TooTiredToPractise)
+                {
+                    // The points keep until they've rested.
+                    Button(button, "<size=18>Too tired</size>\n<size=15>rest first</size>", Disabled, false);
+                    continue;
+                }
                 if (Button(button, $"<size=18>Practise</size>\n<size=15>{Career.MinutesPerAttributePoint} min</size>", def.Color, true)) PractiseAttribute(def);
             }
             return y + cardH + 12;

@@ -6252,9 +6252,9 @@ namespace MusicWorld.UI
             var lesson = GenreLesson.For(g);
             if (known)
             {
-                bool rested = Career.Energy >= Career.PracticeEnergy;
+                bool rested = !Career.TooTiredToPractise;
                 bool ok = atHome && rested;
-                string label = rested ? $"Practise {g}" : "Too tired to practise";
+                string label = rested ? $"Practise {g}" : "Too tired, rest first";
                 if (Button(act, label, ok ? Genres.ColorOf(g) : Disabled, ok))
                     PassTime(60, $"Practising {g}", () => _session.TakeLesson(lesson));
             }
@@ -6334,10 +6334,11 @@ namespace MusicWorld.UI
                 int price = Career.PowerLessonPrice(def, g);
                 int practice = BuskingSession.PowerPracticeMinutes(def, g);
                 string label = maxed ? "Maxed" : !unlocked ? $"Needs Lv {needLvNext}" : points < 1 ? "No points"
+                    : atHome && Career.TooTiredToPractise ? "Too tired\n<size=15>rest first</size>"
                     : atHome ? $"Practise (free)\n<size=15>1 pt · {practice / 60} hours</size>"
                     : !canSpend ? "At home or the store"
                     : Career.Cash < price ? $"Lesson £{price}\n<size=15>not enough cash</size>" : $"Lesson £{price}\n<size=15>1 pt · 1 hour</size>";
-                if (!(canSpend || atHome) || (canSpend && Career.Cash < price)) affordable = false;
+                if (!(canSpend || atHome) || (atHome && Career.TooTiredToPractise) || (canSpend && Career.Cash < price)) affordable = false;
                 var btn = new Rect(tile.xMax - 20 - 200, tile.yMax - 58, 200, 46);
                 bool canClick = affordable && mouseInView;
                 var lessonDef = def;

@@ -184,7 +184,7 @@ namespace MusicWorld.Core
         /// <summary>Why a song can't be rehearsed now, or null if it can.</summary>
         public static string WhyCantRehearse(Song song) =>
             song.Rehearsed >= 100f ? "Rehearsed"
-            : Energy < RehearseEnergy ? "Too tired"
+            : TooTiredToPractise ? "Too tired\n<size=15>rest first</size>"
             : null;
 
         /// <summary>Runs through a song at home for an hour (the time is spent by the caller). Returns the gain.</summary>

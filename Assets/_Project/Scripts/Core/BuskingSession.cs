@@ -302,7 +302,7 @@ namespace MusicWorld.Core
 
         public bool PractisePowerAtHome(UpgradeDef def, Genre genre)
         {
-            if (CurrentPhase != Phase.Home) return false;
+            if (CurrentPhase != Phase.Home || Career.TooTiredToPractise) return false;
             int minutes = PowerPracticeMinutes(def, genre); // (before the level goes up)
             if (!Career.TryUnlock(def, genre)) return false;
             GameClock.Advance(minutes);
@@ -339,12 +339,12 @@ namespace MusicWorld.Core
         }
 
         /// <summary>
-        /// Anywhere but on stage: put points into an attribute, half an hour each. Stopped early, only the points
+        /// Anywhere but on stage, and not on low energy: put points into an attribute, half an hour each. Stopped early, only the points
         /// finished in the time that passed are spent; the rest are kept.
         /// </summary>
         public void TrainAttribute(HeroAttribute id, int minutes)
         {
-            if (IsPlaying || CurrentPhase == Phase.ChooseStyle || minutes <= 0) return;
+            if (IsPlaying || CurrentPhase == Phase.ChooseStyle || minutes <= 0 || Career.TooTiredToPractise) return;
             Career.SpendAttributePoints(id, minutes / Career.MinutesPerAttributePoint);
             GameClock.Advance(minutes);
             DropExpiredPermits();

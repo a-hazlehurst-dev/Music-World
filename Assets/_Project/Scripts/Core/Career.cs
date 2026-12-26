@@ -159,7 +159,7 @@ namespace MusicWorld.Core
         /// <summary>A practice session in a known style: free, tires you a little, gives some experience in the style (until it's mastered) and to the hero. (The hour is spent by the caller.)</summary>
         public static bool TryPractise(Genre genre)
         {
-            if (!Knows(genre) || Energy < PracticeEnergy) return false;
+            if (!Knows(genre) || TooTiredToPractise) return false;
             Energy -= PracticeEnergy;
             AddGenreXp(genre, PracticeXp(genre));
             AddHeroXp(HeroPracticeXp);
@@ -283,6 +283,8 @@ namespace MusicWorld.Core
         /// <summary>Below this the busker is worn out and strums more slowly.</summary>
         public const float TiredThreshold = 40f;
         public static bool LowEnergy => Energy < TiredThreshold;
+        /// <summary>No practising of any kind (attributes, styles, songs) on low energy: rest first.</summary>
+        public static bool TooTiredToPractise => LowEnergy;
         public static float Energy = MaxEnergy;
         /// <summary>You can still play with less than a set's worth of energy, just less well: only completely spent stops you.</summary>
         public const float MinGigEnergy = 5f;
