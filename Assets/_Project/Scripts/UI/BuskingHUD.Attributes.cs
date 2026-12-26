@@ -235,15 +235,7 @@ namespace MusicWorld.UI
         /// <summary>Options: whether style levels also give damage and speed, for comparing the two ways to play.</summary>
         void DrawStyleBonusOption(Rect row)
         {
-            Pill(row, Card);
-            var box = new Rect(row.x + 24, row.y + 13, 36, 36);
-            bool on = Career.StyleBonuses;
-            Pill(box, Palette.UiText);
-            Pill(new Rect(box.x + 4, box.y + 4, box.width - 8, box.height - 8), box.Contains(Event.current.mousePosition) ? Color.white : Palette.Cream);
-            if (on) Pill(new Rect(box.x + 9, box.y + 9, box.width - 18, box.height - 18), Palette.Leaf);
-            GUI.Label(new Rect(box.xMax + 20, row.y, row.width - 90, row.height),
-                "<b>Style bonuses too</b>   <size=18>style levels add damage and speed, on top of attributes</size>", new GUIStyle(_text) { alignment = TextAnchor.MiddleLeft });
-            if (GUI.Button(row, GUIContent.none, GUIStyle.none)) Career.StyleBonuses = !on;
+            if (OptionRow(row, Career.StyleBonuses, "Style bonuses too", "style levels add damage and speed, on top of attributes")) Career.StyleBonuses = !Career.StyleBonuses;
         }
     }
 }

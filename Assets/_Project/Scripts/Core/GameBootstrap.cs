@@ -39,6 +39,7 @@ namespace MusicWorld.Core
 
             var hud = new GameObject("HUD").AddComponent<BuskingHUD>();
             hud.Init(session, busker, cam);
+            new GameObject("FpsCounter").AddComponent<FpsCounter>();
         }
 
         /// <summary>Finds or creates an orthographic main camera framing the street.</summary>

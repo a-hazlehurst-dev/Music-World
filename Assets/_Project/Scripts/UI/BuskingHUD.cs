@@ -651,7 +651,7 @@ namespace MusicWorld.UI
 
         void DrawOptions()
         {
-            var panel = Panel(960, 770);
+            var panel = Panel(960, 844);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
             GUI.Label(new Rect(x, y, w, 56), _eachSoundOpen ? "Options: each sound" : "Options", _title);
             if (GuitarSynth.Instance != null &&
@@ -681,7 +681,8 @@ namespace MusicWorld.UI
                     on => synth.EffectsOn = on, v => synth.EffectsVolume = v);
             }
 
-            DrawStyleBonusOption(new Rect(x, panel.yMax - 256, w, 62));
+            DrawStyleBonusOption(new Rect(x, panel.yMax - 330, w, 62));
+            if (OptionRow(new Rect(x, panel.yMax - 256, w, 62), FpsCounter.Shown, "Show FPS", "frames a second, in the bottom left corner")) FpsCounter.Shown = !FpsCounter.Shown;
 
             // Quitting: back to the start screen (a new game, or load the save), or close the game.
             // Either asks for a second click, since anything not saved is lost.
@@ -715,6 +716,18 @@ namespace MusicWorld.UI
 
             if (Button(new Rect(panel.xMax - 44 - 240, panel.yMax - 100, 240, 66), _session.IsPlaying ? "Back to the set" : "Done", ButtonTeal, true))
                 SetOptionsOpen(false);
+        }
+
+        /// <summary>One row: an on/off checkbox, the name and what it does. True when it's clicked.</summary>
+        bool OptionRow(Rect row, bool on, string name, string desc)
+        {
+            Pill(row, Card);
+            var box = new Rect(row.x + 24, row.y + 13, 36, 36);
+            Pill(box, Palette.UiText);
+            Pill(new Rect(box.x + 4, box.y + 4, box.width - 8, box.height - 8), box.Contains(Event.current.mousePosition) ? Color.white : Palette.Cream);
+            if (on) Pill(new Rect(box.x + 9, box.y + 9, box.width - 18, box.height - 18), Palette.Leaf);
+            GUI.Label(new Rect(box.xMax + 20, row.y, row.width - 90, row.height), $"<b>{name}</b>   <size=18>{desc}</size>", _text);
+            return GUI.Button(row, GUIContent.none, GUIStyle.none);
         }
 
         /// <summary>One row: an on/off checkbox, the name, a volume slider and the percentage.</summary>
