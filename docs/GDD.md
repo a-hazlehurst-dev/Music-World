@@ -178,18 +178,18 @@ Between a venue's briefing and the set, the player sets up. **[Prototype]**
   and the style cards' blurbs. The profile says which they play. **[Prototype]**
   - **The bass guitar:** each note is a **cone of sound** that spreads out from the hero towards their target and hits
     **everyone inside it**, 18 degrees either side of its middle line. The nearer someone is to that line, the harder
-    the hit: full on the line, down to 30% at the edge. The sound runs out to the edge of the hero's range at 9 units a
+    the hit: full on the line, down to 30% at the edge. It also **gets weaker the further it goes**, down to 40% at the
+    end of the range. The sound runs out to the edge of the hero's range at 9 units a
     second, so people further off are hit a moment later, and it's aimed at where a walking target will be. The police
-    are only hit if they're the target. In return its notes are **slower and softer**: 40% longer between them and 15%
-    less damage than a guitar note on the middle line, so it's weaker against one person and stronger against a crowd.
+    are only hit if they're the target. Its notes are **slow**: 40% longer between them. They start 35% stronger than a
+    guitar note, and are weaker than one beyond about 40% of the range, so it's best up close and against a crowd.
     The range is 15% larger (6.0) and you can walk about. The cone is drawn in the style's colour, brightest along the
-    middle, with waves running up it. (Chain Chords and Power Chords work as on the guitar.)
+    middle, with waves running up it that fade as they go. (Chain Chords and Power Chords work as on the guitar.)
     A landed note gives 40% more experience (once a note for the hero, however many it hits), so it levels at the same
-    pace. It has a bass line for each style (Folk
-    roots and fifths, Pop bouncing octaves, Rock driving eighths, Blues a walking line), an octave below the guitar
+    pace. It has a bass line for each style (Folk roots and fifths, Pop bouncing octaves, Rock driving eighths, Blues a walking line), an octave below the guitar
     and in a rounder tone; its attack notes are a melody high up the neck. The hero holds a blue electric bass, on the
     map too, and the music store has a Bass tab. No skill of its own yet, like the guitar. Sim (40 sets x 8):
-    about 2.6 win-overs a set, against 2.3 for a guitarist. **[Prototype]**
+    about 2.2 win-overs a set, the same as a guitarist. **[Prototype]**
   - **The keyboard:** **quick, light notes** at one person: 30% less damage each, 30% less time between them, drawn
     smaller. It stands on a crossed stand, so like the drummer the hero **can't walk about**, and makes up for it with a
     25% larger range (6.5). A landed note gives 30% less experience, so it levels at the same pace. An electric piano

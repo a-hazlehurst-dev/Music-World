@@ -23,9 +23,9 @@ namespace MusicWorld.Music
         static float Pick(float bass, float keyboard, float drums = 1f) =>
             Career.Instrument == Instrument.Bass ? bass : Career.Instrument == Instrument.Keyboard ? keyboard : Career.Instrument == Instrument.Drums ? drums : 1f;
 
-        /// <summary>How hard a note hits, and how long there is between notes. (Each bass note is
-        /// softer as well as slower, as it can hit several people at once.)</summary>
-        public static float DamageFactor => Pick(0.85f, 0.7f);
+        /// <summary>How hard a note hits, and how long there is between notes. (A bass note
+        /// loses strength on the way and to the sides: see SoundCone.)</summary>
+        public static float DamageFactor => Pick(1.35f, 0.7f);
         public static float IntervalFactor => Pick(1.4f, 0.7f);
         /// <summary>Why, for the breakdowns on the profile.</summary>
         public static string DamageReason => Career.Instrument == Instrument.Bass ? "Bass guitar (spread over a cone)" : "Keyboard (light notes)";
