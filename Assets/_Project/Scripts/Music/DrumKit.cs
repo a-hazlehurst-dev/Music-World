@@ -7,7 +7,8 @@ namespace MusicWorld.Music
     {
         Guitar,
         Drums,
-        Bass // (last, so the numbers in old saves still mean the same)
+        Bass, // (new ones go on the end, so the numbers in old saves still mean the same)
+        Keyboard
     }
 
     /// <summary>The drum sounds, all made in code (no samples).</summary>

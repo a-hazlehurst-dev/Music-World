@@ -575,7 +575,7 @@ namespace MusicWorld.UI
             bool drums = Career.Instrument == Instrument.Drums;
             (GuitarSynth.SoundPart part, string label)[] music =
             {
-                (GuitarSynth.SoundPart.BackingGuitar, Career.Instrument == Instrument.Bass ? "Bass line" : "Guitar chords" + (drums ? "  (guitar only)" : "")),
+                (GuitarSynth.SoundPart.BackingGuitar, Career.Instrument == Instrument.Bass ? "Bass line" : Career.Instrument == Instrument.Keyboard ? "Keyboard chords" : "Guitar chords" + (drums ? "  (guitar only)" : "")),
                 (GuitarSynth.SoundPart.BeatKick, "Beat: kick drum"),
                 (GuitarSynth.SoundPart.BeatSnare, "Beat: snare"),
                 (GuitarSynth.SoundPart.BeatHats, "Beat: hi-hats"),
@@ -957,7 +957,7 @@ namespace MusicWorld.UI
             var (story, buzz) = Career.NewsBuzz;
             string news = story != null ? $"In the paper: more {story.Genre} fans about   ·   " : "";
             string chairHint = _busker.ChairOut ? (_busker.IsSitting ? "C: stand up   ·   " : _busker.NearChair ? "C: sit on your chair   ·   " : "") : "";
-            string hint = chairHint + power + news + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   " + (Career.Instrument == Instrument.Drums ? "" : "WASD/arrows: walk   ·   ") + "Keys 1-4: style   ·   M: music   ·   N: effects";
+            string hint = chairHint + power + news + $"Crowd: {listening}   ·   Big coloured numbers mean they like the style   ·   Click someone to focus on them   ·   " + (!Instruments.CanWalk ? "" : "WASD/arrows: walk   ·   ") + "Keys 1-4: style   ·   M: music   ·   N: effects";
             float hw = _small.CalcSize(new GUIContent(hint)).x + 40;
             var hintRect = new Rect((_w - hw) / 2f, _h - 52, hw, 38);
             Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.9f));
@@ -1067,17 +1067,17 @@ namespace MusicWorld.UI
                 }
             }
             y += 62;
-            GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}: just starting out, with " + (Career.Instrument == Instrument.Drums ? "a second-hand street drum kit." : Career.Instrument == Instrument.Bass ? "a second-hand bass guitar and a little battery amp." : "a second-hand acoustic guitar."), _small);
+            GUI.Label(new Rect(x, y, w, 30), $"Age {Career.BuskerAge}: just starting out, with " + (Career.Instrument == Instrument.Drums ? "a second-hand street drum kit." : Career.Instrument == Instrument.Bass ? "a second-hand bass guitar and a little battery amp." : Career.Instrument == Instrument.Keyboard ? "a second-hand keyboard on a wobbly stand." : "a second-hand acoustic guitar."), _small);
             y += 50;
 
             GUI.Label(new Rect(x, y, w, 56), "What do you play?", _title);
-            // Instrument: guitar, bass or drums (changes the busker's look, the music and the attack sounds).
-            var instruments = new[] { (Instrument.Guitar, "Guitar"), (Instrument.Bass, "Bass"), (Instrument.Drums, "Drums") };
+            // Instrument (changes the busker's look, the music and the attack sounds).
+            var instruments = new[] { (Instrument.Guitar, "Guitar"), (Instrument.Bass, "Bass"), (Instrument.Keyboard, "Keyboard"), (Instrument.Drums, "Drums") };
             for (int i = 0; i < instruments.Length; i++)
             {
                 var (inst, label) = instruments[i];
                 bool on = Career.Instrument == inst;
-                var r = new Rect(x + w - (instruments.Length - i) * 172, y + 2, 160, 52);
+                var r = new Rect(x + w - (instruments.Length - i) * 162, y + 2, 150, 52);
                 if (on) Pill(new Rect(r.x - 5, r.y - 5, r.width + 10, r.height + 10), Palette.Ink);
                 if (Button(r, label, on ? Palette.Butter : Card, true) && !on)
                 {
@@ -1104,7 +1104,7 @@ namespace MusicWorld.UI
                 Pill(card, selected ? c : Color.Lerp(c, Palette.Cream, 0.55f));
                 GUI.Label(new Rect(card.x, card.y + 26, card.width, 50), g.ToString(), _bigCentre);
                 var lesson = GenreLesson.For(g);
-                string blurb = Career.Instrument == Instrument.Drums ? DrumBeat.For(g).Description : Career.Instrument == Instrument.Bass ? BassGuitar.Describe(g) : lesson != null ? lesson.Description : "";
+                string blurb = Career.Instrument == Instrument.Drums ? DrumBeat.For(g).Description : Career.Instrument == Instrument.Bass ? BassGuitar.Describe(g) : Career.Instrument == Instrument.Keyboard ? KeyboardParts.For(g).Description : lesson != null ? lesson.Description : "";
                 GUI.Label(new Rect(card.x + 18, card.y + 96, card.width - 36, 80), blurb, _textCentre);
                 GUI.Label(new Rect(card.x + 18, card.y + 190, card.width - 36, 40), $"{Mathf.RoundToInt(style.Bpm)} bpm", Centred(_small));
                 if (selected)
@@ -5237,6 +5237,7 @@ namespace MusicWorld.UI
                 }
             }
             else if (Career.Instrument == Instrument.Bass) DrawMapBass(fx, fy);
+            else if (Career.Instrument == Instrument.Keyboard) DrawMapKeyboard(fx, fy);
             else
             {
                 // Guitar held the way a right-handed player holds it, seen from the front: the body on their right
@@ -5275,6 +5276,24 @@ namespace MusicWorld.UI
                 _travelArrive = null;
                 arrive();
             }
+        }
+
+        /// <summary>The hero's keyboard on the map: on its crossed stand in front of them, with a hand on each half.</summary>
+        void DrawMapKeyboard(float fx, float fy)
+        {
+            for (int i = 0; i <= 10; i++)
+            {
+                float t = i / 10f;
+                Dot(new Rect(fx - 11f + 22f * t - 1.5f, fy - 17f + 15f * t - 1.5f, 3f, 3f), new Color(0.6f, 0.63f, 0.7f));
+                Dot(new Rect(fx + 11f - 22f * t - 1.5f, fy - 17f + 15f * t - 1.5f, 3f, 3f), new Color(0.6f, 0.63f, 0.7f));
+            }
+            Line(new Rect(fx - 21f, fy - 29f, 42f, 13f), Palette.UiText);
+            Line(new Rect(fx - 19f, fy - 27.5f, 38f, 6.5f), Palette.Cream);
+            Line(new Rect(fx - 19f, fy - 19f, 38f, 1.5f), Palette.Coral);
+            for (int i = 1; i < 10; i++)
+                if (i != 3 && i != 7) Line(new Rect(fx - 19f + i * 3.8f - 1f, fy - 25f, 2f, 4f), Palette.UiText);
+            Dot(new Rect(fx - 13f, fy - 31f, 7f, 6f), Palette.Skin[0]);
+            Dot(new Rect(fx + 6f, fy - 31f, 7f, 6f), Palette.Skin[0]);
         }
 
         /// <summary>The hero's bass on the map, from dots like the guitar: a slim solid body with a horn above and below the

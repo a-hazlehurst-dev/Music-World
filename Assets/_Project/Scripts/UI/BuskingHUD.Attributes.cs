@@ -96,7 +96,7 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, 200, 34), "<b>In a set</b>", _text);
             GUI.Label(new Rect(x + 170, y + 4, w - 170, 30), (Career.StyleBonuses ? $"playing {genre}   ·   " : "") +
                 $"range {_busker.range * Busker.InstrumentRangeFactor:0.0}" + (drums ? $" (bombs -{Mathf.RoundToInt((1f - Busker.DrumFarDamage) * 100)}% at the edge)" : "") +
-                $"   ·   crits hit x{_busker.critMultiplier:0.0} and make fans" + (drums ? "" : $"   ·   walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%"), _small);
+                $"   ·   crits hit x{_busker.critMultiplier:0.0} and make fans" + (!Instruments.CanWalk ? "" : $"   ·   walking: powers -{Mathf.RoundToInt((1f - _busker.movingPowerFactor) * 100)}%"), _small);
             y += 40;
             var best = _busker.StatsFor(genre, false);
             var now = _busker.StatsFor(genre, true);

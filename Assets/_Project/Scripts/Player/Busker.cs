@@ -452,6 +452,66 @@ namespace MusicWorld.Player
             PlaceholderArt.CreateRounded("Bridge", 0.01f, Palette.Cream, _guitar, new Vector3(0.13f, 0f, 0f), new Vector2(0.05f, 0.1f), 10);
         }
 
+        // ---- Keyboard ----
+        Transform _handL, _handR; // on the keys
+        float _handTimeL = 10f, _handTimeR = 10f; // seconds since each hand last pressed a key
+        bool _leftHandNext;
+        int _seenKeySteps;
+        const float HandY = 0.6f, KeyPress = 0.05f, HandX = 0.24f;
+
+        /// <summary>A keyboard on a crossed stand in front of the busker, seen a little from above: the keys along the top, the
+        /// back panel below them, and a hand on each half.</summary>
+        void BuildKeyboard()
+        {
+            var steel = new Color(0.45f, 0.48f, 0.56f);
+            foreach (float lean in new[] { -38f, 38f })
+                PlaceholderArt.CreateRounded("Stand", 0.02f, steel, _look, new Vector3(0f, 0.2f, 0f), new Vector2(0.05f, 0.62f), 9)
+                    .transform.localRotation = Quaternion.Euler(0f, 0f, lean);
+            _guitar = new GameObject("Keyboard").transform;
+            _guitar.SetParent(_look, false);
+            _guitar.localPosition = new Vector3(0f, 0.48f, 0f);
+            var shell = Palette.Ink;
+            PlaceholderArt.CreateRounded("Shell", 0.04f, shell, _guitar, Vector3.zero, new Vector2(1.04f, 0.26f), 10);
+            PlaceholderArt.CreateRounded("Trim", 0.01f, Palette.Coral, _guitar, new Vector3(0f, -0.08f, 0f), new Vector2(0.96f, 0.03f), 11);
+            PlaceholderArt.CreateRounded("Keys", 0.015f, Palette.Cream, _guitar, new Vector3(0f, 0.045f, 0f), new Vector2(0.94f, 0.13f), 11);
+            const int whites = 14;
+            const float keyW = 0.94f / whites;
+            for (int i = 1; i < whites; i++)
+            {
+                float x = -0.47f + i * keyW;
+                PlaceholderArt.CreateRounded("Gap", 0.002f, new Color(0.7f, 0.68f, 0.66f), _guitar, new Vector3(x, 0.045f, 0f), new Vector2(0.006f, 0.13f), 12);
+                // Black keys in twos and threes. (They're at the far side for the busker, so nearest us.)
+                if (i % 7 != 3 && i % 7 != 0)
+                    PlaceholderArt.CreateRounded("Black", 0.006f, shell, _guitar, new Vector3(x, 0.018f, 0f), new Vector2(0.034f, 0.08f), 13);
+            }
+            _handL = PlaceholderArt.CreateRounded("HandL", 0.05f, Palette.Skin[0], _look, new Vector3(-HandX, HandY, 0f), new Vector2(0.15f, 0.1f), 14).transform;
+            _handR = PlaceholderArt.CreateRounded("HandR", 0.05f, Palette.Skin[0], _look, new Vector3(HandX, HandY, 0f), new Vector2(0.15f, 0.1f), 14).transform;
+        }
+
+        /// <summary>The hands take turns at the melody.</summary>
+        void PressKey()
+        {
+            if (_leftHandNext) _handTimeL = 0f; else _handTimeR = 0f;
+            _leftHandNext = !_leftHandNext;
+        }
+
+        /// <summary>The hands dip onto the keys, for their own notes and with the backing, and wander along them a little.</summary>
+        void UpdateHands()
+        {
+            if (_handL == null || _handR == null) return;
+            _handTimeL += Time.deltaTime;
+            _handTimeR += Time.deltaTime;
+            bool playing = _session != null && _session.IsPlaying && !_session.Asleep;
+            if (playing && GuitarSynth.Instance != null && GuitarSynth.Instance.Steps != _seenKeySteps)
+            {
+                _seenKeySteps = GuitarSynth.Instance.Steps;
+                if (_seenKeySteps % 2 == 0) _handTimeL = 0f;
+            }
+            float drift = playing ? Mathf.Sin(Time.time * 1.7f) * 0.08f : 0f;
+            _handL.localPosition = new Vector3(-HandX + drift, HandY - KeyPress * Mathf.Exp(-_handTimeL / 0.08f), 0f);
+            _handR.localPosition = new Vector3(HandX + Mathf.Sin(Time.time * 2.3f + 1f) * (playing ? 0.1f : 0f), HandY - KeyPress * Mathf.Exp(-_handTimeR / 0.08f), 0f);
+        }
+
         /// <summary>Rebuilds the busker's body and instrument, e.g. after the player picks a gender or instrument.</summary>
         public void RebuildLook()
         {
@@ -466,6 +526,7 @@ namespace MusicWorld.Player
 
             if (Career.Instrument == Instrument.Drums) BuildDrumKit(rig);
             else if (Career.Instrument == Instrument.Bass) BuildBass(rig);
+            else if (Career.Instrument == Instrument.Keyboard) BuildKeyboard();
             else
             {
                 // Acoustic guitar held across the body.
@@ -597,6 +658,7 @@ namespace MusicWorld.Player
             UpdateFocusMarker();
 
             UpdateSticks();
+            UpdateHands();
             _strumBounce = Mathf.MoveTowards(_strumBounce, 0f, Time.deltaTime * 4f);
             _guitar.localScale = Vector3.one * (1f + _strumBounce * 0.15f);
             UpdatePulse();
@@ -631,7 +693,11 @@ namespace MusicWorld.Player
                         FloatingText.Popup(transform.position + new Vector3(0.45f, 1.55f, 0f), _beatCount.ToString(),
                             _beatCount == 4 ? Palette.Coral : Palette.Ink, _beatCount == 4 ? 22 : 17);
                     }
-                    else if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayAttackNote();
+                    else
+                    {
+                        if (GuitarSynth.Instance != null) GuitarSynth.Instance.PlayAttackNote();
+                        PressKey();
+                    }
                     _attackTimer = AttackInterval;
                     _strumBounce = 1f;
                 }
@@ -765,6 +831,7 @@ namespace MusicWorld.Player
             var target = FindNearestTarget();
             if (target == null) return; // they went: no note flies, and the next one is still to come
             NoteProjectile.Fire(this, target, CurrentGenre);
+            PressKey();
             _attackTimer += AttackInterval;
             _strumBounce = 1f;
         }
@@ -1001,8 +1068,8 @@ namespace MusicWorld.Player
                 if (kb.sKey.isPressed || kb.downArrowKey.isPressed) dir.y -= 1f;
                 if (kb.wKey.isPressed || kb.upArrowKey.isPressed) dir.y += 1f;
             }
-            // A drummer is set up behind their kit: they play from one spot and can't walk about.
-            if (Career.Instrument == Instrument.Drums) dir = Vector2.zero;
+            // A drummer or keyboard player is set up behind their instrument: they play from one spot and can't walk about.
+            if (!Instruments.CanWalk) dir = Vector2.zero;
             // C sits down on the chair when you're beside it, or stands up again. You can't walk while
             // sitting: the movement keys do nothing until you stand (press C).
             if (kb != null && kb.cKey.wasPressedThisFrame)

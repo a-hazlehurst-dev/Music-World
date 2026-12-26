@@ -172,7 +172,7 @@ Between a venue's briefing and the set, the player sets up. **[Prototype]**
   Rock palm-muted power chords, Blues twelve-bar shuffle. **[Prototype]**
 - Every note attack plays a melody note from the genre's scale; crits add a bright double-stop and
   Power Chord plays a big strum. **[Prototype]**
-- **Instrument: Guitar, Bass or Drums**, picked on the start screen ("What do you play?" has a button for each on
+- **Instrument: Guitar, Bass, Keyboard or Drums**, picked on the start screen ("What do you play?" has a button for each on
   the right). It changes the busker's look (a small street kit in front of them: red bass drum, snare, brass
   hi-hat, sticks in hand; on the map a drum at the waist with two sticks), the backing music, the attack sounds
   and the style cards' blurbs. The profile says which they play. **[Prototype]**
@@ -183,6 +183,12 @@ Between a venue's briefing and the set, the player sets up. **[Prototype]**
     and in a rounder tone; its attack notes are a melody high up the neck. The hero holds a blue electric bass, on the
     map too, and the music store has a Bass tab. No skill of its own yet, like the guitar. Sim (40 sets x 4): about
     the guitarist's win-overs a set. **[Prototype]**
+  - **The keyboard:** **quick, light notes** at one person: 30% less damage each, 30% less time between them, drawn
+    smaller. It stands on a crossed stand, so like the drummer the hero **can't walk about**, and makes up for it with a
+    25% larger range (6.5). A landed note gives 30% less experience, so it levels at the same pace. An electric piano
+    sound made in code, with both hands: Folk rippling broken chords, Pop a chord on every beat, Rock pounding eighths,
+    Blues boogie-woogie. The hero's hands take turns on the keys; it shows on the map too, and has its own store tab. No
+    skill yet. Sim (40 sets x 4): about 2.3 win-overs a set, the same as a guitarist. **[Prototype]**
   - **The drummer plays with their sticks:** each stick turns about its grip, snapping down onto its drum (left:
     snare, right: hi-hat) on a stroke and bouncing back up. They follow the backing beat stroke by stroke (snare,
     toms and fills on the left; hats, ride, shaker and crashes on the right), strike the hat on every counted hit
@@ -752,7 +758,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 - **Music store** ("Riff Raff Music"): a lavender shopfront pin with a striped, scalloped awning and a music note in the window, in
   the Old Quarter, just north of the Old Quarter Underpass (see the town layout under Trains). Open Mon-Wed 10-6,
   Thu-Fri 10-8, Sat 9-6, Sun 11-4; greyed out when closed, like the other pins. Inside, the gear is on
-  a tab for each instrument (**Guitar**, **Drums**, **Bass**), opening on the hero's own instrument (the others can be looked at too); the style lessons stay below both. **[Prototype]**
+  a tab for each instrument (**Guitar**, **Drums**, **Bass**, **Keyboard**), opening on the hero's own instrument (the others can be looked at too); the style lessons stay below both. **[Prototype]**
   - **Both tabs:** folding chair £30 (for sale), busking sign £15.
   - **Guitar:** spare strings £6, guitar picks £2, capo £12, small amp £90.
   - **Drums:** drumsticks £8, drum key £4, practice pad £20, drum stool £35.

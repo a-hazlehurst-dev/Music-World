@@ -1079,8 +1079,8 @@ namespace MusicWorld.Core
         public void OnHit(Genre genre)
         {
             EarnXp(genre, Career.HitXp * Instruments.XpPerHit);
-            // A drummer's bomb hits a whole group in one frame: only its first hit counts for the hero, so both
-            // instruments level up at the same pace.
+            // A drummer's bomb hits a whole group in one frame: only its first hit counts for the hero, so every
+            // instrument levels up at the same pace.
             if (_heroHitFrame == Time.frameCount) return;
             _heroHitFrame = Time.frameCount;
             EarnHeroXp(Career.HeroXpPerHit);
