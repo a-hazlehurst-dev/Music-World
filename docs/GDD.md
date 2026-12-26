@@ -509,7 +509,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   those fans: 5% per fan around at their usual hour (the same hour 1, an hour either side 0.5, any other time
   0.08), capped at 35% per arrival. Each fan comes at most once a set, and a fan made today doesn't come back
   until another day. A returning fan looks just the same, shows
-  the heart, greets the busker by name ("Sam! You're back!", "Play my song, Sam!"), comes straight over, always tips (1.5x what someone of their level gives, or of the level people there are by now if that's higher), and
+  the heart, greets the busker by name ("Sam! You're back!", "Play my song, Sam!"), comes straight over, always tips (1.5x what someone of their own level gives), and
   stays to the end of the set. In the pub they come in by the door. They count as listeners, and the last-set
   card shows "new fans, N back". Fans in older saves have no level: it's left out of the list until they next come, when they get one. In a test with 4 fans at that hour and 4 at other times, 3 came back in a
   minute's play, all from the right hour.

@@ -1305,10 +1305,8 @@ namespace MusicWorld.Core
                 dir = Random.value < 0.5f ? 1f : -1f;
                 pos = new Vector3(SpawnX(dir), PickLane().lane, 0f);
             }
-            // They tip as someone of their level does, or as anyone here does by now if that's more.
-            int level = RollLevel(venue);
-            Career.SetFanLevel(fan, level); // (if it isn't known: an older save)
-            float tip = TipFor(Mathf.Max(fan.Level, level), venue);
+            Career.SetFanLevel(fan, RollLevel(venue)); // (only if it isn't known: an older save)
+            float tip = TipFor(fan.Level, venue); // by their own level, like everyone
             PasserBy.SpawnReturningFan(_busker, this, pos, dir, fan, speed, tip, group);
             return true;
         }
