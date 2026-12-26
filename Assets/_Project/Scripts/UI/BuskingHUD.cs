@@ -2328,11 +2328,24 @@ namespace MusicWorld.UI
         int _openButLocked;
         const float OpenListW = 340f, OpenRowH = 52f;
 
-        /// <summary>Where a venue goes in the open-now list: the higher the nearer the top.</summary>
-        static float OpenRank(int venue)
+        readonly int[] _walkThere = new int[Venue.All.Length]; // minutes to walk to each venue, for sorting the list
+        int _walkFrom = int.MinValue, _walkAt = -1;            // where from and when they were worked out
+
+        /// <summary>Works out the walk to each venue again if the hero or the clock has moved on.</summary>
+        void UpdateWalks()
         {
-            float busy = BuskingSession.BusyNow(Venue.All[venue]);
-            return busy >= BuskingSession.BusyFrom ? 1f + busy : Venue.All[venue].IsPeakAt(GameClock.Minutes) ? 1f : 0f;
+            if (_walkFrom == Career.Location && _walkAt == GameClock.Minutes) return;
+            _walkFrom = Career.Location;
+            _walkAt = GameClock.Minutes;
+            for (int i = 0; i < _walkThere.Length; i++) _walkThere[i] = _session.TravelTo(i);
+        }
+
+        /// <summary>Does this venue go above that one in the open-now list? Busy ones do, then whichever is the shorter walk.</summary>
+        bool ListedAbove(int venue, int other)
+        {
+            bool busy = BuskingSession.BusyNow(Venue.All[venue]) >= BuskingSession.BusyFrom;
+            bool otherBusy = BuskingSession.BusyNow(Venue.All[other]) >= BuskingSession.BusyFrom;
+            return busy != otherBusy ? busy : _walkThere[venue] < _walkThere[other];
         }
 
         /// <summary>Which venues are open this minute (and unlocked), and where the list sits: top right of the
@@ -2341,13 +2354,14 @@ namespace MusicWorld.UI
         {
             _openNow.Clear();
             _openButLocked = 0;
-            // Busy ones at the top (the busiest first), then the others at their peak, then those that are off peak.
+            // Busy ones at the top, then the rest, the nearest to the hero first in each.
+            UpdateWalks();
             for (int i = 0; i < Venue.All.Length; i++)
             {
                 if (!Venue.All[i].IsOpenAt(GameClock.Minutes)) continue;
                 if (!Venue.All[i].IsOpen(Career.Fans)) { _openButLocked++; continue; }
                 int at = _openNow.Count;
-                while (at > 0 && OpenRank(i) > OpenRank(_openNow[at - 1])) at--;
+                while (at > 0 && ListedAbove(i, _openNow[at - 1])) at--;
                 _openNow.Insert(at, i);
             }
             // Not while they're pointing at it: the rows stay where they were, less any that have closed.
