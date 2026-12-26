@@ -16,7 +16,7 @@ namespace MusicWorld.Core
         static Sprite _ring;
         static Sprite _thickRing;
         static Sprite _halfCircle;
-        static Sprite _heart, _walker;
+        static Sprite _heart, _walker, _beard, _sideHair;
         static Texture2D _briefcase, _townHall, _car, _calendarIcon, _homeIcon, _restIcon;
         static Sprite _wedgeUpper, _wedgeLower;
         static Sprite _triangle;
@@ -38,6 +38,15 @@ namespace MusicWorld.Core
             : (_halfCircle = MakeShape(Res, Res / 2, (x, y) => Disc(x, y * 0.5f + 0.5f, 0f), new Vector2(0.5f, 0f)));
 
         public static Sprite Heart => _heart != null ? _heart : (_heart = MakeShape(Res, Res, HeartShape));
+
+        /// <summary>How many head widths across the beard and side hair pictures are: draw them that much bigger, centred on the head.</summary>
+        public const float HeadPictureScale = 1.25f;
+
+        /// <summary>A beard that follows the jaw: sideburns down from the hair, joining under the mouth, with the face left clear.</summary>
+        public static Sprite Beard => _beard != null ? _beard : (_beard = MakeShape(Res, Res, BeardShape));
+
+        /// <summary>The hair left round the sides of a bald head, close to it, tapering up to the temples.</summary>
+        public static Sprite SideHair => _sideHair != null ? _sideHair : (_sideHair = MakeShape(Res, Res, SideHairShape));
 
         /// <summary>A person walking, side on, mid-stride (the walk choice when travelling on the map).</summary>
         public static Sprite Walker => _walker != null ? _walker : (_walker = MakeShape(Res, Res, WalkerShape));
@@ -215,6 +224,30 @@ namespace MusicWorld.Core
             float outer = Mathf.Clamp01((1f - d) * edge);
             float hole = inner > 0f ? Mathf.Clamp01((d - inner) * edge * 2f) : 1f;
             return outer * hole;
+        }
+
+        // In these two the head is a circle of radius 1 round the middle.
+
+        /// <summary>1 inside an oval, 0 outside, with a soft edge about a pixel wide.</summary>
+        static float Oval(float x, float y, float cy, float rx, float ry)
+        {
+            float d = (1f - Mathf.Sqrt(x * x / (rx * rx) + (y - cy) * (y - cy) / (ry * ry))) * Mathf.Min(rx, ry);
+            return Mathf.Clamp01(d * Res * 0.5f / HeadPictureScale + 0.5f);
+        }
+
+        static float BeardShape(float x, float y)
+        {
+            x *= HeadPictureScale; y *= HeadPictureScale;
+            float jaw = Oval(x, y, -0.1f, 1.03f, 1.05f), face = Oval(x, y, 0.26f, 0.88f, 0.84f);
+            // Fades out at the top, where it meets the hair.
+            return jaw * (1f - face) * Mathf.Clamp01((0.2f - y) * 12f);
+        }
+
+        static float SideHairShape(float x, float y)
+        {
+            x *= HeadPictureScale; y *= HeadPictureScale;
+            float head = Oval(x, y, 0f, 1.03f, 1.03f), crown = Oval(x, y, 0.3f, 0.88f, 1.2f);
+            return head * (1f - crown) * Mathf.Clamp01((y + 0.22f) * 12f);
         }
 
         static float HeartShape(float x, float y)

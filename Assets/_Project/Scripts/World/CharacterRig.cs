@@ -204,8 +204,8 @@ namespace MusicWorld.World
             if (balding)
             {
                 // Hair only round the sides.
-                rig.Edged(PlaceholderArt.CreateShape("HairL", PlaceholderArt.Circle, hair, body, new Vector3(-0.19f, 0.9f, 0f), new Vector2(0.1f, 0.2f), 4));
-                rig.Edged(PlaceholderArt.CreateShape("HairR", PlaceholderArt.Circle, hair, body, new Vector3(0.19f, 0.9f, 0f), new Vector2(0.1f, 0.2f), 4));
+                PlaceholderArt.CreateShape("SideHair", PlaceholderArt.SideHair, hair, body,
+                    new Vector3(0f, 0.9f, 0f), Vector2.one * (0.42f * PlaceholderArt.HeadPictureScale), 4);
             }
             else
             {
@@ -215,8 +215,8 @@ namespace MusicWorld.World
 
             if (beard)
             {
-                PlaceholderArt.CreateShape("Beard", PlaceholderArt.HalfCircle, hair, body,
-                    new Vector3(0f, 0.84f, 0f), new Vector2(0.36f, -0.24f), 4);
+                PlaceholderArt.CreateShape("Beard", PlaceholderArt.Beard, hair, body,
+                    new Vector3(0f, 0.9f, 0f), Vector2.one * (0.42f * PlaceholderArt.HeadPictureScale), 4);
             }
 
             // Eyes: dark pupils on little whites, so they read on every skin tone.
