@@ -2133,11 +2133,11 @@ namespace MusicWorld.UI
                 Dot(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), c);
                 DrawVenueIcon(v, new Rect(centre.x - size * 0.36f, centre.y - size * 0.36f, size * 0.72f, size * 0.72f));
 
-                // Open now? A green dot if so, red if closed (top right of the pin).
+                // Open now? A green dot if so, amber if it's off peak, red if closed (top right of the pin).
                 bool openNow = v.IsOpenAt(GameClock.Minutes);
                 var dot = new Rect(centre.x + size / 2 - 18, centre.y - size / 2 - 6, 24, 24);
                 Dot(dot, Palette.Cream);
-                Dot(new Rect(dot.x + 4, dot.y + 4, 16, 16), openNow ? OpenGreen : ClosedRed);
+                Dot(new Rect(dot.x + 4, dot.y + 4, 16, 16), !openNow ? ClosedRed : v.IsPeakAt(GameClock.Minutes) ? OpenGreen : OffPeakAmber);
 
                 // Fans from here: a little heart badge with the count, bottom right of the pin.
                 int fansHere = Career.FansAt(i);
@@ -2165,8 +2165,8 @@ namespace MusicWorld.UI
                     : !v.NeedsPermit ? (openNow ? $"Open mic · £{v.EntryFee} to play · {away}" : $"Closed · {v.HoursText(GameClock.Weekday)} · {away}")
                     : current != null ? $"Permit now, till {GameClock.FormatHour(current.StartHour + current.Hours)} · {away}"
                     : next != null ? $"Permit {next.DayText} {next.SlotText} · {away}"
-                    : v.IsClosedAllDay(GameClock.Weekday) ? $"Closed today · {away}"
-                    : $"{(openNow ? "Open" : "Closed")} · {v.HoursText(GameClock.Weekday)} · {away}";
+                    : v.IsPeakAt(GameClock.Minutes) || v.IsOffPeakAllDay(GameClock.Weekday) ? $"{v.HoursLabel(GameClock.Weekday)} · {away}"
+                    : $"Off peak · {v.HoursLabel(GameClock.Weekday).ToLower()} · {away}";
                 string label = $"<b>{v.Name}</b>\n<size=17>{status}</size>";
                 float lw = Mathf.Max(Mathf.Max(_text.CalcSize(new GUIContent(v.Name)).x, _small.CalcSize(new GUIContent(status)).x) + 40, 170);
                 var labelRect = new Rect(centre.x - lw / 2, centre.y + size / 2 + 10, lw, 62);
@@ -2230,7 +2230,7 @@ namespace MusicWorld.UI
 
         /// <summary>The venue info card's text under its name: hours, prices, crowd, tips and fans.</summary>
         string VenueInfoStats(Venue v) =>
-            $"Today {v.HoursText(GameClock.Weekday)}   ·   " + (v.Theme == VenueTheme.Docks ? $"{char.ToUpper(Harbour.StatusText()[0])}{Harbour.StatusText().Substring(1)}   ·   " : "") + (v.NeedsPermit ? $"Permit from £{v.PermitPrice}/h" : $"£{v.EntryFee} to play, no permit") + $"   ·   Crowd x{v.SpawnMultiplier * v.CrowdAt(GameClock.Hour):0.#}   ·   Tips x{v.TipMultiplier:0.#}" +
+            (v.AlwaysOpen ? $"Open any time, {v.HoursLabel(GameClock.Weekday).ToLower()} today" : $"Today {v.HoursText(GameClock.Weekday)}") + "   ·   " + (v.Theme == VenueTheme.Docks ? $"{char.ToUpper(Harbour.StatusText()[0])}{Harbour.StatusText().Substring(1)}   ·   " : "") + (v.NeedsPermit ? $"Permit from £{v.PermitPrice}/h" : $"£{v.EntryFee} to play, no permit") + $"   ·   Crowd x{v.SpawnMultiplier * v.CrowdAt(GameClock.Hour):0.##}   ·   Tips x{v.TipMultiplier:0.#}" +
             $"   ·   {FansHereText(Career.FansAt(System.Array.IndexOf(Venue.All, v)))}" +
             (v.IsOpen(Career.Fans) ? "" : $"   ·   {v.FansNeeded - Career.Fans} more fans");
 
@@ -2257,9 +2257,11 @@ namespace MusicWorld.UI
         {
             _openNow.Clear();
             _openButLocked = 0;
+            // The busy ones first, then those that are off peak.
+            for (int pass = 0; pass < 2; pass++)
             for (int i = 0; i < Venue.All.Length; i++)
             {
-                if (!Venue.All[i].IsOpenAt(GameClock.Minutes)) continue;
+                if (!Venue.All[i].IsOpenAt(GameClock.Minutes) || Venue.All[i].IsPeakAt(GameClock.Minutes) != (pass == 0)) continue;
                 if (Venue.All[i].IsOpen(Career.Fans)) _openNow.Add(i); else _openButLocked++;
             }
             float h = 52f + Mathf.Max(1, _openNow.Count) * OpenRowH + (_openButLocked > 0 ? 34f : 8f);
@@ -2276,7 +2278,7 @@ namespace MusicWorld.UI
         Rect OpenRow(int r) => new Rect(_openList.x + 8f, _openList.y + 46f + r * OpenRowH, _openList.width - 16f, OpenRowH - 4f);
 
         /// <summary>
-        /// The open-now list: each venue you can play at this minute, with its colour, when it closes and how far
+        /// The open-now list: each venue you can play at this minute, with its colour, when it closes (or its peak hours end) and how far
         /// it is. Locked ones are left out (a line at the bottom says how many). Hover a row to see the venue's
         /// card and the way there; click to go, right-click to choose walking or the train.
         /// </summary>
@@ -2302,15 +2304,17 @@ namespace MusicWorld.UI
                 Dot(badge, VenueColor(v.Theme));
                 DrawVenueIcon(v, new Rect(badge.x + badge.width * 0.14f, badge.y + badge.height * 0.14f, badge.width * 0.72f, badge.height * 0.72f));
                 int close = v.ClosingHour(GameClock.Minutes);
-                string closes = close >= 24 ? "all day" : close == 0 ? "till midnight" : $"till {GameClock.FormatHour(close)}";
-                string away = i == Career.Location ? "you're here" : $"{_session.TravelTo(i)} min away";
+                string closes = close < 0 ? "off peak" : close >= 24 ? "all day" : close == 0 ? "till midnight" : $"till {GameClock.FormatHour(close)}";
+                if (v.AlwaysOpen && close >= 0 && close < 24) closes = "peak " + closes; // (it doesn't close)
+                bool docks = v.Theme == VenueTheme.Docks; // (whether there's a ship in goes on the end)
+                string away = i == Career.Location ? "you're here" : $"{_session.TravelTo(i)} min{(docks ? "" : " away")}";
                 // Long names (the underpasses) step down a size so they fit on one line inside the panel.
                 string name = $"<b>{v.Name}</b>";
                 float room = row.width - 52f;
                 if (_small.CalcSize(new GUIContent(name)).x > room) name = $"<size=16><b>{v.Name}</b></size>";
                 if (_small.CalcSize(new GUIContent(name)).x > room) name = $"<size=14><b>{v.Name}</b></size>";
                 GUI.Label(new Rect(row.x + 44f, row.y + 1f, row.width - 48f, 26f), name, _small);
-                GUI.Label(new Rect(row.x + 44f, row.y + 23f, row.width - 48f, 24f), $"<size=16>{closes} · {away}{(v.Theme == VenueTheme.Docks ? " · " + Harbour.StatusText(true) : "")}</size>", _small);
+                GUI.Label(new Rect(row.x + 44f, row.y + 23f, row.width - 48f, 24f), $"<size=16>{closes} · {away}{(docks ? " · " + Harbour.StatusText(true) : "")}</size>", _small);
                 if (Travelling || Passing || i == Career.Location) continue;
                 int venueIndex = i;
                 if (_mapInert) continue;
@@ -2395,8 +2399,8 @@ namespace MusicWorld.UI
                 var v = Venue.All[at];
                 int index = at;
                 if (!v.IsOpen(Career.Fans)) return (v.Name, null, $"locked, needs {v.FansNeeded} fans");
-                // A closed pitch can still be looked round (as before); the button just says it's shut.
-                return (v.IsOpenAt(GameClock.Minutes) ? v.Name : v.Name + " (closed now)", () => _session.SelectVenue(index), null);
+                // A closed venue can still be looked round (as before); the button just says it's shut.
+                return (!v.IsOpenAt(GameClock.Minutes) ? v.Name + " (closed now)" : v.IsPeakAt(GameClock.Minutes) ? v.Name : v.Name + " (off peak)", () => _session.SelectVenue(index), null);
             }
             return (null, null, null);
         }
@@ -4629,6 +4633,7 @@ namespace MusicWorld.UI
         }
 
         static readonly Color OpenGreen = new Color(0.2f, 0.68f, 0.36f);
+        static readonly Color OffPeakAmber = new Color(0.96f, 0.68f, 0.2f);
         static readonly Color ClosedRed = new Color(0.86f, 0.24f, 0.2f);
 
         /// <summary>A little permit ticket: coral with a "P" when it's running now, grey when it's for later.</summary>
@@ -5317,7 +5322,7 @@ namespace MusicWorld.UI
             DrawStatTip();
         }
 
-        /// <summary>The week ahead: which venues are open when, with today highlighted.</summary>
+        /// <summary>The week ahead: when each venue is open (or busy, for those that never close), with today highlighted.</summary>
         void DrawCalendar(Rect area)
         {
             Pill(area, Card);
@@ -5356,14 +5361,15 @@ namespace MusicWorld.UI
                 var v = Venue.All[i];
                 float y = top + 76 + r * rowH;
                 CalendarRowIcon(new Rect(area.x + 20, y, labelW - 12, rowH - 12), VenueColor(v.Theme), v, null,
-                    v.Theme == VenueTheme.StationUnderpass ? v.Name.Substring(0, 1) : null, $"<b>{v.Name}</b>\n<size=16>{v.HoursText(GameClock.Weekday)} today</size>");
+                    v.Theme == VenueTheme.StationUnderpass ? v.Name.Substring(0, 1) : null, $"<b>{v.Name}</b>\n<size=16>{(v.AlwaysOpen ? $"open any time, {v.HoursLabel(GameClock.Weekday).ToLower()}" : v.HoursText(GameClock.Weekday))} today</size>");
 
                 for (int d = 0; d < 7; d++)
                 {
                     int weekday = (today + d) % 7;
                     bool closed = v.IsClosedAllDay(weekday);
                     var cell = new Rect(area.x + 20 + labelW + d * colW, y, colW - 8, rowH - 12);
-                    Pill(cell, closed ? Disabled : Color.Lerp(VenueColor(v.Theme), Palette.Cream, 0.6f));
+                    bool quiet = v.IsOffPeakAllDay(weekday);
+                    Pill(cell, closed ? Disabled : Color.Lerp(VenueColor(v.Theme), Palette.Cream, quiet ? 0.85f : 0.6f));
 
                     // Permits you hold for this venue on this day.
                     var slots = new System.Text.StringBuilder();
@@ -5378,7 +5384,7 @@ namespace MusicWorld.UI
                         GUI.Label(badge, $"<size=16><b>Permit {slots}</b></size>", _textCentre);
                     }
                     else
-                        GUI.Label(cell, v.HoursText(weekday), Centred(closed ? _small : _text));
+                        GUI.Label(cell, v.HoursText(weekday), Centred(closed || quiet ? _small : _text));
                 }
             }
 
@@ -5424,8 +5430,8 @@ namespace MusicWorld.UI
 
             float footY = top + 76 + (Venue.All.Length + 2) * rowH + 4;
             GUI.Label(new Rect(area.x + 24, footY, area.width - 48 - 330, 60),
-                "Opening hours for the week ahead, with your permits in coral and work shifts in green. Busy times: the underpasses at rush hour (7-10, 4-6pm), " +
-                "the Market 11am-3pm, the Park in the afternoon, the Riverside late in the evening, and the Docks only while a ship is in (9:20am-12pm, 3:20-6pm).", _small);
+                "The week ahead, with permits in coral and work shifts in green. Outdoor places never close: these are their peak hours. Busiest: the underpasses at rush hour (7-10, 4-6pm), " +
+                "the Market 11am-3pm, the Park in the afternoon, the Riverside in the evening, and the Docks while a ship is in (9:20am-12pm, 3:20-6pm).", _small);
             if (Button(new Rect(area.xMax - 24 - 310, footY + 4, 310, 50), _calendarMineOnly ? "Show everything" : "Only permits and jobs",
                     _calendarMineOnly ? Palette.Coral : Palette.Butter, true))
                 _calendarMineOnly = !_calendarMineOnly;
@@ -5978,7 +5984,7 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(x, y, w, 30), $"<color=#B03A2E><b>You have an overdue fine.</b> No new permits until it's paid (Pay fines, at the bottom).</color>", _small);
                 y += 30;
             }
-            GUI.Label(new Rect(x, y, w, 30), $"Permits are for one venue: 1, 2 or 4 hours, or all day (longer is cheaper per hour). A set takes an hour; play as many as fit. Buy up to {TownHall.DaysAhead - 1} days ahead.", _small);
+            GUI.Label(new Rect(x, y, w, 30), $"Permits are for one venue: by the hour, or all its peak hours (longer is cheaper per hour). A set takes an hour. Buy up to {TownHall.DaysAhead - 1} days ahead.", _small);
             y += 44;
 
             // Venue tabs, up to 4 per row.
@@ -6024,7 +6030,7 @@ namespace MusicWorld.UI
                 int len = TownHall.Lengths[k];
                 bool allDayTab = len == 0;
                 int price = allDayTab ? (hasAllDay ? TownHall.PriceFor(venue, allDayHours, true) : 0) : TownHall.PriceFor(venue, len, false);
-                string name = allDayTab ? (hasAllDay ? $"All day  £{price}" : "All day  (n/a)") : $"{len} hour{(len == 1 ? "" : "s")}  £{price}";
+                string name = allDayTab ? (hasAllDay ? $"Peak hours  £{price}" : "Peak hours  (n/a)") : $"{len} hour{(len == 1 ? "" : "s")}  £{price}";
                 Color c = k == _deskLength ? Palette.Butter : Card;
                 if (Button(new Rect(x + k * (lenW + 8), y, lenW, 52), name, c, true))
                     _deskLength = k;
@@ -6035,19 +6041,22 @@ namespace MusicWorld.UI
             bool allDay = length == 0;
             var hours = allDay ? new System.Collections.Generic.List<int>() : TownHall.AvailableHours(_deskVenue, chosenDay, length);
             GUI.Label(new Rect(x, y, w, 34),
-                $"<b>{venue.Name}</b>, {GameClock.DayNames[chosenDay % 7]}: open {venue.HoursText(chosenDay % 7)}   ·   you have {Money.Text(Career.Cash)}", _text);
+                $"<b>{venue.Name}</b>, {GameClock.DayNames[chosenDay % 7]}: {venue.HoursLabel(chosenDay % 7).ToLower()}   ·   you have {Money.Text(Career.Cash)}", _text);
             y += 44;
             if (allDay)
             {
                 if (!hasAllDay)
-                    GUI.Label(new Rect(x, y, w, 40), venue.IsClosedAllDay(chosenDay % 7) ? "Closed all day." : "Not enough of the day left for an all-day permit.", _text);
+                {
+                    GUI.Label(new Rect(x, y, w, 40), venue.IsOffPeakAllDay(chosenDay % 7) ? "It's off peak all day: pick a length in hours instead." : "Not enough of the peak hours left: pick a length in hours instead.", _text);
+                    y += 40;
+                }
                 else
                 {
                     int price = TownHall.PriceFor(venue, allDayHours, true);
                     bool taken = BuskingSession.Overlaps(_deskVenue, chosenDay, allDayStart, allDayHours);
                     bool affordable = !taken && Career.Cash >= price && !Career.HasOverdueFine;
                     string label = taken ? "You already have a permit in that window" :
-                        $"Buy all day: {GameClock.FormatHours(allDayStart, allDayStart + allDayHours)} ({allDayHours} hours)  £{price}";
+                        $"Buy the peak hours: {GameClock.FormatHours(allDayStart, allDayStart + allDayHours)} ({allDayHours} hours)  £{price}";
                     if (Button(new Rect(x, y, Mathf.Min(w, 760), 56), label, affordable ? ButtonTeal : Disabled, affordable))
                         _session.TryBuyPermit(_deskVenue, chosenDay, allDayStart, allDayHours, true);
                     y += 62;
@@ -6055,21 +6064,25 @@ namespace MusicWorld.UI
             }
             else if (hours.Count == 0)
             {
-                GUI.Label(new Rect(x, y, w, 40), venue.IsClosedAllDay(chosenDay % 7) ? "Closed all day." : "No slots of that length left.", _text);
+                GUI.Label(new Rect(x, y, w, 40), "No slots of that length left.", _text);
+                y += 40;
             }
             else
             {
-                const float sw = 150, sh = 52, sg = 10;
-                int perRow = Mathf.Max(1, Mathf.FloorToInt((w + sg) / (sw + sg)));
+                // Up to 24 of them (a place that never closes): three rows of eight.
+                const float sh = 46, sg = 8;
+                const int perRow = 8;
+                float sw = (w - sg * (perRow - 1)) / perRow;
                 for (int k = 0; k < hours.Count; k++)
                 {
                     int h = hours[k];
                     var r = new Rect(x + (k % perRow) * (sw + sg), y + (k / perRow) * (sh + sg), sw, sh);
                     bool owned = BuskingSession.Overlaps(_deskVenue, chosenDay, h, length);
                     bool affordable = !owned && Career.Cash >= TownHall.PriceFor(venue, length, false) && !Career.HasOverdueFine;
-                    Color c = owned ? Palette.Coral : affordable ? ButtonTeal : Disabled;
+                    bool peak = venue.IsPeakAt(chosenDay * GameClock.MinutesPerDay + h * 60);
+                    Color c = owned ? Palette.Coral : !affordable ? Disabled : peak ? ButtonTeal : Color.Lerp(ButtonTeal, Palette.Cream, 0.65f); // (off peak: paler)
                     string slotLabel = length == 1 ? GameClock.FormatHour(h) : GameClock.FormatHours(h, h + length);
-                    if (Button(r, owned ? $"{slotLabel} yours" : slotLabel, c, affordable))
+                    if (Button(r, $"<size=19>{(owned && length == 1 ? $"{slotLabel} yours" : slotLabel)}</size>", c, affordable))
                         _session.TryBuyPermit(_deskVenue, chosenDay, h, length);
                 }
                 y += Mathf.Ceil(hours.Count / (float)perRow) * (sh + sg);
@@ -6082,12 +6095,18 @@ namespace MusicWorld.UI
             var sorted = new System.Collections.Generic.List<Permit>(Career.Permits);
             sorted.Sort((a, b) => a.StartMinutes.CompareTo(b.StartMinutes));
             if (sorted.Count == 0)
-                GUI.Label(new Rect(x, y, w, 30), "None yet. Pick a slot above (coral = already yours).", _small);
+                GUI.Label(new Rect(x, y, w, 30), "None yet. Pick a slot above (coral = already yours, pale = off peak).", _small);
             float listBottom = panel.yMax - 120;
-            for (int k = 0; k < sorted.Count && y + 40 <= listBottom; k++)
+            int room = Mathf.Max(1, Mathf.FloorToInt((listBottom - y + 6) / 46)) * 3;
+            for (int k = 0; k < sorted.Count && k < room; k++)
             {
                 var p = sorted[k];
                 var r = new Rect(x + (k % 3) * (w / 3), y + (k / 3) * 46, w / 3 - 10, 40);
+                if (k == room - 1 && sorted.Count > room)
+                {
+                    GUI.Label(new Rect(r.x + 16, r.y, r.width - 20, r.height), $"+{sorted.Count - k} more (see the map's calendar)", _small);
+                    break;
+                }
                 Pill(r, Color.Lerp(VenueColor(p.Venue.Theme), Palette.Cream, 0.55f));
                 GUI.Label(new Rect(r.x + 16, r.y, r.width - 20, r.height), $"<b>{p.DayText}</b> {p.SlotText} · {p.Venue.Name}", _small);
             }
@@ -6392,7 +6411,8 @@ namespace MusicWorld.UI
             // A long blurb (The Local's) wraps onto a second line: the panel grows to make room.
             float blurbH = Mathf.Max(30f, _small.CalcHeight(new GUIContent(_session.CurrentVenue.Blurb), 1120 - 88));
             bool market = _session.CurrentVenue.Theme == VenueTheme.MarketSquare;
-            var panel = Panel(1120, 660 + blurbH - 30f + (market ? 54f : 0f));
+            bool offPeak = !_session.CurrentVenue.IsPeakAt(GameClock.Minutes) && _session.CurrentVenue.AlwaysOpen;
+            var panel = Panel(1120, 660 + blurbH - 30f + (market ? 54f : 0f) + (offPeak ? 34f : 0f));
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
 
             var permit = _session.ActivePermit;
@@ -6460,10 +6480,8 @@ namespace MusicWorld.UI
             else if (permit == null)
             {
                 var next = BuskingSession.NextPermit(Career.VenueIndex);
-                var v = _session.CurrentVenue;
                 GUI.Label(new Rect(x, y, w, 30), $"<color={Palette.WarningHex}><b>No permit for now.</b></color> You can still busk, but if a police officer checks, you get a £{BuskingSession.NoPermitFine} fine ticket." +
-                    (next != null ? $" Your permit here is for {next.DayText} {next.SlotText}." : "") +
-                    (v.IsOpenAt(GameClock.Minutes) ? "" : $" It's outside opening hours ({v.HoursText(GameClock.Weekday)}), so it's quieter."), _small);
+                    (next != null ? $" Your permit here is for {next.DayText} {next.SlotText}." : ""), _small);
                 y += 34;
             }
             else if (early)
@@ -6476,6 +6494,12 @@ namespace MusicWorld.UI
                 int setMins = permit.SetMinutesAt(GameClock.Minutes);
                 string thisSet = setMins >= GameClock.SetMinutes ? "this set is an hour" : $"only {setMins} minutes left, so this set is short";
                 GUI.Label(new Rect(x, y, w, 30), $"Permit until {GameClock.Format(permit.StartHour * 60 + permit.Hours * 60)}: {thisSet}. Leave and come back any time before then.", _small);
+                y += 34;
+            }
+            if (offPeak)
+            {
+                GUI.Label(new Rect(x, y, w, 30), $"<b>It's off peak</b>, so not many people will come by. " +
+                    (venueHere.IsOffPeakAllDay(GameClock.Weekday) ? "It's quiet here all day today." : $"Peak hours today are {venueHere.HoursText(GameClock.Weekday)}."), _small);
                 y += 34;
             }
             if (_session.IsEvening && !pub)
@@ -6497,7 +6521,7 @@ namespace MusicWorld.UI
             const string howTo =
                 "Your music does the work (walk with WASD or the arrows, but your powers dip while moving). Notes fly at passers-by and wear down their " +
                 "resistance. At zero they stop, listen and tip. Win someone over with a critical hit and they become a fan.\n" +
-                "Everyone secretly likes one style. The right one hits harder and keeps listeners around; " +
+                "Everyone has styles they like and styles they can't stand. The right one hits harder and keeps listeners around; " +
                 "the wrong one makes them wander off. Learn more styles at the music store.";
             float hh = _text.CalcHeight(new GUIContent(howTo), w);
             GUI.Label(new Rect(x, y, w, hh), howTo, _text);

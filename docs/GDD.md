@@ -550,9 +550,9 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   past the deadline (a £10 fine is £12 two days late), and if a police officer checks on you while you have an
   overdue ticket, they **end your set** ("You've an overdue fine. Pack it up!"): the set stops when they finish
   checking, the clock only moves on by the time played, and the Last set card says the police stopped it. Sim: a
-  £10 fine given day 1 was £12 on day 10; the officer stopped the set 18 s in (20 game minutes). A "No permit" badge shows during the set. Outside a venue's opening hours the street is half as busy. Early for a
+  £10 fine given day 1 was £12 on day 10; the officer stopped the set 18 s in (20 game minutes). A "No permit" badge shows during the set. Off peak the street is much quieter (see the opening hours). Early for a
   permit? Choose "Play now, no permit" or "Wait until X and start". **[Prototype]**
-- Each venue pin is always in its colour, with a dot at the top right: green if the venue is open now, red if closed.
+- Each venue pin is always in its colour, with a dot at the top right: green if the venue is open (at its peak hours), amber if it's off peak, red if closed (indoor venues only).
   Instead of a number, each pin has a little picture of the place, drawn from plain shapes: a market stall
   (Market Square), a train head on (all four station underpasses), a bandstand (Park), a sailing boat with
   its sails on the mast (Riverside), a neon cocktail glass (Neon Row) and a pint (The Local).
@@ -613,7 +613,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   mouse on one for 1 second, or click it, to see what's wrong and what to do; the venue card and the last set's summary go
   below that strip on the left, and popups on the map keep inside the free space, clear of the bars.
   An "Open now" list sits at the top right of the map: every venue you can play at this minute, each with
-  a small copy of its pin (colour and icon), when it closes and how far away it is (or "you're here"), updating as the clock moves. Venues
+  a small copy of its pin (colour and icon), when it closes or its peak ends ("peak till 6pm", or "off peak", which are listed last) and how far away it is (or "you're here"), updating as the clock moves. Venues
   that are open but still locked are left out, with one line at the bottom saying how many. Long names step down a size to fit on one line. Hovering a row
   shows that venue's card and the way there, as hovering its pin does; clicking goes there, and
   right-clicking offers walking or the train. The list hides while the walk-or-train choice or a set's
@@ -727,7 +727,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 |---|---|---|---|---|
 | Market Square | 0 fans | normal crowd, slow walkers (x0.65 speed), people level 1-3 | x1 | none, every taste |
 | Central Station Underpass | 5 fans | very busy, people hurry | x0.9 | Pop, Rock |
-| Old Quarter Underpass (west, outskirts) | 3 fans | steady local commuters; closed Sundays | x1.0 | Folk, Blues |
+| Old Quarter Underpass (west, outskirts) | 3 fans | steady local commuters; off peak on Sundays | x1.0 | Folk, Blues |
 | University Underpass (east, outskirts) | 8 fans | students: very busy, skint | x0.75 | Pop, Rock |
 | Southbank Underpass (south, over the river) | 15 fans | late theatre crowds, open till midnight | x1.05 | Blues, Pop |
 | Park Bandstand | 12 fans | quieter, people stroll slowly (walk speed x0.5, the slowest in town: good for drums, as slow people are easier to hit with bombs) | x1.2 | Folk, Blues |
@@ -803,14 +803,17 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 - Time never jumps: waiting, resting, eating, a lesson, a work shift and sleeping all run the clock
   forward over a moment (about 1.5 seconds per game hour, 1 to 5 seconds), with the clock hands and the timeline
   moving along and a small "Resting… 10:40 am" card with a progress bar. Buttons wait until it's done. **[Prototype]**
-- Venues have opening hours per weekday; a set can only start if the venue stays open for the whole hour: **[Prototype]**
+- **Outdoor and public venues never close:** Market Square, the four underpasses, the Park Bandstand, the Riverside, Neon Row, the Docks and the Footbridge.
+  You can play there at any hour. The hours below are their **peak hours**; outside them few people come by: 0.3x an ordinary hour's crowd (no rush
+  hours), and 0.12x from midnight to 5am, but never less than 0.1x. **[Prototype]**
+- **Indoor venues close:** The Local, the Student Union and the Sky Tower. The hours below are their opening hours; outside them you can't play. **[Prototype]**
 
 | Venue | Mon | Tue | Wed | Thu | Fri | Sat | Sun |
 |---|---|---|---|---|---|---|---|
 | Market Square | 08-18 | 08-18 | 08-18 | 08-18 | 08-18 | 08-18 | 10-16 |
 | Station Underpass | 06-23 | 06-23 | 06-23 | 06-23 | 06-00 | 08-00 | 08-22 |
-| Park Bandstand | closed | 10-20 | 10-20 | 10-20 | 10-20 | 09-21 | 09-21 |
-| Riverside | closed | closed | 16-23 | 16-23 | 16-00 | 12-00 | 12-22 |
+| Park Bandstand | off peak | 10-20 | 10-20 | 10-20 | 10-20 | 09-21 | 09-21 |
+| Riverside | off peak | off peak | 16-23 | 16-23 | 16-00 | 12-00 | 12-22 |
 | Neon Row | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 | 18-01 |
 | The Local | 11-23 | 11-23 | 11-23 | 11-23 | 11-23 | 11-01 | closed |
 | Student Union | 12-24 | 12-24 | 12-24 | 12-24 | 12-02 | 12-02 | closed |
@@ -825,8 +828,8 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   - **Paying to play:** an open mic, £10 to play a set, paid at the bar when the set starts (the briefing's
     button says "Pay £10 and play"; it's greyed out without the cash). There's no permit and no police
     indoors, so the Town Hall's permit desk doesn't list it. The last-set card notes the fee under tips.
-    Open 11am-11pm every day, and till 1am on Saturday night. Unlike the street venues, closed means
-    locked: outside those hours you can't play (the briefing says "closed" with today's hours, and the
+    Open 11am-11pm every day, and till 1am on Saturday night. Unlike the street venues, it closes:
+    outside those hours you can't play (the briefing says "closed" with today's hours, and the
     button reads "Closed"), and the map pin shows "Closed" with the hours.
   - **The whole room hears you:** indoors the range is unlimited, so every patron in the room can be hit and
     the range ring is hidden. To balance it, the regulars are a tough crowd: x1.8 resistance.
@@ -862,7 +865,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 - Busy times: the Underpass at rush hour (07-10, 16-18), the Market from 11am to 3pm (x1.8, x0.85 otherwise), the Park in the
   afternoon, the Riverside late evening. **[Prototype]**
 - From 18:00 venues switch to the dusk look. **[Prototype]** (This replaces alternating midday/evening permits.)
-- The town map has a Calendar view showing the week ahead's opening hours, starting from today,
+- The town map has a Calendar view showing the week ahead's opening hours (peak hours for the outdoor venues), starting from today,
   with your permits marked in coral, a row for the Town Hall's hours and a row for your work shifts. An "Only permits and jobs" button
   filters it down to just the venues you hold a permit for this week and your shifts ("Show everything" switches back). **[Prototype]**
 - Rival buskers' bookings, fully booked slots. **[Later]**
@@ -879,11 +882,12 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 | Opening hours | 09-17 | 10-13 | closed |
 
   - The permit desk: pick a venue, a day (today plus up to 6 days ahead), a length and a start time.
-    Lengths are **1 hour, 2 hours, 4 hours or all day**; the venue must be open for the whole window.
+    Lengths are **1 hour, 2 hours, 4 hours or the day's peak hours**. Outdoor venues never close, so a permit can start at any hour
+    (off-peak hours are paler) and run on past midnight. Off-peak permits cost the same.
     You can hold several permits, but not two that overlap at the same venue. **[Prototype]**
   - Base price per hour: Market Square £5, Station Underpass £8, Park Bandstand £10, Riverside £15.
-    Longer permits are cheaper per hour: 2 hours costs 1.8x, 4 hours 3.2x, and all day 0.7x per hour.
-    All day runs from opening (or the next whole hour, if bought today) to closing, and needs at least 2 hours. **[Prototype]**
+    Longer permits are cheaper per hour: 2 hours costs 1.8x, 4 hours 3.2x, and the peak hours 0.7x per hour.
+    The peak hours run from their start (or the next whole hour, if bought today) to their end, and need at least 2 hours. **[Prototype]**
   - Each set takes one in-game hour. With a longer permit you can leave (go home, eat, rest) and come back
     to play any time during the window: the venue's pin keeps showing the permit. If less than an hour is
     left, the set is cut short to fit (at least 15 minutes left to start one); after that the permit is thrown away. **[Prototype]**
@@ -913,8 +917,8 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   after you come back out to the map; it goes once you travel elsewhere. Clicking it, or the pin of the place
   you're already at, goes in: a venue's briefing (with the usual no-permit warning before a set), the Town
   Hall, Job Centre, music store, home or your workplace. Closed buildings show "Town Hall: closed" (greyed,
-  can't be clicked), a locked venue says how many fans it needs, and a pitch outside its hours says
-  "(closed now)" but can still be looked round. **[Prototype]**
+  can't be clicked), a locked venue says how many fans it needs, a pitch outside its peak hours says
+  "(off peak)", and an indoor venue outside its hours says "(closed now)" but can still be looked round. **[Prototype]**
 - Walking costs energy (15 per hour of walking) and extra hunger (4 per hour, on top of the usual 4 per hour
   as time passes). E.g. Home to the Job Centre and back (70 min) uses about 18 energy and 9 food. **[Prototype]**
 - The cost is shown before you go: hovering a place shows a card on the route with the walk time, arrival
@@ -1017,7 +1021,7 @@ Just for show: 18 little people (6 late at night, 11pm-6am) stroll slowly along 
 - The old timber quay down the harbour's west side is quiet scenery now (The Docks venue and the Harbour Docks moved to the Southbank quay; the boats stay moored in the harbour). It is a deck of long timber boards (a joint only every fifth board, a fleck of grain here and there) in the buildings' three-quarter view: its side and end showing (outlined), piles in the water with a shadow, a timber edge, bollards, a ladder down, and crates and barrels here and there. It runs from the high street's pavement to the promenade's end.
 - Place buildings stand at least 17 px clear of any road (the verge and a strip of pavement, like the ordinary buildings), measured from their front wall's base. Home and the Ferry Inn moved up to y 1.065 so their buildings and pins clear the road without being nudged. A place whose nearest road is behind it but has one within 0.12 below goes down to that one (to its front door), so Home and the Ferry Inn still join the south ring.
 
-**Busy venues.** While a venue is open and busier than normal (crowd x busy factor over about 1), a little crowd comes to it on the map: 1-2 when it's a bit busy, up to 5 at its busiest, and 20 at most across the map. Nobody comes to a closed venue or one at normal or quiet times, so the Docks only has a crowd while a ship is in. Everyone **arrives**: each fades in at a random point all round the venue (70-150 px off, near or far, in any direction) and walks up. At an outdoor venue they head for their own spot of open ground anywhere within a circle round the pin (44-115 px out), stand about a while shifting from foot to foot, then fade away so the next can come; at a building (The Local, the Student Union, Neon Row's club) they walk to the door and fade out going in. Every spot is checked: never on tarmac, in the river or harbour (the footbridge deck is fine), on a building, garden or car park, under the pin, or on top of someone else, and the way in is clear of buildings and water (crossing a road is fine). On the footbridge and the quay that leaves the deck, the walkway and the banks, so they spread along them. Each person has their own timing (about 15 s a visit), so they don't move as a group. Drawn under the pins; they take no clicks.
+**Busy venues.** While a venue is open and busier than normal (crowd x busy factor over about 1), a little crowd comes to it on the map: 1-2 when it's a bit busy, up to 5 at its busiest, and 20 at most across the map. Nobody comes to a venue that's closed, off peak or at normal or quiet times, so the Docks only has a crowd while a ship is in. Everyone **arrives**: each fades in at a random point all round the venue (70-150 px off, near or far, in any direction) and walks up. At an outdoor venue they head for their own spot of open ground anywhere within a circle round the pin (44-115 px out), stand about a while shifting from foot to foot, then fade away so the next can come; at a building (The Local, the Student Union, Neon Row's club) they walk to the door and fade out going in. Every spot is checked: never on tarmac, in the river or harbour (the footbridge deck is fine), on a building, garden or car park, under the pin, or on top of someone else, and the way in is clear of buildings and water (crossing a road is fine). On the footbridge and the quay that leaves the deck, the walkway and the banks, so they spread along them. Each person has their own timing (about 15 s a visit), so they don't move as a group. Drawn under the pins; they take no clicks.
 
 ## Building walls on the map
 

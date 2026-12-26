@@ -193,8 +193,6 @@ namespace MusicWorld.Core
         /// </summary>
         public static float ReporterChance => Career.TestMode ? 1f : 0.33f;
         float _reporterAt = -1f;
-        /// <summary>Outside a venue's opening hours (busking without a permit) the street is quieter.</summary>
-        public const float ClosedCrowdFactor = 0.5f;
         /// <summary>Chance a police officer on patrol comes by during a set (rare).</summary>
         public static float OfficerChance => Career.TestMode ? 0.6f : 0.25f;
         float _officerAt = -1f; // seconds left on the set when the officer arrives; below 0 = none this set
@@ -699,9 +697,12 @@ namespace MusicWorld.Core
         }
 
         /// <summary>Do we already hold a permit for this venue covering any of these hours?</summary>
-        public static bool Overlaps(int venueIndex, int day, int hour, int hours) =>
-            Career.Permits.Exists(p => p.VenueIndex == venueIndex && p.Day == day &&
-                                       hour < p.StartHour + p.Hours && p.StartHour < hour + hours);
+        public static bool Overlaps(int venueIndex, int day, int hour, int hours)
+        {
+            // (By the clock, as a permit can run on past midnight into the next day.)
+            int start = day * GameClock.MinutesPerDay + hour * 60, end = start + hours * 60;
+            return Career.Permits.Exists(p => p.VenueIndex == venueIndex && start < p.EndMinutes && p.StartMinutes < end);
+        }
 
         /// <summary>Throws away permits with no room left for a full set.</summary>
         public static void DropExpiredPermits() =>
@@ -1132,7 +1133,7 @@ namespace MusicWorld.Core
                 int groupSize = SpawnGroup();
                 // Busier as the slot goes on, and a little busier each set.
                 float progress = 1f - TimeLeft / SetLength;
-                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / (CurrentVenue.SpawnMultiplier * CurrentVenue.CrowdAt(GameClock.Hour) * (CurrentVenue.IsOpenAt(GameClock.Minutes) ? 1f : ClosedCrowdFactor) * NewsCrowdFactor(CurrentVenue));
+                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / (CurrentVenue.SpawnMultiplier * CurrentVenue.CrowdAt(GameClock.Hour) * NewsCrowdFactor(CurrentVenue));
                 // Bigger groups mean a longer gap before the next, so the street doesn't flood.
                 _spawnTimer = interval * Random.Range(0.7f, 1.3f) * (1f + 0.6f * (groupSize - 1));
             }
@@ -1150,7 +1151,7 @@ namespace MusicWorld.Core
         void PopulateStreet()
         {
             var venue = CurrentVenue;
-            float busy = venue.SpawnMultiplier * venue.CrowdAt(GameClock.Hour) * (venue.IsOpenAt(GameClock.Minutes) ? 1f : ClosedCrowdFactor) * NewsCrowdFactor(venue);
+            float busy = venue.SpawnMultiplier * venue.CrowdAt(GameClock.Hour) * NewsCrowdFactor(venue);
             float interval = 1.6f / (1f + 0.08f * Career.SetsPlayed) / Mathf.Max(0.05f, busy);
             float meanGap = interval * 1.6f;                          // an average group is about two people
             float walk = 2f * (ViewHalfWidth + 1.2f);                  // from one spawn point to the other side
