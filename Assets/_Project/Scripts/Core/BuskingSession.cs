@@ -9,10 +9,10 @@ namespace MusicWorld.Core
     /// <summary>
     /// Runs one busking set: the permit's time slot, spawning passers-by and the tally.
     /// Flow: ChooseStyle (once) -> Map -> TownHall (buy permits) -> Map -> venue with a permit -> Briefing (shop)
-    /// -> Playing (timed set) -> straight back to the Map, with a summary of the set...
+    /// -> Prep (place the busker and their things: see BuskingSession.Prep.cs) -> Playing (timed set) -> straight back to the Map, with a summary of the set...
     /// Picking a venue on the map rebuilds the busking spot for that venue.
     /// </summary>
-    public class BuskingSession : MonoBehaviour
+    public partial class BuskingSession : MonoBehaviour
     {
         public enum Phase
         {
@@ -24,6 +24,7 @@ namespace MusicWorld.Core
             Workplace,
             Home,
             Briefing,
+            Prep,
             Playing
         }
 
@@ -74,7 +75,7 @@ namespace MusicWorld.Core
         /// <summary>Mouse wheel at a venue: up zooms in, down zooms out, a step at a time, eased.</summary>
         void UpdateZoom(Camera cam)
         {
-            bool atVenue = CurrentPhase == Phase.Playing || CurrentPhase == Phase.Briefing;
+            bool atVenue = CurrentPhase == Phase.Playing || CurrentPhase == Phase.Briefing || CurrentPhase == Phase.Prep;
             var mouse = UnityEngine.InputSystem.Mouse.current;
             if (atVenue && Time.timeScale > 0f && mouse != null)
             {
@@ -122,11 +123,8 @@ namespace MusicWorld.Core
             UpdateZoom(cam);
             ViewHalfHeight = cam.orthographicSize;
             ViewHalfWidth = cam.orthographicSize * cam.aspect;
-            var b = _busker.transform.position;
-            if (b.x > _camTargetX + DeadZoneHalfWidth) _camTargetX = b.x - DeadZoneHalfWidth;
-            else if (b.x < _camTargetX - DeadZoneHalfWidth) _camTargetX = b.x + DeadZoneHalfWidth;
-            if (b.y > _camTargetY + DeadZoneHalfHeight) _camTargetY = b.y - DeadZoneHalfHeight;
-            else if (b.y < _camTargetY - DeadZoneHalfHeight) _camTargetY = b.y + DeadZoneHalfHeight;
+            if (CurrentPhase == Phase.Prep) PanPrepCamera(); // looking for a spot: the view goes where the player takes it
+            else FollowBusker(_busker.transform.position);
             var target = ClampCamera(_camTargetX, _camTargetY);
             _camTargetX = target.x;
             _camTargetY = target.y;
@@ -141,6 +139,14 @@ namespace MusicWorld.Core
             cam.transform.position = p;
             CameraX = p.x;
             CameraY = p.y;
+        }
+
+        void FollowBusker(Vector3 b)
+        {
+            if (b.x > _camTargetX + DeadZoneHalfWidth) _camTargetX = b.x - DeadZoneHalfWidth;
+            else if (b.x < _camTargetX - DeadZoneHalfWidth) _camTargetX = b.x + DeadZoneHalfWidth;
+            if (b.y > _camTargetY + DeadZoneHalfHeight) _camTargetY = b.y - DeadZoneHalfHeight;
+            else if (b.y < _camTargetY - DeadZoneHalfHeight) _camTargetY = b.y + DeadZoneHalfHeight;
         }
 
         /// <summary>
@@ -853,7 +859,7 @@ namespace MusicWorld.Core
             ClearStreet();
             _busker.ClearCoins();
             LoadVenue(venue);
-            _busker.ReturnToPitch();
+            RestoreSpot(); // where they set up here last time, or the usual pitch
             SnapCamera();
             CurrentPhase = Phase.Briefing;
         }
@@ -904,7 +910,7 @@ namespace MusicWorld.Core
             ShowLastSetSummary = false;
             Career.Reset();
             _busker.RebuildLook();
-            _busker.ReturnToPitch();
+            _busker.SetPitch(_buskerPosition);
             LoadVenue(CurrentVenue);
             SnapCamera();
             RefreshTimeOfDay();
@@ -984,21 +990,26 @@ namespace MusicWorld.Core
 
         public void StartSet(bool usePermit = true)
         {
+            // Setting up comes first: the set is ready to go this many minutes from now.
+            int prepMinutes = CurrentPhase == Phase.Prep ? PrepMinutes : 0;
+            int readyAt = GameClock.Minutes + prepMinutes;
             // Too tired now, but waiting for the permit would rest you enough? That's fine.
-            bool willWait = usePermit && ActivePermit != null && GameClock.Minutes < ActivePermit.StartMinutes;
-            float energyAtStart = Career.Energy + (willWait ? WaitRestEnergy(ActivePermit.StartMinutes - GameClock.Minutes) : 0f);
+            bool willWait = usePermit && ActivePermit != null && readyAt < ActivePermit.StartMinutes;
+            float energyAtStart = Career.Energy + (willWait ? WaitRestEnergy(ActivePermit.StartMinutes - readyAt) : 0f);
             if (Career.Starving || Career.TooIll || energyAtStart < Career.MinGigEnergy) return;
             var venue = CurrentVenue;
             // Indoors (the pub): pay at the bar to play. No permit needed, and no police.
             if (!venue.IsOpen(Career.Fans)) return; // not unlocked yet
             if (venue.Indoors)
             {
-                if (Career.Cash < venue.EntryFee || !venue.IsOpenAt(GameClock.Minutes)) return; // (closed: the door's locked)
+                if (Career.Cash < venue.EntryFee || !venue.IsOpenAt(readyAt)) return; // (closed: the door's locked)
                 Career.Cash -= venue.EntryFee;
                 usePermit = false;
             }
             SetEntryFee = venue.Indoors ? venue.EntryFee : 0;
-            var permit = usePermit && ActivePermit != null && ActivePermit.HasRoomForSetAt(GameClock.Minutes) ? ActivePermit : null;
+            var permit = usePermit && ActivePermit != null && ActivePermit.HasRoomForSetAt(readyAt) ? ActivePermit : null;
+            GameClock.Advance(prepMinutes);
+            RememberSpot();
             PlayingWithoutPermit = permit == null && venue.NeedsPermit;
             // Arrived early? Wait for the permit's start. A set is an hour, or whatever's left of the permit.
             // Waiting is resting: energy comes back at the resting rate for wherever you are.
@@ -1037,7 +1048,7 @@ namespace MusicWorld.Core
             SnapCamera(); // hero in the middle of the screen
             _busker.ShowPermitTicket(permit != null);
             _busker.ShowFineTicket(false);
-            _busker.SetChairOut(true); // (only if you own one)
+            _busker.SetChairOut(ChairPlaced); // (only if you own one, and set it out)
             if (venue.Indoors) SeatRegulars();
             else PopulateStreet();
             _spawnTimer = 0.5f;

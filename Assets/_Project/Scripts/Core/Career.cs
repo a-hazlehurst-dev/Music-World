@@ -575,6 +575,7 @@ namespace MusicWorld.Core
             System.Array.Clear(FansByLevel, 0, FansByLevel.Length);
             Songs.Clear();
             Inventory.Clear();
+            Spots.Clear();
             Fines.Clear();
             Cash = StartingCash;
             Location = Home;
