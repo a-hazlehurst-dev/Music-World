@@ -279,7 +279,9 @@ the damage and speed that style levels gave. **[Prototype]**
   that, writing a song twice that, polishing one once. Mastered styles can still be practised for hero xp.
 - **Levels** need 100 + level² xp: 101 for the first (less than a set), 200 at level 10, 1,000 at level 30. So about a level a set for the first ten sets
   and level 20 or so after forty. Filling every attribute takes level 134, so a hero has to specialise.
-- **Spending:** +1 or +5 on an attribute's card, at home or on the profile. Unspent points are kept. A "Level up!" badge shows on the left of the
+- **Spending:** +1 or +5 on an attribute's card, at home or on the profile. Each point takes **30 minutes** of the hero's day (a level's five: 2 hours 30), shown on the
+  buttons. It costs no energy, but hunger and sleepiness build as usual and permits can run out. It can run on past midnight. Several points can be stopped part-way, keeping the ones
+  that are done. If the Town Hall, Job Centre or music store shuts meanwhile, you're back on the map. Unspent points are kept. A "Level up!" badge shows on the left of the
   screen while there are any (not during a set, or at home where the cards show them), and opens the profile. Points can't be taken back.
 - **Styles** keep their levels, but a level now only makes for better songs (see Songwriting). Crowds still have favourite styles.
 - **Options > Style bonuses too** (off by default): style levels give damage and speed as well, on top of the attributes, to compare the two ways to play.

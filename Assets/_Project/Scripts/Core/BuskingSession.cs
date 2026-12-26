@@ -329,6 +329,22 @@ namespace MusicWorld.Core
             return gain;
         }
 
+        /// <summary>
+        /// Anywhere but on stage: put points into an attribute, half an hour each. Stopped early, only the points
+        /// finished in the time that passed are spent; the rest are kept.
+        /// </summary>
+        public void TrainAttribute(HeroAttribute id, int minutes)
+        {
+            if (IsPlaying || CurrentPhase == Phase.ChooseStyle || minutes <= 0) return;
+            Career.SpendAttributePoints(id, minutes / Career.MinutesPerAttributePoint);
+            GameClock.Advance(minutes);
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+            // Shut while you were at it: back out to the map.
+            if ((CurrentPhase == Phase.TownHall && !CanVisitTownHall()) || (CurrentPhase == Phase.JobCentre && !CanVisitJobCentre()) ||
+                (CurrentPhase == Phase.MusicStore && !CanVisitMusicStore())) ShowMap();
+        }
+
         void SpendTimeAtHome(int minutes)
         {
             GameClock.Advance(minutes);

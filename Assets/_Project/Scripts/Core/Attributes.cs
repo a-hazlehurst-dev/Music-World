@@ -195,7 +195,10 @@ namespace MusicWorld.Core
             return HeroLevel - before;
         }
 
-        /// <summary>Spends up to this many points on an attribute (fewer if there aren't as many, or it reaches 100). Returns how many.</summary>
+        /// <summary>Each point takes half an hour of the hero's day to put into an attribute.</summary>
+        public const int MinutesPerAttributePoint = 30;
+
+        /// <summary>Spends up to this many points on an attribute, without the time it takes (see BuskingSession.TrainAttribute; fewer if there aren't as many, or it reaches 100). Returns how many.</summary>
         public static int SpendAttributePoints(HeroAttribute id, int points)
         {
             int spent = Mathf.Min(points, Mathf.Min(AttributePoints, MaxAttribute - Attribute(id)));

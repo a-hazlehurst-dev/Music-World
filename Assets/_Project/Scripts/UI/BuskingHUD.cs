@@ -142,6 +142,7 @@ namespace MusicWorld.UI
                     DrawTopBar();
                 }
                 DrawProfile();
+                DrawPassing(); // (points are spent here, and take time)
                 DrawCornerClock();
                 return;
             }
