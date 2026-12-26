@@ -10,7 +10,7 @@ namespace MusicWorld.Core
     /// </summary>
     public static partial class Career
     {
-        public static int Cash = StartingCash;
+        public static decimal Cash = StartingCash; // pounds and pence (see Money)
         public static int Fans;
         public static int SetsPlayed;
 

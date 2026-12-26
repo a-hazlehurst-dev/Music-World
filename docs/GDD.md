@@ -83,7 +83,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
   around the busker but never stands further than about 3.6 units across (2 up or down) from them, well
   inside the range, so they stay in earshot. **[Prototype]**
 - Tips go in the guitar case: a listener who tips walks over to the side of the case, pauses, and drops
-  the coins in ("+£3" pops up over the case, a coin lands in it, and a bright "clink-clink" plays on the
+  the coins in ("+£3.20" pops up over the case, a coin lands in it, and a bright "clink-clink" plays on the
   effects mix, a little different each time). The tip counts when it lands; anyone still on the way when
   the set ends has it counted anyway. Leaving bonus tips are dropped in the case on the way out. **[Prototype]**
 - The player chooses the music style (genre) at any time, from the styles the busker knows. **[Prototype: keys 1-4 or buttons]**
@@ -270,7 +270,7 @@ the damage and speed that style levels gave. **[Prototype]**
 | Stamina | A set uses less energy (-0.4% a point); nothing else changes, and you're still worn out below 20 energy | 20 energy a set | 12.4 energy a set |
 | Songwriting | Only songs: +0.3 quality a point on new ones, and +1 on each polish for every 25 points | +1.5 quality | +30 quality, +4 a polish |
 | Creativity | Only songs: the chance a new one is inspired, which raises its hidden potential by 20-40 | 5% | 43% |
-| Charisma | Bigger tips (+0.5% a point, paid in whole pounds: part of a pound is the chance of one more) and a chance that someone won over without a crit becomes a fan anyway | x1, 0% | x1.48, 9.5% |
+| Charisma | Bigger tips (+0.5% a point) and a chance that someone won over without a crit becomes a fan anyway | x1, 0% | x1.48, 9.5% |
 
 - **Experience in a set:** 1 for each note or bomb that lands (less as rhythm speeds the hero up, so rhythm isn't the only way to level quickly;
   a bomb that hits several people counts once, so both instruments level at the same pace), 8 for each person won over, 5 more if they
@@ -354,9 +354,10 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   (two translucent ovals behind them, gently pulsing, fading in and out as the style changes). Officers don't
   glow. So after a hit, switching styles shows who likes what. **[Prototype]**
 - Listeners enjoying their favourite style stay much longer (their listening time runs at about a third
-  of the speed), and if they enjoyed it for a while they may drop an extra £1 when they leave (15%, fans 35%). **[Prototype]**
+  of the speed), and if they enjoyed it for a while they may drop about £1 more when they leave (15%, fans 35%). **[Prototype]**
 - Tips are small change: a base of about £1-2 (a little more as you play more sets, capped after 25), times the venue's tip
-  multiplier, x1.5 for their favourite style and x1.5 on a crit. A typical early set earns around £30. **[Prototype]**
+  multiplier, x1.5 for their favourite style and x1.5 on a crit. A typical early set earns around £30.
+  Each tip then varies by up to 20% either way, to the nearest 5p, so cash and tips are shown in pounds and pence (£12.50). Prices, wages and fines are whole pounds. **[Prototype]**
 - Not won over in time: they walk straight past and are lost. **[Prototype]**
 - Fans can be fans of more than one performer. **[Later, needs rival buskers]**
 - Returning fans who seek you out at later sets. **[Later]**

@@ -129,13 +129,8 @@ namespace MusicWorld.Core
         /// <summary>Creativity: the chance a new song is inspired (see TryWriteSong), 5% for a new hero up to 43% at 100.</summary>
         public static float InspiredChanceAt(float value) => 0.05f + 0.004f * Above(value);
 
-        /// <summary>A tip with charisma's bonus, in whole pounds: any part of a pound is the chance of one more.</summary>
-        public static int CharmedTip(int tip)
-        {
-            float full = tip * CharismaTipsAt(Attribute(HeroAttribute.Charisma));
-            int whole = Mathf.FloorToInt(full);
-            return Mathf.Max(1, whole + (UnityEngine.Random.value < full - whole ? 1 : 0));
-        }
+        /// <summary>A tip worth about this many pounds, plus charisma's bonus.</summary>
+        public static decimal CharmedTip(int pounds) => Money.Tip(pounds * CharismaTipsAt(Attribute(HeroAttribute.Charisma)));
 
         /// <summary>Damage and speed in a style: the hero's attributes, plus the style's own bonus if that's switched on.</summary>
         public static float DamageMultiplier(Genre genre) =>

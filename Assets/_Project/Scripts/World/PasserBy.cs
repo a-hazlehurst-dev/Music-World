@@ -89,7 +89,7 @@ namespace MusicWorld.World
         /// style). Was a flat 70% / 90%.</summary>
         public static float TipChanceFor(int level, bool liked) =>
             Mathf.Min(liked ? 0.95f : 0.8f, 0.3f + 0.05f * (Mathf.Max(1, level) - 1) + (liked ? 0.2f : 0f));
-        /// <summary>Chance a happy listener drops an extra £1 on the way out.</summary>
+        /// <summary>Chance a happy listener drops about £1 more on the way out.</summary>
         const float BonusTipChance = 0.08f, BonusTipChanceFan = 0.35f; // (was 15% for listeners)
         Vector3 _listenSpot;
         float _flashTimer;
@@ -522,7 +522,7 @@ namespace MusicWorld.World
                         {
                             // They pop a coin in the case on their way out.
                             FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.55f, 0.38f), 1.5f, 15);
-                            _tipToDrop = 1;
+                            _tipToDrop = Money.Tip(1f);
                             _leaveAfterTip = true;
                             SayGoodbyeToFans(this, 0.8f);
                             break;
@@ -1003,9 +1003,9 @@ namespace MusicWorld.World
             // A crit makes a fan, and now and then the busker's charisma does without one.
             bool charmed = critical || Random.value < Career.CharmFanChanceAt(Career.Attribute(HeroAttribute.Charisma));
             float tipChance = charmed ? 1f : TipChanceFor(Level, liked);
-            int tipAmount = Random.value < tipChance
+            decimal tipAmount = Random.value < tipChance
                 ? Career.CharmedTip(Mathf.Max(1, Mathf.RoundToInt(_tipBase * (liked ? 1.5f : 1f) * (critical ? 1.5f : 1f))))
-                : 0;
+                : 0m;
             IsFan = charmed && !hated;
             // Won over in the style they like least: they'll listen, grudgingly, but never tip or become a fan.
             if (hated) { tipAmount = 0; _wonWhileAngry = true; }
@@ -1114,12 +1114,12 @@ namespace MusicWorld.World
 
         // ---- Tipping at the guitar case, and keeping near the busker ----
 
-        int _tipToDrop;
+        decimal _tipToDrop;
         bool _leaveAfterTip;
         float _caseSide = 1f, _dropPause;
 
         /// <summary>A tip still on its way to the case (counted at the end of the set if they don't get there).</summary>
-        public int PendingTip => _tipToDrop;
+        public decimal PendingTip => _tipToDrop;
         public void ForgetPendingTip() => _tipToDrop = 0;
 
         /// <summary>Walk to the side of the guitar case, pause, drop the coins in, then go back to listening (or leave).</summary>
@@ -1136,9 +1136,9 @@ namespace MusicWorld.World
             _rig.StandStill();
             _dropPause -= dt;
             if (_dropPause > 0f) return;
-            int tip = _tipToDrop;
+            decimal tip = _tipToDrop;
             _tipToDrop = 0;
-            FloatingText.Popup(_busker.CasePosition + Vector3.up * 0.3f, "+$" + tip, Palette.Leaf, 18);
+            FloatingText.Popup(_busker.CasePosition + Vector3.up * 0.3f, "+" + Money.Text(tip), Palette.Leaf, 18);
             _session.OnTipDropped(tip);
             if (_leaveAfterTip) Leave();
         }

@@ -20,9 +20,10 @@ namespace MusicWorld.Core
 
         public int Version = 1;
         public string SavedAt;      // real-world time, for the load button
-        public string Summary;      // e.g. "Sam · Tuesday, day 3 · £42 · 5 fans"
+        public string Summary;      // e.g. "Sam · Tuesday, day 3 · £42.50 · 5 fans"
 
         public int Minutes;
+        public int Pence; // of the cash, on top of the whole pounds in Cash (0 in saves from before pence)
         public int Cash, Fans, SetsPlayed, VenueIndex, Location, ReporterWonDay;
         public float Energy, Fullness, SleepPressure;
         public float Happiness = -1f; // -1: a save from before happiness
@@ -86,9 +87,9 @@ namespace MusicWorld.Core
             var d = new SaveData
             {
                 SavedAt = DateTime.Now.ToString("ddd d MMM, HH:mm"),
-                Summary = $"{BuskerName}   ·   {GameClock.DateText}, {GameClock.TimeText}   ·   £{Cash}   ·   {Fans} fan{(Fans == 1 ? "" : "s")}",
+                Summary = $"{BuskerName}   ·   {GameClock.DateText}, {GameClock.TimeText}   ·   {Money.Text(Cash)}   ·   {Fans} fan{(Fans == 1 ? "" : "s")}",
                 Minutes = GameClock.Minutes,
-                Cash = Cash, Fans = Fans, SetsPlayed = SetsPlayed, VenueIndex = VenueIndex, Location = Location, ReporterWonDay = ReporterWonDay,
+                Cash = (int)Cash, Pence = (int)(Cash * 100m) % 100, Fans = Fans, SetsPlayed = SetsPlayed, VenueIndex = VenueIndex, Location = Location, ReporterWonDay = ReporterWonDay,
                 Energy = Energy, Fullness = Fullness, SleepPressure = SleepPressure, Happiness = Happiness, Health = Health,
                 Grumpy = Grumpy, TestMode = TestMode, HasChosenStartingGenre = HasChosenStartingGenre,
                 StartingGenre = (int)StartingGenre, CurrentGenre = (int)currentGenre, Instrument = (int)Instrument,
@@ -129,7 +130,7 @@ namespace MusicWorld.Core
             if (d == null) return null;
             Reset();
             GameClock.LoadMinutes(d.Minutes);
-            Cash = d.Cash; Fans = d.Fans; SetsPlayed = d.SetsPlayed; VenueIndex = d.VenueIndex; Location = d.Location;
+            Cash = d.Cash + d.Pence / 100m; Fans = d.Fans; SetsPlayed = d.SetsPlayed; VenueIndex = d.VenueIndex; Location = d.Location;
             ReporterWonDay = d.ReporterWonDay;
             Energy = d.Energy; Fullness = d.Fullness; SleepPressure = d.SleepPressure; Grumpy = d.Grumpy;
             Happiness = d.Happiness >= 0f ? d.Happiness : StartingHappiness;

@@ -168,7 +168,7 @@ namespace MusicWorld.Core
         public float TimeLeft { get; private set; }
 
         // This set's tally.
-        public int SetTips { get; private set; }
+        public decimal SetTips { get; private set; }
         public int SetNewFans { get; private set; }
         /// <summary>How much the last set changed the busker's happiness.</summary>
         public float SetHappinessChange { get; private set; }
@@ -947,7 +947,8 @@ namespace MusicWorld.Core
             RefreshTimeOfDay();
             ClearStreet();
             _startedWornOut = Career.WornOut;
-            SetTips = SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = SetReturningFans = 0;
+            SetTips = 0m;
+            SetNewFans = SetListeners = SetLikedIt = SetWalkedAway = SetPassedBy = SetReturningFans = 0;
             _fansSeenThisSet.Clear();
             SetXp.Clear();
             SetHeroXp = 0f;
@@ -1356,7 +1357,7 @@ namespace MusicWorld.Core
 
         // Called by passers-by.
         /// <param name="grudging">Won over in the style they like least: they won't be humming the song.</param>
-        public void OnDefeated(int tip, bool becameFan, bool likedGenre, bool grudging = false)
+        public void OnDefeated(decimal tip, bool becameFan, bool likedGenre, bool grudging = false)
         {
             if (!grudging) SpreadCurrentSong(likedGenre, becameFan);
             if (tip > 0) _busker.AddCoin();
@@ -1386,7 +1387,7 @@ namespace MusicWorld.Core
 
         /// <summary>Extra tip from a listener who enjoyed their favourite style.</summary>
         /// <summary>A listener has dropped a tip in the guitar case.</summary>
-        public void OnTipDropped(int tip)
+        public void OnTipDropped(decimal tip)
         {
             if (tip <= 0) return;
             SetTips += tip;

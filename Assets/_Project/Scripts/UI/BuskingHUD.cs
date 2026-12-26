@@ -204,7 +204,7 @@ namespace MusicWorld.UI
                 SetOptionsOpen(!_optionsOpen);
             x = optionsRect.x - 12;
 
-            string money = _session.IsPlaying ? $"Tips £{_session.SetTips}   ·   Cash £{Career.Cash}   ·   " : $"Cash £{Career.Cash}   ·   ";
+            string money = _session.IsPlaying ? $"Tips {Money.Text(_session.SetTips)}   ·   Cash {Money.Text(Career.Cash)}   ·   " : $"Cash {Money.Text(Career.Cash)}   ·   ";
             // Mid-set, energy, food and sleepiness sit in a small pill under the left one. Off stage they're shown
             // as meters on the profile (and at home) instead, so the map stays clear.
             if (_session.IsPlaying)
@@ -609,7 +609,7 @@ namespace MusicWorld.UI
                 ($"{GameClock.DayNumber}", "days"),
                 ($"{Career.SetsPlayed}", "sets played"),
                 ($"{Career.Fans}", "fans"),
-                ($"£{Career.Cash}", "cash"),
+                ($"{Money.Text(Career.Cash)}", "cash"),
                 ($"{Career.Attribute(best)}", $"{AttributeDef.For(best).Name.ToLowerInvariant()} (best)"),
             };
             float gap = 12, cw = (w - gap * (stats.Length - 1)) / stats.Length;
@@ -5222,7 +5222,7 @@ namespace MusicWorld.UI
             {
                 ($"{Career.Fans}", "fans"),
                 ($"{Career.SetsPlayed}", "sets played"),
-                ($"£{Career.Cash}", "cash"),
+                ($"{Money.Text(Career.Cash)}", "cash"),
                 ($"{Career.Clippings.Count}", "news stories"),
                 ($"{Genres.All.Count(Career.Knows)}", "styles known"),
             };
@@ -5600,7 +5600,7 @@ namespace MusicWorld.UI
                 if (Button(new Rect(tp.xMax - 44 - 180, ty + 4, 180, 52), "Back", Card, true))
                     _storeGenre = null;
                 ty += 64;
-                GUI.Label(new Rect(tx, ty, tw, 30), $"Take a lesson to add a power or level one up: an hour with a teacher, paid, plus a skill point (one per level the style gains).   ·   {g} Lv {Career.GenreLevel(g)}   ·   cash £{Career.Cash}", _small);
+                GUI.Label(new Rect(tx, ty, tw, 30), $"Take a lesson to add a power or level one up: an hour with a teacher, paid, plus a skill point (one per level the style gains).   ·   {g} Lv {Career.GenreLevel(g)}   ·   cash {Money.Text(Career.Cash)}", _small);
                 ty += 40;
                 DrawPowerTree(g, tx, ty, tw, tp.yMax - 28, true);
                 return;
@@ -5614,7 +5614,7 @@ namespace MusicWorld.UI
                 week.Append(d == 0 ? "" : "   ").Append(GameClock.ShortDayNames[d]).Append(' ').Append(MusicStore.HoursText(d));
             GUI.Label(new Rect(x, y, w, 30), $"Opening hours: {week}", _small);
             y += 34;
-            GUI.Label(new Rect(x, y, w, 30), $"Gear for your busking: what you buy goes in your equipment (see your profile). More stock arriving soon.   ·   Cash £{Career.Cash}", _small);
+            GUI.Label(new Rect(x, y, w, 30), $"Gear for your busking: what you buy goes in your equipment (see your profile). More stock arriving soon.   ·   Cash {Money.Text(Career.Cash)}", _small);
             y += 40;
 
             // Powers: skill points are spent here (one per style level), on each style's skill tree. (Off for now.)
@@ -5813,7 +5813,7 @@ namespace MusicWorld.UI
             y += 40;
             GUI.Label(new Rect(x, y, w, 34), $"Shifts: <b>{job.ScheduleText}</b>   ·   £{job.Pay} a shift   ·   uses {job.Energy:0} energy", _text);
             y += 46;
-            GUI.Label(new Rect(x, y, w, 34), $"It's {GameClock.DateText}, {GameClock.TimeText}   ·   Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Cash £{Career.Cash}", _text);
+            GUI.Label(new Rect(x, y, w, 34), $"It's {GameClock.DateText}, {GameClock.TimeText}   ·   Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Cash {Money.Text(Career.Cash)}", _text);
             y += 60;
 
             string why = _session.WhyCantWorkShift(job);
@@ -5874,7 +5874,7 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
             (string value, string label)[] stats =
             {
-                ($"£{_session.SetTips}", _session.SetEntryFee > 0 ? $"tips (paid £{_session.SetEntryFee} to play)" : "tips"),
+                ($"{Money.Text(_session.SetTips)}", _session.SetEntryFee > 0 ? $"tips (£{_session.SetEntryFee} entry)" : "tips"),
                 ($"{_session.SetListeners}", "listened"),
                 ($"{_session.SetNewFans}", _session.SetReturningFans > 0 ? $"new fans, {_session.SetReturningFans} back" : "new fans"),
                 ($"{_session.SetLikedIt}", "loved style"),
@@ -6003,7 +6003,7 @@ namespace MusicWorld.UI
             bool allDay = length == 0;
             var hours = allDay ? new System.Collections.Generic.List<int>() : TownHall.AvailableHours(_deskVenue, chosenDay, length);
             GUI.Label(new Rect(x, y, w, 34),
-                $"<b>{venue.Name}</b>, {GameClock.DayNames[chosenDay % 7]}: open {venue.HoursText(chosenDay % 7)}   ·   you have £{Career.Cash}", _text);
+                $"<b>{venue.Name}</b>, {GameClock.DayNames[chosenDay % 7]}: open {venue.HoursText(chosenDay % 7)}   ·   you have {Money.Text(Career.Cash)}", _text);
             y += 44;
             if (allDay)
             {
@@ -6415,7 +6415,7 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(x, y, w, 30), pubClosed
                     ? $"<color=#B03A2E><b>{venueHere.Name} is closed.</b></color> Today it's open {venueHere.HoursText(GameClock.Weekday)}: come back then."
                     : cantPay
-                    ? $"<color=#B03A2E><b>It's £{venueHere.EntryFee} to play</b></color> and you have £{Career.Cash}. Earn some busking outside first."
+                    ? $"<color=#B03A2E><b>It's £{venueHere.EntryFee} to play</b></color> and you have {Money.Text(Career.Cash)}. Earn some busking outside first."
                     : $"Pay <b>£{venueHere.EntryFee}</b> at the bar to play a set. No permit needed indoors, and no police. The regulars are in already.", _small);
                 y += 34;
             }
