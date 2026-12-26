@@ -11,8 +11,8 @@ namespace MusicWorld.UI
         /// <summary>The fan count in the top bar (on the map only, where it's a button).</summary>
         Rect _fansButton;
 
-        /// <summary>The profile or the fans popup is up, over the map.</summary>
-        bool PopupOpen => _profileOpen || _fanLevelsOpen;
+        /// <summary>The profile, the fans or the band popup is up, over the map.</summary>
+        bool PopupOpen => _profileOpen || _fanLevelsOpen || _bandOpen;
 
         /// <summary>A bar for each level, 1 to 20, with the number of fans who were that level when they became one.</summary>
         void DrawFanLevels()

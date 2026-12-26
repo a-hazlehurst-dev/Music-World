@@ -582,6 +582,7 @@ namespace MusicWorld.Core
             FanBook.Clear();
             System.Array.Clear(FansByLevel, 0, FansByLevel.Length);
             Songs.Clear();
+            ResetBand();
             Inventory.Clear();
             Spots.Clear();
             Fines.Clear();

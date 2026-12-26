@@ -7,14 +7,14 @@ using UnityEngine;
 
 namespace MusicWorld.Music
 {
-    /// <summary>A musical note that flies from the busker to a passer-by and hits on arrival.</summary>
+    /// <summary>A musical note that flies from the busker (or one of their band) to a passer-by and hits on arrival.</summary>
     public class NoteProjectile : MonoBehaviour
     {
         const float Speed = 11f;
         const float BombSpeed = 5f;
         const float SparkSize = 0.09f;
 
-        Busker _busker;
+        INotePlayer _busker;
         PasserBy _target;
         Genre _genre;
         float _wobble;
@@ -41,29 +41,29 @@ namespace MusicWorld.Music
         const float BigNote = 1.2f;
 
         /// <param name="dull">A drummer's hit that missed the beat: a grey, colourless bomb (and a weaker one: extraScale).</param>
-        public static void Fire(Busker busker, PasserBy target, Genre genre, float extraScale = 1f, bool dull = false)
+        public static void Fire(INotePlayer busker, PasserBy target, Genre genre, float extraScale = 1f, bool dull = false)
         {
             // Keyboard: every note is a little chain of lightning, from the first person to someone near them.
-            if (Career.Instrument == Instrument.Keyboard)
+            if (busker.Instrument == Instrument.Keyboard)
             {
-                Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), extraScale, Instruments.NoteSize, KeyboardBounces);
+                Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), extraScale, Instruments.NoteSizeOf(busker.Instrument), KeyboardBounces);
                 return;
             }
             // Drums: a beat bomb thrown further lands a little softer.
-            float scale = (Career.Instrument == Instrument.Drums ? busker.DrumDistanceFactor(target.transform.position) : 1f) * extraScale;
+            float scale = (busker.Instrument == Instrument.Drums ? Busker.DrumDistanceFactor(busker, target.transform.position) : 1f) * extraScale;
             Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), scale, 1f, 0, 0f, dull);
         }
 
         static readonly Color DullGrey = new Color(0.62f, 0.63f, 0.65f), DullBand = new Color(0.45f, 0.46f, 0.49f);
 
         /// <summary>A chain chord note: bigger, hits harder, and jumps on to someone nearby after it lands.</summary>
-        public static void FireChain(Busker busker, PasserBy target, Genre genre, float damageScale, int jumps)
+        public static void FireChain(INotePlayer busker, PasserBy target, Genre genre, float damageScale, int jumps)
         {
             Fire(busker, target, genre, busker.transform.position + new Vector3(0.2f, 0.75f, 0f), damageScale, 1.7f, jumps);
         }
 
         /// <summary>Drums: a flam, two silver-edged bombs, one from each stick a moment apart.</summary>
-        public static void FireFlam(Busker busker, PasserBy target, Genre genre, float damageScale)
+        public static void FireFlam(INotePlayer busker, PasserBy target, Genre genre, float damageScale)
         {
             var pos = busker.transform.position;
             FlamBomb(busker, target, genre, pos + new Vector3(-0.15f, 0.8f, 0f), damageScale, 0f, new Vector3(-0.22f, 0.05f, 0f));
@@ -72,7 +72,7 @@ namespace MusicWorld.Music
 
         /// <summary>One flam bomb: the size of a normal beat bomb, landing just beside the other, its hit a normal
         /// bomb's give or take up to 1 point, with a shimmering silver outline.</summary>
-        static void FlamBomb(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float delay, Vector3 landOffset)
+        static void FlamBomb(INotePlayer busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float delay, Vector3 landOffset)
         {
             var note = Fire(busker, target, genre, from, damageScale, 1f, 0, delay);
             note._landOffset = landOffset;
@@ -95,7 +95,7 @@ namespace MusicWorld.Music
         /// <param name="landOffset">Where it lands relative to the target, so a volley spreads out around them.</param>
         /// <param name="at">Where the target was last seen: it still flies there if they've gone.</param>
         /// <param name="dull">A fumbled one: grey, like a hit that missed the beat.</param>
-        public static void FireSmallBomb(Busker busker, PasserBy target, Vector3 at, Genre genre, float damageScale, float delay, Vector3 landOffset = default, bool dull = false)
+        public static void FireSmallBomb(INotePlayer busker, PasserBy target, Vector3 at, Genre genre, float damageScale, float delay, Vector3 landOffset = default, bool dull = false)
         {
             var note = Fire(busker, target, genre, busker.transform.position + new Vector3(Random.Range(-0.25f, 0.25f), 0.75f, 0f), damageScale, 0.65f, 0, delay, dull, at);
             note._landOffset = landOffset;
@@ -108,9 +108,9 @@ namespace MusicWorld.Music
         /// <summary>How far behind the first flam bomb the second leaves (seconds).</summary>
         public const float FlamAccentDelay = 0.06f;
 
-        static NoteProjectile Fire(Busker busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps, float delay = 0f, bool dull = false, Vector3 lastSeen = default)
+        static NoteProjectile Fire(INotePlayer busker, PasserBy target, Genre genre, Vector3 from, float damageScale, float size, int jumps, float delay = 0f, bool dull = false, Vector3 lastSeen = default)
         {
-            var go = new GameObject(jumps > 0 || size > 1.5f || Career.Instrument == Instrument.Keyboard ? "ChainNote" : Career.Instrument == Instrument.Drums ? "BeatBomb" : "Note");
+            var go = new GameObject(jumps > 0 || size > 1.5f || busker.Instrument == Instrument.Keyboard ? "ChainNote" : busker.Instrument == Instrument.Drums ? "BeatBomb" : "Note");
             go.transform.position = from;
             go.transform.localScale = Vector3.one * busker.NoteScale * size; // a tired busker's notes come out smaller
             var note = go.AddComponent<NoteProjectile>();
@@ -119,7 +119,7 @@ namespace MusicWorld.Music
             note._size = size;
             note._sparkedFrom = from;
             note._sparkTimer = 0.05f;
-            note._isChain = jumps > 0 || size > 1.5f || Career.Instrument == Instrument.Keyboard; // (a flam's accent is big, but still a bomb)
+            note._isChain = jumps > 0 || size > 1.5f || busker.Instrument == Instrument.Keyboard; // (a flam's accent is big, but still a bomb)
             note._wait = delay;
             note._busker = busker;
             note._target = target;
@@ -131,12 +131,12 @@ namespace MusicWorld.Music
             const int order = 30000;
             note._art = new GameObject("Art").transform;
             note._art.SetParent(go.transform, false);
-            note._isBomb = !note._isChain && Career.Instrument == Instrument.Drums;
-            if (!note._isChain) go.transform.localScale *= Instruments.NoteSize;
+            note._isBomb = !note._isChain && busker.Instrument == Instrument.Drums;
+            if (!note._isChain) go.transform.localScale *= Instruments.NoteSizeOf(busker.Instrument);
             if (note._isBomb)
             {
-                // Stronger bombs look bigger: Bigger Drums, the hero's power and the power's own scale all show.
-                float power = (1f + 0.25f * Career.Level(UpgradeId.Volume, genre)) * Career.DamageMultiplier(genre) * damageScale;
+                // Stronger bombs look bigger: Bigger Drums, the player's power and the power's own scale all show.
+                float power = busker.PowerShown(genre) * damageScale;
                 go.transform.localScale *= Mathf.Clamp(Mathf.Pow(power, 0.4f), 0.75f, 1.9f);
             }
             note._landAt = (target != null ? target.transform.position : lastSeen) + new Vector3(0f, 0.6f, 0f);

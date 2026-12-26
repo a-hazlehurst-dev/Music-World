@@ -17,7 +17,7 @@ namespace MusicWorld.Core
         static Sprite _thickRing;
         static Sprite _halfCircle;
         static Sprite _heart, _walker, _beard, _sideHair;
-        static Texture2D _briefcase, _townHall, _car, _calendarIcon, _homeIcon, _restIcon;
+        static Texture2D _briefcase, _townHall, _car, _calendarIcon, _homeIcon, _restIcon, _bandIcon;
         static Sprite _wedgeUpper, _wedgeLower;
         static Sprite _triangle, _coneFill, _coneWave;
         static Texture2D _white;
@@ -75,6 +75,9 @@ namespace MusicWorld.Core
 
         /// <summary>A crescent moon with a star and a sleepy "z" (the map's Rest button).</summary>
         public static Texture2D RestIcon => _restIcon != null ? _restIcon : (_restIcon = MakePicture(Res, Res, RestPixel));
+
+        /// <summary>Three people side by side, the middle one in front (the map's band button).</summary>
+        public static Texture2D BandIcon => _bandIcon != null ? _bandIcon : (_bandIcon = MakePicture(Res, Res, BandPixel));
 
         /// <summary>A columned town hall with a clock tower, a flag and steps, in full colour (the Town Hall's map pin).</summary>
         public static Texture2D TownHall => _townHall != null ? _townHall : (_townHall = MakePicture(Res, Res, TownHallPixel));
@@ -476,6 +479,28 @@ namespace MusicWorld.Core
             c = Over(c, IconInk, Cover(window, px));
             c = Over(c, IconGlass, Cover(window + line * 0.8f, px));
             c = Over(c, IconInk, Cover(Mathf.Max(window, Mathf.Min(Mathf.Abs(u - 0.64f), Mathf.Abs(v - 0.67f)) - 0.01f), px));
+            return c;
+        }
+
+        static Color BandPixel(float u, float v)
+        {
+            float px = 1f / Res;
+            var c = new Color(0f, 0f, 0f, 0f);
+            void Person(float x, float top, float size, Color shirt, Color skin, Color hair)
+            {
+                const float line = 0.03f;
+                float body = Mathf.Max(CircleDist(u, v, x, top + 0.5f * size, 0.27f * size), v - 0.88f);
+                body = Mathf.Min(body, RoundBox(u, v, x, (top + 0.5f * size + 0.88f) / 2f, 0.27f * size, (0.88f - top - 0.5f * size) / 2f, 0.02f));
+                c = Over(c, IconInk, Cover(body - line, px));
+                c = Over(c, shirt, Cover(body, px));
+                float head = CircleDist(u, v, x, top, 0.18f * size);
+                c = Over(c, IconInk, Cover(head - line, px));
+                c = Over(c, skin, Cover(head, px));
+                c = Over(c, hair, Cover(Mathf.Max(head, v - top + 0.03f * size), px));
+            }
+            Person(0.25f, 0.36f, 0.75f, Palette.Bass, Palette.Skin[2], Palette.Hair[1]);
+            Person(0.75f, 0.36f, 0.75f, Palette.AwningRed, Palette.Skin[0], Palette.Hair[3]);
+            Person(0.5f, 0.36f, 1f, Palette.BuskerShirt, Palette.Skin[0], Palette.Hair[0]);
             return c;
         }
 

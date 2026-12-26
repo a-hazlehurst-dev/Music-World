@@ -982,7 +982,7 @@ namespace MusicWorld.World
             _rig.Tick(Time.deltaTime);
         }
 
-        public void TakeHit(float damage, bool critical, Genre genre, bool sameNote = false)
+        public void TakeHit(float damage, bool critical, Genre genre, bool sameNote = false, bool byBand = false)
         {
             if (!CanBeHit) return;
 
@@ -992,7 +992,7 @@ namespace MusicWorld.World
             _tasteRevealed = true; // the hit shows what they like
             _hitWith |= 1 << (int)genre; // if they dislike it they look angry (while it keeps playing)
             Resistance -= damage;
-            if (_session != null) _session.OnHit(genre, sameNote);
+            if (_session != null) _session.OnHit(genre, sameNote, byBand);
             _barRoot.gameObject.SetActive(true);
             _flashTimer = 0.08f;
 
@@ -1205,6 +1205,7 @@ namespace MusicWorld.World
             int index = Mathf.Max(0, MyGroup.Members.IndexOf(this));
             var offset = new Vector3((index % 2 == 0 ? -0.35f : 0.35f) * (MyGroup.Members.Count > 1 ? 1f : 0f), (index / 2) * -0.45f, 0f);
             var spot = Obstacles.OutOfTheWay(MyGroup.Spot + offset);
+            if (_session != null) spot = _session.ClearOfBand(spot);
             return _session != null && _session.Scene != null ? _session.Scene.ClearOfGates(spot, _busker.transform.position) : spot;
         }
 

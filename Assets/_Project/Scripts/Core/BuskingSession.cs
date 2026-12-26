@@ -885,6 +885,7 @@ namespace MusicWorld.Core
         public void ShowMap()
         {
             if (!IsPlaying) UnloadVenue();
+            HideBand();
             CurrentPhase = Phase.Map;
             DropExpiredPermits();
             if (_scene != null) _scene.ApplyTimeOfDay(IsEvening);
@@ -936,6 +937,7 @@ namespace MusicWorld.Core
             _busker.ShowPermitTicket(false);
             _busker.ShowFineTicket(false);
             _busker.SetChairOut(false);
+            HideBand();
             ActivePermit = null;
             CurrentSong = null;
             ShowLastSetSummary = false;
@@ -1081,6 +1083,7 @@ namespace MusicWorld.Core
             _busker.ShowPermitTicket(permit != null);
             _busker.ShowFineTicket(false);
             _busker.SetChairOut(ChairPlaced); // (only if you own one, and set it out)
+            ShowBand();
             if (venue.Indoors) SeatRegulars();
             else PopulateStreet();
             _spawnTimer = 0.5f;
@@ -1090,8 +1093,10 @@ namespace MusicWorld.Core
 
         /// <summary>A passer-by took a hit from this style: a little experience for it, and for the hero.</summary>
         /// <param name="sameNote">The note has already hit someone else (a bass's cone of sound).</param>
-        public void OnHit(Genre genre, bool sameNote = false)
+        /// <param name="byBand">A band member's note: the experience is for what the hero plays.</param>
+        public void OnHit(Genre genre, bool sameNote = false, bool byBand = false)
         {
+            if (byBand) return;
             EarnXp(genre, Career.HitXp * Instruments.XpPerHit);
             // A drummer's bomb hits a whole group in one frame, and a cone of sound one after another: only the first hit counts for the hero, so every
             // instrument levels up at the same pace.
@@ -1136,6 +1141,7 @@ namespace MusicWorld.Core
             foreach (var p in PasserBy.All)
                 if (p != null && p.PendingTip > 0) { OnTipDropped(p.PendingTip); p.ForgetPendingTip(); }
             ClearStreet();
+            PayBand();
             // Playing a whole set worn out takes it out of you.
             if (_startedWornOut) Career.ChangeHealth(-Career.WornOutSetHealth);
             // How the set left the busker feeling.

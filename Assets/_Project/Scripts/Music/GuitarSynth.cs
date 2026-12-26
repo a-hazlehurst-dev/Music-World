@@ -332,7 +332,31 @@ namespace MusicWorld.Music
         }
 
         // Follow the busker's instrument (picked at the start of the game).
-        void Update() => _instrument = (int)MusicWorld.Core.Career.Instrument;
+        void Update()
+        {
+            _instrument = (int)MusicWorld.Core.Career.Instrument;
+            int band = 0;
+            foreach (var member in MusicWorld.Core.Career.Band) band |= 1 << (int)member.Instrument;
+            _band = band & ~(1 << _instrument);
+        }
+
+        volatile int _band; // the other instruments in the band, a bit for each Instrument
+        bool InBand(Instrument instrument) => (_band & 1 << (int)instrument) != 0;
+
+        /// <summary>One step of the style from the rest of the band, each on their own instrument's part.</summary>
+        void PlayBandStep(GenreStyle style, int[] chord, int step)
+        {
+            if (_band == 0) return;
+            if (InBand(Instrument.Drums))
+            {
+                int hands = _drums.PlayStep(DrumBeat.For((Genre)_activeGenre), step, _bar, _beatDrumOn ??= BeatDrumOn);
+                if (hands != 0) _beatStrokes = (((_beatStrokes >> 2) + 1) << 2) | hands;
+            }
+            if (!IsOn(SoundPart.BackingGuitar)) return;
+            if (InBand(Instrument.Guitar)) PlayStep(style, chord, style.Pattern[step % style.Pattern.Length], step);
+            if (InBand(Instrument.Bass)) PlayBassStep(chord, step);
+            if (InBand(Instrument.Keyboard)) PlayKeyboardStep(chord, step);
+        }
 
         // ---- Main-thread API ----
 
@@ -540,6 +564,7 @@ namespace MusicWorld.Music
 
             if (playing)
             {
+                PlayBandStep(style, style.Chords[_bar % style.Chords.Length], _step);
                 if (Drums)
                 {
                     int hands = _drums.PlayStep(DrumBeat.For((Genre)_activeGenre), _step, _bar, _beatDrumOn ??= BeatDrumOn);

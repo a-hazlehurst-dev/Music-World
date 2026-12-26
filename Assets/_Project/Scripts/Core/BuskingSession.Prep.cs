@@ -66,6 +66,7 @@ namespace MusicWorld.Core
             _busker.SetChairOut(ChairPlaced);
             SnapCamera();
             CurrentPhase = Phase.Prep;
+            ShowBand();
             Markers = PrepMarkers.Create(this, _busker);
         }
 
@@ -74,6 +75,7 @@ namespace MusicWorld.Core
         {
             if (CurrentPhase != Phase.Prep) return;
             _busker.SetChairOut(false);
+            HideBand();
             RestoreSpot();
             SnapCamera();
             CurrentPhase = Phase.Briefing;
@@ -126,6 +128,7 @@ namespace MusicWorld.Core
         {
             ChairPlaced = placed && _busker.HasChair;
             _busker.SetChairOut(ChairPlaced);
+            ArrangeBand();
         }
 
         /// <summary>The busker moves, and the chair keeps its place beside them (or the nearest that fits; if none does, it's packed).</summary>
@@ -134,6 +137,7 @@ namespace MusicWorld.Core
             var beside = _busker.ChairPosition - _busker.Pitch;
             _busker.SetPitch(at);
             if (ChairPlaced) ShowChair(FitChair(at + beside));
+            else ArrangeBand();
         }
 
         /// <summary>Stand the chair at this spot, or failing that at one of the usual places beside the busker.</summary>

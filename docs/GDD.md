@@ -337,6 +337,20 @@ the damage and speed that style levels gave. **[Prototype]**
 - **Test mode** starts at the top level with every attribute at 100.
 - Adding an attribute: a new HeroAttribute (at the end), its AttributeDef and what it does (Attributes.cs).
 
+### The band
+
+- **Finding players:** the Market Square, the music store and the Student Union each have a notice board ("Find a band" on their screens). An ad asks for
+  one instrument the band is without, stays up for 7 days, and there can be one on each board. The first answer comes within a day and the rest within 4.
+  The market gets 3 answers from all sorts, the store 2 from better players, the union 4 from 18-25 year olds who are mostly beginners. A higher level hero
+  hears from better players. In test mode everyone answers at once. **[Prototype]**
+- **Joining:** answers show on the band page, opened from the map's band button (with a count of new ones), and can be accepted from anywhere. The band is
+  the hero and up to 3 others, one for each instrument. The one playing the hero's own instrument adds hits but no extra backing part.
+- **In a set** they set up round the hero and stay there, each with their instrument's own attack (notes, a cone, chain lightning or bombs), aimed at whoever
+  the player clicked on, or the nearest person. The backing music gains each member's part. Hits they land give the hero no experience;
+  people they win over count as the band's.
+- **Tips:** each member takes a cut at the end of the set, shown on the set's summary. In simulated sets a guitarist with one beginner alongside wins over about 1.4
+  times as many people as alone, and about 3.5 times with a full band.
+
 ### Skills
 
 Skills are set off by the player during a set; they never go off by themselves. Reaching a level brings one for free, and only for its

@@ -125,7 +125,7 @@ namespace MusicWorld.UI
                 _fanLevelsOpen = true;
                 Event.current.Use();
             }
-            if (_session.IsPlaying) _profileOpen = false;
+            if (_session.IsPlaying) _profileOpen = _bandOpen = false;
             if (_session.CurrentPhase != BuskingSession.Phase.Map) _heroBadge = Rect.zero;
 
             if (_session.CurrentPhase != BuskingSession.Phase.Map) _choice = null;
@@ -167,7 +167,8 @@ namespace MusicWorld.UI
                     Line(new Rect(0f, 0f, _w, _h), new Color(0.16f, 0.18f, 0.24f, 0.35f));
                     DrawTopBar();
                 }
-                if (_fanLevelsOpen) DrawFanLevels();
+                if (_bandOpen) DrawBand();
+                else if (_fanLevelsOpen) DrawFanLevels();
                 else DrawProfile();
                 DrawPassing(); // (points are spent here, and take time)
                 DrawCornerClock();
@@ -2069,6 +2070,8 @@ namespace MusicWorld.UI
                     Career.Energy >= Career.MaxEnergy ? "Rest here for an hour" : $"Rest here for an hour (+{Career.RestEnergyHere:0} energy)"))
                 PassTime(60, "Resting", _session.RestHere);
             x += MapIconSize + MapIconGap;
+            DrawBandTile(new Rect(x, tray.y + MapIconPad, MapIconSize, MapIconSize));
+            x += MapIconSize + MapIconGap;
             if (Career.Fines.Count > 0)
             {
                 DrawFineTile(new Rect(x, tray.y + MapIconPad, MapIconSize, MapIconSize));
@@ -2128,11 +2131,11 @@ namespace MusicWorld.UI
             var map = new Rect(0f, 0f, _w, _h);
             Line(map, MapGrass);
 
-            // The controls: a tray of three icon buttons under the top bar, then a fine ticket while any are owed, a red
+            // The controls: a tray of four icon buttons under the top bar, then a fine ticket while any are owed, a red
             // tile for each thing that stops you playing, and an amber one when food is low.
             float y = _topBarBottom + 10f;
             FindCantPlay();
-            int icons = 3 + (Career.Fines.Count > 0 ? 1 : 0) + _cantPlay.Count;
+            int icons = 4 + (Career.Fines.Count > 0 ? 1 : 0) + _cantPlay.Count;
             var strip = new Rect(MapLeft, y, icons * MapIconSize + (icons - 1) * MapIconGap + 2f * MapIconPad, MapIconSize + 2f * MapIconPad);
             _mapIconTray = strip;
             _mapStrip = strip;
@@ -5784,6 +5787,7 @@ namespace MusicWorld.UI
             var panel = Panel(1100, 960);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
             GUI.Label(new Rect(x, y, w, 56), $"{MusicStore.Name}: music store", _title);
+            DrawAdBoardButton(new Rect(x + w - 220, y + 2, 220, 52));
             y += 60;
             var week = new System.Text.StringBuilder();
             for (int d = 0; d < 7; d++)
@@ -6018,7 +6022,7 @@ namespace MusicWorld.UI
         void DrawSetSummary(Rect map)
         {
             bool fined = _session.SetFine > 0 || (_session.SetOfficerChecked && _session.PlayingWithoutPermit);
-            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + SummaryHeroHeight + SummarySkillsHeight + SummaryInspirationHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetFellAsleep ? 60 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
+            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + SummaryHeroHeight + SummarySkillsHeight + SummaryBandHeight + SummaryInspirationHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetFellAsleep ? 60 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
@@ -6052,6 +6056,8 @@ namespace MusicWorld.UI
             noteY += SummaryHeroHeight;
             DrawSummarySkills(card.x + 22, noteY, card.width - 44);
             noteY += SummarySkillsHeight;
+            DrawSummaryBand(card.x + 22, noteY, card.width - 44);
+            noteY += SummaryBandHeight;
             DrawSummaryInspiration(card.x + 22, noteY, card.width - 44);
             noteY += SummaryInspirationHeight;
             DrawSummarySongs(card.x + 22, noteY, card.width - 44);
@@ -6574,6 +6580,7 @@ namespace MusicWorld.UI
             bool pub = !venueHere.NeedsPermit;
             if (pub) permit = null;
             GUI.Label(new Rect(x, y, w, 56), pub ? "Open mic night" : permit != null ? "Busking permit" : "No permit here", _title);
+            DrawAdBoardButton(new Rect(x + w - 220, y + 2, 220, 52));
             y += 62;
             GUI.Label(new Rect(x, y, w, blurbH), _session.CurrentVenue.Blurb, _small);
             y += blurbH + 2;

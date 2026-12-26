@@ -28,7 +28,7 @@ namespace MusicWorld.Music
         const float FadeSeconds = 0.25f, FillAlpha = 0.34f, WaveAlpha = 0.85f, WaveGap = 0.7f;
         const int Waves = 3, Order = 29980; // under the notes and bursts
 
-        Busker _busker;
+        INotePlayer _busker;
         PasserBy _target;
         Genre _genre;
         Vector3 _from;      // where the busker stood, on the ground
@@ -38,7 +38,7 @@ namespace MusicWorld.Music
         SpriteRenderer _fill;
         readonly SpriteRenderer[] _waves = new SpriteRenderer[Waves];
 
-        public static void Fire(Busker busker, PasserBy target, Genre genre)
+        public static void Fire(INotePlayer busker, PasserBy target, Genre genre)
         {
             var go = new GameObject("SoundCone");
             var cone = go.AddComponent<SoundCone>();
