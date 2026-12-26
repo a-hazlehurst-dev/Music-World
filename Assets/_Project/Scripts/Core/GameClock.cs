@@ -41,10 +41,15 @@ namespace MusicWorld.Core
         /// <summary>Time passes: the busker gets hungrier as it does. (Resting, being low on energy doesn't wear them down.)</summary>
         public static void Advance(int minutes, bool resting = false)
         {
-            if (minutes <= 0) return;
-            Minutes += minutes;
-            Career.GetHungry(Career.HungerPerHour * minutes / 60f);
-            Career.OnTimePassed(Minutes - minutes, Minutes, resting); // short of sleep? might turn grumpy
+            // An hour at a time, so a long stretch (a work shift) counts each hour by how the busker was doing in it.
+            while (minutes > 0)
+            {
+                int step = System.Math.Min(minutes, 60 - Minutes % 60);
+                minutes -= step;
+                Minutes += step;
+                Career.GetHungry(Career.HungerPerHour * step / 60f);
+                Career.OnTimePassed(Minutes - step, Minutes, resting); // short of sleep? might turn grumpy
+            }
         }
 
         public static void AdvanceTo(int absoluteMinutes, bool resting = false)
@@ -58,7 +63,7 @@ namespace MusicWorld.Core
             if (minutes <= 0) return;
             Career.RecordSleep(Minutes, Minutes + minutes);
             Minutes += minutes;
-            Career.GetHungry(Career.NightHunger * minutes / (8f * 60f)); // a full night's sleep: NightHunger
+            Career.GetHungry(Career.NightHunger * minutes / (8f * 60f), true); // a full night's sleep: NightHunger
         }
 
         /// <summary>12-hour time, e.g. "2:20 pm" or "12:00 am" for midnight.</summary>

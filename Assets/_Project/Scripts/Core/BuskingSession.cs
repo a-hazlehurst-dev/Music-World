@@ -640,6 +640,9 @@ namespace MusicWorld.Core
         public static int ShiftPayFromNow(Job job) =>
             Mathf.RoundToInt(job.Pay * ShiftMinutesLeft(job) / (job.ShiftHours * 60f));
 
+        /// <summary>Energy the rest of today's shift takes, starting as sleepy as you are now.</summary>
+        static float ShiftEnergy(Job job) => job.Energy * Career.SleepyDrain * ShiftMinutesLeft(job) / (job.ShiftHours * 60f);
+
         /// <summary>Why today's shift can't be worked from here and now, or null if it can.</summary>
         public string WhyCantWorkShift(Job job)
         {
@@ -649,7 +652,7 @@ namespace MusicWorld.Core
             if (GameClock.MinuteOfDay >= job.EndHour * 60) return "Shift's over";
             if (Career.Starving) return "Too hungry";
             if (Career.TooIll) return "Too ill";
-            if (Career.Energy < job.Energy * ShiftMinutesLeft(job) / (job.ShiftHours * 60f)) return "Too tired";
+            if (Career.Energy < ShiftEnergy(job)) return "Too tired";
             return null;
         }
 
@@ -663,13 +666,13 @@ namespace MusicWorld.Core
             int minutes = ShiftMinutesLeft(job);
             int pay = ShiftPayFromNow(job);
             bool late = GameClock.MinuteOfDay > job.StartHour * 60;
-            float share = minutes / (job.ShiftHours * 60f);
+            float energy = ShiftEnergy(job);
             int wait = Mathf.Max(0, job.StartHour * 60 - GameClock.MinuteOfDay);
             GameClock.Advance(wait, true);    // early: wait for the shift to start, resting meanwhile
             Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Career.RestEnergyHere * wait / 60f);
             GameClock.Advance(minutes); // (the usual hunger as time passes)
             Career.GetHungry(JobCentre.HungerPerWorkHour * minutes / 60f);
-            Career.Energy = Mathf.Max(0f, Career.Energy - job.Energy * share);
+            Career.Energy = Mathf.Max(0f, Career.Energy - energy);
             Career.Cash += pay;
             Career.ShiftWorkedDay[job.Id] = GameClock.DayIndex;
             DropExpiredPermits();

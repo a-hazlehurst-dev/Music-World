@@ -114,7 +114,7 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w - 380, 54), $"Quality <b>{low} to {high}</b>: +{Career.StyleSongQuality(_songStyle):0.#} from your {_songStyle} level, +{Career.SongwritingQualityAt(Career.Attribute(HeroAttribute.Songwriting)):0.#} from songwriting.\n" +
                 $"Writing it earns {Career.HeroWriteSongXp:0} hero xp.", _small);
             string why = Career.WhyCantWriteSong(_songName, _songStyle);
-            string label = why ?? $"Write it\n<size=16>{Career.WriteSongMinutes / 60} hours  ·  -{Career.WriteSongEnergy:0} energy</size>";
+            string label = why ?? $"Write it\n<size=16>{Career.WriteSongMinutes / 60} hours  ·  -{Career.WriteSongEnergy:0.#} energy</size>";
             if (Button(new Rect(card.xMax - 24 - 360, y, 360, 58), label, why == null ? Palette.Coral : Disabled, why == null))
             {
                 string name = _songName;
@@ -174,7 +174,7 @@ namespace MusicWorld.UI
 
                 string why = Career.WhyCantPolish(song);
                 if (Button(new Rect(row.xMax - 20 - 175 - 12 - 175, row.y + 70, 175, 52),
-                        why ?? $"Polish\n<size=15>{Career.PolishSongMinutes / 60} hours  ·  -{Career.PolishSongEnergy:0} energy</size>",
+                        why ?? $"Polish\n<size=15>{Career.PolishSongMinutes / 60} hours  ·  -{Career.PolishSongEnergy:0.#} energy</size>",
                         why == null ? Palette.Butter : Disabled, why == null && mouseInView))
                     PassTime(Career.PolishSongMinutes, "Polishing", () =>
                     {
@@ -184,7 +184,7 @@ namespace MusicWorld.UI
 
                 string whyNot = Career.WhyCantRehearse(song);
                 if (Button(new Rect(row.xMax - 20 - 175, row.y + 70, 175, 52),
-                        whyNot ?? $"Rehearse\n<size=15>{Career.RehearseMinutes / 60} hour  ·  -{Career.RehearseEnergy:0} energy</size>",
+                        whyNot ?? $"Rehearse\n<size=15>{Career.RehearseMinutes / 60} hour  ·  -{Career.RehearseEnergy:0.#} energy</size>",
                         whyNot == null ? Palette.Teal : Disabled, whyNot == null && mouseInView))
                     PassTime(Career.RehearseMinutes, "Rehearsing", () =>
                     {

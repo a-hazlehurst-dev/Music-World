@@ -491,13 +491,13 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 - **Happiness** (the busker's, 0-100, starts at 70). **[Prototype]** Each set changes it: +0.5 per listener,
   +3 per new fan, +0.25 per £1 of tips, -0.5 per person who wandered off (kept between -15 and +20), then -8 if
   you got a fine and -10 if the police stopped you. A hot meal gives +6, a sandwich +2. Each hour awake, being
-  low on food (-4, under 30), low on energy (-2, under 40, but not while resting), grumpy (-3) or very sleepy (-1) wears it down, and they add up; with none of those it drifts 1 an hour back
+  low on food (-4, under 30), low on energy (-2, under 40, but not while resting), grumpy (-3) or very sleepy (-3, sleepiness 60 or more) wears it down, and they add up; with none of those it drifts 1 an hour back
   towards 60. Below 30 you're **feeling low** (powers -10%); from 75 you're **in great spirits** (powers +5%).
   Shown as a bar at home (ticks at 30 and 75), in the profile, on the last-set card ("Happiness +6 (now 76)"),
   and in the condition pill during a set (see below).
 - **Health** (the busker's, 0-100, starts full). **[Prototype]** Each hour awake: starving -5, low on food -2, low
-  on energy -1 (not while resting), very sleepy -1, and they add up; fed, rested and alert, +0.5. The profile shows how much happiness and health are
-  losing an hour beside their meters, and says when low energy or food is why (so does home). Sleep gives +3 an hour, resting at home +2 (resting elsewhere +1), a hot meal
+  on energy -1 (not while resting), very sleepy -2, and they add up; fed, rested and alert, +0.5. The profile shows how much happiness and health are
+  losing an hour beside their meters, and says when low energy, low food or being very sleepy is why (so does home). Sleep gives +3 an hour, resting at home +2 (resting elsewhere +1), a hot meal
   +3, and playing a whole set worn out costs 5. Below 50 you're **unwell** (powers -10%); below 20 you're **too
   ill** to play (the briefing and map say so). Shown as a bar at home (ticks at 20 and 50) and in the profile.
 - **Condition pill:** little meters for energy, food and sleepiness, shown only during a set, under the
@@ -783,6 +783,9 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   Sleepiness = 1.5 x (pressure + body clock), from 0 (not tired at all) to 100. **[Prototype]**
   - Above 60, each hour awake risks turning **Grumpy** (up to 30% an hour at 100). Grumpy is a temporary
     debuff: powers -15% (damage, strumming speed, crit chance) until they sleep for an hour or more. **[Prototype]**
+  - At 60 or more everything also drops faster until they sleep it off: energy costs (sets, walking, practice, songs,
+    shifts) and hunger while awake are **x1.5**, and each hour awake costs 3 happiness and 2 health on top of anything
+    else wearing them down. Buttons show the higher costs. Hunger while asleep is unchanged. **[Prototype]**
   - Simulated over a week: sleeping 11pm-7am or midnight-8am never gets grumpy; 1am-8am every night
     (Neon Row) usually does after about 5 days; 2am-8am after about 3; 3am-8am after about 2. **[Prototype]**
   - Shown as "Sleepy" with a little progress bar in the top bar (lavender, coral above 60, with a tick at 60),

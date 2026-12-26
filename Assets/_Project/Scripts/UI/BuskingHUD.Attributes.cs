@@ -73,7 +73,7 @@ namespace MusicWorld.UI
                     Button(button, "<size=18>Too tired</size>\n<size=15>rest first</size>", Disabled, false);
                     continue;
                 }
-                if (Button(button, $"<size=18>Practise</size>\n<size={(cw > 140f ? 15 : 13)}>{Career.MinutesPerAttributePoint} min, -{Career.AttributePracticeEnergy:0} energy</size>", def.Color, true)) PractiseAttribute(def);
+                if (Button(button, $"<size=18>Practise</size>\n<size={(cw > 140f ? 15 : 13)}>{Career.MinutesPerAttributePoint} min, -{Career.AttributePracticeEnergy:0.#} energy</size>", def.Color, true)) PractiseAttribute(def);
             }
             return y + cardH + 12;
         }

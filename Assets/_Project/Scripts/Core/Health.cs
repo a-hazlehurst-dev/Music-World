@@ -28,12 +28,12 @@ namespace MusicWorld.Core
 
         public static void ChangeHealth(float delta) => Health = UnityEngine.Mathf.Clamp(Health + delta, 0f, MaxHealth);
 
-        public const float StarvingHealthDrop = 5f, HungryHealthDrop = 2f, TiredHealthDrop = 1f;
+        public const float StarvingHealthDrop = 5f, HungryHealthDrop = 2f, TiredHealthDrop = 1f, SleepyHealthDrop = 2f;
 
         /// <summary>How much health an hour awake costs as things are: low food (worst when starving), low energy (unless
         /// it's spent resting) and being very sleepy add up.</summary>
         public static float HealthDrop(bool resting = false) =>
-            (Starving ? StarvingHealthDrop : Hungry ? HungryHealthDrop : 0f) + (LowEnergy && !resting ? TiredHealthDrop : 0f) + (Sleepy ? 1f : 0f);
+            (Starving ? StarvingHealthDrop : Hungry ? HungryHealthDrop : 0f) + (LowEnergy && !resting ? TiredHealthDrop : 0f) + (Sleepy ? SleepyHealthDrop : 0f);
 
         /// <summary>An hour awake: anything wearing you down hurts; fed, rested and alert, you mend (+0.5).</summary>
         static void HealthHour(bool resting)

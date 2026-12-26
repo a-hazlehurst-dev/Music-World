@@ -72,7 +72,8 @@ namespace MusicWorld.Core
         public const int MaxSongsInSet = 6;
         public const int MaxSongNameLength = 24;
         public const int WriteSongMinutes = 180, PolishSongMinutes = 120;
-        public const float WriteSongEnergy = 15f, PolishSongEnergy = 10f;
+        public static float WriteSongEnergy => 15f * SleepyDrain;
+        public static float PolishSongEnergy => 10f * SleepyDrain;
         /// <summary>How many times one song can be polished; each time helps less than the last.</summary>
         public const int MaxPolishes = 3;
         /// <summary>Luck when writing: quality lands this far either side of what the style level gives.</summary>
@@ -177,7 +178,7 @@ namespace MusicWorld.Core
         }
 
         public const int RehearseMinutes = 60;
-        public const float RehearseEnergy = 5f;
+        public static float RehearseEnergy => 5f * SleepyDrain;
         /// <summary>How much an hour's rehearsal at home adds, and how much a song gains for each second it's played in a set (3 for a full turn).</summary>
         public const float RehearseGain = 20f, RehearsePerSetSecond = 0.25f;
 

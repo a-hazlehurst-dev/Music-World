@@ -154,7 +154,7 @@ namespace MusicWorld.Core
         /// <summary>Experience from an hour's practice session at home: half a lesson's worth, but free.</summary>
         public static float PracticeXp(Genre genre) => UnityEngine.Mathf.Round(LessonXp(genre) * 0.5f);
         /// <summary>Energy an hour's practice uses.</summary>
-        public const float PracticeEnergy = 10f;
+        public static float PracticeEnergy => 10f * SleepyDrain;
 
         /// <summary>A practice session in a known style: free, tires you a little, gives some experience in the style (until it's mastered) and to the hero. (The hour is spent by the caller.)</summary>
         public static bool TryPractise(Genre genre)
@@ -279,7 +279,7 @@ namespace MusicWorld.Core
         // Fatigue: each gig tires the busker out; resting at home brings the energy back.
         public const float MaxEnergy = 100f;
         /// <summary>Energy a full set uses up. You need this much to start one.</summary>
-        public static float GigEnergyCost => BaseGigEnergyCost * StaminaEnergyAt(Attribute(HeroAttribute.Stamina));
+        public static float GigEnergyCost => BaseGigEnergyCost * StaminaEnergyAt(Attribute(HeroAttribute.Stamina)) * SleepyDrain;
         /// <summary>What a set uses for a new hero, before stamina brings it down.</summary>
         public const float BaseGigEnergyCost = 20f;
         /// <summary>Energy back from an hour's rest at home. A night's sleep fills it up.</summary>
@@ -344,10 +344,12 @@ namespace MusicWorld.Core
 
         /// <summary>Walking costs energy and a little extra hunger (on top of the usual hunger as time passes).</summary>
         public const float WalkEnergyPerHour = 15f, WalkHungerPerHour = 4f;
-        public static float WalkEnergyCost(int minutes) => WalkEnergyPerHour * minutes / 60f;
+        public static float WalkEnergyCost(int minutes) => WalkEnergyPerHour * minutes / 60f * SleepyDrain;
         public static float WalkHunger(int minutes) => WalkHungerPerHour * minutes / 60f;
 
-        public static void GetHungry(float amount) => Fullness = UnityEngine.Mathf.Clamp(Fullness - amount, 0f, MaxFullness);
+        /// <summary>Food used up: more while very sleepy, unless they're asleep.</summary>
+        public static void GetHungry(float amount, bool asleep = false) =>
+            Fullness = UnityEngine.Mathf.Clamp(Fullness - amount * (asleep ? 1f : SleepyDrain), 0f, MaxFullness);
 
         /// <summary>Food you can buy: at home, and a snack from a kiosk at the venue.</summary>
         public sealed class Food
@@ -523,6 +525,9 @@ namespace MusicWorld.Core
         public static float Sleepiness => SleepinessWith(SleepPressure, GameClock.MinuteOfDay);
         public static int SleepinessShown => UnityEngine.Mathf.RoundToInt(Sleepiness);
         public static bool Sleepy => Sleepiness >= GrumpyFrom;
+        /// <summary>Very sleepy, everything takes more out of you: energy and food are used up this many times as fast.</summary>
+        public const float SleepyDrainFactor = 1.5f;
+        public static float SleepyDrain => Sleepy ? SleepyDrainFactor : 1f;
 
         /// <summary>Asleep for a while: pressure drains, and a long enough sleep cures grumpiness.</summary>
         public static void RecordSleep(int start, int end)

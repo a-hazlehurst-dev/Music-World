@@ -5221,9 +5221,16 @@ namespace MusicWorld.UI
         bool _profileOpen;
 
         /// <summary>The hero's profile: who they are, how they're doing, their attributes and styles.</summary>
-        /// <summary>Why happiness and health are falling faster, when energy or food is below the mark on its bar ("" when neither is).</summary>
-        static string WearingDownText => !Career.Hungry && !Career.LowEnergy ? "" : "low " +
-            (Career.Hungry && Career.LowEnergy ? "energy and food" : Career.Hungry ? "food" : "energy") + ": happiness and health drop faster";
+        /// <summary>Why the bars are falling faster, when energy, food or sleepiness is past the mark on its bar ("" when none is).</summary>
+        static string WearingDownText
+        {
+            get
+            {
+                string low = Career.Hungry && Career.LowEnergy ? "low energy and food" : Career.Hungry ? "low food" : Career.LowEnergy ? "low energy" : "";
+                if (Career.Sleepy) return (low == "" ? "very sleepy" : "very sleepy, " + low) + ": everything drops faster";
+                return low == "" ? "" : low + ": happiness and health drop faster";
+            }
+        }
 
         /// <summary>
         /// The five needs as a row of meters (name above, bar below, no numbers), each with faint ticks where a
@@ -5252,7 +5259,8 @@ namespace MusicWorld.UI
                 float cx = area.x + i * (cw + gap);
                 GUI.Label(new Rect(cx, area.y, cw, 24), $"<b>{n.name}</b>", _small);
                 float drop = n.name == "Happiness" ? Career.HappinessDrop() : n.name == "Health" ? Career.HealthDrop() : 0f;
-                if (drop > 0f) GUI.Label(new Rect(cx, area.y, cw, 24), $"<color={WorseColour}>-{drop:0} an hour</color>", new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
+                string falling = drop > 0f ? $"-{drop:0} an hour" : i < 2 && Career.Sleepy ? $"drops x{Career.SleepyDrainFactor:0.#}" : "";
+                if (falling != "") GUI.Label(new Rect(cx, area.y, cw, 24), $"<color={WorseColour}>{falling}</color>", new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
                 var bar = new Rect(cx, area.y + 26, cw, 16);
                 Pill(bar, Card);
                 FillBar(bar, Mathf.Clamp01(n.fill), n.colour);
@@ -5869,7 +5877,7 @@ namespace MusicWorld.UI
             y += 64;
             GUI.Label(new Rect(x, y, w, 30), job.Description, _small);
             y += 40;
-            GUI.Label(new Rect(x, y, w, 34), $"Shifts: <b>{job.ScheduleText}</b>   ·   £{job.Pay} a shift   ·   uses {job.Energy:0} energy", _text);
+            GUI.Label(new Rect(x, y, w, 34), $"Shifts: <b>{job.ScheduleText}</b>   ·   £{job.Pay} a shift   ·   uses {job.Energy * Career.SleepyDrain:0} energy", _text);
             y += 46;
             GUI.Label(new Rect(x, y, w, 34), $"It's {GameClock.DateText}, {GameClock.TimeText}   ·   Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   Cash {Money.Text(Career.Cash)}", _text);
             y += 60;
@@ -6230,8 +6238,8 @@ namespace MusicWorld.UI
             if (Button(new Rect(x + bw + 12, y, bw, 66), sleepLabel, rested ? Disabled : Palette.Lavender, !rested))
                 PassTime(sleepMinutes, "Sleeping", _session.SleepUntilRested, "Wake up", _session.SleepFor);
             y += 76;
-            string sleepNote = Career.Grumpy ? "<color=#B03A2E><b>Grumpy</b> from lack of sleep: powers down until you sleep an hour or more.</color>"
-                : Career.Sleepy ? "<color=#B03A2E>Very sleepy: you may turn grumpy. Sleepiness builds while you're awake and peaks at night.</color>"
+            string sleepNote = Career.Grumpy ? $"<color={WorseColour}><b>Grumpy</b> from lack of sleep: powers down until you sleep an hour or more.{(Career.Sleepy ? " Everything drops faster too." : "")}</color>"
+                : Career.Sleepy ? $"<color={WorseColour}>V{WearingDownText.Substring(1)}. {(Career.Starving ? "Eat, then sleep." : "Get some sleep.")}</color>"
                 : WearingDownText != "" ? $"<color={WorseColour}>L{WearingDownText.Substring(1)}. {(Career.Hungry && Career.LowEnergy ? "Eat, then rest or sleep." : Career.Hungry ? "Have something to eat." : "Rest or sleep.")}</color>"
                 : "Sleepiness: builds while awake, drains in sleep, and follows your body clock (sleepiest 2-6am, most alert early evening).";
             GUI.Label(new Rect(x, y, w, 30), sleepNote != "" ? sleepNote : $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping lasts until your energy is full.", _small);
@@ -6442,7 +6450,7 @@ namespace MusicWorld.UI
             y += 34;
             // A kiosk by the pitch sells snacks; the Market Square has its food stalls instead (cheaper, more choice).
             bool canSnack = Career.CanBuy(Career.Snack);
-            GUI.Label(new Rect(x, y, w - 520, 44), $"Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   a set uses about {Career.GigHunger + Career.HungerPerHour:0}", _small);
+            GUI.Label(new Rect(x, y, w - 520, 44), $"Food {Career.FullnessShown}/{Career.MaxFullness:0}   ·   a set uses about {(Career.GigHunger + Career.HungerPerHour) * Career.SleepyDrain:0}", _small);
             if (!market && Button(new Rect(x + w - 260, y, 260, 44), $"Snack £{Career.Snack.Price}  +{Career.Snack.Fills:0}", canSnack ? Palette.Butter : Disabled, canSnack))
                 Career.TryEat(Career.Snack);
             if (Button(new Rect(x + w - 260 - (market ? 0 : 12 + 240), y, market ? 260 : 240, 44), RestHereLabel, ButtonTeal, true))

@@ -22,13 +22,13 @@ namespace MusicWorld.Core
 
         public static void ChangeHappiness(float delta) => Happiness = UnityEngine.Mathf.Clamp(Happiness + delta, 0f, MaxHappiness);
 
-        /// <summary>Low on energy or food (below the marks on their bars): happiness and health fall this much more an hour for each.</summary>
-        public const float HungryHappinessDrop = 4f, TiredHappinessDrop = 2f;
+        /// <summary>Low on energy or food, or very sleepy (past the marks on their bars): happiness and health fall this much more an hour for each.</summary>
+        public const float HungryHappinessDrop = 4f, TiredHappinessDrop = 2f, SleepyHappinessDrop = 3f;
 
         /// <summary>How much happiness an hour awake costs as things are: low food and energy, grumpiness and being very
         /// sleepy add up. Low energy doesn't count in an hour spent resting.</summary>
         public static float HappinessDrop(bool resting = false) =>
-            (Hungry ? HungryHappinessDrop : 0f) + (LowEnergy && !resting ? TiredHappinessDrop : 0f) + (Grumpy ? 3f : 0f) + (Sleepy ? 1f : 0f);
+            (Hungry ? HungryHappinessDrop : 0f) + (LowEnergy && !resting ? TiredHappinessDrop : 0f) + (Grumpy ? 3f : 0f) + (Sleepy ? SleepyHappinessDrop : 0f);
 
         /// <summary>An hour awake: anything wearing you down brings happiness down; otherwise you settle back towards 60.</summary>
         static void HappinessHour(bool resting)
