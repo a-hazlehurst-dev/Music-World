@@ -519,10 +519,14 @@ namespace MusicWorld.UI
             if (_painting != null) { _painting.Box(rect, color); return; }
             if (NothingToDraw) return;
             var old = GUI.color;
+            color.a *= _fade;
             GUI.color = color;
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
             GUI.color = old;
         }
+
+        /// <summary>How solid dots and lines are drawn: below 1 only while the hero's badge is blinking.</summary>
+        static float _fade = 1f;
 
         /// <summary>One booked stretch on the timeline, clipped to what's visible, with its name if there's room.</summary>
         void TimelineBar(Rect row, float x0, float x1, Color color, string label)
@@ -2148,7 +2152,13 @@ namespace MusicWorld.UI
                 return;
             }
             // Each time the map opens, start with the hero in the middle of the view.
-            if (Time.frameCount > _mapLastFrame + 2) CentreMapOn(MapPositionOf(Career.Location));
+            if (Time.frameCount > _mapLastFrame + 2)
+            {
+                CentreMapOn(MapPositionOf(Career.Location));
+                _blinkWaits = true;
+                _blinkReadyFrame = -1;
+                _blinkFrom = float.NegativeInfinity;
+            }
             _mapLastFrame = Time.frameCount;
             LayOutOpenList(map);
             HandleMapPanning(map);
@@ -5252,6 +5262,39 @@ namespace MusicWorld.UI
         /// right over its icon (standing above it put them in the river at The Docks).</summary>
         const float OverPin = -32f;
 
+        // The hero blinks softly when the map opens, so you can spot where you are.
+        const float BlinkSeconds = 3f, BlinkEvery = 1f, BlinkFaintest = 0.15f;
+        bool _blinkWaits;          // the map's just opened: the blink's still to come
+        int _blinkReadyFrame = -1; // the first frame the map was in plain view
+        float _blinkFrom = float.NegativeInfinity;
+
+        /// <summary>
+        /// How solid the hero's badge is this frame: it fades out and back three times once the map's in plain view (after
+        /// any pause to paint it, and not behind the set summary or a popup), then stays solid. Setting off ends it.
+        /// </summary>
+        float HeroBlink()
+        {
+            if (Travelling)
+            {
+                _blinkWaits = false;
+                _blinkFrom = float.NegativeInfinity;
+                return 1f;
+            }
+            if (_blinkWaits)
+            {
+                if (_mapInert || Passing || _session.ShowLastSetSummary || Event.current.type != EventType.Repaint) return 1f;
+                if (_blinkReadyFrame < 0) _blinkReadyFrame = Time.frameCount;
+                // (A frame that took long to come was the map being painted: start from one that didn't.)
+                if (Time.frameCount == _blinkReadyFrame || Time.unscaledDeltaTime > 0.3f && Time.frameCount < _blinkReadyFrame + 5) return 1f;
+                _blinkWaits = false;
+                _blinkFrom = Time.unscaledTime;
+            }
+            float t = Time.unscaledTime - _blinkFrom;
+            if (t >= BlinkSeconds) return 1f;
+            float faint = 0.5f - 0.5f * Mathf.Cos(t / BlinkEvery * 2f * Mathf.PI);
+            return Mathf.Lerp(1f, BlinkFaintest, faint * faint * (3f - 2f * faint));
+        }
+
         /// <summary>The busker as a little figure over the pin where they are, walking when travelling. The venue's icon
         /// peeps out beside them, so you can still see which it is.</summary>
         void DrawHero(Rect map)
@@ -5282,6 +5325,7 @@ namespace MusicWorld.UI
             Dot(new Rect(feet.x - 22, feet.y + bob - 6, 44, 12), new Color(0.24f, 0.26f, 0.34f, 0.25f)); // shadow
             _heroBadge = Travelling ? Rect.zero : new Rect(feet.x - 30, feet.y - 62, 60, 62);
             bool hover = OverHero(Event.current.mousePosition) && !Passing;
+            _fade = HeroBlink();
             if (hover) Dot(new Rect(feet.x - 34, feet.y - 66, 68, 68), Palette.Coral);                // hover ring: click for profile
             Dot(new Rect(feet.x - 30, feet.y - 62, 60, 60), Palette.Cream);                              // badge
             // The busker with their guitar, from dots and plain rectangles only (a 9-sliced pill gets squashed
@@ -5329,6 +5373,7 @@ namespace MusicWorld.UI
                 Dot(new Rect(fx + 11.5f, fy - 51, 6, 7), Palette.GuitarNeck);         // headstock
                 Dot(new Rect(fx - 8.6f, fy - 25.6f, 5.2f, 5.2f), Palette.UiText);      // sound hole
             }
+            _fade = 1f;
             if (!Travelling && Career.Location >= 0 && Career.Location < Venue.All.Length)
             {
                 var venue = Venue.All[Career.Location];
@@ -5685,6 +5730,7 @@ namespace MusicWorld.UI
             if (_painting != null) { _painting.Disc(rect, color); return; }
             if (NothingToDraw) return;
             var old = GUI.color;
+            color.a *= _fade;
             GUI.color = color;
             GUI.DrawTexture(rect, _circle);
             GUI.color = old;
