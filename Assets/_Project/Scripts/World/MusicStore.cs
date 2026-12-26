@@ -1,4 +1,5 @@
 using MusicWorld.Core;
+using MusicWorld.Music;
 using UnityEngine;
 
 namespace MusicWorld.World
@@ -38,15 +39,29 @@ namespace MusicWorld.World
         /// <summary>What an item actually costs right now (0 while testing).</summary>
         public static int PriceNow(int price) => FreeForTesting ? 0 : price;
 
-        /// <summary>What's on the shelves. Only items marked for sale can be bought; the rest are coming later.</summary>
-        public static readonly (string name, int price, string blurb, bool forSale)[] Shelf =
+        /// <summary>
+        /// What's on the shelves: gear for one instrument is on its own tab, the rest (no instrument) on both. Only items
+        /// marked for sale can be bought; the rest are coming later.
+        /// </summary>
+        public static readonly (string name, int price, string blurb, bool forSale, Instrument? instrument)[] Shelf =
         {
-            (Player.Busker.ChairItem, 30, "Sit at your pitch (press C by it): rest a little, but range -25%", true),
-            ("Spare strings", 6, "A fresh set for when one snaps mid-song", false),
-            ("Guitar picks", 2, "A handful of plectrums", false),
-            ("Capo", 12, "Play in any key", false),
-            ("Busking sign", 15, "\"Tips welcome!\" by the guitar case", false),
-            ("Small amp", 90, "Louder, so your music reaches further", false),
+            (Player.Busker.ChairItem, 30, "Sit at your pitch (press C by it): rest a little, but range -25%", true, null),
+            ("Busking sign", 15, "\"Tips welcome!\" by your tips case", false, null),
+            ("Spare strings", 6, "A fresh set for when one snaps mid-song", false, Instrument.Guitar),
+            ("Guitar picks", 2, "A handful of plectrums", false, Instrument.Guitar),
+            ("Capo", 12, "Play in any key", false, Instrument.Guitar),
+            ("Small amp", 90, "Louder, so your music reaches further", false, Instrument.Guitar),
+            ("Drumsticks", 8, "A spare pair for when one splits", false, Instrument.Drums),
+            ("Drum key", 4, "Keeps every skin in tune", false, Instrument.Drums),
+            ("Practice pad", 20, "Drum at home without waking the street", false, Instrument.Drums),
+            ("Drum stool", 35, "Better than an upturned crate", false, Instrument.Drums),
         };
+
+        /// <summary>The gear on an instrument's tab, in shelf order.</summary>
+        public static System.Collections.Generic.IEnumerable<(string name, int price, string blurb, bool forSale, Instrument? instrument)> ShelfFor(Instrument tab)
+        {
+            foreach (var item in Shelf)
+                if (item.instrument == null || item.instrument == tab) yield return item;
+        }
     }
 }

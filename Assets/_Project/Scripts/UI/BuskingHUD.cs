@@ -130,6 +130,7 @@ namespace MusicWorld.UI
 
             if (_session.CurrentPhase != BuskingSession.Phase.Map) _choice = null;
             if (_session.CurrentPhase != BuskingSession.Phase.TownHall) _finesDesk = false;
+            if (_session.CurrentPhase != BuskingSession.Phase.MusicStore) _storeTab = null;
             UpdatePassing();
             // Health or happiness ran out: the busker retires. Game over (once nothing is mid-way).
             if (Career.Retired && !_session.IsPlaying && !Passing && !Travelling && _session.CurrentPhase != BuskingSession.Phase.ChooseStyle)
@@ -5803,28 +5804,7 @@ namespace MusicWorld.UI
             }
 
             float gap = 10, cw = (w - gap) / 2f, ch = 76;
-            for (int i = 0; i < MusicStore.Shelf.Length; i++)
-            {
-                var (name, price, blurb, forSale) = MusicStore.Shelf[i];
-                var card = new Rect(x + (i % 2) * (cw + gap), y + (i / 2) * (ch + gap), cw, ch);
-                Pill(card, Card);
-                GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 200, 36), $"<b>{name}</b>", _text);
-                GUI.Label(new Rect(card.x + 22, card.y + 46, card.width - 200, 40), blurb, _small);
-                var buyRect = new Rect(card.xMax - 170, card.y + (ch - 56) / 2f, 150, 56);
-                if (!forSale)
-                    Button(buyRect, $"£{price}\n<size=16>coming soon</size>", Disabled, false);
-                else if (Career.Owns(name))
-                    Button(buyRect, "Owned", Disabled, false);
-                else
-                {
-                    int cost = MusicStore.PriceNow(price);
-                    bool canBuy = Career.Cash >= cost && Career.Inventory.Count < Career.InventorySlots;
-                    string label = MusicStore.FreeForTesting ? $"Free\n<size=16>(testing; £{price})</size>" : canBuy ? $"Buy £{price}" : $"£{price}\n<size=16>not enough cash</size>";
-                    if (Button(buyRect, label, canBuy ? Palette.Leaf : Disabled, canBuy))
-                        Career.TryBuyItem(name, cost);
-                }
-            }
-            y += Mathf.Ceil(MusicStore.Shelf.Length / 2f) * (ch + gap) + 8;
+            y = DrawStoreGear(x, y, w) + 16;
 
             // Lessons with a teacher: an hour, paid. A style you know: a big chunk of experience (no energy needed).
             // One you don't: learn it, as at home.

@@ -744,9 +744,11 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   (about 2-8 seconds); then the "Visit" button opens the place. Each time the map opens, the figure fades softly out and back three times over 3 seconds, so you can spot where you are (it starts once the map is in plain view, and setting off ends it). Clicking the hero opens their profile; clicking the small icon, or the pin round them, opens the venue. **[Prototype]**
 - **Music store** ("Riff Raff Music"): a lavender shopfront pin with a striped, scalloped awning and a music note in the window, in
   the Old Quarter, just north of the Old Quarter Underpass (see the town layout under Trains). Open Mon-Wed 10-6,
-  Thu-Fri 10-8, Sat 9-6, Sun 11-4; greyed out when closed, like the other pins. Inside, the shelves show what's
-  coming: a folding chair £30 (for sale), then spare strings £6, guitar picks £2, capo £12, busking sign £15 and
-  small amp £90, marked "coming soon". **[Prototype]**
+  Thu-Fri 10-8, Sat 9-6, Sun 11-4; greyed out when closed, like the other pins. Inside, the gear is on
+  two tabs, **Guitar** then **Drums**, opening on the hero's own instrument (the other can be looked at too); the style lessons stay below both. **[Prototype]**
+  - **Both tabs:** folding chair £30 (for sale), busking sign £15.
+  - **Guitar:** spare strings £6, guitar picks £2, capo £12, small amp £90.
+  - **Drums:** drumsticks £8, drum key £4, practice pad £20, drum stool £35.
   - **In test mode everything for sale is free** (the button says "Free (testing; £30)").
   - **Lessons**: a card for each style. In a style you know, an hour's lesson with a teacher costs £50 + £25 per
     level and gives 60% of a level's experience (twice an hour's practice at home, and it uses no energy). In one
@@ -760,7 +762,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
     usual drain of 20 energy, they get back **15 energy per set**. You can't walk while sitting: the movement keys
     do nothing until you press C again to stand. A "Sitting: range -25%, resting" badge shows, and the hint says
     "C: sit on your chair" when you're next to it. Sim: 10 s sitting took energy 50 to 52.5; 10 s standing 52.5 to 49.2 (with the 20-a-set drain).
-  - The rest of the shelf (strings, picks, capo, sign, amp): "coming soon". **[Later]**
+  - Everything but the chair is marked "coming soon" and does nothing yet. **[Later]**
 - **Test mode**: a tick box on the start screen, left of the Start button ("Test mode: all open, chain chord,
   £1000"). Off by default. When ticked:
   - **Everywhere is open all the time**: every venue, the Town Hall, the Job Centre and the music store (pins and
