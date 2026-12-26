@@ -44,6 +44,11 @@ namespace MusicWorld.World
             (new Vector2(-0.4f, 0.997f), new Vector2(1.4f, 0.997f)),   // south bank
         };
 
+        /// <summary>The bandstand has a second way in, on its north side: a path out through the park's north gate and between
+        /// the buildings there, up to the high street. (Its other path goes down to the promenade: see PathJoin.)</summary>
+        public static readonly Vector2 ParkGate = new Vector2(0.2113f, 0.55f), ParkGateRoad = new Vector2(0.2113f, 0.425f);
+        const int ParkGateRoadIndex = 0; // the high street
+
         /// <summary>Every place you can travel to, by Career location id.</summary>
         public static IEnumerable<int> Places()
         {
@@ -168,6 +173,8 @@ namespace MusicWorld.World
                 _placeJoin[place] = bestP;
             }
 
+            onRoad[ParkGateRoadIndex].Add(ParkGateRoad);
+
             // Join neighbouring points along each road.
             for (int i = 0; i < Roads.Length; i++)
             {
@@ -198,6 +205,12 @@ namespace MusicWorld.World
                     else Link(door, roadNode);
                 }
                 else if (placeNode != roadNode) Link(placeNode, roadNode);
+                if (place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.ParkBandstand)
+                {
+                    int gate = NewNode(ParkGate);
+                    Link(placeNode, gate);
+                    Link(gate, NodeAt(ParkGateRoad));
+                }
                 _placeNode[place] = placeNode;
             }
         }

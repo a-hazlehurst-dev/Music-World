@@ -593,6 +593,23 @@ namespace MusicWorld.World
 
         // ================= Park Bandstand =================
 
+        /// <summary>The park's north gate, off to the right of the bandstand: people going that way have passed the busker.</summary>
+        const float ParkGateX = 9f;
+
+        /// <summary>A gap in the hedge with a stone post either side, and the gravel path up to the high street. Some of
+        /// the people strolling by leave that way.</summary>
+        void BuildParkGate()
+        {
+            Shape(transform, PlaceholderArt.Square, Hex("#EEDDBA"), new Vector3(ParkGateX, KerbY + 1.4f, 0f), new Vector2(1.7f, 3.2f), BackdropOrder + 1);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float x = ParkGateX + side * 1.05f;
+                PlaceholderArt.CreateRounded("GatePost", 0.05f, Hex("#C9BBA0"), transform, new Vector3(x, KerbY + 0.6f, 0f), new Vector2(0.4f, 1.3f), BackdropOrder + 2);
+                PlaceholderArt.CreateRounded("GateCap", 0.05f, Hex("#A8987C"), transform, new Vector3(x, KerbY + 1.28f, 0f), new Vector2(0.54f, 0.16f), BackdropOrder + 3);
+            }
+            Doors.Add(new Vector3(ParkGateX, KerbY, 0f));
+        }
+
         void BuildPark(Vector3 busker)
         {
             var grass = Hex("#B5DDA4");
@@ -617,9 +634,11 @@ namespace MusicWorld.World
             {
                 float r = Rand(0.75f, 1.05f);
                 var green = Color.Lerp(Palette.Leaf, Hex("#4FA873"), Rand(0f, 1f));
-                Shape(transform, PlaceholderArt.Circle, green, new Vector3(x + Rand(-0.3f, 0.3f), KerbY + 1.6f + Rand(0f, 0.6f), 0f),
-                    Vector2.one * r * 2f, BackdropOrder - 1);
+                var at = new Vector3(x + Rand(-0.3f, 0.3f), KerbY + 1.6f + Rand(0f, 0.6f), 0f);
+                if (Mathf.Abs(at.x - ParkGateX) < 1.9f) continue; // the way out through the north gate
+                Shape(transform, PlaceholderArt.Circle, green, at, Vector2.one * r * 2f, BackdropOrder - 1);
             }
+            BuildParkGate();
 
             // The bandstand: a round stage with posts and a striped roof edge behind the busker.
             var stage = Group("Bandstand", busker + new Vector3(0f, -0.3f, 0f));

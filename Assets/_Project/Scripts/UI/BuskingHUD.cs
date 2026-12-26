@@ -4423,13 +4423,13 @@ namespace MusicWorld.UI
                 if (i > 0)
                 {
                     // The bandstand's path curves across the grass: follow it, at the same pace.
-                    if (OnBandstandPath(route[i - 1], route[i], out bool fromPin))
+                    if (OnBandstandPath(route[i - 1], route[i], out bool fromPin, out bool north))
                     {
                         float leg = TownMap.Distance(route[i - 1], route[i]);
                         for (int k = 1; k < 8; k++)
                         {
                             float t = k / 8f;
-                            AddPoint(BandstandCurve(fromPin ? t : 1f - t), start + (length > 0f ? (walked + leg * t) / length : 1f) * minutes, false);
+                            AddPoint(BandstandCurve(fromPin ? t : 1f - t, north), start + (length > 0f ? (walked + leg * t) / length : 1f) * minutes, false);
                         }
                     }
                     walked += TownMap.Distance(route[i - 1], route[i]);
@@ -4438,11 +4438,14 @@ namespace MusicWorld.UI
             }
         }
 
-        /// <summary>Is this stretch of a route the bandstand's path (which curves), and does it start at the bandstand?</summary>
-        static bool OnBandstandPath(Vector2 a, Vector2 b, out bool fromPin)
+        /// <summary>Is this stretch of a route one of the bandstand's paths (which curve)? Which one, and does it start at the
+        /// bandstand?</summary>
+        static bool OnBandstandPath(Vector2 a, Vector2 b, out bool fromPin, out bool north)
         {
-            fromPin = (a - BandstandPin).magnitude < 1e-3f && (b - BandstandJoin).magnitude < 1e-3f;
-            return fromPin || ((b - BandstandPin).magnitude < 1e-3f && (a - BandstandJoin).magnitude < 1e-3f);
+            fromPin = (a - BandstandPin).magnitude < 1e-3f;
+            var end = fromPin ? b : a;
+            north = (end - TownMap.ParkGate).magnitude < 1e-3f;
+            return (fromPin || (b - BandstandPin).magnitude < 1e-3f) && (north || (end - BandstandJoin).magnitude < 1e-3f);
         }
 
         void AddRide(TrainTrip trip)
@@ -4955,25 +4958,43 @@ namespace MusicWorld.UI
         static Vector2 BandstandPin => Venue.All[BandstandIndex].MapPosition;
         static Vector2 BandstandJoin => TownMap.PathJoin(BandstandIndex);
 
-        /// <summary>A point on the bandstand's path (town fractions): t = 0 at the bandstand, 1 at the promenade.
+        /// <summary>A point on one of the bandstand's paths (town fractions): t = 0 at the bandstand, 1 at the promenade, or
+        /// at the park's north gate.
         /// A gentle curve, so it wanders between the trees rather than running dead straight.</summary>
-        static Vector2 BandstandCurve(float t)
+        static Vector2 BandstandCurve(float t, bool north = false)
         {
-            Vector2 a = BandstandPin, d = BandstandJoin;
+            Vector2 a = BandstandPin, d = north ? TownMap.ParkGate : BandstandJoin;
             // It swings out to one side and comes back, arriving straight down onto the promenade (so its last
             // stretch, and the flared entrance, line up).
-            var b = a + new Vector2(0.02f, (d.y - a.y) * 0.4f);
+            var b = a + new Vector2(north ? -0.012f : 0.02f, (d.y - a.y) * 0.4f);
             var c = d + new Vector2(0f, -(d.y - a.y) * 0.45f);
             float u = 1f - t;
             return u * u * u * a + 3f * u * u * t * b + 3f * u * t * t * c + t * t * t * d;
         }
 
-        /// <summary>
-        /// The bandstand's path: gravel in soft earthy colours with grassy, uneven edges and no hard outline, curving
-        /// down to the promenade and opening out into a round gravel patch under the bandstand.
-        /// </summary>
+        /// <summary>The park's north gate, where its path meets the way through to the high street.</summary>
+        void DrawParkGate(Rect town)
+        {
+            // The park's north gate: a stone step across the path and a post with a cap either side.
+            var at = new Vector2(town.x + TownMap.ParkGate.x * town.width, town.y + RY(TownMap.ParkGate.y) * town.height);
+            Line(new Rect(at.x - 8f, at.y - 2f, 16f, 4f), FootEdge);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var post = new Rect(at.x + side * 11f - 2.5f, at.y - 9f, 5f, 12f);
+                Line(new Rect(post.x + 2f, post.yMax - 1f, post.width + 2f, 3f), new Color(0.2f, 0.22f, 0.3f, 0.25f));
+                Line(new Rect(post.x - 1f, post.y - 1f, post.width + 2f, post.height + 2f), Color.Lerp(FootEdge, Palette.Ink, 0.5f));
+                Line(post, FootPaving);
+                Line(new Rect(post.x - 1.5f, post.y - 2f, post.width + 3f, 3f), Color.Lerp(FootEdge, Palette.Ink, 0.25f));
+            }
+        }
+
         const float Flare = 18f; // the bandstand path's straight, flaring last stretch onto the promenade
 
+        /// <summary>
+        /// The bandstand's paths: gravel in soft earthy colours with grassy, uneven edges and no hard outline, curving
+        /// down to the promenade and up to the park's north gate, and opening out into a round gravel patch under the
+        /// bandstand.
+        /// </summary>
         void DrawBandstandPath(Rect town)
         {
             Vector2 P(Vector2 f) => new Vector2(town.x + f.x * town.width, town.y + RY(f.y) * town.height);
@@ -4993,6 +5014,15 @@ namespace MusicWorld.UI
                     float r = pass == 0 ? 9f + Rand(912, i) * 2f : 6.5f;
                     if (p.y > promenadeTop - Flare - 2f) break; // the last stretch is the entrance, below
                     Dot(new Rect(p.x - r + wobble, p.y - r * 0.8f, r * 2f, r * 1.6f), pass == 0 ? edge : gravel);
+                }
+                for (int i = 0; i <= steps; i++)
+                {
+                    // The other way, up to the gate (stopping at its step).
+                    var p = P(BandstandCurve(i / (float)steps, true));
+                    float wobble = (Rand(921, i) - 0.5f) * 2.5f * (1f - i / (float)steps);
+                    float r = pass == 0 ? 9f + Rand(922, i) * 2f : 6.5f;
+                    float top = Mathf.Max(p.y - r * 0.8f, P(TownMap.ParkGate).y);
+                    if (p.y + r * 0.8f > top) Dot(Rect.MinMaxRect(p.x - r + wobble, top, p.x + r + wobble, p.y + r * 0.8f), pass == 0 ? edge : gravel);
                 }
                 // The round patch under the bandstand, a little ragged at its rim.
                 var pin = P(BandstandPin);
@@ -5130,8 +5160,8 @@ namespace MusicWorld.UI
             var route = new List<Vector2> { way[0] };
             for (int i = 1; i < way.Count; i++)
             {
-                if (OnBandstandPath(way[i - 1], way[i], out bool fromPin))
-                    for (int k = 1; k < 8; k++) route.Add(BandstandCurve(fromPin ? k / 8f : 1f - k / 8f));
+                if (OnBandstandPath(way[i - 1], way[i], out bool fromPin, out bool north))
+                    for (int k = 1; k < 8; k++) route.Add(BandstandCurve(fromPin ? k / 8f : 1f - k / 8f, north));
                 route.Add(way[i]);
             }
             float length = TownMap.RouteLength(route);

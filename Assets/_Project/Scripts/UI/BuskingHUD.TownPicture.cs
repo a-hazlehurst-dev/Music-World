@@ -99,7 +99,8 @@ namespace MusicWorld.UI
             for (int i = 0; i < 7; i++)
             {
                 // Each clump of the park's trees: two or three of different sizes.
-                var spot = Sub(town, 0.06f + (i % 4) * 0.065f, 0.58f + (i / 4) * 0.12f, 0.05f, 0.08f);
+                // (The one by the park's north gate stands a little east, clear of the path.)
+                var spot = Sub(town, 0.06f + (i % 4) * 0.065f + (i == 2 ? 0.03f : 0f), 0.58f + (i / 4) * 0.12f, 0.05f, 0.08f);
                 MapTree(new Vector2(spot.x + spot.width * 0.3f, spot.y + spot.height * 0.55f), 34f, 300 + i * 3);
                 MapTree(new Vector2(spot.x + spot.width * 0.75f, spot.y + spot.height * 0.7f), 28f, 301 + i * 3);
                 if (i % 2 == 0) MapTree(new Vector2(spot.x + spot.width * 0.5f, spot.yMax), 30f, 302 + i * 3);
@@ -117,6 +118,7 @@ namespace MusicWorld.UI
                 if (IsBuildingPlace(place)) { _keepClear.Add(PlaceBuildingPlot(town, place)); _crowdBlocked.Add(PlaceBuildingPlot(town, place)); }
                 else if (shown) _keepClear.Add(plaza);
             }
+            if (MapPathRects(town, TownMap.ParkGate, TownMap.ParkGateRoad, out var gateWay, out _)) _keepClear.Add(gateWay);
             // The districts in two passes, so people on the streets go between the ground and the buildings:
             // a building in front of someone hides them, and they show in front of one behind them.
             _districtPass = 1;
@@ -139,7 +141,12 @@ namespace MusicWorld.UI
                     if (place == 0) from.y = 0.215f + 0.17f;
                     // The footbridge venue is on the bridge itself: no path, no square.
                     bool onBridge = place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.Footbridge;
-                    if (place == BandstandIndex) DrawBandstandPath(town);
+                    if (place == BandstandIndex)
+                    {
+                        DrawMapPath(town, TownMap.ParkGate, TownMap.ParkGateRoad, false); // paved, between the buildings
+                        DrawBandstandPath(town);
+                        DrawParkGate(town);
+                    }
                     else if (IsBuildingPlace(place))
                     {
                         // From the front door: down to the road, along to one at the side, or round the corner.

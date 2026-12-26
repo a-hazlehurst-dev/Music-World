@@ -639,7 +639,10 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   that glow after dark) and lit windows either side. Its busking is still on the pavement outside, so the scene
   and rules are unchanged. The **bandstand's path** is a gravel track, not paving: soft earthy colours, worn grassy
   edges and no outline, curving gently between the trees down to the promenade (joining it with no seam) and
-  opening into a round gravel patch round the bandstand. The hero walks along the curve. **[Prototype]**
+  opening into a round gravel patch round the bandstand. The hero walks along the curve. A second path of the same gravel
+  curves up to the park's **north gate** (a stone step between two posts) and on, paved, between the shops to the high
+  street, so Market Square is 15 minutes away (was 50). Routes take whichever way is shorter. In the bandstand's own scene
+  there's a matching gate in the hedge off to the right, and some of the people strolling by leave through it. **[Prototype]**
   Round towers lean like every other building (their top is up and to the left of their base), so their roof
   sits squarely on the body. Everything stays inside
   its plot, so buildings never spill onto the roads. Houses and terraces have pitched roofs (shaded on one side of the ridge, with

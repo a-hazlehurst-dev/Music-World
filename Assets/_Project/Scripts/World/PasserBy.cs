@@ -456,7 +456,7 @@ namespace MusicWorld.World
                         CurrentState = State.Visiting;
                         break;
                     }
-                    if (MyGroup.HasDoor && (MyGroup.Door.x - transform.position.x) * _direction < DoorTurnDistance)
+                    if (TurnsInAtDoor())
                     {
                         // Turn off the street towards the door.
                         var doorstep = MyGroup.Door + new Vector3(_doorOffset, -0.05f, 0f);
@@ -894,6 +894,16 @@ namespace MusicWorld.World
                 Destroy(_snack.gameObject);
                 _snack = null;
             }
+        }
+
+        bool _turnedToDoor;
+
+        /// <summary>Close enough to their door to turn towards it? Once they have, they keep to it, even if going round
+        /// something in the way takes them back a step.</summary>
+        bool TurnsInAtDoor()
+        {
+            if (!MyGroup.HasDoor) return _turnedToDoor = false;
+            return _turnedToDoor |= (MyGroup.Door.x - transform.position.x) * _direction < DoorTurnDistance;
         }
 
         /// <summary>Maybe head for a shop or pub door further along the street, depending on their agenda.</summary>
