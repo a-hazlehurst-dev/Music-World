@@ -329,6 +329,15 @@ namespace MusicWorld.Core
             return gain;
         }
 
+        /// <summary>At home: run through a song. Returns how much better rehearsed it is.</summary>
+        public float RehearseSong(Song song)
+        {
+            if (CurrentPhase != Phase.Home) return 0f;
+            float gain = Career.TryRehearseSong(song);
+            if (gain > 0f) SpendTimeAtHome(Career.RehearseMinutes);
+            return gain;
+        }
+
         /// <summary>
         /// Anywhere but on stage: put points into an attribute, half an hour each. Stopped early, only the points
         /// finished in the time that passed are spent; the rest are kept.
@@ -370,6 +379,8 @@ namespace MusicWorld.Core
         /// </summary>
         void UpdateSong(float dt)
         {
+            // Playing a song in front of people rehearses it too.
+            if (CurrentSong != null && _songGenre == _busker.CurrentGenre) Career.AddRehearsal(CurrentSong, Career.RehearsePerSetSecond * Mathf.Min(dt, _songTimeLeft));
             _songTimeLeft -= dt;
             if (_songTimeLeft > 0f && _songGenre == _busker.CurrentGenre) return;
             _songGenre = _busker.CurrentGenre;
@@ -1294,8 +1305,10 @@ namespace MusicWorld.Core
                 dir = Random.value < 0.5f ? 1f : -1f;
                 pos = new Vector3(SpawnX(dir), PickLane().lane, 0f);
             }
-            // As much as when they were won over, or as anyone here gives by now.
-            float tip = Mathf.Max(fan.UsualTip, TipFor(RollLevel(venue), venue));
+            // They tip as someone of their level does, or as anyone here does by now if that's more.
+            int level = RollLevel(venue);
+            Career.SetFanLevel(fan, level); // (if it isn't known: an older save)
+            float tip = TipFor(Mathf.Max(fan.Level, level), venue);
             PasserBy.SpawnReturningFan(_busker, this, pos, dir, fan, speed, tip, group);
             return true;
         }

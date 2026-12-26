@@ -1009,7 +1009,7 @@ namespace MusicWorld.World
                 {
                     Venue = Career.VenueIndex, Hour = GameClock.Hour, Day = GameClock.DayIndex, Name = Profile.Name, Age = Profile.Age,
                     Gender = (int)Profile.Gender, Agenda = (int)Profile.Agenda, Genre = (int)PreferredGenre, Hated = (int)LeastFavouriteGenre, Seed = _lookSeed,
-                    UsualTip = _tipBase, Scale = _scale, Shirt = _shirt, Skin = _skin, Hair = _hair,
+                    Level = Level, Scale = _scale, Shirt = _shirt, Skin = _skin, Hair = _hair,
                 });
             }
             else

@@ -139,7 +139,7 @@ namespace MusicWorld.UI
             return Button(r, label, !enabled ? Disabled : picked ? color : Color.Lerp(color, Palette.Cream, 0.6f), enabled) && !picked;
         }
 
-        /// <summary>Every song, newest first: how good and how well known it is, whether it's in the set, and polishing.</summary>
+        /// <summary>Every song, newest first: how good, how well known and how well rehearsed it is, whether it's in the set, and working on it.</summary>
         void DrawSongList(Rect view)
         {
             GUI.Label(new Rect(view.x, view.y, view.width, 36), $"<b>In your set: {Career.SongsInSet} of {Career.MaxSongsInSet}</b>", _text);
@@ -149,7 +149,7 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(view.x, view.y, view.width, 30), "No songs yet, so your sets are all covers. Write your first one above.", _small);
                 return;
             }
-            const float rowH = 92f, gap = 10f;
+            const float rowH = 134f, gap = 10f;
             var content = new Rect(0, 0, view.width - 24, Career.Songs.Count * (rowH + gap) - gap);
             // Clicks only count inside the visible box, not on rows scrolled out of sight.
             bool mouseInView = view.Contains(Event.current.mousePosition);
@@ -165,20 +165,31 @@ namespace MusicWorld.UI
                 float half = (tw - 20) / 2;
                 SongMeter(new Rect(tx, row.y + 44, half, 40), $"Quality {song.Quality}", song.Quality / 100f, Palette.Butter);
                 SongMeter(new Rect(tx + half + 20, row.y + 44, half, 40), $"Popularity {song.PopularityShown}   ·   {song.FameName}", song.Popularity / 100f, Palette.Heart);
+                SongMeter(new Rect(tx, row.y + 86, tw, 40), $"Rehearsed {song.RehearsedShown}   ·   +{song.RehearsedBonus * 100f:0.#}% to your hits while it plays", song.Rehearsed / 100f, Palette.Leaf);
 
                 bool canAdd = song.InSet || Career.SongsInSet < Career.MaxSongsInSet;
-                if (Button(new Rect(row.xMax - 20 - 175, row.y + 18, 175, 54), song.InSet ? "In set" : canAdd ? "Add to set" : "Set is full",
+                if (Button(new Rect(row.xMax - 20 - 362, row.y + 12, 362, 48), song.InSet ? "In set" : canAdd ? "Add to set" : "Set is full",
                         song.InSet ? Palette.Leaf : canAdd ? Card : Disabled, canAdd && mouseInView))
                     Career.ToggleInSet(song);
 
                 string why = Career.WhyCantPolish(song);
-                if (Button(new Rect(row.xMax - 20 - 175 - 12 - 175, row.y + 18, 175, 54),
+                if (Button(new Rect(row.xMax - 20 - 175 - 12 - 175, row.y + 70, 175, 52),
                         why ?? $"Polish\n<size=15>{Career.PolishSongMinutes / 60} hours  ·  -{Career.PolishSongEnergy:0} energy</size>",
                         why == null ? Palette.Butter : Disabled, why == null && mouseInView))
                     PassTime(Career.PolishSongMinutes, "Polishing", () =>
                     {
                         int gain = _session.PolishSong(song);
                         if (gain > 0) _songNote = $"<b>{Plain(song.Name)}</b> is better for it: quality +{gain}, now {song.Quality}.";
+                    });
+
+                string whyNot = Career.WhyCantRehearse(song);
+                if (Button(new Rect(row.xMax - 20 - 175, row.y + 70, 175, 52),
+                        whyNot ?? $"Rehearse\n<size=15>{Career.RehearseMinutes / 60} hour  ·  -{Career.RehearseEnergy:0} energy</size>",
+                        whyNot == null ? Palette.Teal : Disabled, whyNot == null && mouseInView))
+                    PassTime(Career.RehearseMinutes, "Rehearsing", () =>
+                    {
+                        float gain = _session.RehearseSong(song);
+                        if (gain > 0f) _songNote = $"You know <b>{Plain(song.Name)}</b> better: rehearsed {song.RehearsedShown}, +{song.RehearsedBonus * 100f:0.#}% to your hits while it plays.";
                     });
             }
             GUI.EndScrollView();
@@ -199,7 +210,7 @@ namespace MusicWorld.UI
         void DrawNowPlaying()
         {
             var song = _session.CurrentSong;
-            string text = song != null ? $"Playing <b>{Plain(song.Name)}</b>   ·   popularity {song.PopularityShown}"
+            string text = song != null ? $"Playing <b>{Plain(song.Name)}</b>   ·   popularity {song.PopularityShown}   ·   rehearsed {song.RehearsedShown}"
                 : Career.Songs.Count == 0 ? "Playing a cover   ·   write your own songs at home" : "Playing a cover";
             var r = new Rect(InfoLeft, 114, _small.CalcSize(new GUIContent(text)).x + 40, 36);
             Pill(r, song != null ? Palette.ReadableFill(Color.Lerp(Genres.ColorOf(song.Style), Palette.Cream, 0.5f), Palette.UiText) : Palette.Cream);

@@ -26,12 +26,15 @@ namespace MusicWorld.Core
         public int Potential;
         /// <summary>How well known it is, 0..100: grows as people are won over while it's playing.</summary>
         public float Popularity;
+        /// <summary>How well the busker knows it, 0..100: rises by rehearsing it at home and by playing it in sets. It never fades.</summary>
+        public float Rehearsed;
         public int Polishes;
         public bool InSet;
 
         public Genre Style => (Genre)Genre;
         public SongMood Feel => (SongMood)Mood;
         public int PopularityShown => Mathf.RoundToInt(Popularity);
+        public int RehearsedShown => Mathf.FloorToInt(Rehearsed + 0.01f);
 
         /// <summary>The lowest popularity for each step up in fame, and its name.</summary>
         static readonly (float from, string name)[] Fame =
@@ -51,10 +54,13 @@ namespace MusicWorld.Core
         public string FameName => Fame[FameLevel].name;
 
         /// <summary>
-        /// The small lift the busker's hits get while this song plays: up to +5% for quality and +5% for popularity.
+        /// The small lift the busker's hits get while this song plays: up to +5% each for quality, popularity
+        /// and being well rehearsed.
         /// It's the same for guitar and drums, so it doesn't change the balance between them.
         /// </summary>
-        public float PowerFactor => 1f + 0.05f * Quality / 100f + 0.05f * Popularity / 100f;
+        public float PowerFactor => 1f + 0.05f * Quality / 100f + 0.05f * Popularity / 100f + RehearsedBonus;
+        /// <summary>The part of that lift that comes from rehearsing.</summary>
+        public float RehearsedBonus => 0.05f * Rehearsed / 100f;
     }
 
     /// <summary>Writing songs at home, polishing them, and which ones are in the set.</summary>
@@ -168,6 +174,32 @@ namespace MusicWorld.Core
             song.Polishes++;
             AddHeroXp(HeroPolishSongXp);
             return gain;
+        }
+
+        public const int RehearseMinutes = 60;
+        public const float RehearseEnergy = 5f;
+        /// <summary>How much an hour's rehearsal at home adds, and how much a song gains for each second it's played in a set (3 for a full turn).</summary>
+        public const float RehearseGain = 20f, RehearsePerSetSecond = 0.25f;
+
+        /// <summary>Why a song can't be rehearsed now, or null if it can.</summary>
+        public static string WhyCantRehearse(Song song) =>
+            song.Rehearsed >= 100f ? "Rehearsed"
+            : Energy < RehearseEnergy ? "Too tired"
+            : null;
+
+        /// <summary>Runs through a song at home for an hour (the time is spent by the caller). Returns the gain.</summary>
+        public static float TryRehearseSong(Song song)
+        {
+            if (WhyCantRehearse(song) != null) return 0f;
+            Energy -= RehearseEnergy;
+            return AddRehearsal(song, RehearseGain);
+        }
+
+        public static float AddRehearsal(Song song, float amount)
+        {
+            float before = song.Rehearsed;
+            song.Rehearsed = Mathf.Min(100f, before + amount);
+            return song.Rehearsed - before;
         }
 
         public static int SongsInSet

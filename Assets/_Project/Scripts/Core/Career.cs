@@ -554,6 +554,7 @@ namespace MusicWorld.Core
             ShiftWorkedDay.Clear();
             Clippings.Clear();
             FanBook.Clear();
+            System.Array.Clear(FansByLevel, 0, FansByLevel.Length);
             Songs.Clear();
             Inventory.Clear();
             Fines.Clear();

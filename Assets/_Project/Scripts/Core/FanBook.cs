@@ -16,7 +16,7 @@ namespace MusicWorld.Core
         public int Day = -1;       // the day they became a fan (they don't come back until another day)
         public string Name;
         public int Age, Gender, Agenda, Genre, Seed;
-        public float UsualTip;    // in pounds (0 in saves from when tips were bigger: they tip like anyone)
+        public int Level;          // theirs when they became a fan (0 in saves from before it was kept: set the next time they come)
         public int Hated = -1;     // their least favourite style (-1: not recorded)
         public float Scale;
         public Color Shirt, Skin, Hair;
@@ -28,6 +28,30 @@ namespace MusicWorld.Core
         public static readonly List<FanRecord> FanBook = new List<FanRecord>();
         public const int MaxFansPerVenue = 40;
 
+        public const int TopFanLevel = BuskingSession.MaxPersonLevel;
+        /// <summary>How many fans were each level (1-20) when they became one, forgotten ones included.</summary>
+        public static readonly int[] FansByLevel = new int[TopFanLevel + 1];
+        /// <summary>Fans from before levels were kept: the breakdown and these add up to Fans.</summary>
+        public static int FansOfUnknownLevel
+        {
+            get
+            {
+                int known = 0;
+                foreach (int n in FansByLevel) known += n;
+                return Math.Max(0, Fans - known);
+            }
+        }
+
+        static void CountFanLevel(int level) => FansByLevel[Math.Max(1, Math.Min(TopFanLevel, level))]++;
+
+        /// <summary>A fan from an older save has come back: they get a level now.</summary>
+        public static void SetFanLevel(FanRecord fan, int level)
+        {
+            if (fan.Level > 0) return;
+            fan.Level = level;
+            if (FansOfUnknownLevel > 0) CountFanLevel(level);
+        }
+
         public static void AddFan(FanRecord fan)
         {
             int count = 0;
@@ -35,6 +59,7 @@ namespace MusicWorld.Core
             if (count >= MaxFansPerVenue)
                 FanBook.RemoveAt(FanBook.FindIndex(f => f.Venue == fan.Venue));
             FanBook.Add(fan);
+            if (fan.Level > 0) CountFanLevel(fan.Level);
         }
 
         public static int FansAt(int venue)

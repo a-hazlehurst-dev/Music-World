@@ -43,6 +43,7 @@ namespace MusicWorld.Core
         public Article PendingArticle;
         public List<Article> Clippings = new List<Article>();
         public List<FanRecord> FanBook = new List<FanRecord>();
+        public List<int> FansByLevel = new List<int>(); // by level; empty in a save from before fans' levels
         public List<Song> Songs = new List<Song>();
         public List<float> Attributes = new List<float>(); // by HeroAttribute number; empty in a save from before attributes
         public int HeroLevel, AttributePoints; // level 0: a save from before hero levels
@@ -106,6 +107,7 @@ namespace MusicWorld.Core
             foreach (var p in Permits)
                 d.Permits.Add(new SaveData.PermitData { VenueIndex = p.VenueIndex, Day = p.Day, StartHour = p.StartHour, Hours = p.Hours, AllDay = p.AllDay });
             d.FanBook.AddRange(FanBook);
+            d.FansByLevel.AddRange(FansByLevel);
             d.Songs.AddRange(Songs);
             SaveHero(d);
             d.HasPendingArticle = PendingArticle != null;
@@ -158,6 +160,8 @@ namespace MusicWorld.Core
             PendingArticle = d.HasPendingArticle ? FromData(d.PendingArticle) : null;
             foreach (var a in d.Clippings) Clippings.Add(FromData(a));
             if (d.FanBook != null) FanBook.AddRange(d.FanBook);
+            if (d.FansByLevel != null)
+                for (int i = 0; i < Math.Min(d.FansByLevel.Count, FansByLevel.Length); i++) FansByLevel[i] = d.FansByLevel[i];
             if (d.Songs != null) Songs.AddRange(d.Songs); // (none in a save from before songwriting)
             LoadHero(d);
             return (Genre)d.CurrentGenre;

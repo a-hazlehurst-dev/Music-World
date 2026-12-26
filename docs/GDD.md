@@ -297,6 +297,8 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 - **Writing** (Home > Songs): pick a name (typed, or "New idea" for a suggestion that fits), a known style and a mood. It takes
   3 hours and 15 energy. Quality (1-100) is 20 + 1.5 x the style's level (up to 30) + 0.3 x the hero's songwriting (up to 30), give or take 12: 11-35 for a new hero, 68-92 with both at the top. **[Prototype]**
 - **Polishing:** 2 hours and 10 energy adds 5-9 quality the first time, 2 less each time after, plus up to 4 from songwriting, up to three times a song. **[Prototype]**
+- **Rehearsed** (0-100): how well the hero knows a song. A new one starts at 0. An hour's rehearsal at home (5 energy, on the Songs page) adds 20, and playing it
+  in a set adds 3 for each full 12-second turn. It never fades. **[Prototype]**
 - **Moods:** Cheerful (best 6am-12pm), Rebellious (12pm-5pm), Romantic (5pm-9pm), Wistful (9pm-6am). At its best time a song's
   popularity grows 1.5x as fast. **[Prototype]**
 - **The set list:** up to 6 songs, over all styles, switched in and out on the Songs page. A new song goes in if there's room. During a
@@ -306,7 +308,8 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   become a fan, x1.5 at the mood's best time. People won over grudgingly add nothing; the reporter counts as a new fan who loves it. Growth slows as the song nears its hidden
   **potential** (quality give or take 25, and 20-40 more if it was inspired: 5% of songs for a new hero, up to 43% with creativity), so only playing it shows how big it can get. Steps: Unknown, Getting noticed (10),
   Local favourite (30), Hit (55), Classic (80); reaching one pops up over the busker. The last-set summary lists each song's gain. **[Prototype]**
-- **Bonus:** while a song plays, hits do up to 5% more for its quality and up to 5% more for its popularity. It's the same for guitar
+- **Bonus:** while a song plays, hits do up to 5% more for its quality and up to 5% more for its popularity and up to 5% more for how
+  well rehearsed it is. It's the same for guitar
   and drums, so their balance doesn't change. Covers get nothing. **[Prototype]**
 - Songs are kept in the save. The music itself still comes from the style, so songs in one style sound alike for now. **[Prototype]**
 - Recording at a studio, albums of 4-8 songs, selling CDs at sets and in the music store, reviews in the paper. **[Later]**
@@ -501,14 +504,14 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   start" button. Below 15 on either bar, the home screen warns you.
 - **Fans** unlock better venues **[Prototype]** and better equipment **[Later]**.
 - **Fans belong to a venue and come back.** **[Prototype]** Each new fan is remembered (name, look, favourite
-  style, tip) as a fan of the venue where they were won over, along with the hour it happened (up to 40 per
+  style, and their level when they became a fan) as a fan of the venue where they were won over, along with the hour it happened (up to 40 per
   venue, oldest forgotten first; saved with the game). In later sets there, each arrival may instead be one of
   those fans: 5% per fan around at their usual hour (the same hour 1, an hour either side 0.5, any other time
   0.08), capped at 35% per arrival. Each fan comes at most once a set, and a fan made today doesn't come back
   until another day. A returning fan looks just the same, shows
-  the heart, greets the busker by name ("Sam! You're back!", "Play my song, Sam!"), comes straight over, always tips (1.5x their usual), and
+  the heart, greets the busker by name ("Sam! You're back!", "Play my song, Sam!"), comes straight over, always tips (1.5x what someone of their level gives, or of the level people there are by now if that's higher), and
   stays to the end of the set. In the pub they come in by the door. They count as listeners, and the last-set
-  card shows "new fans, N back". In a test with 4 fans at that hour and 4 at other times, 3 came back in a
+  card shows "new fans, N back". Fans in older saves have no level: it's left out of the list until they next come, when they get one. In a test with 4 fans at that hour and 4 at other times, 3 came back in a
   minute's play, all from the right hour.
 
 ## Venues and the town map
@@ -631,9 +634,11 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   the bridge while it's up (checked against the whole walk, so nobody is caught on it when it opens) goes round
   by the old bridge instead, and the minutes shown are for the longer way. Trains are unaffected. The two centre roads
   now stop at the river road, with no dead-end stubs down to the water. **[Prototype]**
-  On a venue's briefing, a **Fans here (N)** button lists that venue's fans: name, age, favourite style and
+  On a venue's briefing, a **Fans here (N)** button lists that venue's fans: name, age, level when they became a fan, favourite style and
   when they tend to come by (around the hour they became a fan, from an hour before to two after), sorted by
   time. Anyone due about now (and not made today) is marked "Likely now". **[Prototype]**
+- **Fans by level:** on the map, the fan count in the top bar is a button. It opens a chart of how many fans were each level, 1-20, when they became
+  one, forgotten ones included. Fans from saves before levels were kept are counted on a line below, so it always adds up to the total. **[Prototype]**
   A coral "P" ticket means you hold a permit that is running now; a grey ticket means a permit there for later.
   The label shows the permit time (or the venue's hours) and minutes away. **[Prototype]**
 - The town map is bigger than the screen: it opens on the Town Centre (where today's venues are)

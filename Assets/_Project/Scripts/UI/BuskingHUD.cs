@@ -72,7 +72,7 @@ namespace MusicWorld.UI
 
             // Levelled up with points to spend: an icon on the left that opens the profile, where they're spent. (Home
             // shows them already, and during a set they wait.)
-            bool levelUpIcon = Career.AttributePoints > 0 && !_optionsOpen && !_newspaperOpen && !_profileOpen && !_session.IsPlaying &&
+            bool levelUpIcon = Career.AttributePoints > 0 && !_optionsOpen && !_newspaperOpen && !PopupOpen && !_session.IsPlaying &&
                 _session.CurrentPhase != BuskingSession.Phase.ChooseStyle && _session.CurrentPhase != BuskingSession.Phase.Home;
             if (levelUpIcon && !Passing && !Travelling && Event.current.type == EventType.MouseDown && LevelUpIconRect(paperWaiting).Contains(Event.current.mousePosition))
             {
@@ -84,7 +84,7 @@ namespace MusicWorld.UI
             // The last-set summary sits on top of the map: clicks on it are handled here first, so the venue
             // pins and the hero underneath (drawn, and so checked, earlier) don't take them.
             bool summaryUp = _session.CurrentPhase == BuskingSession.Phase.Map && _session.ShowLastSetSummary &&
-                !_profileOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling;
+                !PopupOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling;
             if (!summaryUp) _summaryCard = Rect.zero;
             else if ((Event.current.type == EventType.MouseDown || Event.current.type == EventType.ScrollWheel) &&
                      _summaryCard.Contains(Event.current.mousePosition))
@@ -95,10 +95,18 @@ namespace MusicWorld.UI
             }
 
             // Clicking the hero on the map opens their profile (checked first, so the pin under them doesn't take it).
-            if (_session.CurrentPhase == BuskingSession.Phase.Map && !_profileOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling &&
+            if (_session.CurrentPhase == BuskingSession.Phase.Map && !PopupOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling &&
                 Event.current.type == EventType.MouseDown && _heroBadge.Contains(Event.current.mousePosition - _mapOrigin))
             {
                 _profileOpen = true;
+                Event.current.Use();
+            }
+            // So does clicking the fan count in the top bar: the fans by level.
+            if (_session.CurrentPhase != BuskingSession.Phase.Map) _fanLevelsOpen = false;
+            else if (!PopupOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling &&
+                Event.current.type == EventType.MouseDown && _fansButton.Contains(Event.current.mousePosition))
+            {
+                _fanLevelsOpen = true;
                 Event.current.Use();
             }
             if (_session.IsPlaying) _profileOpen = false;
@@ -127,11 +135,11 @@ namespace MusicWorld.UI
                 DrawCornerClock();
                 return;
             }
-            if (_profileOpen)
+            if (PopupOpen)
             {
                 if (mapFullScreen)
                 {
-                    // The profile is a popup over the map: the map stays behind it, dimmed and not clickable.
+                    // The profile (like the fans) is a popup over the map: the map stays behind it, dimmed and not clickable.
                     _mapInert = true;
                     var wasEnabled = GUI.enabled;
                     GUI.enabled = false;
@@ -141,7 +149,8 @@ namespace MusicWorld.UI
                     Line(new Rect(0f, 0f, _w, _h), new Color(0.16f, 0.18f, 0.24f, 0.35f));
                     DrawTopBar();
                 }
-                DrawProfile();
+                if (_fanLevelsOpen) DrawFanLevels();
+                else DrawProfile();
                 DrawPassing(); // (points are spent here, and take time)
                 DrawCornerClock();
                 return;
@@ -224,7 +233,7 @@ namespace MusicWorld.UI
                 EnergyFood(condX + 20, condY, true);
                 SleepySegment(condX + 20 + textW, condY, 36, _small, true);
             }
-            string fans = $"{Career.Fans} fans";
+            string fans = $"{Career.Fans} fan{(Career.Fans == 1 ? "" : "s")}";
             float moneyW = _text.CalcSize(new GUIContent(money)).x;
             const float sleepyW = 0f;
             float fansW = _text.CalcSize(new GUIContent(fans)).x;
@@ -232,6 +241,10 @@ namespace MusicWorld.UI
             var pill = new Rect(x - pillW, 14, pillW, 52);
             Pill(pill, Palette.Cream);
             GUI.Label(new Rect(pill.x + 22, pill.y, moneyW + 4, 52), money, _text);
+            // On the map the fans are a button (see DrawFanLevels; the click is taken in OnGUI, before the map's).
+            _fansButton = _session.CurrentPhase == BuskingSession.Phase.Map ? new Rect(pill.x + 22 + moneyW - 10, pill.y + 7, fansW + 30 + 24, 38) : Rect.zero;
+            if (_fansButton.width > 0f)
+                Pill(_fansButton, !PopupOpen && _fansButton.Contains(Event.current.mousePosition) ? Color.Lerp(Palette.Peach, Color.white, 0.3f) : Color.Lerp(Palette.Peach, Palette.Cream, 0.55f));
             GUI.DrawTexture(new Rect(pill.x + 22 + moneyW + sleepyW, pill.y + 15, 24, 24), _heart);
             GUI.Label(new Rect(pill.x + 22 + moneyW + sleepyW + 30, pill.y, fansW + 10, 52), fans, _text);
 
@@ -578,7 +591,7 @@ namespace MusicWorld.UI
         {
             _quitArmed = 0;
             SetOptionsOpen(false);
-            _profileOpen = false;
+            _profileOpen = _fanLevelsOpen = false;
             _newspaperOpen = false;
             _homeGenre = null;
             _choice = null;
@@ -6327,7 +6340,7 @@ namespace MusicWorld.UI
             fans.Sort((a, b) => a.Hour != b.Hour ? a.Hour.CompareTo(b.Hour) : string.CompareOrdinal(a.Name, b.Name));
             const float rowH = 34f;
             int rows = Mathf.Max(1, (fans.Count + 1) / 2);
-            var panel = Panel(1120, 230 + rows * rowH);
+            var panel = Panel(1300, 250 + rows * rowH);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 34;
             GUI.Label(new Rect(x, y, w, 56), $"Fans at {_session.CurrentVenue.Name}", _title);
             y += 62;
@@ -6343,7 +6356,7 @@ namespace MusicWorld.UI
                 bool now = f.Day < GameClock.DayIndex && Career.FanHourWeight(f, GameClock.Hour) >= 0.5f;
                 string when = GameClock.FormatHours(f.Hour - 1, f.Hour + 2);
                 GUI.Label(new Rect(cx, cy, colW, rowH),
-                    $"<b>{f.Name}</b>, {f.Age}  ·  likes {(Genre)f.Genre}  ·  around {when}" + (now ? "  <color=#2E7D4F><b>Likely now</b></color>" : ""), _small);
+                    $"<b>{f.Name}</b>, {f.Age}{(f.Level > 0 ? $"  ·  Lv {f.Level}" : "")}  ·  likes {(Genre)f.Genre}  ·  {when}" + (now ? "  <color=#2E7D4F><b>Likely now</b></color>" : ""), _small);
             }
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, 260, 66), "Back", Card, true))
                 _showVenueFans = false;
