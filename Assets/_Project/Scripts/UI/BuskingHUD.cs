@@ -113,6 +113,7 @@ namespace MusicWorld.UI
             if (_session.CurrentPhase != BuskingSession.Phase.Map) _heroBadge = Rect.zero;
 
             if (_session.CurrentPhase != BuskingSession.Phase.Map) _choice = null;
+            if (_session.CurrentPhase != BuskingSession.Phase.TownHall) _finesDesk = false;
             UpdatePassing();
             // Health or happiness ran out: the busker retires. Game over (once nothing is mid-way).
             if (Career.Retired && !_session.IsPlaying && !Passing && !Travelling && _session.CurrentPhase != BuskingSession.Phase.ChooseStyle)
@@ -1978,7 +1979,8 @@ namespace MusicWorld.UI
                 float left = 16f;
                 if (Career.Fines.Count > 0)
                 {
-                    DrawFineIcon(new Rect(r.x + left, r.center.y - FineIconH / 2f, FineIconW, FineIconH));
+                    _fineIcon = new Rect(r.x + left, r.center.y - FineIconH / 2f, FineIconW, FineIconH);
+                    DrawTicket(_fineIcon);
                     left += FineIconW + 12f;
                 }
                 GUI.Label(new Rect(r.x + left, r.y + 8f, r.width - left - 16f, r.height - 16f), _mapStripNote, _small);
@@ -5974,6 +5976,8 @@ namespace MusicWorld.UI
         /// <summary>The Town Hall's permit desk: pick a venue and a day, then buy hour-long slots.</summary>
         void DrawTownHall()
         {
+            if (_finesDesk && Career.Fines.Count > 0) { DrawFinesDesk(); return; }
+            _finesDesk = false; // (all paid: back to the permits)
             var panel = Panel(1300, 960);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 30;
 
@@ -5986,7 +5990,7 @@ namespace MusicWorld.UI
             y += 30;
             if (Career.HasOverdueFine)
             {
-                GUI.Label(new Rect(x, y, w, 30), $"<color=#B03A2E><b>You have an overdue fine.</b> No new permits until it's paid (the button at the bottom).</color>", _small);
+                GUI.Label(new Rect(x, y, w, 30), $"<color=#B03A2E><b>You have an overdue fine.</b> No new permits until it's paid (Pay fines, at the bottom).</color>", _small);
                 y += 30;
             }
             GUI.Label(new Rect(x, y, w, 30), $"Permits are for one venue: 1, 2 or 4 hours, or all day (longer is cheaper per hour). A set takes an hour; play as many as fit. Buy up to {TownHall.DaysAhead - 1} days ahead.", _small);
@@ -6103,18 +6107,16 @@ namespace MusicWorld.UI
                 GUI.Label(new Rect(r.x + 16, r.y, r.width - 20, r.height), $"<b>{p.DayText}</b> {p.SlotText} · {p.Venue.Name}", _small);
             }
 
-            // Fines are paid here (oldest first, as far as your cash goes).
+            // Fines are paid at their own desk.
             float bw = panel.width - 88;
             if (Career.Fines.Count > 0)
             {
                 bw = (panel.width - 88 - 16) / 2f;
                 int left = Career.Fines.Min(f => f.DaysLeft);
                 string due = Career.HasOverdueFine ? "overdue!" : left == 0 ? "due today" : left == 1 ? "due tomorrow" : $"due in {left} days";
-                bool canPay = Career.Cash >= Career.Fines[0].Amount;
                 if (Button(new Rect(panel.x + 44 + bw + 16, panel.yMax - 100, bw, 66),
-                        canPay ? $"Pay fines £{Career.FinesOwed}  <size=18>({Career.Fines.Count}, {due})</size>" : $"Fines £{Career.FinesOwed} ({due}): not enough cash",
-                        canPay ? Palette.Butter : Disabled, canPay))
-                    Career.PayFines();
+                        $"Pay fines £{Career.FinesOwed}  <size=18>({Career.Fines.Count}, {due})</size>", Palette.Butter, true))
+                    _finesDesk = true;
             }
             if (Button(new Rect(panel.x + 44, panel.yMax - 100, bw, 66), "Back to map", Palette.Coral, true))
                 _session.ShowMap();

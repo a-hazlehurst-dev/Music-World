@@ -210,17 +210,25 @@ namespace MusicWorld.Core
         public static readonly List<Fine> Fines = new List<Fine>();
         public static int FinesOwed => Fines.Sum(f => f.Amount);
         public static bool HasOverdueFine => Fines.Any(f => f.Overdue);
-        /// <summary>Pay fines, oldest first, as far as the cash goes. Returns how much was paid.</summary>
-        public static int PayFines()
+        public static bool CanPay(Fine fine) => Cash >= fine.Amount;
+        public static bool CanPayAllFines => Cash >= FinesOwed;
+
+        /// <summary>Pay one fine, late fee and all. False if there isn't the cash.</summary>
+        public static bool PayFine(Fine fine)
         {
-            int paid = 0;
-            while (Fines.Count > 0 && Cash >= Fines[0].Amount)
-            {
-                Cash -= Fines[0].Amount;
-                paid += Fines[0].Amount;
-                Fines.RemoveAt(0);
-            }
-            return paid;
+            if (!Fines.Contains(fine) || !CanPay(fine)) return false;
+            Cash -= fine.Amount;
+            Fines.Remove(fine);
+            return true;
+        }
+
+        /// <summary>Pay the lot at once. False if there isn't the cash for all of them.</summary>
+        public static bool PayAllFines()
+        {
+            if (Fines.Count == 0 || !CanPayAllFines) return false;
+            Cash -= FinesOwed;
+            Fines.Clear();
+            return true;
         }
 
         /// <summary>The hero's inventory (items come later): names of what they carry, in InventorySlots slots.</summary>

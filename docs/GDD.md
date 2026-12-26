@@ -536,7 +536,8 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   ticket sits in the profile's **Equipment** after your items (yellow with a red band, like the one on the
   pavement) showing the amount and the day to pay by ("£10 fine, by Tue, day 8"), or OVERDUE in red. Tickets
   don't use up item slots, and they disappear once paid. At the
-  Town Hall a "Pay fines" button beside Back to map pays them, oldest first, as far as your cash goes. If a fine
+  Town Hall a "Pay fines" button beside Back to map opens the **fines desk**: each fine with its details and its own Pay button (greyed out if you haven't the
+  cash for it), and a Pay all button with the total (when you have enough for the lot). If a fine
   goes **overdue**, the Town Hall won't sell you permits until it's paid, it goes up by **£1 a day** for every day
   past the deadline (a £10 fine is £12 two days late), and if a police officer checks on you while you have an
   overdue ticket, they **end your set** ("You've an overdue fine. Pack it up!"): the set stops when they finish
