@@ -28,7 +28,8 @@ namespace MusicWorld.Music
         Vector3 _landAt;       // a bomb flies to where its target was when thrown, not after them
         Transform _art;        // the drawn shape (lifted along the lob's arc)
         SpriteRenderer _spark;
-        float _speckTimer;
+        float _sparkTimer;
+        Vector3 _sparkedFrom; // where the last of its sparks end
 
         /// <summary>How far a chain chord can jump from one listener to the next.</summary>
         public const float ChainReach = 3.5f;
@@ -116,6 +117,8 @@ namespace MusicWorld.Music
             note._damageScale = damageScale;
             note._jumpsLeft = jumps;
             note._size = size;
+            note._sparkedFrom = from;
+            note._sparkTimer = 0.05f;
             note._isChain = jumps > 0 || size > 1.5f || Career.Instrument == Instrument.Keyboard; // (a flam's accent is big, but still a bomb)
             note._wait = delay;
             note._busker = busker;
@@ -285,11 +288,13 @@ namespace MusicWorld.Music
             transform.position += to.normalized * step;
             if (_isChain)
             {
-                _speckTimer -= Time.deltaTime;
-                if (_speckTimer <= 0f)
+                _sparkTimer -= Time.deltaTime;
+                if (_sparkTimer <= 0f)
                 {
-                    ChainFx.Speck(transform.position + new Vector3(0.06f, 0.12f, 0f), Genres.ColorOf(_genre), 0.3f);
-                    _speckTimer = 0.03f;
+                    Vector3 at = transform.position + new Vector3(0.06f, 0.12f, 0f);
+                    ChainFx.Sparks(_sparkedFrom, at, Genres.ColorOf(_genre));
+                    _sparkedFrom = at;
+                    _sparkTimer = 0.05f;
                 }
             }
             _wobble += Time.deltaTime * 12f;

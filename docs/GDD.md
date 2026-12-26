@@ -192,8 +192,8 @@ Between a venue's briefing and the set, the player sets up. **[Prototype]**
     about 2.2 win-overs a set, the same as a guitarist. **[Prototype]**
   - **The keyboard:** **quick chain lightning notes**: each hits one person, then bounces with a crackle of lightning to
     the nearest other person within 3.5 of them, for 70% as much. With nobody near enough it stops at the first. They're
-    light, 44% less damage each than a guitar note, with 30% less time between them, and drawn smaller, with a glow and a
-    trail. The police are never bounced to. The Chain Chord is still the bigger, stronger one. It stands on a crossed stand, so like the drummer the hero **can't walk about**, and makes up for it with a
+    light, 44% less damage each than a guitar note, with 30% less time between them, and drawn smaller, with a glow and
+    electrical sparks crackling behind them (the Chain Chord's too). The police are never bounced to. The Chain Chord is still the bigger, stronger one. It stands on a crossed stand, so like the drummer the hero **can't walk about**, and makes up for it with a
     25% larger range (6.5). A landed note gives 30% less experience (once a note for the hero, not again for the bounce), so it levels at the same pace. An electric piano
     sound made in code, with both hands: Folk rippling broken chords, Pop a chord on every beat, Rock pounding eighths,
     Blues boogie-woogie. The hero's hands take turns on the keys; it shows on the map too, and has its own store tab. No
