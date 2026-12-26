@@ -28,6 +28,9 @@ namespace MusicWorld.Core
         public float Energy, Fullness, SleepPressure;
         public float Happiness = -1f; // -1: a save from before happiness
         public float Health = -1f;    // -1: a save from before health
+        public float Inspiration = -1f; // -1: a save from before inspiration
+        public int InspirationDay;
+        public List<VenueDay> RecentSets = new List<VenueDay>();
         public bool Grumpy, TestMode, HasChosenStartingGenre;
         public int StartingGenre, CurrentGenre, Instrument, Gender;
         public string Name;
@@ -112,6 +115,7 @@ namespace MusicWorld.Core
             d.FansByLevel.AddRange(FansByLevel);
             d.Songs.AddRange(Songs);
             SaveHero(d);
+            SaveInspiration(d);
             d.HasPendingArticle = PendingArticle != null;
             if (PendingArticle != null) d.PendingArticle = ToData(PendingArticle);
             foreach (var a in Clippings) d.Clippings.Add(ToData(a));
@@ -167,6 +171,7 @@ namespace MusicWorld.Core
                 for (int i = 0; i < Math.Min(d.FansByLevel.Count, FansByLevel.Length); i++) FansByLevel[i] = d.FansByLevel[i];
             if (d.Songs != null) Songs.AddRange(d.Songs); // (none in a save from before songwriting)
             LoadHero(d);
+            LoadInspiration(d);
             return (Genre)d.CurrentGenre;
         }
     }

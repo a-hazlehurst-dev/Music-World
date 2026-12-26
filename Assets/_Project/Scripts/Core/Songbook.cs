@@ -80,8 +80,8 @@ namespace MusicWorld.Core
         public const int SongLuck = 12;
         /// <summary>A song can turn out this much more or less catchy than it is well written.</summary>
         const int CatchinessLuck = 25;
-        /// <summary>An inspired song could be this much bigger a hit than it would have been.</summary>
-        const int InspiredLeast = 20, InspiredMost = 40;
+        /// <summary>A catchy song could be this much bigger a hit than it would have been.</summary>
+        const int CatchyLeast = 20, CatchyMost = 40;
 
         public static readonly SongMood[] SongMoods = { SongMood.Cheerful, SongMood.Rebellious, SongMood.Romantic, SongMood.Wistful };
 
@@ -103,10 +103,10 @@ namespace MusicWorld.Core
 
         /// <summary>
         /// The middle of the range a new song's quality falls in: 20, plus up to 30 from the style's level and up to
-        /// 30 from the hero's songwriting. 23 for a new hero, 80 with both at the top.
+        /// 30 from the hero's songwriting, and a few more or less for how inspired they are. 23 for a new hero, 80 with both at the top.
         /// </summary>
         static int SongQualityMiddle(Genre genre) =>
-            Mathf.RoundToInt(20f + StyleSongQuality(genre) + SongwritingQualityAt(Attribute(HeroAttribute.Songwriting)));
+            Mathf.RoundToInt(20f + StyleSongQuality(genre) + SongwritingQualityAt(Attribute(HeroAttribute.Songwriting)) + InspirationQuality);
 
         /// <summary>The range a new song in this style would fall in.</summary>
         public static (int low, int high) SongQualityRange(Genre genre)
@@ -132,8 +132,8 @@ namespace MusicWorld.Core
         }
 
         /// <summary>
-        /// Writes a song: quality comes from the style's level, the hero's songwriting and luck. It goes straight into the set if there's
-        /// room. An inspired one (creativity makes it likelier) could be a much bigger hit, but the player isn't told:
+        /// Writes a song: quality comes from the style's level, the hero's songwriting and inspiration, and luck. It goes straight into the set if there's
+        /// room. A catchy one (creativity makes it likelier) could be a much bigger hit, but the player isn't told:
         /// playing it is how they find out. (The hours are spent by the caller.) Returns null if it couldn't be written.
         /// </summary>
         public static Song TryWriteSong(string name, Genre genre, SongMood mood)
@@ -143,8 +143,8 @@ namespace MusicWorld.Core
             var (low, high) = SongQualityRange(genre);
             int quality = UnityEngine.Random.Range(low, high + 1);
             int catchiness = UnityEngine.Random.Range(-CatchinessLuck, CatchinessLuck + 1);
-            if (UnityEngine.Random.value < InspiredChanceAt(Attribute(HeroAttribute.Creativity)))
-                catchiness += UnityEngine.Random.Range(InspiredLeast, InspiredMost + 1);
+            if (UnityEngine.Random.value < CatchyChanceAt(Attribute(HeroAttribute.Creativity)))
+                catchiness += UnityEngine.Random.Range(CatchyLeast, CatchyMost + 1);
             var song = new Song
             {
                 Name = name.Trim(), Genre = (int)genre, Mood = (int)mood, Quality = quality,
@@ -152,6 +152,7 @@ namespace MusicWorld.Core
                 InSet = SongsInSet < MaxSongsInSet,
             };
             Songs.Add(song);
+            ChangeInspiration(-WriteSongInspiration); // (after the quality's been worked out with it)
             AddHeroXp(HeroWriteSongXp);
             return song;
         }

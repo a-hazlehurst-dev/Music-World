@@ -5327,7 +5327,7 @@ namespace MusicWorld.UI
         }
 
         /// <summary>
-        /// The five needs as a row of meters (name above, bar below, no numbers), each with faint ticks where a
+        /// The needs and inspiration as a row of meters (name above, bar below, no numbers), each with faint ticks where a
         /// penalty starts, and how fast happiness and health are falling. Used on the profile.
         /// </summary>
         void DrawNeedMeters(Rect area)
@@ -5344,6 +5344,7 @@ namespace MusicWorld.UI
                     Career.FeelingLow ? Palette.Coral : Career.InGreatSpirits ? Palette.Heart : Palette.Peach, new[] { Career.LowHappiness / 100f, Career.HighHappiness / 100f }),
                 ("Health", Career.Health / Career.MaxHealth,
                     Career.Unwell ? Palette.Coral : Palette.Teal, new[] { Career.UnwellHealth / 100f, Career.TooIllHealth / 100f }),
+                ("Inspiration", Career.Inspiration / Career.MaxInspiration, InspirationColour, new[] { Career.LowInspiration / Career.MaxInspiration, Career.PlainInspiration / Career.MaxInspiration }),
             };
             const float gap = 24f;
             float cw = (area.width - gap * (needs.Length - 1)) / needs.Length;
@@ -5353,7 +5354,7 @@ namespace MusicWorld.UI
                 float cx = area.x + i * (cw + gap);
                 GUI.Label(new Rect(cx, area.y, cw, 24), $"<b>{n.name}</b>", _small);
                 float drop = n.name == "Happiness" ? Career.HappinessDrop() : n.name == "Health" ? Career.HealthDrop() : 0f;
-                string falling = drop > 0f ? $"-{drop:0} an hour" : i < 2 && Career.Sleepy ? $"drops x{Career.SleepyDrainFactor:0.#}" : "";
+                string falling = drop > 0f ? $"-{drop:0}/hour" : i < 2 && Career.Sleepy ? $"drops x{Career.SleepyDrainFactor:0.#}" : "";
                 if (falling != "") GUI.Label(new Rect(cx, area.y, cw, 24), $"<color={WorseColour}>{falling}</color>", new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
                 var bar = new Rect(cx, area.y + 26, cw, 16);
                 Pill(bar, Card);
@@ -6021,7 +6022,7 @@ namespace MusicWorld.UI
         void DrawSetSummary(Rect map)
         {
             bool fined = _session.SetFine > 0 || (_session.SetOfficerChecked && _session.PlayingWithoutPermit);
-            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + SummaryHeroHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetFellAsleep ? 60 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
+            var card = new Rect(_mapContent.x, _mapContent.y, 500, 272 + SummarySongsHeight + SummaryHeroHeight + SummaryInspirationHeight + (_session.SetReporterVisited ? 34 : 0) + (fined ? 34 : 0) + (_session.SetFellAsleep ? 60 : 0) + (_session.SetStoppedByPolice ? 60 : 0));
             Pill(new Rect(card.x + 4, card.y + 8, card.width, card.height), PanelShadow);
             Pill(card, Palette.Cream);
             GUI.Label(new Rect(card.x + 22, card.y + 10, card.width - 44, 40), "<b>Last set</b>", _text);
@@ -6053,6 +6054,8 @@ namespace MusicWorld.UI
             float noteY = card.y + 262;
             DrawSummaryHero(card.x + 22, noteY, card.width - 44);
             noteY += SummaryHeroHeight;
+            DrawSummaryInspiration(card.x + 22, noteY, card.width - 44);
+            noteY += SummaryInspirationHeight;
             DrawSummarySongs(card.x + 22, noteY, card.width - 44);
             noteY += SummarySongsHeight;
             if (_session.SetReporterVisited)
@@ -6543,12 +6546,13 @@ namespace MusicWorld.UI
         }
 
         /// <summary>A need before a set: its name and numbers over a bar like the profile's, with a tick where a penalty
-        /// starts. The lighter end of the fill is what the set will use.</summary>
-        void SetNeedMeter(Rect area, string name, float have, int shown, float most, float uses, float tick, Color colour)
+        /// starts. The lighter end of the fill is what the set (or whatever `right` says) will use.</summary>
+        void SetNeedMeter(Rect area, string name, float have, int shown, float most, float uses, float tick, Color colour, string right = null)
         {
             var row = new Rect(area.x, area.y - 2f, area.width, 24f);
             GUI.Label(row, $"<b>{name} {shown}</b>", _small);
-            GUI.Label(row, $"this set uses about {uses:0}", new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
+            right ??= $"this set uses about {uses:0}";
+            GUI.Label(row, right, new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
             var bar = new Rect(area.x, area.y + 25f, area.width, 16f);
             Pill(bar, Card);
             FillBar(bar, have / most, Color.Lerp(colour, Color.white, 0.4f));

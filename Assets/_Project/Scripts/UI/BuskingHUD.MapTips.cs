@@ -79,6 +79,12 @@ namespace MusicWorld.UI
                     : $"Permit from £{v.PermitPrice} an hour");
             }
             _placeTipLines.Add($"Crowd x{v.SpawnMultiplier * v.CrowdAt(GameClock.Hour):0.##} · Tips x{v.TipMultiplier:0.#} · {FansHereText(Career.FansAt(i))}");
+            int played = Career.RecentSetsAt(i);
+            if (played > 0)
+            {
+                float next = Career.NextSetInspiration(i);
+                _placeTipLines.Add($"Played {(played == 1 ? "once" : $"{played} times")} in {Career.InspirationDays} days, next set {(next > 0f ? "+" : "")}{next:0} inspiration");
+            }
             if (v.FavouredGenres.Length > 0) _placeTipLines.Add($"Likes {string.Join(" and ", v.FavouredGenres)}");
         }
 

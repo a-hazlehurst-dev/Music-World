@@ -61,7 +61,7 @@ namespace MusicWorld.Core
             new AttributeDef
             {
                 Id = HeroAttribute.Creativity, Name = "Creativity", Color = Palette.Wood,
-                Effect = v => $"{Career.InspiredChanceAt(v) * 100f:0}% inspired songs"
+                Effect = v => $"{Career.CatchyChanceAt(v) * 100f:0}% catchy songs"
             },
         };
 
@@ -126,8 +126,8 @@ namespace MusicWorld.Core
         /// <summary>Songwriting: each polish adds one more for every 25 points.</summary>
         public static int SongwritingPolishAt(int value) => value / 25;
 
-        /// <summary>Creativity: the chance a new song is inspired (see TryWriteSong), 5% for a new hero up to 43% at 100.</summary>
-        public static float InspiredChanceAt(float value) => 0.05f + 0.004f * Above(value);
+        /// <summary>Creativity: the chance a new song is a catchy one (see TryWriteSong), 5% for a new hero up to 43% at 100.</summary>
+        public static float CatchyChanceAt(float value) => 0.05f + 0.004f * Above(value);
 
         /// <summary>A tip worth about this many pounds, plus charisma's bonus.</summary>
         public static decimal CharmedTip(float pounds) => Money.Tip(pounds * CharismaTipsAt(Attribute(HeroAttribute.Charisma)));

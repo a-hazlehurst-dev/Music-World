@@ -1077,6 +1077,10 @@ namespace MusicWorld.Core
             SpreadCurrentSong(true, true);
         }
 
+        /// <summary>What the last set did for the hero's inspiration, and why.</summary>
+        public float SetInspirationChange { get; private set; }
+        public string SetInspirationWhy { get; private set; } = "";
+
         void EndSet()
         {
             // Playing a set right through is worth some experience (not when it was cut short).
@@ -1086,6 +1090,7 @@ namespace MusicWorld.Core
                 EarnHeroXp(Career.HeroXpPerSet);
             }
             Career.SetsPlayed++;
+            (SetInspirationChange, SetInspirationWhy) = Career.InspireFromSet(Career.VenueIndex, _setMinutes, SetStoppedByPolice || SetFellAsleep);
             CurrentSong = null;
             GameClock.Advance(_setMinutes);
             Career.GetHungry(Career.GigHunger * _setMinutes / GameClock.SetMinutes);

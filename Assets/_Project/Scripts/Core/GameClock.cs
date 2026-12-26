@@ -50,6 +50,7 @@ namespace MusicWorld.Core
                 Career.GetHungry(Career.HungerPerHour * step / 60f);
                 Career.OnTimePassed(Minutes - step, Minutes, resting); // short of sleep? might turn grumpy
             }
+            Career.SettleInspiration();
         }
 
         public static void AdvanceTo(int absoluteMinutes, bool resting = false)
@@ -64,6 +65,7 @@ namespace MusicWorld.Core
             Career.RecordSleep(Minutes, Minutes + minutes);
             Minutes += minutes;
             Career.GetHungry(Career.NightHunger * minutes / (8f * 60f), true); // a full night's sleep: NightHunger
+            Career.SettleInspiration();
         }
 
         /// <summary>12-hour time, e.g. "2:20 pm" or "12:00 am" for midnight.</summary>

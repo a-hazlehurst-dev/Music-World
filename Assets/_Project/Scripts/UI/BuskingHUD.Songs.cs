@@ -54,8 +54,8 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(x, y, w, 30), $"<b>{GameClock.DateText}, {GameClock.TimeText}</b>   ·   Energy {Career.EnergyShown}/{Career.MaxEnergy:0}   ·   Food {Career.FullnessShown}/{Career.MaxFullness:0}", _text);
             y += 42;
 
-            DrawWriteSong(new Rect(x, y, w, 300));
-            y += 316;
+            DrawWriteSong(new Rect(x, y, w, 384));
+            y += 400;
 
             GUI.Label(new Rect(x, y, w, 30), _songNote != "" ? _songNote
                 : "Win people over while a song is playing and it gets better known. Some songs catch on far more than others.", _small);
@@ -110,8 +110,15 @@ namespace MusicWorld.UI
             }
             y += 76;
 
+            // How inspired the hero is, with what writing would use.
+            float lift = Career.InspirationQuality;
+            SetNeedMeter(new Rect(x, y, w, 44), "Inspiration", Career.Inspiration, Career.InspirationShown, Career.MaxInspiration, Career.WriteSongInspirationNow,
+                Career.PlainInspiration, InspirationColour, $"writing uses {Career.WriteSongInspirationNow:0}");
+            GUI.Label(new Rect(x, y + 46, w, 26), $"<size=16>Sets raise it, most at a venue you haven't played for {Career.InspirationDays} days. The same venue too often, or a day without a set, lowers it.</size>", _small);
+            y += 84;
+
             var (low, high) = Career.SongQualityRange(_songStyle);
-            GUI.Label(new Rect(x, y, w - 380, 54), $"Quality <b>{low} to {high}</b>: +{Career.StyleSongQuality(_songStyle):0.#} from your {_songStyle} level, +{Career.SongwritingQualityAt(Career.Attribute(HeroAttribute.Songwriting)):0.#} from songwriting.\n" +
+            GUI.Label(new Rect(x, y, w - 380, 54), $"Quality <b>{low} to {high}</b>: +{Career.StyleSongQuality(_songStyle):0.#} {_songStyle} level, +{Career.SongwritingQualityAt(Career.Attribute(HeroAttribute.Songwriting)):0.#} songwriting, {(lift < 0f ? "-" : "+")}{Mathf.Abs(lift):0.#} inspiration.\n" +
                 $"Writing it earns {Career.HeroWriteSongXp:0} hero xp.", _small);
             string why = Career.WhyCantWriteSong(_songName, _songStyle);
             string label = why ?? $"Write it\n<size=16>{Career.WriteSongMinutes / 60} hours  ·  -{Career.WriteSongEnergy:0.#} energy</size>";
@@ -215,6 +222,18 @@ namespace MusicWorld.UI
             var r = new Rect(InfoLeft, 114, _small.CalcSize(new GUIContent(text)).x + 40, 36);
             Pill(r, song != null ? Palette.ReadableFill(Color.Lerp(Genres.ColorOf(song.Style), Palette.Cream, 0.5f), Palette.UiText) : Palette.Cream);
             GUI.Label(r, text, Centred(_small));
+        }
+
+        static readonly Color InspirationBlue = new Color(0.42f, 0.56f, 0.86f);
+        /// <summary>Its bar goes coral, like the other needs', once it's low.</summary>
+        static Color InspirationColour => Career.Uninspired ? Palette.Coral : InspirationBlue;
+
+        const float SummaryInspirationHeight = 30f;
+
+        void DrawSummaryInspiration(float x, float y, float w)
+        {
+            int change = Mathf.RoundToInt(_session.SetInspirationChange);
+            GUI.Label(new Rect(x, y, w, SummaryInspirationHeight), $"<b>Inspiration</b> {(change > 0 ? "+" : "")}{change}, now {Career.InspirationShown}   ·   <size=16>{_session.SetInspirationWhy}</size>", _small);
         }
 
         const float SummarySongH = 26f;

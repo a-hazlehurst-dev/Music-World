@@ -590,6 +590,7 @@ namespace MusicWorld.Core
             Grumpy = JustGotGrumpy = false;
             Happiness = StartingHappiness;
             Health = MaxHealth;
+            ResetInspiration();
             BuskerName = "Sam";
             BuskerGender = World.Gender.Male;
             Levels.Clear();

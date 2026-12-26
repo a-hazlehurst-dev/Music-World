@@ -290,7 +290,7 @@ the damage and speed that style levels gave. **[Prototype]**
 | Rhythm | Speed: +1% a point | x1 | x1.95 |
 | Stamina | A set uses less energy (-0.4% a point); nothing else changes, and you're still worn out below 20 energy | 20 energy a set | 12.4 energy a set |
 | Songwriting | Only songs: +0.3 quality a point on new ones, and +1 on each polish for every 25 points | +1.5 quality | +30 quality, +4 a polish |
-| Creativity | Only songs: the chance a new one is inspired, which raises its hidden potential by 20-40 | 5% | 43% |
+| Creativity | Only songs: the chance a new one is a catchy one, which raises its hidden potential by 20-40 | 5% | 43% |
 | Charisma | Bigger tips (+0.5% a point) and a chance that someone won over without a crit becomes a fan anyway | x1, 0% | x1.48, 9.5% |
 
 - **Experience in a set:** 1 for each note or bomb that lands (less as rhythm speeds the hero up, so rhythm isn't the only way to level quickly;
@@ -315,7 +315,20 @@ the damage and speed that style levels gave. **[Prototype]**
 The busker writes their own songs at home and plays them in sets, which shows which ones are hits.
 
 - **Writing** (Home > Songs): pick a name (typed, or "New idea" for a suggestion that fits), a known style and a mood. It takes
-  3 hours and 15 energy. Quality (1-100) is 20 + 1.5 x the style's level (up to 30) + 0.3 x the hero's songwriting (up to 30), give or take 12: 11-35 for a new hero, 68-92 with both at the top. **[Prototype]**
+  3 hours and 15 energy. Quality (1-100) is 20 + 1.5 x the style's level (up to 30) + 0.3 x the hero's songwriting (up to 30), plus or minus a little for inspiration (-9 to +6), give or take 12: 11-35 for a new hero, 68-92 with both at the top. **[Prototype]**
+- **Inspiration** (0-100, starts at 60): how full of ideas the hero is. Shown on the profile and the Songs page. **[Prototype]**
+  - **Playing raises it, by venue:** counting today and the two days before, the first set at a venue gives +10, the second +5 and
+    the third +2. After that it's worn thin: the fourth takes 4 and each one more takes 8. The 3 days is one number
+    (`InspirationDays`). A set shorter than an hour gives a share of its gain; one stopped by the police or by falling asleep gives none.
+  - **Few venues open:** while fewer than 4 venues are open to the hero, going back never gives less than +5.
+  - **A day without a set** takes 10, counted at midnight. (A set counts for the day it starts.)
+  - **Writing a song uses 25**, or whatever's left. It never stops the hero writing. Before it's used, it changes the song's
+    quality by 0.15 for each point above or below 60: -9 with none, +6 when full. Polishing and rehearsing neither use it nor depend on it.
+  - The last-set card says how it changed and why ("played here 3 times in 3 days"). The map's tooltip for a venue played in
+    the last 3 days says what the next set there would do.
+  - Balance: someone playing three sets a day around their nearest venues and writing every other day writes songs of the same quality as
+    before (23.8 on average for a new hero, 23 without inspiration). Always at one venue: 14.6. Always moving on: 28.9.
+  - It's separate from creativity, which gives a new song a hidden chance of being a catchy one. A save from before inspiration starts at 60.
 - **Polishing:** 2 hours and 10 energy adds 5-9 quality the first time, 2 less each time after, plus up to 4 from songwriting, up to three times a song. **[Prototype]**
 - **Rehearsed** (0-100): how well the hero knows a song. A new one starts at 0. An hour's rehearsal at home (5 energy, on the Songs page, not under 40 energy) adds 20, and playing it
   in a set adds 3 for each full 12-second turn. It never fades. **[Prototype]**
@@ -326,7 +339,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   with none it's all covers. A pill under the meters shows what's playing. **[Prototype]**
 - **Popularity** (0-100): each person won over while a song plays adds 0.4 + quality/100, x1.5 if they love the style, x2 if they
   become a fan, x1.5 at the mood's best time. People won over grudgingly add nothing; the reporter counts as a new fan who loves it. Growth slows as the song nears its hidden
-  **potential** (quality give or take 25, and 20-40 more if it was inspired: 5% of songs for a new hero, up to 43% with creativity), so only playing it shows how big it can get. Steps: Unknown, Getting noticed (10),
+  **potential** (quality give or take 25, and 20-40 more if it was a catchy one: 5% of songs for a new hero, up to 43% with creativity), so only playing it shows how big it can get. Steps: Unknown, Getting noticed (10),
   Local favourite (30), Hit (55), Classic (80); reaching one pops up over the busker. The last-set summary lists each song's gain. **[Prototype]**
 - **Bonus:** while a song plays, hits do up to 5% more for its quality and up to 5% more for its popularity and up to 5% more for how
   well rehearsed it is. It's the same for guitar
