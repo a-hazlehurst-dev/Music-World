@@ -104,11 +104,14 @@ namespace MusicWorld.UI
                 Event.current.Use();
             }
 
-            // Clicking the hero on the map opens their profile (checked first, so the pin under them doesn't take it).
+            // Clicking the hero on the map opens their profile (checked first, so the pin under them doesn't take it). It
+            // opens on release, and only if the map wasn't dragged: they start in the middle, right where a drag begins.
             if (_session.CurrentPhase == BuskingSession.Phase.Map && !PopupOpen && !_optionsOpen && !_newspaperOpen && !Passing && !Travelling &&
-                Event.current.type == EventType.MouseDown && _heroBadge.Contains(Event.current.mousePosition - _mapOrigin))
+                Event.current.type == EventType.MouseDown && Event.current.button == 0 && _heroBadge.Contains(Event.current.mousePosition - _mapOrigin) &&
+                !OnMapPanel(Event.current.mousePosition))
             {
-                _profileOpen = true;
+                StartMapDrag(Event.current.mousePosition);
+                _pressedHero = true;
                 Event.current.Use();
             }
             // So does clicking the fan count in the top bar: the fans by level.
@@ -2422,11 +2425,16 @@ namespace MusicWorld.UI
             _mapPan.y = MapMarginY + RY(at.y) - 0.5f * _h / TownH;
             ClampMapPan();
         }
-        float _mapDragDistance;
+        float _mapDragDistance, _mapDragStart;
+        bool _mapHeldSeen, _pressedHero; // the button's been seen down since the press; the press was on the hero
+        /// <summary>Moving less than this between press and release is a click, not a drag.</summary>
+        const float MapClickSlop = 8f;
+        /// <summary>Seconds the mouse's own state may lag behind the press.</summary>
+        const float MapPressLag = 0.25f;
         Vector2 _lastMouse;
 
         /// <summary>A click on the map counts only if the mouse didn't drag the map around first.</summary>
-        bool MapClickOk => _mouseInMap && _mapDragDistance < 8f && !Passing;
+        bool MapClickOk => _mouseInMap && _mapDragDistance < MapClickSlop && !Passing;
 
         /// <summary>The last map click: 1 left (walk there), 2 right (choose how to get there).</summary>
         int _mapClick;
@@ -2509,24 +2517,43 @@ namespace MusicWorld.UI
             return GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk ? 1 : 0;
         }
 
+        /// <summary>Over one of the panels on top of the map (the open-now list, the controls, the visit button).</summary>
+        bool OnMapPanel(Vector2 mouse) => _openList.Contains(mouse) || _mapStrip.Contains(mouse) || _visitRect.Contains(mouse);
+
+        void StartMapDrag(Vector2 mouse)
+        {
+            _mapDragging = true;
+            _mapHeldSeen = false;
+            _pressedHero = false;
+            _mapDragStart = Time.unscaledTime;
+            _mapDragDistance = 0f;
+            _lastMouse = mouse;
+        }
+
         void HandleMapPanning(Rect map)
         {
             var e = Event.current;
-            _mouseInMap = !_mapInert && map.Contains(e.mousePosition) && !_openList.Contains(e.mousePosition) && !_mapStrip.Contains(e.mousePosition) && !_visitRect.Contains(e.mousePosition);
+            _mouseInMap = !_mapInert && map.Contains(e.mousePosition) && !OnMapPanel(e.mousePosition);
             if (_mapInert) return; // behind a popup: no dragging or scrolling
             if (e.type == EventType.MouseDown && e.button == 0 && _mouseInMap)
-            {
-                _mapDragging = true;
-                _mapDragDistance = 0f;
-                _lastMouse = e.mousePosition;
-            }
+                StartMapDrag(e.mousePosition);
             else if (_mapDragging)
             {
                 // Follow the mouse while the left button is held, read from the mouse itself: the map's buttons
                 // (pins, buildings) take the click's own events, so drag and release events can't be relied on.
                 var mouse = UnityEngine.InputSystem.Mouse.current;
-                bool held = mouse != null ? mouse.leftButton.isPressed : e.type != EventType.MouseUp;
-                if (!held) _mapDragging = false;
+                // The mouse itself can be a moment behind the press that started this, so "not held" only counts as
+                // letting go once it has been seen held (or enough time has gone by).
+                bool pressed = mouse != null && mouse.leftButton.isPressed;
+                if (pressed) _mapHeldSeen = true;
+                bool letGo = e.type == EventType.MouseUp ||
+                    mouse != null && !pressed && (_mapHeldSeen || Time.unscaledTime - _mapDragStart > MapPressLag);
+                if (letGo)
+                {
+                    _mapDragging = false;
+                    if (_pressedHero && _mapDragDistance < MapClickSlop && !Passing && !Travelling) _profileOpen = true;
+                    _pressedHero = false;
+                }
                 else if (e.type == EventType.MouseDrag || e.type == EventType.Repaint)
                 {
                     var delta = e.mousePosition - _lastMouse;
