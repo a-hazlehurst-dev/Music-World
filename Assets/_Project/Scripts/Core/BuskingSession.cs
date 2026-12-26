@@ -656,7 +656,7 @@ namespace MusicWorld.Core
             bool late = GameClock.MinuteOfDay > job.StartHour * 60;
             float share = minutes / (job.ShiftHours * 60f);
             int wait = Mathf.Max(0, job.StartHour * 60 - GameClock.MinuteOfDay);
-            GameClock.Advance(wait);    // early: wait for the shift to start, resting meanwhile
+            GameClock.Advance(wait, true);    // early: wait for the shift to start, resting meanwhile
             Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Career.RestEnergyHere * wait / 60f);
             GameClock.Advance(minutes); // (the usual hunger as time passes)
             Career.GetHungry(JobCentre.HungerPerWorkHour * minutes / 60f);
@@ -731,7 +731,7 @@ namespace MusicWorld.Core
         {
             if (!CanRest) return;
             Walk(Career.Home);
-            GameClock.Advance(60);
+            GameClock.Advance(60, true);
             Career.Location = Career.Home;
             Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Career.NapEnergy);
             Career.ChangeHealth(Career.HealthPerRest);
@@ -743,7 +743,7 @@ namespace MusicWorld.Core
         public void RestHere()
         {
             float gain = Career.RestEnergyHere;
-            GameClock.Advance(60);
+            GameClock.Advance(60, true);
             Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + gain);
             Career.ChangeHealth(Career.HealthPerRest * 0.5f); // not as good as resting at home
             DropExpiredPermits();
@@ -969,7 +969,7 @@ namespace MusicWorld.Core
             if (permit != null && GameClock.Minutes < permit.StartMinutes)
             {
                 Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + WaitRestEnergy(permit.StartMinutes - GameClock.Minutes));
-                GameClock.AdvanceTo(permit.StartMinutes);
+                GameClock.AdvanceTo(permit.StartMinutes, true);
             }
             RefreshTimeOfDay();
             ClearStreet();

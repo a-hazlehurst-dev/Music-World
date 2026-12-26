@@ -38,18 +38,18 @@ namespace MusicWorld.Core
         /// <summary>Sets the clock straight from a saved game.</summary>
         public static void LoadMinutes(int minutes) => Minutes = minutes;
 
-        /// <summary>Time passes: the busker gets hungrier as it does.</summary>
-        public static void Advance(int minutes)
+        /// <summary>Time passes: the busker gets hungrier as it does. (Resting, being low on energy doesn't wear them down.)</summary>
+        public static void Advance(int minutes, bool resting = false)
         {
             if (minutes <= 0) return;
             Minutes += minutes;
             Career.GetHungry(Career.HungerPerHour * minutes / 60f);
-            Career.OnTimePassed(Minutes - minutes, Minutes); // short of sleep? might turn grumpy
+            Career.OnTimePassed(Minutes - minutes, Minutes, resting); // short of sleep? might turn grumpy
         }
 
-        public static void AdvanceTo(int absoluteMinutes)
+        public static void AdvanceTo(int absoluteMinutes, bool resting = false)
         {
-            if (absoluteMinutes > Minutes) Advance(absoluteMinutes - Minutes);
+            if (absoluteMinutes > Minutes) Advance(absoluteMinutes - Minutes, resting);
         }
 
         /// <summary>Sleep for a while: the clock moves on, and you wake up a bit peckish (less hungry than awake).</summary>

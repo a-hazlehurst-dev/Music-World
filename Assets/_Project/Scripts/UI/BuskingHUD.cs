@@ -5198,9 +5198,13 @@ namespace MusicWorld.UI
         bool _profileOpen;
 
         /// <summary>The hero's profile: who they are, how they're doing, their attributes and styles.</summary>
+        /// <summary>Why happiness and health are falling faster, when energy or food is below the mark on its bar ("" when neither is).</summary>
+        static string WearingDownText => !Career.Hungry && !Career.LowEnergy ? "" : "low " +
+            (Career.Hungry && Career.LowEnergy ? "energy and food" : Career.Hungry ? "food" : "energy") + ": happiness and health drop faster";
+
         /// <summary>
         /// The five needs as a row of meters (name above, bar below, no numbers), each with faint ticks where a
-        /// penalty starts. Used on the profile.
+        /// penalty starts, and how fast happiness and health are falling. Used on the profile.
         /// </summary>
         void DrawNeedMeters(Rect area)
         {
@@ -5224,6 +5228,8 @@ namespace MusicWorld.UI
                 var n = needs[i];
                 float cx = area.x + i * (cw + gap);
                 GUI.Label(new Rect(cx, area.y, cw, 24), $"<b>{n.name}</b>", _small);
+                float drop = n.name == "Happiness" ? Career.HappinessDrop() : n.name == "Health" ? Career.HealthDrop() : 0f;
+                if (drop > 0f) GUI.Label(new Rect(cx, area.y, cw, 24), $"<color={WorseColour}>-{drop:0} an hour</color>", new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
                 var bar = new Rect(cx, area.y + 26, cw, 16);
                 Pill(bar, Card);
                 FillBar(bar, Mathf.Clamp01(n.fill), n.colour);
@@ -5271,6 +5277,7 @@ namespace MusicWorld.UI
             if (Career.Grumpy) effects.Add($"grumpy: powers -{Mathf.RoundToInt((1f - Career.GrumpyPowerFactor) * 100)}%");
             if (Career.Unwell) effects.Add($"unwell: powers -{Mathf.RoundToInt((1f - Career.UnwellPowerFactor) * 100)}%" + (Career.TooIll ? ", too ill to play" : ""));
             if (Career.FeelingLow) effects.Add($"feeling low: powers -{Mathf.RoundToInt((1f - Career.LowPowerFactor) * 100)}%");
+            if (WearingDownText != "") effects.Add(WearingDownText);
             GUI.Label(new Rect(x, y, w, 34), "<b>Condition</b>", _text);
             GUI.Label(new Rect(x + 170, y + 4, w - 170, 30), (Career.InGreatSpirits ? $"great spirits: powers +{Mathf.RoundToInt((Career.HappyPowerFactor - 1f) * 100)}%   ·   " : "") +
                 (effects.Count == 0 ? "<b>on top form</b>: no penalties" : $"<color=#B03A2E>{string.Join(", ", effects)}</color>"), _small);
@@ -6203,6 +6210,7 @@ namespace MusicWorld.UI
             y += 76;
             string sleepNote = Career.Grumpy ? "<color=#B03A2E><b>Grumpy</b> from lack of sleep: powers down until you sleep an hour or more.</color>"
                 : Career.Sleepy ? "<color=#B03A2E>Very sleepy: you may turn grumpy. Sleepiness builds while you're awake and peaks at night.</color>"
+                : WearingDownText != "" ? $"<color={WorseColour}>L{WearingDownText.Substring(1)}. {(Career.Hungry && Career.LowEnergy ? "Eat, then rest or sleep." : Career.Hungry ? "Have something to eat." : "Rest or sleep.")}</color>"
                 : "Sleepiness: builds while awake, drains in sleep, and follows your body clock (sleepiest 2-6am, most alert early evening).";
             GUI.Label(new Rect(x, y, w, 30), sleepNote != "" ? sleepNote : $"Rest passes an hour (handy while waiting for things to open). Town Hall today: {TownHall.HoursText(GameClock.Weekday)}. Sleeping lasts until your energy is full.", _small);
             y += 44;

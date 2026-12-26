@@ -282,6 +282,7 @@ namespace MusicWorld.Core
         public static float RestEnergyHere => Location == Home ? NapEnergy : RestAwayEnergy;
         /// <summary>Below this the busker is worn out and strums more slowly.</summary>
         public const float TiredThreshold = 40f;
+        public static bool LowEnergy => Energy < TiredThreshold;
         public static float Energy = MaxEnergy;
         /// <summary>You can still play with less than a set's worth of energy, just less well: only completely spent stops you.</summary>
         public const float MinGigEnergy = 5f;
@@ -521,15 +522,15 @@ namespace MusicWorld.Core
         }
 
         /// <summary>Awake as time passes: pressure builds, and each hour while very sleepy there's a chance of turning grumpy.</summary>
-        public static void OnTimePassed(int from, int to)
+        public static void OnTimePassed(int from, int to, bool resting = false)
         {
             int prev = from;
             for (int hour = from / 60 + 1; hour * 60 <= to; hour++)
             {
                 SleepPressure = UnityEngine.Mathf.Min(100f, SleepPressure + PressurePerHourAwake * (hour * 60 - prev) / 60f);
                 prev = hour * 60;
-                HappinessHour();
-                HealthHour();
+                HappinessHour(resting);
+                HealthHour(resting);
                 if (Grumpy) continue;
                 float over = UnityEngine.Mathf.Clamp01((SleepinessWith(SleepPressure, prev % GameClock.MinutesPerDay) - GrumpyFrom) / (100f - GrumpyFrom));
                 if (over > 0f && UnityEngine.Random.value < GrumpyChancePerHour * over)
