@@ -102,12 +102,14 @@ namespace MusicWorld.World
         Busker _busker;
         BuskingSession _session;
 
-        /// <summary>People walking together. They act as one: if one stops to listen, the rest come too.</summary>
+        /// <summary>People walking together. They act as one: if one stops to listen, the rest come too, and they walk
+        /// and leave together at one pace. (Only fans stay behind, to the end of the set.)</summary>
         public sealed class Group
         {
             public readonly List<PasserBy> Members = new List<PasserBy>();
             public bool HasSpot;
             public Vector3 Spot; // where the group gathers in the crowd
+            public bool Moaned;  // someone has said they want to get away from the music
             public bool HasDoor;
             public Vector3 Door;  // the shop or pub door the group is heading for
 
@@ -422,8 +424,8 @@ namespace MusicWorld.World
             {
                 case State.Walking:
                     if (MyGroup.Patrons) { UpdatePatron(dt); break; }
-                    bool hurrying = Hurrying;
-                    float speed = hurrying ? _speed * HurryFactor * CrowdSlowFactor() : GroupWalkSpeed();
+                    bool hurrying = GroupUpset;
+                    float speed = GroupWalkSpeed() * (hurrying ? HurryFactor : 1f);
                     // A stop on the way: a bench, a tree, a bin, a shop window...
                     if (!hurrying && MyGroup.HasVisit && !MyGroup.VisitDone && (MyGroup.Visit.Stand.x - transform.position.x) * _direction < VisitTurnDistance)
                     {
@@ -490,16 +492,13 @@ namespace MusicWorld.World
                     {
                         bool dislikes = _busker.CurrentGenre == LeastFavouriteGenre;
                         _boredom += dt * (dislikes ? DislikeBoredomRate : 1f);
-                        if (_boredom > _patience)
+                        // The group goes as one, unless a friend is loving this: then they wait for them.
+                        if (_boredom > _patience && !FriendWantsToStay())
                         {
-                            _hurriesOff = dislikes;
-                            bool inGroup = GroupSize() > 1;
-                            FloatingText.Bubble(transform, Pick(inGroup ? GroupBoredLines : BoredLines),
+                            FloatingText.Bubble(transform, Pick(GroupSize() > 1 ? GroupBoredLines : BoredLines),
                                 new Color(0.45f, 0.47f, 0.55f), 1.6f, 15);
-                            _session.OnWalkedAway();
-                            Leave();
-                            // They try to take the rest of the group with them.
-                            if (inGroup) LeaveWithGroup();
+                            GoTogether(true);
+                            break;
                         }
                     }
                     else
@@ -507,26 +506,22 @@ namespace MusicWorld.World
                         _boredom = Mathf.Max(0f, _boredom - dt);
                     }
 
-                    if (CurrentState == State.Listening && _listenTimeLeft <= 0f)
+                    if (_listenTimeLeft <= 0f && !_heardEnough)
                     {
+                        _heardEnough = true;
                         // Happy listeners who enjoyed their style throw in an extra tip on the way out.
                         if (_enjoyedTime >= BonusTipAfter && Random.value < (IsFan ? BonusTipChanceFan : BonusTipChance))
                         {
                             // They pop a coin in the case on their way out.
                             FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.55f, 0.38f), 1.5f, 15);
                             _tipToDrop = Money.Tip(_tipBase);
-                            _leaveAfterTip = true;
-                            SayGoodbyeToFans(this, 0.8f);
                             break;
                         }
-                        else if (Random.value < 0.5f)
-                        {
+                        if (Random.value < 0.5f)
                             FloatingText.Bubble(transform, Pick(HappyLeaveLines), new Color(0.2f, 0.55f, 0.38f), 1.5f, 15);
-                        }
-                        // Leaving a fan friend behind? They have a quick chat.
-                        SayGoodbyeToFans(this, 0.8f);
-                        Leave();
                     }
+                    // Off once all the friends who stopped have heard enough.
+                    if (_heardEnough && !FriendStillListening()) GoTogether(false);
                     break;
 
                 case State.Following:
@@ -543,9 +538,18 @@ namespace MusicWorld.World
                         _session.OnPassedBy();
                         Leave();
                     }
+                    else if (IsAngry && !MyGroup.Patrons && !FriendWantsToStay()) GoTogether(true);
                     break;
 
                 case State.Visiting:
+                    if (!MyGroup.Patrons && GroupUpset)
+                    {
+                        // Never mind that: the whole group gets going.
+                        MyGroup.VisitDone = true;
+                        EndVisitProps();
+                        CurrentState = State.Walking;
+                        break;
+                    }
                     UpdateVisit(dt);
                     break;
 
@@ -572,7 +576,7 @@ namespace MusicWorld.World
                 case State.Leaving:
                 {
                     // Back on their way to where they were going before the busker stopped them.
-                    float leaveSpeed = _speed * (_hurriesOff ? HurryFactor : 1.2f);
+                    float leaveSpeed = GroupLeaveSpeed();
                     _rig.ResetSway();
                     _rig.Walk(leaveSpeed, dt);
                     if (MyGroup.HasDoor)
@@ -905,10 +909,19 @@ namespace MusicWorld.World
             float slowest = _speed * CrowdSlowFactor();
             foreach (var m in MyGroup.Members)
             {
-                if (m == null || m == this || m.CurrentState != State.Walking || m.Hurrying) continue; // (not anyone hurrying ahead)
+                if (m == null || m == this || m.CurrentState != State.Walking) continue;
                 slowest = Mathf.Min(slowest, m._speed * m.CrowdSlowFactor());
             }
             return slowest;
+        }
+
+        /// <summary>Leaving the busker they go a little quicker, still at the slowest one's pace.</summary>
+        float GroupLeaveSpeed()
+        {
+            float slowest = _speed;
+            foreach (var m in MyGroup.Members)
+                if (m != null && m.CurrentState == State.Leaving) slowest = Mathf.Min(slowest, m._speed);
+            return slowest * (_hurriesOff ? HurryFactor : 1.2f);
         }
 
         /// <summary>The crowd gets in the way: walkers near listeners slow down.</summary>
@@ -979,7 +992,11 @@ namespace MusicWorld.World
                 else if (IsOfficer) WinOverOfficer(genre);
                 else Defeat(critical, liked, genre == LeastFavouriteGenre);
             }
-            else if (IsAngry) StormOff();
+            else if (IsAngry && !MyGroup.Patrons && !IsReporter && !IsOfficer && !MyGroup.Moaned && GroupSize() > 1)
+            {
+                MyGroup.Moaned = true;
+                FloatingText.Bubble(transform, Pick(GroupBoredLines), new Color(0.45f, 0.47f, 0.55f), 1.6f, 15, false, 0.8f);
+            }
             UpdateBar();
         }
 
@@ -1054,7 +1071,7 @@ namespace MusicWorld.World
             // The rest of the group follows them over, still to be won over one by one.
             foreach (var friend in group.Members)
             {
-                if (friend == null || friend == this || friend.Hurrying || (friend.CurrentState != State.Walking && friend.CurrentState != State.Visiting)) continue;
+                if (friend == null || friend == this || (friend.CurrentState != State.Walking && friend.CurrentState != State.Visiting)) continue;
                 friend.EndVisitProps();
                 friend.CurrentState = State.Following;
                 friend._listenSpot = friend.SpotInGroup();
@@ -1108,14 +1125,13 @@ namespace MusicWorld.World
         // ---- Tipping at the guitar case, and keeping near the busker ----
 
         decimal _tipToDrop;
-        bool _leaveAfterTip;
         float _caseSide = 1f, _dropPause;
 
         /// <summary>A tip still on its way to the case (counted at the end of the set if they don't get there).</summary>
         public decimal PendingTip => _tipToDrop;
         public void ForgetPendingTip() => _tipToDrop = 0;
 
-        /// <summary>Walk to the side of the guitar case, pause, drop the coins in, then go back to listening (or leave).</summary>
+        /// <summary>Walk to the side of the guitar case, pause, drop the coins in, then go back to the others.</summary>
         void WalkToCase(float dt)
         {
             var spot = _busker.CasePosition + new Vector3(_caseSide * 0.85f, 0.1f, 0f);
@@ -1133,7 +1149,6 @@ namespace MusicWorld.World
             _tipToDrop = 0;
             FloatingText.Popup(_busker.CasePosition + Vector3.up * 0.3f, "+" + Money.Text(tip), Palette.Leaf, 18);
             _session.OnTipDropped(tip);
-            if (_leaveAfterTip) Leave();
         }
 
         /// <summary>Furthest a listening group stands from the busker (across; less up and down), well inside the range.</summary>
@@ -1176,81 +1191,75 @@ namespace MusicWorld.World
             return n + (CurrentState == State.Leaving ? 1 : 0);
         }
 
-        // ---- Getting away from music they can't stand ----
+        // ---- Leaving together, and getting away from music they can't stand ----
 
-        /// <summary>How much faster someone walks to get away from their least favourite style, and how much sooner a listener gives up on it.</summary>
-        const float HurryFactor = 1.6f, DislikeBoredomRate = 3f;
-        /// <summary>Chance a friend goes along with someone who wants to leave, and if they love what's playing. (Fans never do.)</summary>
-        const float FollowChance = 0.75f, FollowChanceLoves = 0.25f;
+        /// <summary>How much faster someone on their own walks to get away from their least favourite style, and how much
+        /// faster a whole group does when one of them can't stand it.</summary>
+        const float HurryFactorAlone = 1.6f, HurryFactorGroup = 1.3f;
+        /// <summary>How much sooner a listener gives up on their least favourite style.</summary>
+        const float DislikeBoredomRate = 3f;
 
-        bool _hurriesOff;    // stopped listening because they can't stand this style
-        PasserBy _urgedBy;   // the friend who talked them into hurrying past
-        bool _stormedOff;
+        float HurryFactor
+        {
+            get
+            {
+                foreach (var m in MyGroup.Members)
+                    if (m != null && m != this && m.CurrentState == CurrentState) return HurryFactorGroup;
+                return HurryFactorAlone;
+            }
+        }
 
-        /// <summary>Hurrying past, as long as the style they (or the friend who talked them into it) can't stand is playing.</summary>
-        bool Hurrying => IsAngry || (_urgedBy != null && _urgedBy.IsAngry);
+        bool _hurriesOff;   // left the busker with someone who can't stand this style
+        bool _heardEnough;  // listened for as long as they wanted to; waiting for any friends who haven't
 
-        bool GoesAlong() => !IsFan && Random.value < (_busker.CurrentGenre == PreferredGenre ? FollowChanceLoves : FollowChance);
+        /// <summary>Someone in the group has been hit with the style they can't stand, and it's still playing.</summary>
+        bool GroupUpset
+        {
+            get
+            {
+                foreach (var m in MyGroup.Members) if (m != null && m.IsAngry) return true;
+                return false;
+            }
+        }
+
+        /// <summary>A friend who has stopped to listen is loving this style, or still has a tip to drop off: the group waits.</summary>
+        bool FriendWantsToStay()
+        {
+            foreach (var m in MyGroup.Members)
+                if (m != null && m != this && !m.IsFan && m.CurrentState == State.Listening &&
+                    (m._tipToDrop > 0 || (!m._heardEnough && _busker.CurrentGenre == m.PreferredGenre))) return true;
+            return false;
+        }
+
+        bool FriendStillListening()
+        {
+            foreach (var m in MyGroup.Members)
+                if (m != null && m != this && !m.IsFan && m.CurrentState == State.Listening && (m._tipToDrop > 0 || !m._heardEnough)) return true;
+            return false;
+        }
 
         /// <summary>
-        /// Just hit with the style they like least: they drop what they're doing, walk on faster and try to get the rest
-        /// of the group to come too. (Not in the pub, where nobody leaves because of the busker.)
+        /// Everyone from the group who's at the busker goes, won over or not. Only fans stay (and say so). Fed up, anyone
+        /// who hadn't heard enough counts as walking out.
         /// </summary>
-        void StormOff()
+        void GoTogether(bool fedUp)
         {
-            if (_stormedOff || MyGroup == null || MyGroup.Patrons || IsReporter || IsOfficer) return;
-            _stormedOff = true;
-            WalkOn();
-            if (GroupSize() <= 1) return;
-            bool anyone = false;
+            SayGoodbyeToFans(this, fedUp ? 1.4f : 0.8f);
+            var going = new List<PasserBy>();
+            bool hurry = false;
             foreach (var m in MyGroup.Members)
             {
-                if (m == null || m == this || m.Hurrying || m.CurrentState == State.Leaving || m.CurrentState == State.GoingInside || !m.GoesAlong()) continue;
-                anyone = true;
-                if (m.CurrentState == State.Listening)
-                {
-                    m._hurriesOff = true;
-                    _session.OnWalkedAway();
-                    m.Leave();
-                }
-                else
-                {
-                    m._urgedBy = this;
-                    m.WalkOn();
-                }
+                if (m == null || m.IsFan || (m.CurrentState != State.Listening && m.CurrentState != State.Following)) continue;
+                going.Add(m);
+                hurry |= m.LeastFavouriteGenre == _busker.CurrentGenre;
             }
-            if (anyone) FloatingText.Bubble(transform, Pick(GroupBoredLines), new Color(0.45f, 0.47f, 0.55f), 1.6f, 15, false, 0.8f);
-        }
-
-        /// <summary>From looking at something, or following friends over to the busker, back to walking down the street.</summary>
-        void WalkOn()
-        {
-            if (CurrentState != State.Visiting && CurrentState != State.Following) return;
-            EndVisitProps();
-            CurrentState = State.Walking;
-        }
-
-        /// <summary>Someone who's had enough asks their friends to come too: most do, but few who love what's playing (and fans stay, and say so).</summary>
-        void LeaveWithGroup()
-        {
-            SayGoodbyeToFans(this, 1.4f);
-            var staying = new List<PasserBy>();
-            foreach (var m in MyGroup.Members.ToArray())
+            foreach (var m in going)
             {
-                if (m == null || m == this || m.IsFan || (m.CurrentState != State.Listening && m.CurrentState != State.Following)) continue;
-                if (!m.GoesAlong()) { staying.Add(m); continue; }
-                m._hurriesOff = _hurriesOff;
-                if (m.CurrentState == State.Listening) _session.OnWalkedAway();
-                else
-                {
-                    m._barRoot.gameObject.SetActive(false);
-                    _session.OnPassedBy();
-                }
+                m._hurriesOff = hurry;
+                if (m.CurrentState == State.Following) _session.OnPassedBy();
+                else if (fedUp && !m._heardEnough) _session.OnWalkedAway();
                 m.Leave();
             }
-            // Anyone not won over yet, with nobody left there to stand with, walks on by themselves.
-            foreach (var m in staying)
-                if (m.CurrentState == State.Following && !m.AnyGroupMemberListening()) m.WalkOn();
         }
 
         /// <summary>
@@ -1596,7 +1605,7 @@ namespace MusicWorld.World
             g.Members.Add(this);
             MyGroup = g;
             _alreadyCounted = true;
-            _leaveAfterTip = false;
+            _heardEnough = false;
             _boredom = 0f;
             _rig.ResetSway();
             if (_barRoot != null) _barRoot.gameObject.SetActive(!_wonOver && Resistance < _maxResistance);
