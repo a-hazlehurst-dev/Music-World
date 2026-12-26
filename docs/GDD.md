@@ -190,12 +190,14 @@ Between a venue's briefing and the set, the player sets up. **[Prototype]**
     and in a rounder tone; its attack notes are a melody high up the neck. The hero holds a blue electric bass, on the
     map too, and the music store has a Bass tab. No skill of its own yet, like the guitar. Sim (40 sets x 8):
     about 2.2 win-overs a set, the same as a guitarist. **[Prototype]**
-  - **The keyboard:** **quick, light notes** at one person: 30% less damage each, 30% less time between them, drawn
-    smaller. It stands on a crossed stand, so like the drummer the hero **can't walk about**, and makes up for it with a
-    25% larger range (6.5). A landed note gives 30% less experience, so it levels at the same pace. An electric piano
+  - **The keyboard:** **quick chain lightning notes**: each hits one person, then bounces with a crackle of lightning to
+    the nearest other person within 3.5 of them, for 70% as much. With nobody near enough it stops at the first. They're
+    light, 44% less damage each than a guitar note, with 30% less time between them, and drawn smaller, with a glow and a
+    trail. The police are never bounced to. The Chain Chord is still the bigger, stronger one. It stands on a crossed stand, so like the drummer the hero **can't walk about**, and makes up for it with a
+    25% larger range (6.5). A landed note gives 30% less experience (once a note for the hero, not again for the bounce), so it levels at the same pace. An electric piano
     sound made in code, with both hands: Folk rippling broken chords, Pop a chord on every beat, Rock pounding eighths,
     Blues boogie-woogie. The hero's hands take turns on the keys; it shows on the map too, and has its own store tab. No
-    skill yet. Sim (40 sets x 4): about 2.3 win-overs a set, the same as a guitarist. **[Prototype]**
+    skill yet. Sim (40 sets x 8): about 2.2 win-overs a set, the same as a guitarist. **[Prototype]**
   - **The drummer plays with their sticks:** each stick turns about its grip, snapping down onto its drum (left:
     snare, right: hi-hat) on a stroke and bouncing back up. They follow the backing beat stroke by stroke (snare,
     toms and fills on the left; hats, ride, shaker and crashes on the right), strike the hat on every counted hit

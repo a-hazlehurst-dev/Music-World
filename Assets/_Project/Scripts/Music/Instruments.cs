@@ -4,7 +4,8 @@ namespace MusicWorld.Music
 {
     /// <summary>
     /// How each instrument plays in a set, against the guitar's 1. The bass plays slow notes that each hit everyone in a cone
-    /// (see SoundCone); the keyboard quick, light ones. The drums and their bombs have more of their own numbers in Busker and NoteProjectile.
+    /// (see SoundCone); the keyboard quick, light ones that bounce on to a second
+    /// person (see NoteProjectile). The drums and their bombs have more of their own numbers in Busker and NoteProjectile.
     /// </summary>
     public static class Instruments
     {
@@ -25,10 +26,10 @@ namespace MusicWorld.Music
 
         /// <summary>How hard a note hits, and how long there is between notes. (A bass note
         /// loses strength on the way and to the sides: see SoundCone.)</summary>
-        public static float DamageFactor => Pick(1.35f, 0.7f);
+        public static float DamageFactor => Pick(1.35f, 0.56f);
         public static float IntervalFactor => Pick(1.4f, 0.7f);
         /// <summary>Why, for the breakdowns on the profile.</summary>
-        public static string DamageReason => Career.Instrument == Instrument.Bass ? "Bass guitar (spread over a cone)" : "Keyboard (light notes)";
+        public static string DamageReason => Career.Instrument == Instrument.Bass ? "Bass guitar (spread over a cone)" : "Keyboard (light notes that bounce)";
         public static string SpeedReason => Career.Instrument == Instrument.Bass ? "Bass guitar (slow notes)" : "Keyboard (quick notes)";
         /// <summary>How far the music carries: furthest for the two that can't be walked about with.</summary>
         public static float RangeFactor => Pick(1.15f, 1.25f, Player.Busker.DrumRangeFactor);

@@ -21,14 +21,16 @@ namespace MusicWorld.Music
         {
             var go = new GameObject("ChainBolt");
             go.transform.position = Vector3.zero;
-            const int segments = 6;
-            var points = new Vector3[segments + 1];
             Vector3 along = to - from;
+            // A short hop gets fewer, smaller zigzags, or it's a scribble.
+            int segments = Mathf.Clamp(Mathf.RoundToInt(along.magnitude * 4f), 3, 6);
+            float jag = Mathf.Clamp(along.magnitude / 1.5f, 0.35f, 1f);
+            var points = new Vector3[segments + 1];
             Vector3 side = new Vector3(-along.y, along.x, 0f).normalized;
             for (int i = 0; i <= segments; i++)
             {
                 float t = i / (float)segments;
-                float jitter = i == 0 || i == segments ? 0f : (i % 2 == 0 ? 1f : -1f) * Random.Range(0.15f, 0.3f);
+                float jitter = i == 0 || i == segments ? 0f : (i % 2 == 0 ? 1f : -1f) * Random.Range(0.15f, 0.3f) * jag;
                 points[i] = from + along * t + side * jitter;
             }
             for (int i = 0; i < segments; i++)
