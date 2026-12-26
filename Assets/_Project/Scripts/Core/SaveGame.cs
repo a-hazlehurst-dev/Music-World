@@ -38,6 +38,7 @@ namespace MusicWorld.Core
         public List<Shift> Shifts = new List<Shift>();
         public List<FineData> Fines = new List<FineData>();
         public List<string> Inventory = new List<string>();
+        public List<VenueSpot> Spots = new List<VenueSpot>(); // empty in a save from before the prep stage
         public List<PermitData> Permits = new List<PermitData>();
         public bool HasPendingArticle;
         public Article PendingArticle;
@@ -104,6 +105,7 @@ namespace MusicWorld.Core
             foreach (var kv in ShiftWorkedDay) d.Shifts.Add(new SaveData.Shift { Job = kv.Key, Day = kv.Value });
             foreach (var f in Fines) d.Fines.Add(new SaveData.FineData { Base = f.Base, Day = f.Day, Venue = f.Venue });
             d.Inventory.AddRange(Inventory);
+            d.Spots.AddRange(Spots);
             foreach (var p in Permits)
                 d.Permits.Add(new SaveData.PermitData { VenueIndex = p.VenueIndex, Day = p.Day, StartHour = p.StartHour, Hours = p.Hours, AllDay = p.AllDay });
             d.FanBook.AddRange(FanBook);
@@ -155,6 +157,7 @@ namespace MusicWorld.Core
             foreach (var s in d.Shifts) ShiftWorkedDay[s.Job] = s.Day;
             foreach (var f in d.Fines) Fines.Add(new Fine { Base = f.Base, Day = f.Day, Venue = f.Venue });
             Inventory.AddRange(d.Inventory);
+            if (d.Spots != null) Spots.AddRange(d.Spots);
             foreach (var p in d.Permits)
                 Permits.Add(new Permit { VenueIndex = p.VenueIndex, Day = p.Day, StartHour = p.StartHour, Hours = p.Hours, AllDay = p.AllDay });
             PendingArticle = d.HasPendingArticle ? FromData(d.PendingArticle) : null;

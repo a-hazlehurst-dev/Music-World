@@ -191,6 +191,9 @@ namespace MusicWorld.UI
                 case BuskingSession.Phase.Briefing:
                     DrawBriefing();
                     break;
+                case BuskingSession.Phase.Prep:
+                    DrawPrep();
+                    break;
                 case BuskingSession.Phase.TownHall:
                     DrawTownHall();
                     break;
@@ -6656,14 +6659,12 @@ namespace MusicWorld.UI
             }
             else if (early)
             {
-                GUI.Label(new Rect(x, y, w, 30), $"It's {GameClock.TimeText}. You're early: wait until {GameClock.Format(permit.StartHour * 60)} for your permit, or play now without it (£{BuskingSession.NoPermitFine} fine if the police check).", _small);
+                GUI.Label(new Rect(x, y, w, 30), $"It's {GameClock.TimeText}. You're early: wait until {GameClock.Format(permit.StartHour * 60)} for your permit, or set up now without it (£{BuskingSession.NoPermitFine} fine if the police check).", _small);
                 y += 34;
             }
             else if (permit != null && permit.Hours > 1)
             {
-                int setMins = permit.SetMinutesAt(GameClock.Minutes);
-                string thisSet = setMins >= GameClock.SetMinutes ? "this set is an hour" : $"only {setMins} minutes left, so this set is short";
-                GUI.Label(new Rect(x, y, w, 30), $"Permit until {GameClock.Format(permit.StartHour * 60 + permit.Hours * 60)}: {thisSet}. Leave and come back any time before then.", _small);
+                GUI.Label(new Rect(x, y, w, 30), $"Permit until {GameClock.Format(permit.StartHour * 60 + permit.Hours * 60)}: {permit.EndMinutes - GameClock.Minutes} minutes left, including setting up. Leave and come back any time before then.", _small);
                 y += 34;
             }
             if (offPeak)
@@ -6711,21 +6712,21 @@ namespace MusicWorld.UI
             if (early)
             {
                 float half = (sw - 12) / 2;
-                if (Button(new Rect(sx, panel.yMax - 100, half, 66), blocked ? blockedLabel : "Play now, no permit", blocked ? Disabled : Palette.Butter, !blocked))
-                    _session.StartSet(false);
+                if (Button(new Rect(sx, panel.yMax - 100, half, 66), blocked ? blockedLabel : "Set up now, no permit", blocked ? Disabled : Palette.Butter, !blocked))
+                    _session.BeginPrep(false);
                 // Waiting rests you (energy back at the resting rate), so it can get you past "too tired".
                 int waitMins = permit.StartMinutes - GameClock.Minutes;
                 float waitGain = Mathf.Min(Career.MaxEnergy - Career.Energy, BuskingSession.WaitRestEnergy(waitMins));
                 bool waitBlocked = Career.Starving || Career.TooIll || Career.Energy + waitGain < Career.MinGigEnergy;
                 string waitLabel = waitBlocked ? blockedLabel
-                    : $"Wait until {GameClock.Format(permit.StartHour * 60)} and start" + (waitGain >= 1f ? $"\n<size=16>resting  +{waitGain:0} energy</size>" : "");
+                    : $"Set up for {GameClock.Format(permit.StartHour * 60)}" + (waitGain >= 1f ? $"\n<size=16>then rest till it starts</size>" : "");
                 if (Button(new Rect(sx + half + 12, panel.yMax - 100, half, 66), waitLabel, waitBlocked ? Disabled : Palette.Coral, !waitBlocked))
-                    PassTime(waitMins, "Waiting (resting)", () => _session.StartSet());
+                    _session.BeginPrep(true);
             }
             else if (Button(new Rect(sx, panel.yMax - 100, sw, 66),
-                    blocked ? blockedLabel : pub ? $"Pay £{venueHere.EntryFee} and play" : permit == null ? "Start set without a permit" : "Start set",
+                    blocked ? blockedLabel : pub ? $"Set up to play (£{venueHere.EntryFee})" : permit == null ? "Set up without a permit" : "Set up",
                     blocked ? Disabled : permit == null ? Palette.Butter : Palette.Coral, !blocked))
-                _session.StartSet(permit != null);
+                _session.BeginPrep(permit != null);
         }
 
         /// <summary>

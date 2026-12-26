@@ -23,10 +23,30 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 ## Core loop
 
 1. Buy a permit for a location, day and time slot at the Town Hall, or busk without one and risk a £10 police fine. **[Prototype]**
-2. Play the set. Passers-by walk past; your music "attacks" them. **[Prototype]**
-3. Win them over for tips and fans. **[Prototype]**
-4. Spend tips on upgrades; fan count opens new venues and better equipment. **[Prototype: upgrades. Later: venues and equipment]**
-5. When the set ends, go straight back to the town map (with a short summary of the set) and plan the next one. **[Prototype]**
+2. Set up: pick where the busker plays at the venue, and put out anything else you own (see Setting up). **[Prototype]**
+3. Play the set. Passers-by walk past; your music "attacks" them. **[Prototype]**
+4. Win them over for tips and fans. **[Prototype]**
+5. Spend tips on upgrades; fan count opens new venues and better equipment. **[Prototype: upgrades. Later: venues and equipment]**
+6. When the set ends, go straight back to the town map (with a short summary of the set) and plan the next one. **[Prototype]**
+
+## Setting up (the prep stage)
+
+Between a venue's briefing and the set, the player sets up. **[Prototype]**
+
+- **Placing:** click the ground to put the busker (with their instrument and guitar case) there. The mouse shows a green or red
+  spot, the reason if it won't go there, and a ring for how far the music reaches. WASD, the arrow keys or a right-drag move the view.
+- **Items:** at the start the only item is the busker. Once they own the folding chair it's an item too: it goes within reach of
+  the busker, moves with them, and can be left packed. Later equipment joins the same tray.
+- **Time:** 5 game minutes for each item placed (`BuskingSession.PrepMinutesPerItem`), which pass when the set is started. Going back
+  costs nothing. The set is still an hour, unless a permit runs out first: a one-hour permit started on time gives 55 minutes with
+  just the busker. Arrive early and the setting up is done before the permit starts, so the set is a full hour. If too little
+  of the permit would be left (under 15 minutes), the screen says so and offers to play without it. The pub has to still be open when you're ready.
+- **Where:** not on the paths people walk along or just below them (the crowd needs room), on props, in a ticket queue, or by and
+  behind a station's gates. Indoors it's anywhere on the stage.
+- **Next time:** each venue remembers the last set-up (saved with the game), so starting again is one click. "Usual pitch" goes back to the middle.
+- **Balance** (simulated at the Market Square; 25 to 30 sets a spot for a guitarist, 160 for a drummer): a guitarist wins over about 8 people wherever they set up.
+  A drummer wins about 11 at the usual pitch and about 16 at the best spot tried, below the lower path (tips up by about half).
+- A guitarist can still walk about during the set. A drummer can't, so the spot matters more for them.
 
 ## The busker (hero)
 
@@ -59,7 +79,7 @@ dusk palette for evenings with lit windows and glowing street lamps. 1 tile = 1 
 - The busker can walk slowly about the scene during a set with WASD or the arrow keys (about 1.1 units a second,
   slower up and down the street), along most of the street; the range ring goes with them. While walking
   (and for a moment after) their powers are 20% weaker: damage, strumming speed, crit chance and Power Chord
-  charging. The range ring fades and a "Walking: powers -20%" badge shows. Each set starts back at the pitch. **[Prototype]**
+  charging. The range ring fades and a "Walking: powers -20%" badge shows. Each set starts at the spot picked while setting up. **[Prototype]**
   The open guitar case (where the tips land) stays put on the pitch while the busker walks about. **[Prototype]**
 - **Bigger scenes, following camera**: every venue is now 60 units wide (about three screens; it was 28). The
   props around the pitch (trees, benches, lamps, stalls, pillars...) repeat 21 units to each side, the shop/pub
@@ -541,7 +561,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
 - Between sets the player picks where to busk on a clickable town map. Every venue can always be visited,
   permit or not; walking there loads its scene. You can **busk anywhere, permit or not**: without a running
   permit the briefing warns "No permit for now" (and says when your permit there is) and the button reads
-  "Start set without a permit" (a one-hour set, right away). If a police officer checks while you're playing
+  "Set up without a permit" (a one-hour set, once set up). If a police officer checks while you're playing
   without one, you get a **£10 fine ticket** (not taken from your cash on the spot): a yellow ticket with a red band
   lands on the pavement left of the guitar case for the rest of the set, and the Last set card says to pay at the
   Town Hall within 7 days. While any fine is unpaid, a **fine
@@ -695,7 +715,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   - **Powers**: a button per style ("N points to spend") opens that style's skill tree here, where each power's
     button is "Lesson $X (1 pt · 1 hour)". **[Prototype]**
   - **Folding chair** (£30), the first item for sale: buying it puts it in your **Equipment** (the profile's
-    inventory section, renamed). From then on a wooden chair stands at the pitch (behind and left of the busker's
+    inventory section, renamed). From then on a wooden chair can be put out while setting up (at first behind and left of the busker's
     spot) at every set. Press **C** beside it to sit down: the busker drops onto the seat (legs tucked), the range
     ring shrinks, and while sitting the music's range is **25% smaller** (5.2 to 3.9) and, instead of the set's
     usual drain of 20 energy, they get back **15 energy per set**. You can't walk while sitting: the movement keys

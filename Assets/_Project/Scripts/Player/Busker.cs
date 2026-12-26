@@ -206,7 +206,7 @@ namespace MusicWorld.Player
             // Open guitar case in front, collecting coins. It stays put on the pitch when the busker walks about
             // (it isn't a child of the busker), and sorts by its own height on the pavement.
             var guitarCase = new GameObject("GuitarCase").transform;
-            guitarCase.position = transform.position + new Vector3(0f, -0.75f, 0f);
+            guitarCase.position = transform.position + CaseOffset;
             YSort.Add(guitarCase.gameObject, true);
             PlaceholderArt.CreateRounded("Case", 0.2f, Palette.Ink, guitarCase, Vector3.zero, new Vector2(1.15f, 0.42f), 10);
             PlaceholderArt.CreateRounded("Lining", 0.14f, Palette.CaseLining, guitarCase, Vector3.zero, new Vector2(0.98f, 0.28f), 11);
@@ -306,6 +306,18 @@ namespace MusicWorld.Player
         {
             StandUp();
             if (_chair != null) _chair.gameObject.SetActive(show && HasChair);
+        }
+
+        /// <summary>Where the chair goes unless you put it somewhere else, for a busker playing at this spot.</summary>
+        public static Vector3 UsualChairSpot(Vector3 pitch) => pitch + ChairOffset;
+        public Vector3 ChairPosition => _chair != null ? _chair.position : UsualChairSpot(_pitch);
+
+        /// <summary>Stand the chair here (on show or not).</summary>
+        public void MoveChair(Vector3 at)
+        {
+            if (_chair == null) return;
+            _chair.position = at;
+            _chair.GetComponent<YSort>().Apply(); // it doesn't sort itself every frame
         }
 
         void SitDown()
@@ -876,6 +888,23 @@ namespace MusicWorld.Player
             FloatingText.Popup(transform.position + Vector3.up * 0.8f, "CHAIN CHORD!", Genres.ColorOf(CurrentGenre), 20);
         }
 
+        /// <summary>The spot the busker plays from, with the guitar case in front of it.</summary>
+        public Vector3 Pitch => _pitch;
+        /// <summary>From the pitch to the guitar case.</summary>
+        public static readonly Vector3 CaseOffset = new Vector3(0f, -0.75f, 0f);
+
+        /// <summary>Set up here from now on: the busker, the guitar case and the tickets beside it all move.</summary>
+        public void SetPitch(Vector3 at)
+        {
+            _pitch = at;
+            Vector3 atCase = at + CaseOffset;
+            _coinParent.position = atCase;
+            _permitTicket.position = atCase + TicketOffset;
+            _fineTicket.position = atCase + new Vector3(-TicketOffset.x, TicketOffset.y, 0f);
+            foreach (var t in new[] { _coinParent, _permitTicket, _fineTicket }) t.GetComponent<YSort>().Apply();
+            ReturnToPitch();
+        }
+
         /// <summary>Back to the pitch (start of each set).</summary>
         public void ReturnToPitch()
         {
@@ -883,6 +912,7 @@ namespace MusicWorld.Player
             _beatCount = 0; _rolling = false; // each set's count starts again on 1
             transform.position = _pitch;
             if (_ground != null) { _ground.position = _pitch; _ground.localScale = Vector3.one * InstrumentRangeFactor; }
+            if (_rangeRing != null) _rangeRing.enabled = _rangeFill.enabled = !VenueScene.Indoors;
             _movingFor = 0f;
             if (_look != null) _look.localPosition = Vector3.zero;
         }

@@ -163,6 +163,17 @@ namespace MusicWorld.World
             return (LaneLookAhead - clear) * 10f + Math.Abs(line - lane) + 0.5f * Math.Abs(line - y);
         }
 
+        /// <summary>Is a prop in the way of something this big (half sizes) standing at this spot?</summary>
+        public static bool Blocks(Vector3 spot, float rx, float ry)
+        {
+            foreach (var f in All)
+            {
+                float dx = (spot.x - f.X) / (f.Rx + rx), dy = (spot.y - f.Y) / (f.Ry + ry);
+                if (dx * dx + dy * dy < 1f) return true;
+            }
+            return false;
+        }
+
         /// <summary>
         /// A step from `from` to `to`, turned so it goes round any prop in the way (same length). To a goal that's in
         /// among some props (a bench to sit on, a stool at a table) it goes round to that side of them and straight in;
