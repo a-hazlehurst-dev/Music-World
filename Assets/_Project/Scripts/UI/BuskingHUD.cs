@@ -2300,21 +2300,24 @@ namespace MusicWorld.UI
                 if (_openListHover == i) Pill(row, Color.Lerp(Palette.Cream, VenueColor(v.Theme), 0.25f));
                 // A small copy of the venue's pin: its colour, with its icon on it.
                 var badge = new Rect(row.x + 2f, row.y + 6f, 34f, 34f);
-                Dot(new Rect(badge.x - 2f, badge.y - 2f, badge.width + 4f, badge.height + 4f), Palette.Cream);
+                // Busy: a gold border round it.
+                bool busyNow = BuskingSession.BusyNow(v) >= BuskingSession.BusyFrom;
+                float edge = busyNow ? 4f : 2f;
+                Dot(new Rect(badge.x - edge, badge.y - edge, badge.width + edge * 2f, badge.height + edge * 2f), busyNow ? BusyGold : Palette.Cream);
                 Dot(badge, VenueColor(v.Theme));
                 DrawVenueIcon(v, new Rect(badge.x + badge.width * 0.14f, badge.y + badge.height * 0.14f, badge.width * 0.72f, badge.height * 0.72f));
                 int close = v.ClosingHour(GameClock.Minutes);
                 string closes = close < 0 ? "off peak" : close >= 24 ? "all day" : close == 0 ? "till midnight" : $"till {GameClock.FormatHour(close)}";
                 if (v.AlwaysOpen && close >= 0 && close < 24) closes = "peak " + closes; // (it doesn't close)
-                bool docks = v.Theme == VenueTheme.Docks; // (whether there's a ship in goes on the end)
-                string away = i == Career.Location ? "you're here" : $"{_session.TravelTo(i)} min{(docks ? "" : " away")}";
+                if (v.Theme == VenueTheme.Docks && close >= 0) closes = Harbour.StatusText(true); // (busy only while a ship's in)
+                string away = i == Career.Location ? "you're here" : $"{_session.TravelTo(i)} min away";
                 // Long names (the underpasses) step down a size so they fit on one line inside the panel.
                 string name = $"<b>{v.Name}</b>";
                 float room = row.width - 52f;
                 if (_small.CalcSize(new GUIContent(name)).x > room) name = $"<size=16><b>{v.Name}</b></size>";
                 if (_small.CalcSize(new GUIContent(name)).x > room) name = $"<size=14><b>{v.Name}</b></size>";
                 GUI.Label(new Rect(row.x + 44f, row.y + 1f, row.width - 48f, 26f), name, _small);
-                GUI.Label(new Rect(row.x + 44f, row.y + 23f, row.width - 48f, 24f), $"<size=16>{closes} · {away}{(docks ? " · " + Harbour.StatusText(true) : "")}</size>", _small);
+                GUI.Label(new Rect(row.x + 44f, row.y + 23f, row.width - 48f, 24f), $"<size=16>{closes} · {away}</size>", _small);
                 if (Travelling || Passing || i == Career.Location) continue;
                 int venueIndex = i;
                 if (_mapInert) continue;
@@ -4633,6 +4636,7 @@ namespace MusicWorld.UI
         }
 
         static readonly Color OpenGreen = new Color(0.2f, 0.68f, 0.36f);
+        static readonly Color BusyGold = new Color(1f, 0.76f, 0.08f);
         static readonly Color OffPeakAmber = new Color(0.96f, 0.68f, 0.2f);
         static readonly Color ClosedRed = new Color(0.86f, 0.24f, 0.2f);
 

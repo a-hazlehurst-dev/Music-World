@@ -1169,11 +1169,16 @@ namespace MusicWorld.Core
                 int groupSize = SpawnGroup();
                 // Busier as the slot goes on, and a little busier each set.
                 float progress = 1f - TimeLeft / SetLength;
-                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / (CurrentVenue.SpawnMultiplier * CurrentVenue.CrowdAt(GameClock.Hour) * NewsCrowdFactor(CurrentVenue));
+                float interval = Mathf.Lerp(1.6f, 0.75f, progress) / (1f + 0.08f * Career.SetsPlayed) / BusyNow(CurrentVenue);
                 // Bigger groups mean a longer gap before the next, so the street doesn't flood.
                 _spawnTimer = interval * Random.Range(0.7f, 1.3f) * (1f + 0.6f * (groupSize - 1));
             }
         }
+
+        /// <summary>How many people a venue draws right now, compared to an ordinary venue at an ordinary hour (1).</summary>
+        public static float BusyNow(Venue venue) => venue.SpawnMultiplier * venue.CrowdAt(GameClock.Hour) * NewsCrowdFactor(venue);
+        /// <summary>From this, a venue counts as busy (a gold border in the open-now list).</summary>
+        public const float BusyFrom = 1.4f;
 
         /// <summary>Most groups already out on the street at the start of a set.</summary>
         public const int MaxGroupsAtStart = 6;
@@ -1187,7 +1192,7 @@ namespace MusicWorld.Core
         void PopulateStreet()
         {
             var venue = CurrentVenue;
-            float busy = venue.SpawnMultiplier * venue.CrowdAt(GameClock.Hour) * NewsCrowdFactor(venue);
+            float busy = BusyNow(venue);
             float interval = 1.6f / (1f + 0.08f * Career.SetsPlayed) / Mathf.Max(0.05f, busy);
             float meanGap = interval * 1.6f;                          // an average group is about two people
             float walk = 2f * (ViewHalfWidth + 1.2f);                  // from one spawn point to the other side

@@ -617,7 +617,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   mouse on one for 1 second, or click it, to see what's wrong and what to do; the venue card and the last set's summary go
   below that strip on the left, and popups on the map keep inside the free space, clear of the bars.
   An "Open now" list sits at the top right of the map: every venue you can play at this minute, each with
-  a small copy of its pin (colour and icon), when it closes or its peak ends ("peak till 6pm", or "off peak", which are listed last) and how far away it is (or "you're here"), updating as the clock moves. Venues
+  a small copy of its pin (colour and icon), when it closes or its peak ends ("peak till 6pm", or "off peak", which are listed last) and how far away it is (or "you're here"), updating as the clock moves. A venue that's busy now has a gold border round its icon: 1.4x or more of an ordinary crowd (its size x the hour x any news story, the same number that sets how many people turn up). Venues
   that are open but still locked are left out, with one line at the bottom saying how many. Long names step down a size to fit on one line. Hovering a row
   shows that venue's card and the way there, as hovering its pin does; clicking goes there, and
   right-clicking offers walking or the train. The list hides while the walk-or-train choice or a set's
