@@ -285,7 +285,7 @@ the damage and speed that style levels gave. **[Prototype]**
 | Rhythm | Speed: +1% a point | x1 | x1.95 |
 | Stamina | A set uses less energy (-0.4% a point); nothing else changes, and you're still worn out below 20 energy | 20 energy a set | 12.4 energy a set |
 | Songwriting | Only songs: +0.3 quality a point on new ones, and +1 on each polish for every 25 points | +1.5 quality | +30 quality, +4 a polish |
-| Creativity | Only songs: the chance a new one is a catchy one, which raises its hidden potential by 20-40 | 5% | 43% |
+| Creativity | Only songs: +0.08 quality on new ones for each point above 5, and the chance a new one is a catchy one, which raises its hidden potential by 20-40 | +0 quality, 5% | +7.6 quality, 43% |
 | Charisma | Bigger tips (+0.5% a point) and a chance that someone won over without a crit becomes a fan anyway | x1, 0% | x1.48, 9.5% |
 
 - **Experience in a set:** 1 for each note or bomb that lands (less as rhythm speeds the hero up, so rhythm isn't the only way to level quickly;
@@ -330,7 +330,7 @@ instrument. The hero starts out terrible at it: each skill has its own value, 0 
 The busker writes their own songs at home and plays them in sets, which shows which ones are hits.
 
 - **Writing** (Home > Songs): pick a name (typed, or "New idea" for a suggestion that fits), a known style and a mood. It takes
-  3 hours and 15 energy. Quality (1-100) is 20 + 1.5 x the style's level (up to 30) + 0.3 x the hero's songwriting (up to 30), plus or minus a little for inspiration (-9 to +6), give or take 12: 11-35 for a new hero, 68-92 with both at the top. **[Prototype]**
+  3 hours and 15 energy. Quality (1-100) is 20 + 1.5 x the style's level (up to 30) + 0.3 x the hero's songwriting (up to 30) + a little for creativity (up to 7.6), plus or minus a little for inspiration (-9 to +6), give or take 12: 11-35 for a new hero, 76-100 with all three at the top. **[Prototype]**
 - **Inspiration** (0-100, starts at 60): how full of ideas the hero is. Shown on the profile and the Songs page. **[Prototype]**
   - **Playing raises it, by venue:** counting today and the two days before, the first set at a venue gives +10, the second +5 and
     the third +2. After that it's worn thin: the fourth takes 4 and each one more takes 8. The 3 days is one number
@@ -346,7 +346,7 @@ The busker writes their own songs at home and plays them in sets, which shows wh
   - Balance: someone playing three sets a day around their nearest venues and writing every other day writes songs of the same quality as
     before (about 23.5 on average for a new hero, 23 without inspiration). Always at one venue: 14.4. Always moving on: 28.9. With only 2 or 3 venues open,
     moving on after two sets keeps it at 28-29; three sets a day at one place, a different one each day, gives 19-25.
-  - It's separate from creativity, which gives a new song a hidden chance of being a catchy one. A save from before inspiration starts at 60.
+  - It's separate from creativity, an attribute that also raises quality and gives a new song a hidden chance of being a catchy one. A save from before inspiration starts at 60.
 - **Polishing:** 2 hours and 10 energy adds 5-9 quality the first time, 2 less each time after, plus up to 4 from songwriting, up to three times a song. **[Prototype]**
 - **Rehearsed** (0-100): how well the hero knows a song. A new one starts at 0. An hour's rehearsal at home (5 energy, on the Songs page, not under 40 energy) adds 20, and playing it
   in a set adds 3 for each full 12-second turn. It never fades. **[Prototype]**

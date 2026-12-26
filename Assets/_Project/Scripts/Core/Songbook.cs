@@ -106,7 +106,8 @@ namespace MusicWorld.Core
         /// 30 from the hero's songwriting, and a few more or less for how inspired they are. 23 for a new hero, 80 with both at the top.
         /// </summary>
         static int SongQualityMiddle(Genre genre) =>
-            Mathf.RoundToInt(20f + StyleSongQuality(genre) + SongwritingQualityAt(Attribute(HeroAttribute.Songwriting)) + InspirationQuality);
+            Mathf.RoundToInt(20f + StyleSongQuality(genre) + SongwritingQualityAt(Attribute(HeroAttribute.Songwriting)) +
+                CreativityQualityAt(Attribute(HeroAttribute.Creativity)) + InspirationQuality);
 
         /// <summary>The range a new song in this style would fall in.</summary>
         public static (int low, int high) SongQualityRange(Genre genre)

@@ -61,7 +61,7 @@ namespace MusicWorld.Core
             new AttributeDef
             {
                 Id = HeroAttribute.Creativity, Name = "Creativity", Color = Palette.Wood,
-                Effect = v => $"{Career.CatchyChanceAt(v) * 100f:0}% catchy songs"
+                Effect = v => $"+{Career.CreativityQualityAt(v):0.#} quality\n{Career.CatchyChanceAt(v) * 100f:0}% catchy songs"
             },
         };
 
@@ -126,6 +126,8 @@ namespace MusicWorld.Core
         /// <summary>Songwriting: each polish adds one more for every 25 points.</summary>
         public static int SongwritingPolishAt(int value) => value / 25;
 
+        /// <summary>Creativity: 0.08 a point towards a new song's quality, from nothing for a new hero to 7.6 at 100.</summary>
+        public static float CreativityQualityAt(float value) => 0.08f * Above(value);
         /// <summary>Creativity: the chance a new song is a catchy one (see TryWriteSong), 5% for a new hero up to 43% at 100.</summary>
         public static float CatchyChanceAt(float value) => 0.05f + 0.004f * Above(value);
 

@@ -118,7 +118,7 @@ namespace MusicWorld.UI
             y += 84;
 
             var (low, high) = Career.SongQualityRange(_songStyle);
-            GUI.Label(new Rect(x, y, w - 380, 54), $"Quality <b>{low} to {high}</b>: +{Career.StyleSongQuality(_songStyle):0.#} {_songStyle} level, +{Career.SongwritingQualityAt(Career.Attribute(HeroAttribute.Songwriting)):0.#} songwriting, {(lift < 0f ? "-" : "+")}{Mathf.Abs(lift):0.#} inspiration.\n" +
+            GUI.Label(new Rect(x, y, w - 380, 54), $"Quality <b>{low} to {high}</b>: +{Career.StyleSongQuality(_songStyle):0.#} {_songStyle}, +{Career.SongwritingQualityAt(Career.Attribute(HeroAttribute.Songwriting)):0.#} songwriting, +{Career.CreativityQualityAt(Career.Attribute(HeroAttribute.Creativity)):0.#} creativity, {(lift < 0f ? "-" : "+")}{Mathf.Abs(lift):0.#} inspiration.\n" +
                 $"Writing it earns {Career.HeroWriteSongXp:0} hero xp.", _small);
             string why = Career.WhyCantWriteSong(_songName, _songStyle);
             string label = why ?? $"Write it\n<size=16>{Career.WriteSongMinutes / 60} hours  ·  -{Career.WriteSongEnergy:0.#} energy</size>";
