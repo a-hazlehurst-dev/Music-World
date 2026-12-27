@@ -17,7 +17,7 @@ namespace MusicWorld.Core
         static Sprite _thickRing;
         static Sprite _halfCircle;
         static Sprite _heart, _walker, _beard, _sideHair;
-        static Texture2D _briefcase, _townHall, _car, _calendarIcon, _homeIcon, _restIcon, _bandIcon;
+        static Texture2D _briefcase, _townHall, _calendarIcon, _homeIcon, _restIcon, _bandIcon;
         static Sprite _wedgeUpper, _wedgeLower;
         static Sprite _triangle, _coneFill, _coneWave;
         static Texture2D _white;
@@ -94,35 +94,6 @@ namespace MusicWorld.Core
             float u = (x + 1f) * 0.5f, v = (1f - y) * 0.5f;
             float d = (upper ? u - v : v - u) * 64f * 0.7071f;
             return Mathf.Clamp01(d + 0.5f);
-        }
-
-        /// <summary>A car seen from above, nose at the top: white body (tint it with GUI.color), dark outline,
-        /// glass, wheels, headlights and tail lights.</summary>
-        public static Texture2D Car => _car != null ? _car : (_car = MakePicture(32, 64, CarPixel));
-
-        static readonly Color CarTyre = new Color(0.18f, 0.18f, 0.22f), CarOutline = new Color(0.35f, 0.35f, 0.4f),
-            CarRoof = new Color(0.88f, 0.88f, 0.9f), CarGlass = new Color(0.22f, 0.27f, 0.36f),
-            CarLamp = new Color(1f, 0.97f, 0.8f), CarTail = new Color(0.9f, 0.35f, 0.3f);
-
-        static Color CarPixel(float u, float v)
-        {
-            const float px = 1f / 32f;
-            var c = new Color(0f, 0f, 0f, 0f);
-            foreach (float wu in new[] { 0.1f, 0.9f })
-                foreach (float wv in new[] { 0.24f, 0.76f })
-                    c = Over(c, CarTyre, Cover(RoundBox(u, v, wu, wv, 0.09f, 0.1f, 0.04f), px));
-            float body = RoundBox(u, v, 0.5f, 0.5f, 0.4f, 0.47f, 0.2f);
-            c = Over(c, CarOutline, Cover(body, px));
-            c = Over(c, Color.white, Cover(body + 0.045f, px));
-            c = Over(c, CarGlass, Cover(RoundBox(u, v, 0.5f, 0.34f, 0.31f, 0.085f, 0.06f), px));   // windscreen
-            c = Over(c, CarRoof, Cover(RoundBox(u, v, 0.5f, 0.53f, 0.3f, 0.12f, 0.05f), px));      // roof
-            c = Over(c, CarGlass, Cover(RoundBox(u, v, 0.5f, 0.75f, 0.28f, 0.055f, 0.04f), px));   // rear window
-            foreach (float lu in new[] { 0.24f, 0.76f })
-            {
-                c = Over(c, CarLamp, Cover(RoundBox(u, v, lu, 0.07f, 0.07f, 0.025f, 0.02f), px));
-                c = Over(c, CarTail, Cover(RoundBox(u, v, lu, 0.935f, 0.07f, 0.02f, 0.015f), px));
-            }
-            return c;
         }
 
         /// <summary>Downward-pointing triangle (bubble tails, note flags).</summary>
@@ -535,17 +506,17 @@ namespace MusicWorld.Core
         }
 
         /// <summary>Signed distance to a rounded box centred on (cx, cy) with half-size (hx, hy), corner radius r.</summary>
-        static float RoundBox(float u, float v, float cx, float cy, float hx, float hy, float r)
+        internal static float RoundBox(float u, float v, float cx, float cy, float hx, float hy, float r)
         {
             float qx = Mathf.Abs(u - cx) - hx + r, qy = Mathf.Abs(v - cy) - hy + r;
             float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f);
             return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
         }
 
-        static float Cover(float d, float pixel) => Mathf.Clamp01(0.5f - d / pixel);
+        internal static float Cover(float d, float pixel) => Mathf.Clamp01(0.5f - d / pixel);
 
         /// <summary>Paint `col` at coverage `a` over `c` (straight alpha).</summary>
-        static Color Over(Color c, Color col, float a)
+        internal static Color Over(Color c, Color col, float a)
         {
             float outA = a + c.a * (1f - a);
             if (outA <= 0f) return new Color(0f, 0f, 0f, 0f);
@@ -554,7 +525,7 @@ namespace MusicWorld.Core
         }
 
         /// <summary>A full-colour picture from fn(u, v): u across from the left, v down from the top, both 0..1.</summary>
-        static Texture2D MakePicture(int width, int height, System.Func<float, float, Color> fn)
+        internal static Texture2D MakePicture(int width, int height, System.Func<float, float, Color> fn)
         {
             var tex = Keep(new Texture2D(width, height) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp });
             var pixels = new Color[width * height];

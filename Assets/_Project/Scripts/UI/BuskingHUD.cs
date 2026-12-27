@@ -1525,8 +1525,17 @@ namespace MusicWorld.UI
         /// <summary>Which side of the road cars drive on: true for the left (as in the UK), false for the right.</summary>
         const bool DriveOnLeft = true;
         /// <summary>How many cars are out by day, and late at night.</summary>
-        const int MapCarCount = 8, MapCarsAtNight = 3;
-        const float CarSpeed = 42f, CarLength = 19f, CarWidth = 10f, CarGap = 30f;
+        const int MapCarCount = 14, MapCarsAtNight = 4;
+        /// <summary>How fast they go, an ordinary car's length, and the room between one and the next (pixels).</summary>
+        const float CarSpeed = 42f, CarLength = 19f, CarSpace = 11f;
+
+        /// <summary>What's out on the roads: each vehicle to start with (the first few are the ones out at night), and
+        /// what the ones coming into town are picked from.</summary>
+        static readonly CarKind[] Traffic =
+        {
+            CarKind.Taxi, CarKind.Saloon, CarKind.Bus, CarKind.Hatchback, CarKind.Van, CarKind.Sports, CarKind.Police,
+            CarKind.Estate, CarKind.Lorry, CarKind.Convertible, CarKind.Pickup, CarKind.Saloon, CarKind.Hatchback, CarKind.Bus,
+        };
 
         /// <summary>The roads cars use (TownMap.Roads: the streets and ring roads, not the footbridge, its walkway or
         /// the promenades), and how far a lane's centre is from the road's centre line, in pixels.</summary>
@@ -1540,14 +1549,16 @@ namespace MusicWorld.UI
             public float At;             // pixels along the way (past the stretch's length while turning at its end)
             public float Speed;          // eased towards the speed it wants
             public bool GoneIn;          // past the give-way line for the junction ahead, so it carries on through
+            public CarKind Kind;
             public Color Colour;
+            public float Length => CarArt.Size(Kind).y;
         }
 
         /// <summary>How far before and after a junction a car's turn starts and ends (pixels), and how fast it takes it.</summary>
         const float CarTurnRadius = 22f, CarTurnSpeed = 0.55f;
         /// <summary>How far short of the middle of a junction a car gives way to one crossing it, and how far past the
         /// middle a car is when it's out of everyone's way (pixels).</summary>
-        const float CarGiveWay = 36f, CarClear = 32f;
+        const float CarGiveWay = 40f, CarClear = 32f;
 
         List<Vector2> _carNodes;
         List<List<(int to, int road)>> _carLinks;
@@ -1625,7 +1636,8 @@ namespace MusicWorld.UI
                     while (_carLinks[from].Count == 0) from = rng.Next(_carNodes.Count);
                     var link = _carLinks[from][rng.Next(_carLinks[from].Count)];
                     float len = CarLinkLength(from, link.to);
-                    _mapCars[i] = new MapCar { From = from, To = link.to, Road = link.road, Speed = CarSpeed, Colour = CarColour(i * 5 + 2),
+                    _mapCars[i] = new MapCar { From = from, To = link.to, Road = link.road, Speed = CarSpeed,
+                        Kind = Traffic[i % Traffic.Length], Colour = CarArt.Paint(Traffic[i % Traffic.Length], i * 5 + 2),
                         At = Mathf.Min(len * 0.5f, CarTurnRadius + (float)rng.NextDouble() * Mathf.Max(0f, len - 3f * CarTurnRadius)) };
                     PickNextTurn(ref _mapCars[i]);
                 }
@@ -1650,12 +1662,12 @@ namespace MusicWorld.UI
                         if (j == i) continue;
                         var o = _mapCars[j];
                         // Keep a gap behind the car in front, going the same way along the same stretch...
-                        if (o.From == car.From && o.To == car.To && o.At > car.At) step = Mathf.Min(step, Mathf.Max(0f, o.At - car.At - CarGap));
+                        if (o.From == car.From && o.To == car.To && o.At > car.At) step = Mathf.Min(step, Mathf.Max(0f, o.At - car.At - CarGap(car, o)));
                         // ...and before turning, wait for room on the stretch it's turning into: clear of a car just
                         // pulling away there, and of another car turning into it.
                         bool aboutToTurn = car.At <= length - r && car.At + step > length - r - 2f;
                         if (!aboutToTurn) continue;
-                        bool blocked = (o.From == car.To && o.To == car.Next && o.At < r + CarLength)
+                        bool blocked = (o.From == car.To && o.To == car.Next && o.At < r + CarGap(car, o) - CarSpace)
                             || (o.To == car.To && o.Next == car.Next && o.At > CarLinkLength(o.From, o.To) - CarR(o));
                         if (blocked) step = Mathf.Min(step, Mathf.Max(0f, length - r - 2f - car.At));
                     }
@@ -1674,8 +1686,8 @@ namespace MusicWorld.UI
                             {
                                 var o = _mapCars[j];
                                 if (j == i || o.From != car.From || o.To != car.To) continue;
-                                if (o.At >= across) over = Mathf.Min(over, o.At - CarGap);
-                                else if (o.At <= stopAt) back = Mathf.Min(back, o.At - CarGap);
+                                if (o.At >= across) over = Mathf.Min(over, o.At - CarGap(car, o));
+                                else if (o.At <= stopAt) back = Mathf.Min(back, o.At - CarGap(car, o));
                             }
                             if (over < across) over = Mathf.Max(0f, back);
                             car.At = over;
@@ -1683,7 +1695,7 @@ namespace MusicWorld.UI
                         }
                     }
                     // Give way: short of a junction, wait for anyone going across it.
-                    float giveWay = length - CarGiveWay;
+                    float giveWay = length - CarGiveWay - (car.Length - CarLength) / 2f;
                     if (car.Next >= 0 && !car.GoneIn && car.At <= giveWay && car.At + step > giveWay)
                     {
                         if (JunctionBusy(i, count)) step = Mathf.Max(0f, giveWay - car.At);
@@ -1699,9 +1711,13 @@ namespace MusicWorld.UI
                         int e = entries[UnityEngine.Random.Range(0, entries.Count)];
                         var link = _carLinks[e][0];
                         // (Not on top of one just setting off from there: wait, and try again.)
+                        var next = car;
+                        next.Kind = Traffic[UnityEngine.Random.Range(0, Traffic.Length)];
+                        next.Colour = CarArt.Paint(next.Kind, UnityEngine.Random.Range(0, 100));
                         bool room = true;
-                        for (int j = 0; j < count; j++) if (j != i && _mapCars[j].From == e && _mapCars[j].At < CarGap - 50f) room = false;
+                        for (int j = 0; j < count; j++) if (j != i && _mapCars[j].From == e && _mapCars[j].At < CarGap(next, _mapCars[j]) - 50f) room = false;
                         if (!room) continue;
+                        car = next;
                         car.From = e; car.To = link.to; car.Road = link.road; car.At = -50f; car.GoneIn = false;
                         PickNextTurn(ref car);
                         length = CarLinkLength(car.From, car.To);
@@ -1737,7 +1753,7 @@ namespace MusicWorld.UI
                 else pos = LanePoint(town, car.From, car.To, car.Road, Mathf.Max(0f, car.At), out facing);
                 if (pos.x < -30f || pos.y < -30f || pos.x > _mapGroupSize.x + 30f || pos.y > _mapGroupSize.y + 30f) continue;
                 float angle = Mathf.Atan2(facing.x, -facing.y) * Mathf.Rad2Deg; // 0 = nose up, turning clockwise
-                DrawDrivingCar(pos, angle, car.Colour);
+                DrawDrivingCar(pos, angle, car);
             }
         }
 
@@ -1758,13 +1774,16 @@ namespace MusicWorld.UI
                     return true;
                 }
                 if (o.To == car.To && o.From == car.From && o.GoneIn && !Straight(o.From, o.To, o.Next)) return true; // turning, just in front
-                if (o.From == car.To && o.To != car.From && o.At < CarClear) return true;
+                if (o.From == car.To && o.To != car.From && o.At < CarClear + (o.Length - CarLength) / 2f) return true;
             }
             return false;
         }
 
         /// <summary>Car.Next for a car driving off the edge of the map.</summary>
         const int OffTheMap = -2;
+
+        /// <summary>From the middle of one vehicle to the middle of the one in front, when it's close behind.</summary>
+        static float CarGap(MapCar car, MapCar front) => (car.Length + front.Length) / 2f + CarSpace;
 
         float CarR(MapCar car) => car.Next < 0 ? 0f : TurnRadius(car.From, car.To, car.Next);
 
@@ -1830,19 +1849,21 @@ namespace MusicWorld.UI
             return Mathf.Max(0f, Mathf.Abs(RY(edge) - RY(a.y)) * TownH - CarLength);
         }
 
-        /// <summary>A car from above (the car parks' car), centred at `centre` and turned clockwise by `degrees` from nose-up.</summary>
-        static void DrawDrivingCar(Vector2 centre, float degrees, Color colour)
+        /// <summary>A vehicle from above, centred at `centre` and turned clockwise by `degrees` from nose-up.</summary>
+        static void DrawDrivingCar(Vector2 centre, float degrees, MapCar car)
         {
             var oldMatrix = GUI.matrix;
             var pivot = new Vector3(centre.x, centre.y, 0f);
             GUI.matrix = oldMatrix * Matrix4x4.TRS(pivot, Quaternion.Euler(0f, 0f, degrees), Vector3.one) *
                          Matrix4x4.TRS(-pivot, Quaternion.identity, Vector3.one);
-            var r = new Rect(centre.x - CarWidth / 2f, centre.y - CarLength / 2f, CarWidth, CarLength);
+            var size = CarArt.Size(car.Kind);
+            var r = new Rect(centre.x - size.x / 2f, centre.y - size.y / 2f, size.x, size.y);
+            var picture = CarArt.Get(car.Kind);
             var old = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.18f);
-            GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1.5f, r.width, r.height), PlaceholderArt.Car);
-            GUI.color = colour;
-            GUI.DrawTexture(r, PlaceholderArt.Car);
+            GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1.5f, r.width, r.height), picture);
+            GUI.color = car.Colour;
+            GUI.DrawTexture(r, picture);
             GUI.color = old;
             GUI.matrix = oldMatrix;
         }
@@ -3256,7 +3277,7 @@ namespace MusicWorld.UI
             DrawFootbridge(town);
         }
 
-        /// <summary>One of TownLanes.Blocks, by its seed. roadSide: which edge of the area faces a road, for car park entrances (0 none, 1 top, 2 bottom).</summary>
+        /// <summary>One of TownLanes.Blocks, by its seed. roadSide: where it has roads for car parks to open onto (0 none, 1 above and below, 2 only below).</summary>
         void District(Rect town, int seed, Color[] palette, int roadSide = 0)
         {
             var block = TownLanes.BlockOf(seed);
@@ -3579,11 +3600,8 @@ namespace MusicWorld.UI
             {
                 float y = rows[row].y, rowH = rows[row].h;
                 bool lastRow = row == rows.Count - 1;
-                // Car parks only in the row along a road, so they can have a driveway onto it.
-                bool parkingRow = (roadSide == 1 && row == 0) || (roadSide == 2 && lastRow);
                 float x = area.x + pad;
                 int col = 0;
-                bool rowHasCarPark = false;
                 while (area.xMax - pad - x >= minW * 0.8f)
                 {
                     int k = row * 37 + col;
@@ -3609,6 +3627,20 @@ namespace MusicWorld.UI
                             MapTree(new Vector2(cell.center.x, front ? cell.yMax - 2f : cell.y + 11f), 14f, seed * 1000 + k);
                         Building(new Rect(cell.x + 2, front ? cell.y : cell.yMax - houseH, cell.width - 4, houseH), colour, seed * 1000 + k, false);
                     }
+                    else if (roadSide != 0 && (row == 0 || lastRow) && CarParkAt(cell))
+                    {
+                        // (On the first row the road's above it, or on the last one, below.)
+                        bool roadAbove = roadSide == 1 && row == 0;
+                        float left = rowH - CarPark(cell, area, roadAbove, seed * 1000 + k) - gap;
+                        var behind = new Rect(cell.x, roadAbove ? cell.yMax - left : cell.y, cell.width, left);
+                        if (left >= 44f) ShapedBuilding(behind, colour, seed * 1000 + k, true);
+                        else if (left >= 10f)
+                        {
+                            Tile(behind, MapGarden);
+                            for (float tx = behind.x + 12f; tx < behind.xMax - 8f; tx += 22f)
+                                MapTree(new Vector2(tx, behind.yMax - 3f), Mathf.Min(20f, left + 6f), (int)tx + seed);
+                        }
+                    }
                     else if (row == 1 && !_oldTown && !_industrial && TallAt(cell, out int tallKind))
                         TallBuilding(cell, tallKind, seed * 1000 + k);
                     else if (pick < 0.04f && w > 50f && w < 90f && rowH > 40f)
@@ -3625,11 +3657,6 @@ namespace MusicWorld.UI
                             Line(new Rect(bx, mid.y - 7, 4, 14), new Color(0.6f, 0.44f, 0.3f));
                             Line(new Rect(bx + 4, mid.y - 7, 1, 14), new Color(0.36f, 0.26f, 0.2f));
                         }
-                    }
-                    else if (pick < 0.16f && parkingRow && w >= 4f + 4f * CarBay && rowH >= CarParkHeight && !rowHasCarPark)
-                    {
-                        rowHasCarPark = true;
-                        CarPark(cell, area, roadSide == 1, seed * 1000 + k);
                     }
                     else
                     {
@@ -3775,51 +3802,104 @@ namespace MusicWorld.UI
             else for (float jy = lane.y + 12f; jy < lane.yMax - 2f; jy += 14f) Line(new Rect(inner.x, jy, inner.width, 1f), Color.Lerp(fill, edge, 0.35f));
         }
 
-        const float CarBay = 14f, CarBayDepth = 22f, CarAisle = 14f;
-        const float CarParkHeight = 2f * CarBayDepth + CarAisle;
+        const float CarBay = 14f, CarBayDepth = 22f, CarAisle = 12f, CarAisleWide = 20f;
+
+        /// <summary>The town's car parks: a point (town fractions) inside the plot each one takes, all in a row along a road.</summary>
+        static readonly Vector2[] CarParkSpots =
+        {
+            new Vector2(-0.365f, 0.321f),   // Old Quarter, by the supermarket
+            new Vector2(0.065f, 0.346f),    // town centre, west of the market
+            new Vector2(0.71f, 0.34f),      // along from the Town Hall
+            new Vector2(0.911f, 0.349f),
+            new Vector2(1.176f, -0.103f),   // University
+            new Vector2(1.366f, 0.327f),
+            new Vector2(-0.157f, 0.509f),   // for Neon Row
+            new Vector2(0.332f, 0.5f),      // above the park
+            new Vector2(0.653f, 0.684f),    // for Riverside
+            new Vector2(0.948f, 0.648f),    // by the harbour
+            new Vector2(-0.357f, 1.138f),   // Southbank
+            new Vector2(0.708f, 1.138f),
+        };
+
+        bool CarParkAt(Rect cell)
+        {
+            foreach (var spot in CarParkSpots)
+                if (cell.Contains(new Vector2(_town.x + spot.x * _town.width, _town.y + RY(spot.y) * _town.height))) return true;
+            return false;
+        }
 
         /// <summary>
-        /// A car park on the road side of its plot: every bay the same size (two rows facing a middle aisle), a
-        /// driveway out to the road through the bay nearest the middle on the road side, and a few parked cars.
+        /// A car park on the road side of its plot, with a driveway out to the road and a blue P sign beside it. In a
+        /// deep enough plot there are two rows of bays facing a middle aisle, the driveway coming through the bay
+        /// nearest the middle on the road side; otherwise one row at the back, with the aisle in front. Every bay is
+        /// the same size, and over half have something parked in them. Returns how much of the plot's depth it takes.
         /// </summary>
-        void CarPark(Rect cell, Rect area, bool roadAbove, int seed)
+        float CarPark(Rect cell, Rect area, bool roadAbove, int seed)
         {
-            int bays = Mathf.FloorToInt((cell.width - 4f) / CarBay);
-            var lot = new Rect(cell.x, roadAbove ? cell.y : cell.yMax - CarParkHeight, bays * CarBay + 4f, CarParkHeight);
-            int entrance = bays / 2;
-            float driveX = lot.x + 2f + entrance * CarBay;
+            bool twoRows = cell.height >= 2f * CarBayDepth + CarAisle;
+            float baysDeep = twoRows ? 2f * CarBayDepth : CarBayDepth;
+            float depth = Mathf.Min(cell.height, baysDeep + CarAisleWide);
+            if (cell.height - depth < 16f) depth = cell.height; // not worth leaving: a wider aisle
+            int bays = Mathf.FloorToInt((cell.width - 4f) / CarBay), entrance = bays / 2;
+            var lot = new Rect(cell.x, roadAbove ? cell.y : cell.yMax - depth, cell.width, depth);
+            float left = lot.center.x - bays * CarBay / 2f, driveX = left + entrance * CarBay;
             // Driveway: from the lot, across the pavement and verge, onto the road.
             var drive = roadAbove
                 ? Rect.MinMaxRect(driveX, area.y - _roadGap - 2f, driveX + CarBay, lot.y + 1f)
                 : Rect.MinMaxRect(driveX, lot.yMax - 1f, driveX + CarBay, area.yMax + _roadGap + 2f);
+            Tile(new Rect(lot.x - 1.5f, lot.y - 1.5f, lot.width + 3f, lot.height + 3f), Color.Lerp(MapPavement, Palette.Ink, 0.25f)); // its kerb
             Line(drive, MapCarPark);
             Tile(lot, MapCarPark);
             for (int side = 0; side < 2; side++)
             {
                 bool roadSideRow = (side == 0) == roadAbove;
+                if (roadSideRow && !twoRows) continue;
                 float by = side == 0 ? lot.y : lot.yMax - CarBayDepth;
                 // White lines between the bays (none across the driveway opening).
                 for (int i = 0; i <= bays; i++)
                     if (!(roadSideRow && (i == entrance || i == entrance + 1)))
-                        Line(new Rect(lot.x + 2f + i * CarBay - 0.75f, side == 0 ? by + 2f : by + 1f, 1.5f, CarBayDepth - 3f), Palette.Cream);
-                // Parked cars, about one bay in three, nose in towards the aisle.
+                        Line(new Rect(left + i * CarBay - 0.75f, side == 0 ? by + 2f : by + 1f, 1.5f, CarBayDepth - 3f), Palette.Cream);
+                // What's parked, most of it nose out towards the aisle.
                 for (int i = 0; i < bays; i++)
-                    if (!(roadSideRow && i == entrance) && Rand(seed, 100 + side * 50 + i) < 0.35f)
-                        DrawCar(new Rect(lot.x + 2f + i * CarBay + 2f, by + 2f, CarBay - 4f, CarBayDepth - 4f), CarColour(i * 3 + side + seed), side == 0);
+                {
+                    int k = side * 50 + i;
+                    if (roadSideRow && i == entrance || Rand(seed, 100 + k) > 0.6f) continue;
+                    var kind = Parked[(int)(Rand(seed, 200 + k) * Parked.Length) % Parked.Length];
+                    DrawParkedCar(new Vector2(left + (i + 0.5f) * CarBay, by + CarBayDepth / 2f), kind,
+                        CarArt.Paint(kind, (int)(Rand(seed, 300 + k) * 1000f)), (side == 0) == (Rand(seed, 400 + k) < 0.75f));
+                }
             }
+            ParkingSign(new Vector2(driveX + CarBay + 7f, roadAbove ? lot.y - 1f : lot.yMax + 15f));
+            return depth;
         }
 
-        /// <summary>A parked car from above, in its colour; `noseDown` turns it to face down the map.</summary>
-        static void DrawCar(Rect r, Color colour, bool noseDown)
+        static readonly CarKind[] Parked =
         {
-            DrawMapPicture(new Rect(r.x + 1f, r.y + 1.5f, r.width, r.height), PlaceholderArt.Car, WholePicture, new Color(0f, 0f, 0f, 0.18f));
-            DrawMapPicture(r, PlaceholderArt.Car, noseDown ? new Rect(0f, 1f, 1f, -1f) : WholePicture, colour);
+            CarKind.Saloon, CarKind.Hatchback, CarKind.Estate, CarKind.Hatchback, CarKind.Saloon, CarKind.Sports,
+            CarKind.Convertible, CarKind.Pickup, CarKind.Van, CarKind.Estate, CarKind.Taxi,
+        };
+
+        /// <summary>A blue sign with a white P, on a short post standing at `foot`.</summary>
+        void ParkingSign(Vector2 foot)
+        {
+            Line(new Rect(foot.x - 0.75f, foot.y - 5f, 1.5f, 5f), Palette.Ink);
+            var sign = new Rect(foot.x - 5f, foot.y - 14f, 10f, 10f);
+            Tile(new Rect(sign.x - 1f, sign.y - 1f, sign.width + 2f, sign.height + 2f), Palette.Cream);
+            Tile(sign, new Color(0.18f, 0.4f, 0.78f));
+            Line(new Rect(sign.x + 3f, sign.y + 2f, 1.5f, 6.5f), Color.white);
+            Line(new Rect(sign.x + 3f, sign.y + 2f, 4f, 1.25f), Color.white);
+            Line(new Rect(sign.x + 3f, sign.y + 4.75f, 4f, 1.25f), Color.white);
+            Line(new Rect(sign.x + 6f, sign.y + 2.5f, 1.5f, 3f), Color.white);
         }
 
-        static Color CarColour(int i)
+        /// <summary>A parked vehicle from above, in its colour; `noseDown` turns it to face down the map.</summary>
+        static void DrawParkedCar(Vector2 centre, CarKind kind, Color colour, bool noseDown)
         {
-            Color[] cars = { Palette.Coral, Palette.Teal, Palette.Butter, Palette.Cream, Palette.Lavender };
-            return cars[((i % cars.Length) + cars.Length) % cars.Length];
+            var size = CarArt.Size(kind);
+            var r = new Rect(centre.x - size.x / 2f, centre.y - size.y / 2f, size.x, size.y);
+            var uv = noseDown ? new Rect(0f, 1f, 1f, -1f) : WholePicture;
+            DrawMapPicture(new Rect(r.x + 1f, r.y + 1.5f, r.width, r.height), CarArt.Get(kind), uv, new Color(0f, 0f, 0f, 0.18f));
+            DrawMapPicture(r, CarArt.Get(kind), uv, colour);
         }
 
         /// <summary>District names, on a pale plate so they read over buildings and roads.</summary>
