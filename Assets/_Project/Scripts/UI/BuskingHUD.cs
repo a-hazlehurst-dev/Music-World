@@ -2237,6 +2237,7 @@ namespace MusicWorld.UI
             DrawMusicStorePin(town);
             DrawWorkplacePins(town);
             DrawHomePin(town);
+            DrawRailway(town);
             DrawRoutePreview(town);
             DrawBandOnMap(town);
             DrawHero(town);
@@ -3021,7 +3022,7 @@ namespace MusicWorld.UI
         void DrawOutskirts(Rect town)
         {
             // The lanes' last few steps, over the grass to the roads (which go on top).
-            DrawLanes(town, TownLanes.Paths);
+            DrawLanes(town, TownLanes.Paths, false);
             // Ring roads and roads out of town.
             Road(Sub(town, -MapMarginX, -0.2f, 1f + 2f * MapMarginX, 0.04f));
             Road(Sub(town, -0.26f, -MapMarginY, 0.04f, 1.2f + MapMarginY));
@@ -3241,7 +3242,7 @@ namespace MusicWorld.UI
                 Tile(Sub(town, 0.455f, 0.795f, 0.08f, 0.075f), MapPavement);
                 Tile(Sub(town, 0.615f, 0.795f, 0.385f, 0.075f), MapPavement);
             }
-            if (_districtPass != 2) DrawLanes(town, TownLanes.Paved);
+            if (_districtPass != 2) DrawLanes(town, TownLanes.Paved, true);
             if (_districtPass == 1) return; // the ground only
             for (float tx = 0.47f; tx < 0.99f; tx += 0.06f)
                 if (tx + 0.018f < 0.535f || tx > 0.615f)
@@ -3269,6 +3270,7 @@ namespace MusicWorld.UI
             if (_districtPass == 1) return;
             _roadGap = 0.015f * town.height;
             _oldArea = area;
+            _block = block;
             _reserved = seed == 11 ? ChurchYard(town) : seed == 12 ? MarketArea(town) : default; // the church and its churchyard
             DistrictArea(area, seed, palette, residential, roadSide);
             if (seed == 11) DrawChurch(_reserved);
@@ -3276,6 +3278,7 @@ namespace MusicWorld.UI
             _reserved = default;
         }
 
+        TownLanes.Block _block; // the one being drawn
         Rect _reserved; // a part of the district kept clear for something special
         /// <summary>Which part of the districts to draw: 0 all, 1 only the ground, 2 only what stands on it.</summary>
         int _districtPass;
@@ -3346,12 +3349,12 @@ namespace MusicWorld.UI
                     MarketStall(new Rect(x, rowY, 26f, 22f), awnings[n % awnings.Length], n);
                 }
             // Trees and benches at the corners.
-            MapTree(new Vector2(sq.x + 10f, sq.center.y + 6f), 24f, 901);
-            MapTree(new Vector2(sq.xMax - 10f, sq.center.y + 6f), 24f, 902);
+            MapTree(new Vector2(sq.x + 10f, sq.center.y - 14f), 24f, 901);
+            MapTree(new Vector2(sq.xMax - 10f, sq.center.y - 14f), 24f, 902);
             foreach (float bx in new[] { sq.x + 24f, sq.xMax - 32f })
             {
-                Line(new Rect(bx, sq.center.y + 10f, 10f, 4f), new Color(0.6f, 0.44f, 0.3f));
-                Line(new Rect(bx, sq.center.y + 14f, 10f, 1f), new Color(0.36f, 0.26f, 0.2f));
+                Line(new Rect(bx, sq.center.y + 16f, 10f, 4f), new Color(0.6f, 0.44f, 0.3f));
+                Line(new Rect(bx, sq.center.y + 20f, 10f, 1f), new Color(0.36f, 0.26f, 0.2f));
             }
         }
 
@@ -3561,7 +3564,7 @@ namespace MusicWorld.UI
         void DistrictArea(Rect area, int seed, Color[] palette, bool residential, int roadSide)
         {
             // A wide block is split in two by a lane running through from the road above to the road below.
-            if (TownLanes.Split(area.width, seed, out float split))
+            if (TownLanes.Split(_block, area.width, seed, out float split))
             {
                 DistrictArea(new Rect(area.x, area.y, split - LaneWidth / 2f, area.height), seed * 3 + 1, palette, residential, roadSide);
                 DistrictArea(new Rect(area.x + split + LaneWidth / 2f, area.y, area.width - split - LaneWidth / 2f, area.height), seed * 3 + 2, palette, residential, roadSide);
@@ -3571,7 +3574,7 @@ namespace MusicWorld.UI
             float minW = residential ? 38f : 46f;
             // The rows first, with the lanes across between them (drawn with the ground: see DrawLanes).
             var rows = new List<(float y, float h)>();
-            TownLanes.Rows(area, seed, residential, rows, new List<float>());
+            TownLanes.Rows(area, _block, rows, new List<float>());
             for (int row = 0; row < rows.Count; row++)
             {
                 float y = rows[row].y, rowH = rows[row].h;
@@ -3650,7 +3653,7 @@ namespace MusicWorld.UI
         /// tower and a slim stepped tower, each in the second row of its block so its height rises over the row
         /// behind it, not over a road, lane or pin.
         /// </summary>
-        static readonly Vector2[] TallSpots = { new Vector2(0.15f, 0.01f) };
+        static readonly Vector2[] TallSpots = { new Vector2(0.065f, -0.031f) };
         static readonly int[] TallKinds = { 1 }; // (the glass tower, kind 0, is The Sky Tower's own building: see DrawPlaceBuilding)
 
         bool TallAt(Rect cell, out int kind)
@@ -3702,10 +3705,52 @@ namespace MusicWorld.UI
 
         /// <summary>The lanes people walk along between the buildings (see TownLanes), each LaneWidth wide: every edge first and
         /// then every surface, so they run into each other where they meet.</summary>
-        void DrawLanes(Rect town, List<(Vector2 a, Vector2 b)> lanes)
+        /// <param name="toKerb">Stop the ways in to places at the kerb (the roads are already drawn), not in the middle of the road.</param>
+        void DrawLanes(Rect town, List<(Vector2 a, Vector2 b)> lanes, bool toKerb)
         {
-            foreach (var (a, b) in lanes) Line(LaneRect(town, a, b, out _), LaneEdge);
-            foreach (var (a, b) in lanes) DrawLane(LaneRect(town, a, b, out bool across), across);
+            var rects = lanes.ConvertAll(l => (r: LaneRect(town, l.a, l.b, out bool across), across));
+            rects.AddRange(PlaceWays(town, toKerb));
+            foreach (var (r, _) in rects) Line(r, LaneEdge);
+            foreach (var (r, across) in rects) DrawLane(r, across);
+        }
+
+        /// <summary>The ways in to places that aren't on a lane or right by a road: straight from the front door, the market square, the park's
+        /// north gate or the mouth of the alley to the road, as lanes like the others.</summary>
+        List<(Rect r, bool across)> PlaceWays(Rect town, bool toKerb)
+        {
+            var ways = new List<(Rect, bool)>();
+            void Way(Vector2 from, Vector2 to)
+            {
+                Vector2 a = Sub(town, from.x, from.y, 0f, 0f).position, b = Sub(town, to.x, to.y, 0f, 0f).position;
+                if ((a - b).magnitude < 2f) return; // it's on the road
+                bool across = Mathf.Abs(a.x - b.x) > Mathf.Abs(a.y - b.y);
+                const float kerb = 2.5f;
+                var end = b;
+                if (toKerb)
+                {
+                    foreach (var road in _drawnRoads)
+                    {
+                        if (!road.Contains(end)) continue;
+                        if (across) b.x = a.x < b.x ? Mathf.Max(a.x, road.xMin - kerb) : Mathf.Min(a.x, road.xMax + kerb);
+                        else b.y = a.y < b.y ? Mathf.Max(a.y, road.yMin - kerb) : Mathf.Min(a.y, road.yMax + kerb);
+                    }
+                    foreach (var prom in Promenades(town))
+                        if (!across && prom.Contains(end)) b.y = a.y < b.y ? Mathf.Max(a.y, prom.yMin) : Mathf.Min(a.y, prom.yMax);
+                }
+                float half = LaneWidth / 2f;
+                ways.Add((across ? new Rect(Mathf.Min(a.x, b.x), a.y - half, Mathf.Abs(a.x - b.x), LaneWidth)
+                    : new Rect(a.x - half, Mathf.Min(a.y, b.y), LaneWidth, Mathf.Abs(a.y - b.y)), across));
+            }
+            Way(TownMap.ParkGate, TownMap.ParkGateRoad);
+            foreach (int place in TownMap.Places())
+            {
+                if (place == BandstandIndex || TownLanes.DoorLane(place, out _)) continue; // (its paths curve; the door's on a lane)
+                Vector2 from = TownMap.PathStart(place), to = TownMap.PathJoin(place);
+                if (place == 0) from.y = TownLanes.Market.yMax;
+                if (TownMap.PathCorner(place, out var corner)) { Way(from, corner); from = corner; }
+                Way(from, to);
+            }
+            return ways;
         }
 
         /// <summary>The ground a lane from a to b (town fractions) covers.</summary>
@@ -4728,9 +4773,10 @@ namespace MusicWorld.UI
 
         GUIStyle _ticketText;
 
-        /// <summary>The railway: faint dotted track between the stations, barely there under the roads' pins.</summary>
+        /// <summary>The railway runs under the town, so its track between the stations only shows while a train trip is being taken or chosen.</summary>
         void DrawRailway(Rect town)
         {
+            if (!(_choice != null && _choice.Value.trip != null) && !(Travelling && _legTrain.Contains(true))) return;
             foreach (var (a, b) in Rail.Tracks)
             {
                 var pa = TownMap.PositionOf(a); var pb = TownMap.PositionOf(b);
@@ -4740,44 +4786,12 @@ namespace MusicWorld.UI
                 for (float d = 0f; d <= len; d += 9f)
                 {
                     var q = Vector2.Lerp(sa, sb, d / len);
-                    if (((int)(d / 9f)) % 3 != 0) Dot(new Rect(q.x - 4f, q.y - 4f, 8, 8), new Color(0.36f, 0.38f, 0.46f, 0.16f));
+                    if (((int)(d / 9f)) % 3 != 0) Dot(new Rect(q.x - 4f, q.y - 4f, 8, 8), new Color(0.36f, 0.38f, 0.46f, 0.3f));
                 }
             }
         }
 
         int _hoverPlace = int.MinValue;
-
-        /// <summary>
-        /// The way in from the road to a place, in the local material so it fits its area: a gravel path through
-        /// the park, cobbles in the Old Quarter, concrete in Southbank's industry, and paving elsewhere. It's
-        /// a narrow path with a kerb edge and joints, opening into a small square where the place is.
-        /// </summary>
-        /// <summary>
-        /// The way in to a place: a straight path from the edge of the road (not its middle) to a small square
-        /// under the place's pin. False when the place is right on the road.
-        /// </summary>
-        bool MapPathRects(Rect town, Vector2 from, Vector2 to, out Rect path, out Rect square)
-        {
-            const float w = 9f, kerb = 2.5f;
-            var a = new Vector2(town.x + from.x * town.width, town.y + RY(from.y) * town.height);
-            var b = new Vector2(town.x + to.x * town.width, town.y + RY(to.y) * town.height);
-            square = new Rect(a.x - 26f, a.y - 26f, 52f, 52f);
-            path = default;
-            if ((a - b).magnitude < 2f) return false;
-            bool vertical = Mathf.Abs(a.y - b.y) > Mathf.Abs(a.x - b.x);
-            foreach (var road in _drawnRoads)
-            {
-                if (!road.Contains(b)) continue;
-                if (vertical) b.y = a.y < b.y ? Mathf.Max(a.y, road.yMin - kerb) : Mathf.Min(a.y, road.yMax + kerb);
-                else b.x = a.x < b.x ? Mathf.Max(a.x, road.xMin - kerb) : Mathf.Min(a.x, road.xMax + kerb);
-            }
-            // A path onto a promenade stops exactly at the paving's edge (no overlap onto the stone).
-            foreach (var prom in Promenades(town))
-                if (vertical && prom.Contains(b)) b.y = a.y < b.y ? Mathf.Max(a.y, prom.yMin) : Mathf.Min(a.y, prom.yMax);
-            if (vertical) b.x = a.x; else b.y = a.y;
-            path = Rect.MinMaxRect(Mathf.Min(a.x, b.x) - w / 2, Mathf.Min(a.y, b.y) - w / 2, Mathf.Max(a.x, b.x) + w / 2, Mathf.Max(a.y, b.y) + w / 2);
-            return true;
-        }
 
         /// <summary>Places that are a building of their own on the map: everywhere but the outdoor spots
         /// (Market Square, the underpasses, the bandstand, the riverside, the docks, the footbridge
@@ -5026,40 +5040,6 @@ namespace MusicWorld.UI
                 var p = P(BandstandCurve(Rand(913, i)));
                 if (p.y > promenadeTop - 5f) continue;
                 Line(new Rect(p.x + (Rand(914, i) - 0.5f) * 9f, p.y + (Rand(915, i) - 0.5f) * 6f, 1.5f, 1.5f), speck);
-            }
-        }
-
-        void DrawMapPath(Rect town, Vector2 from, Vector2 to, bool withSquare = true)
-        {
-            if (!MapPathRects(town, from, to, out var r, out var square)) return;
-            Color fill, edge, joint;
-            bool park = from.x > 0.04f && from.x < 0.34f && from.y > 0.55f && from.y < 0.85f;
-            bool old = from.x < -0.012f && from.y > -0.145f && from.y < 0.385f;
-            bool industry = from.y > 1.0f && from.y < 1.15f;
-            if (park) { fill = new Color(0.9f, 0.84f, 0.68f); edge = Color.Lerp(Palette.Leaf, Palette.Ink, 0.15f); joint = new Color(0.84f, 0.77f, 0.6f); }
-            else if (old) { fill = new Color(0.82f, 0.76f, 0.68f); edge = new Color(0.62f, 0.55f, 0.48f); joint = new Color(0.7f, 0.63f, 0.55f); }
-            else if (industry) { fill = new Color(0.8f, 0.8f, 0.78f); edge = new Color(0.64f, 0.64f, 0.62f); joint = new Color(0.72f, 0.72f, 0.7f); }
-            else { fill = MapPavement; edge = new Color(0.78f, 0.77f, 0.73f); joint = new Color(0.86f, 0.85f, 0.81f); }
-            Tile(new Rect(r.x - 1.5f, r.y - 1.5f, r.width + 3f, r.height + 3f), edge);
-            if (withSquare) Tile(new Rect(square.x - 1.5f, square.y - 1.5f, square.width + 3f, square.height + 3f), edge);
-            Tile(r, fill);
-            if (withSquare) Tile(square, fill);
-            bool across = r.width > r.height;
-            if (park)
-            {
-                // Gravel: a scatter of darker specks.
-                for (float t = 4f; t < (across ? r.width : r.height) - 3f; t += 5f)
-                    Line(across ? new Rect(r.x + t, r.y + 2f + (t % 3f), 1.5f, 1.5f) : new Rect(r.x + 2f + (t % 3f), r.y + t, 1.5f, 1.5f), joint);
-            }
-            else
-            {
-                float step = old ? 3.5f : 6f;
-                for (float t = step; t < (across ? r.width : r.height) - 1f; t += step)
-                    Line(across ? new Rect(r.x + t, r.y + 1f, 1f, r.height - 2f) : new Rect(r.x + 1f, r.y + t, r.width - 2f, 1f), joint);
-                for (float t = square.x + step; withSquare && t < square.xMax - 1f; t += step * 2f)
-                    Line(new Rect(t, square.y + 2f, 1f, square.height - 4f), joint);
-                for (float t = square.y + step; withSquare && t < square.yMax - 1f; t += step * 2f)
-                    Line(new Rect(square.x + 2f, t, square.width - 4f, 1f), joint);
             }
         }
 

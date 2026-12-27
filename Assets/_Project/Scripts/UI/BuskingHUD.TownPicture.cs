@@ -110,21 +110,19 @@ namespace MusicWorld.UI
             _crowdBlocked.Add(ChurchYard(town));
             foreach (int place in TownMap.Places())
             {
-                bool shown = !Career.IsWorkplace(place) || Career.HasJob(Career.WorkplaceJob(place));
-                bool hasCorner = TownMap.PathCorner(place, out var corner);
-                bool hasPath = MapPathRects(town, TownMap.PathStart(place), hasCorner ? corner : TownMap.PathJoin(place), out var way, out var plaza);
-                if (shown && hasPath) _keepClear.Add(way);
-                if (shown && hasCorner && MapPathRects(town, corner, TownMap.PathJoin(place), out var way2, out _)) _keepClear.Add(way2);
                 if (IsBuildingPlace(place)) { _keepClear.Add(PlaceBuildingPlot(town, place)); _crowdBlocked.Add(PlaceBuildingPlot(town, place)); }
-                else if (shown) _keepClear.Add(plaza);
+                else
+                {
+                    var pin = Sub(town, TownMap.PositionOf(place).x, TownMap.PositionOf(place).y, 0f, 0f).position;
+                    _keepClear.Add(new Rect(pin.x - 26f, pin.y - 26f, 52f, 52f));
+                }
             }
+            foreach (var (way, _) in PlaceWays(town, true)) _keepClear.Add(way);
             for (int part = 0; part < 2; part++)
             {
                 _keepClear.Add(AlleyBlock(town, part));
                 for (int side = -1; side <= 1; side += 2) _crowdBlocked.Add(AlleyBuildingPlot(town, part, side));
             }
-            foreach (var (a, b) in TownLanes.Links) _keepClear.Add(LaneRect(town, a, b, out _));
-            if (MapPathRects(town, TownMap.ParkGate, TownMap.ParkGateRoad, out var gateWay, out _)) _keepClear.Add(gateWay);
             // The districts in two passes, so people on the streets go between the ground and the buildings:
             // a building in front of someone hides them, and they show in front of one behind them.
             _districtPass = 1;
@@ -136,41 +134,14 @@ namespace MusicWorld.UI
             _districtPass = 0;
 
             _painting = _placeShapes = new ShapePainter();
-            DrawRailway(town);
-            // Paths from each place to its nearest road.
             foreach (int place in TownMap.Places())
             {
-                if (!Career.IsWorkplace(place) || Career.HasJob(Career.WorkplaceJob(place)))
+                if (place == BandstandIndex)
                 {
-                    // Market Square's path starts at the edge of its own plaza, not in the middle of it.
-                    var from = TownMap.PositionOf(place);
-                    if (place == 0) from.y = 0.215f + 0.17f;
-                    // The footbridge venue is on the bridge itself: no path, no square.
-                    bool onBridge = place >= 0 && place < Venue.All.Length && Venue.All[place].Theme == VenueTheme.Footbridge;
-                    if (place == BandstandIndex)
-                    {
-                        DrawMapPath(town, TownMap.ParkGate, TownMap.ParkGateRoad, false); // paved, between the buildings
-                        DrawBandstandPath(town);
-                        DrawParkGate(town);
-                    }
-                    else if (place == NeonRowIndex)
-                    {
-                        DrawMapPath(town, from, TownMap.PathJoin(place), false); // from the alley's mouth to the road
-                        DrawAlley(town);
-                    }
-                    else if (IsBuildingPlace(place))
-                    {
-                        // From the front door: down to the road, along to one at the side, or round the corner.
-                        var door = TownMap.PathStart(place);
-                        if (TownMap.PathCorner(place, out var corner))
-                        {
-                            DrawMapPath(town, door, corner, false);
-                            DrawMapPath(town, corner, TownMap.PathJoin(place), false);
-                        }
-                        else DrawMapPath(town, door, TownMap.PathJoin(place), false);
-                    }
-                    else if (!onBridge) DrawMapPath(town, from, TownMap.PathJoin(place), place != 0);
+                    DrawBandstandPath(town);
+                    DrawParkGate(town);
                 }
+                else if (place == NeonRowIndex) DrawAlley(town);
                 if (IsBuildingPlace(place)) DrawPlaceBuilding(town, place);
             }
 

@@ -42,9 +42,14 @@ namespace MusicWorld.World
             public float X0, Y0, X1, Y1;
             /// <summary>Houses with gardens.</summary>
             public bool Homes;
-            public Block(int seed, float x0, float y0, float x1, float y1, bool homes = false)
+            /// <summary>How far down the town (pixels) the middles of its lanes across are, where they have to pass the doors of the places
+            /// in it: one along the front of each place without a road below it, and none through any of them. Null: wherever its rows fall.</summary>
+            public float[] Lanes;
+            /// <summary>How far across the town (pixels) the lane down its middle is; 0 for anywhere near its middle.</summary>
+            public float Middle;
+            public Block(int seed, float x0, float y0, float x1, float y1, bool homes = false, float[] lanes = null, float middle = 0f)
             {
-                Seed = seed; X0 = x0; Y0 = y0; X1 = x1; Y1 = y1; Homes = homes;
+                Seed = seed; X0 = x0; Y0 = y0; X1 = x1; Y1 = y1; Homes = homes; Lanes = lanes; Middle = middle;
             }
         }
 
@@ -57,15 +62,15 @@ namespace MusicWorld.World
             new Block(4, 0.815f, -0.35f, 1.205f, -0.215f, true),
             new Block(5, 1.275f, -0.35f, 1.4f, -0.215f, true),
             // Between the north ring and the high street.
-            new Block(10, -0.4f, -0.145f, -0.275f, 0.385f),   // Old Quarter, either side of the west ring
-            new Block(11, -0.205f, -0.145f, -0.012f, 0.385f),
-            new Block(12, 0.012f, -0.145f, 0.385f, 0.385f),   // town centre
-            new Block(13, 0.455f, -0.145f, 0.745f, 0.385f),
-            new Block(14, 0.815f, -0.145f, 0.995f, 0.385f),
-            new Block(16, 1.015f, -0.145f, 1.205f, 0.385f),   // University
-            new Block(15, 1.275f, -0.145f, 1.4f, 0.385f),
+            new Block(10, -0.4f, -0.145f, -0.275f, 0.385f, lanes: new[] { -4f, 114f }),   // Old Quarter, either side of the west ring: past the music store, the supermarket and the church gate
+            new Block(11, -0.205f, -0.145f, -0.012f, 0.385f, lanes: new[] { 28f, 142f, 231f }),
+            new Block(12, 0.012f, -0.145f, 0.385f, 0.385f, lanes: new[] { 14f, 128f, 241f }, middle: 401f),   // town centre: both ways through the market square
+            new Block(13, 0.455f, -0.145f, 0.745f, 0.385f, lanes: new[] { 18f, 162f }, middle: 816f),
+            new Block(14, 0.815f, -0.145f, 0.995f, 0.385f, lanes: new[] { 60f, 178f }),
+            new Block(16, 1.015f, -0.145f, 1.205f, 0.385f, lanes: new[] { 18f, 149f }),   // University
+            new Block(15, 1.275f, -0.145f, 1.4f, 0.385f, lanes: new[] { 12f, 130f }),
             // Between the high street and the river.
-            new Block(20, -0.205f, 0.465f, 0.02f, 0.805f),    // beside the park
+            new Block(20, -0.205f, 0.465f, 0.02f, 0.805f, lanes: new[] { 523f }), // beside the park, its lane between Neon Row's buildings
             new Block(21, 0.02f, 0.465f, 0.385f, 0.535f),     // above the park
             new Block(22, 0.455f, 0.465f, 0.745f, 0.725f),
             new Block(23, 0.815f, 0.465f, 0.985f, 0.725f),
@@ -92,11 +97,12 @@ namespace MusicWorld.World
             return (h & 0xFFFF) / 65535f;
         }
 
-        /// <summary>A wide block is split in two by a lane running through from the road above to the road below: how far across
-        /// the lane's middle is.</summary>
-        public static bool Split(float width, int seed, out float at)
+        /// <summary>A wide block (or half of one) is split in two by a lane running through from the road above to the road below:
+        /// how far across the lane's middle is.</summary>
+        public static bool Split(Block block, float width, int seed, out float at)
         {
             at = width * (0.4f + 0.2f * Rand(seed, 900));
+            if (block.Middle > 0f && seed == block.Seed) at = block.Middle - block.X0 * TownW;
             return width > 300f;
         }
 
@@ -106,24 +112,49 @@ namespace MusicWorld.World
         static float MinRow(bool homes) => homes ? 34f : 44f;
 
         /// <summary>
-        /// The rows of buildings in a block (y and height), and the lanes between them (each lane's top). So no building is
-        /// boxed in with buildings on every side, a block three or more rows deep has a lane across it below every second
-        /// row (after rows 1, 3, ...): each middle row then fronts onto a lane that runs out to the roads (or the lane down
-        /// the middle) at either end.
+        /// The rows of buildings in a block (y and height), and the lanes between them (each lane's top). They go right across
+        /// the block, so the lanes run straight through from road to road. So no building is boxed in with buildings on
+        /// every side, a block three or more rows deep has a lane across it below every second row (after rows 1, 3, ...),
+        /// unless the block says where its lanes are.
         /// </summary>
-        public static void Rows(Rect area, int seed, bool homes, List<(float y, float h)> rows, List<float> lanes)
+        public static void Rows(Rect area, Block block, List<(float y, float h)> rows, List<float> lanes)
         {
-            const float rowGap = 11f;
-            float minRow = MinRow(homes), y = area.y + BlockPad, end = area.yMax - BlockPad;
-            for (int r = 0; end - y >= minRow * 0.8f; r++)
+            float y = area.y + BlockPad, end = area.yMax - BlockPad;
+            if (block.Lanes == null)
             {
-                float after = r % 2 == 1 ? LaneWidth : rowGap;
-                float h = (homes ? 40f : 52f) + (homes ? 14f : 34f) * Rand(seed, 1000 + r);
-                if (end - (y + h + after) < minRow) h = end - y; // last row takes the rest
-                rows.Add((y, h));
-                if (r % 2 == 1 && end - (y + h + after) >= minRow * 0.8f) lanes.Add(y + h);
-                y += h + after;
+                float minRow = MinRow(block.Homes);
+                for (int r = 0; end - y >= minRow * 0.8f; r++)
+                {
+                    float after = r % 2 == 1 ? LaneWidth : RowGap;
+                    float h = (block.Homes ? 40f : 52f) + (block.Homes ? 14f : 34f) * Rand(block.Seed, 1000 + r);
+                    if (end - (y + h + after) < minRow) h = end - y; // last row takes the rest
+                    rows.Add((y, h));
+                    if (r % 2 == 1 && end - (y + h + after) >= minRow * 0.8f) lanes.Add(y + h);
+                    y += h + after;
+                }
+                return;
             }
+            float top = DrawnY(block.Y0) * TownH;
+            foreach (float middle in block.Lanes)
+            {
+                float lane = area.y + middle - top - LaneWidth / 2f;
+                OneOrTwoRows(y, lane, block.Seed, rows);
+                lanes.Add(lane);
+                y = lane + LaneWidth;
+            }
+            OneOrTwoRows(y, end, block.Seed, rows);
+        }
+
+        const float RowGap = 11f;
+
+        /// <summary>Fills the ground between two lanes: with two rows back to back if it's deep enough, not quite equal.</summary>
+        static void OneOrTwoRows(float from, float to, int seed, List<(float y, float h)> rows)
+        {
+            if (to - from < 2f * MinRow(false) + RowGap) { rows.Add((from, to - from)); return; }
+            float each = (to - from - RowGap) / 2f, first = Mathf.Max(MinRow(false), each * (0.9f + 0.2f * Rand(seed, 1000 + rows.Count)));
+            first = Mathf.Min(first, to - from - RowGap - MinRow(false));
+            rows.Add((from, first));
+            rows.Add((from + first + RowGap, to - from - first - RowGap));
         }
 
         // ---- The lanes as paths ----
@@ -136,11 +167,11 @@ namespace MusicWorld.World
             public Vector2 Point(float along) => Down ? new Vector2(At, along) : new Vector2(along, At);
         }
 
-        static List<(Vector2 a, Vector2 b)> _paths, _paved, _links;
+        static List<(Vector2 a, Vector2 b)> _paths, _paved;
 
         /// <summary>
         /// Every lane that can be walked (start, end; town fractions): the ones between the buildings, out to the middle of
-        /// the road, promenade or lane they lead to, the footpaths between neighbouring districts, and the links below. A
+        /// the road, promenade or lane they lead to, the footpaths between neighbouring districts, and from front doors to them. A
         /// lane that runs into a place's own building or the churchyard stops there.
         /// </summary>
         public static List<(Vector2 a, Vector2 b)> Paths { get { Build(); return _paths; } }
@@ -148,23 +179,25 @@ namespace MusicWorld.World
         /// <summary>The same lanes without the last few steps out to the road, for drawing on top of the districts' ground.</summary>
         public static List<(Vector2 a, Vector2 b)> Paved { get { Build(); return _paved; } }
 
-        /// <summary>Short paths that cross ground buildings could stand on, so the map keeps it clear: from a place's front
-        /// door to a lane just below it, into the market square from the lane above, and round the side of the Corner Café.</summary>
-        public static List<(Vector2 a, Vector2 b)> Links { get { Build(); return _links; } }
+        /// <summary>For a place whose front door opens onto a lane: where on the lane.</summary>
+        public static bool DoorLane(int place, out Vector2 at)
+        {
+            Build();
+            return _doorLanes.TryGetValue(place, out at);
+        }
+        static readonly Dictionary<int, Vector2> _doorLanes = new Dictionary<int, Vector2>();
 
         static void Build()
         {
             if (_paths != null) return;
             var lines = new List<Line>();
-            foreach (var b in Blocks) AddLanes(Pixels(b.X0, b.Y0, b.X1, b.Y1), b.Seed, b.Homes, lines);
+            foreach (var b in Blocks) AddLanes(Pixels(b.X0, b.Y0, b.X1, b.Y1), b, b.Seed, lines);
             lines.AddRange(Footpaths());
 
             var solid = Solid();
             var clear = new List<Line>();
             foreach (var line in lines) AddClearParts(line, solid, clear);
-            var links = TownCentreLinks();
-            links.AddRange(DoorLinks(clear));
-            clear.AddRange(links);
+            clear.AddRange(DoorLinks(clear));
 
             // Join each end to whatever it leads to.
             var targets = new List<Line>(clear);
@@ -173,45 +206,10 @@ namespace MusicWorld.World
             foreach (var line in clear)
                 paths.Add(Ends(line, Reach(line, line.From, -1f, targets, solid), Reach(line, line.To, 1f, targets, solid)));
             _paved = clear.ConvertAll(l => Ends(l, l.From, l.To));
-            _links = links.ConvertAll(l => Ends(l, l.From, l.To));
             _paths = paths;
         }
 
         static (Vector2 a, Vector2 b) Ends(Line line, float from, float to) => (Fraction(line.Point(from)), Fraction(line.Point(to)));
-
-        /// <summary>
-        /// Ways on from the lanes that would stop short in the town centre: along above the market's top row of stalls and
-        /// down between them to the middle of the square, and from behind the Corner Café round its west side to the high street and round
-        /// the town hall to its front door.
-        /// </summary>
-        static List<Line> TownCentreLinks()
-        {
-            const float half = LaneWidth / 2f, off = half + 4f; // the middle of a path beside something
-            var market = Pixel(TownMap.PositionOf(0));
-            float above = DrawnY(Market.y) * TownH - off;
-            var cafe = Plot(Career.WorkplaceLocation(1)); // the Corner Café, across the end of a lane
-            float behind = cafe.y - off, beside = cafe.x - off;
-            var hall = Plot(Career.AtTownHall);
-            float byHall = hall.x - off;
-            return new List<Line>
-            {
-                new Line { At = above, From = MiddleLane(12), To = market.x + half },
-                new Line { Down = true, At = market.x, From = above, To = market.y },
-                new Line { At = behind, From = beside - half, To = byHall + half },
-                new Line { Down = true, At = byHall, From = hall.y, To = behind },
-                new Line { At = hall.yMax + off, From = byHall, To = hall.center.x },
-                new Line { Down = true, At = beside, From = behind, To = DrawnY(BlockOf(13).Y1) * TownH },
-            };
-        }
-
-        /// <summary>How far across the town the lane down the middle of a block is.</summary>
-        static float MiddleLane(int seed)
-        {
-            var b = BlockOf(seed);
-            var area = Pixels(b.X0, b.Y0, b.X1, b.Y1);
-            Split(area.width, seed, out float at);
-            return area.x + at;
-        }
 
         /// <summary>The ground a place's own building stands on (see the map's PlaceBuildingPlot).</summary>
         static Rect Plot(int place)
@@ -232,25 +230,26 @@ namespace MusicWorld.World
                 var link = new Line { Down = true, At = door.x, From = door.y, To = door.y };
                 float best = furthest;
                 foreach (var l in lanes)
-                    if (!l.Down && l.At > door.y && l.At - door.y < best && door.x > l.From - 1f && door.x < l.To + 1f) best = l.At - door.y;
+                    if (!l.Down && l.At >= door.y && l.At - door.y < best && door.x > l.From - 1f && door.x < l.To + 1f) best = l.At - door.y;
                 if (best >= furthest) continue;
                 link.To = door.y + best;
+                _doorLanes[place] = Fraction(new Vector2(door.x, link.To));
                 links.Add(link);
             }
             return links;
         }
 
-        static void AddLanes(Rect area, int seed, bool homes, List<Line> lines)
+        static void AddLanes(Rect area, Block block, int seed, List<Line> lines)
         {
-            if (Split(area.width, seed, out float at))
+            if (Split(block, area.width, seed, out float at))
             {
                 lines.Add(new Line { Down = true, At = area.x + at, From = area.y, To = area.yMax });
-                AddLanes(Rect.MinMaxRect(area.x, area.y, area.x + at - LaneWidth / 2f, area.yMax), seed * 3 + 1, homes, lines);
-                AddLanes(Rect.MinMaxRect(area.x + at + LaneWidth / 2f, area.y, area.xMax, area.yMax), seed * 3 + 2, homes, lines);
+                AddLanes(Rect.MinMaxRect(area.x, area.y, area.x + at - LaneWidth / 2f, area.yMax), block, seed * 3 + 1, lines);
+                AddLanes(Rect.MinMaxRect(area.x + at + LaneWidth / 2f, area.y, area.xMax, area.yMax), block, seed * 3 + 2, lines);
                 return;
             }
             var tops = new List<float>();
-            Rows(area, seed, homes, new List<(float, float)>(), tops);
+            Rows(area, block, new List<(float, float)>(), tops);
             foreach (float top in tops) lines.Add(new Line { At = top + LaneWidth / 2f, From = area.x, To = area.xMax });
         }
 
@@ -267,7 +266,7 @@ namespace MusicWorld.World
         }
 
         /// <summary>What a lane can't go through: places' own buildings, the churchyard, and
-        /// the market square's stalls (either side of the way through the middle) and trees.</summary>
+        /// the market square's stalls (either side of the way through the middle), trees and benches.</summary>
         static List<Rect> Solid()
         {
             var solid = new List<Rect> { Pixels(ChurchYard.x, ChurchYard.y, ChurchYard.xMax, ChurchYard.yMax) };
@@ -278,7 +277,11 @@ namespace MusicWorld.World
                 solid.Add(new Rect(x, sq.y + 8f, half, 22f));
                 solid.Add(new Rect(x, sq.yMax - 30f, half, 22f));
             }
-            foreach (float x in new[] { sq.x, sq.xMax - 34f }) solid.Add(new Rect(x, mid - 16f, 34f, 31f));
+            foreach (float x in new[] { sq.x, sq.xMax - 34f })
+            {
+                solid.Add(new Rect(x, mid - 38f, 34f, 25f)); // a tree
+                solid.Add(new Rect(x, mid + 16f, 34f, 5f));  // a bench
+            }
             foreach (int place in TownMap.Places())
                 if (TownMap.IsBuilding(place)) solid.Add(Plot(place));
             return solid;

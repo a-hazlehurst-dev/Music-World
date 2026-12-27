@@ -6,7 +6,7 @@ namespace MusicWorld.World
 {
     /// <summary>
     /// The town's roads as a graph. Every road is a straight line on the map; junctions are where they
-    /// cross, and each place (venues, Home, Town Hall, Job Centre, workplaces) joins its nearest road by a short path.
+    /// cross, and each place (venues, Home, Town Hall, Job Centre, workplaces) joins the lane at its door or its nearest road by a short path.
     /// Travel follows the shortest route along roads and paths, and the further it is, the longer it takes.
     /// Positions are fractions of the town centre map (0..1 across, 0..1 down); the outskirts go beyond.
     /// </summary>
@@ -84,7 +84,7 @@ namespace MusicWorld.World
 
         static Dictionary<int, Vector2> _placeCorner; // building places whose path turns a corner: where it turns
 
-        /// <summary>Where a place's path joins the road (for drawing the paths).</summary>
+        /// <summary>Where a place's path joins the road, or the lane at its door (for drawing the paths).</summary>
         public static Vector2 PathJoin(int location)
         {
             Build();
@@ -135,9 +135,14 @@ namespace MusicWorld.World
                 for (int j = i + 1; j < lines.Count; j++)
                     if (Cross(lines[i], lines[j], out var p)) { onRoad[i].Add(p); onRoad[j].Add(p); }
 
-            var joinRoad = new Dictionary<int, int>();
             foreach (int place in Places())
             {
+                // A door on a lane: that's the way in and out.
+                if (TownLanes.DoorLane(place, out var lane))
+                {
+                    _placeJoin[place] = lane;
+                    continue;
+                }
                 var at = PositionOf(place);
                 int best = 0; float bestD = float.MaxValue; Vector2 bestP = at;
                 for (int i = 0; i < Roads.Length; i++)
@@ -171,7 +176,6 @@ namespace MusicWorld.World
                     }
                 }
                 onRoad[best].Add(bestP);
-                joinRoad[place] = best;
                 _placeJoin[place] = bestP;
             }
 
