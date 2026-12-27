@@ -360,6 +360,8 @@ the damage and speed that style levels gave. **[Prototype]**
   The player can also buy one of them lunch (£2, food +25). Out of energy in a set, a member nods off while the rest play on.
 - **Managing them:** on the band page the player sets each member's cut (5% to 30%; they expect 15%), sits them out of sets (they rest, but don't like it if they
   were fit to play) or lets them go. Their cut sets where their happiness settles: 25 on 5%, 60 on 15%, 75 on 30%.
+- **At a glance:** a card for each member sits bottom right on the map and during a set, with their face, what they play or are doing, and their energy, food
+  and happiness. It's outlined in red when they need something, and on the map a click opens their page.
 - **Leaving:** a member whose happiness falls under 30 says so, and leaves 3 days later unless it gets back to 40. One whose health runs out leaves at once. The map's
   band button shows "!" when someone needs something and "+" when someone has points to spend.
 

@@ -34,13 +34,19 @@ namespace MusicWorld.Player
             player._busker = busker;
             player._session = session;
             player._attackTimer = Random.Range(0.3f, 1f); // (not all on the same note)
-            var look = new System.Random(member.Seed);
-            var skin = Palette.Skin[look.Next(Palette.Skin.Length)];
-            var rig = CharacterRig.Build(go.transform, Palette.Shirts[look.Next(Palette.Shirts.Length)], skin,
-                Palette.Hair[look.Next(Palette.Hair.Length)], 1.1f, (Gender)member.Gender, member.Age, member.Seed, false);
+            var (shirt, skin, hair) = LookOf(member);
+            var rig = CharacterRig.Build(go.transform, shirt, skin, hair, 1.1f, (Gender)member.Gender, member.Age, member.Seed, false);
             player._prop = InstrumentProp.Build(member.Instrument, go.transform, rig, skin);
             YSort.Add(go, true);
             return player;
+        }
+
+        /// <summary>Their colours, the same every time.</summary>
+        public static (Color shirt, Color skin, Color hair) LookOf(BandMember member)
+        {
+            var look = new System.Random(member.Seed);
+            var skin = Palette.Skin[look.Next(Palette.Skin.Length)];
+            return (Palette.Shirts[look.Next(Palette.Shirts.Length)], skin, Palette.Hair[look.Next(Palette.Hair.Length)]);
         }
 
         public void StandAt(Vector3 at)

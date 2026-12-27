@@ -946,6 +946,7 @@ namespace MusicWorld.UI
             }
 
             DrawPowerCooldowns(DrawSkillButtons(_h - 70, x - 20));
+            DrawBandPanel(BandPanelRect(_w - 16f, _h - 70f, _w - 16f - (x + total) - 20f), false);
 
             int listening = 0;
             foreach (var p in PasserBy.All)
@@ -2171,6 +2172,7 @@ namespace MusicWorld.UI
             // and fractions outside 0..1 are the outskirts (-0.4..1.4 across, -0.35..1.35 down).
             GUI.BeginGroup(map);
             _openListLocal = new Rect(_openList.x - map.x, _openList.y - map.y, _openList.width, _openList.height);
+            _bandPanelLocal = new Rect(_bandPanel.x - map.x, _bandPanel.y - map.y, _bandPanel.width, _bandPanel.height);
             _mapGroupSize = new Vector2(map.width, map.height);
             PaintTown();
             var town = new Rect((MapMarginX - _mapPan.x) * TownW, (MapMarginY - _mapPan.y) * TownH, TownW, TownH);
@@ -2246,6 +2248,7 @@ namespace MusicWorld.UI
             var hintRect = new Rect(map.xMax - 456, map.yMax - 44, 440, 32);
             Pill(hintRect, new Color(Palette.Cream.r, Palette.Cream.g, Palette.Cream.b, 0.85f));
             GUI.Label(hintRect, "Left-click and drag (or scroll) to explore the town", Centred(_small));
+            DrawBandPanel(_bandPanel, true);
             if (!_session.ShowLastSetSummary) DrawVisitButton();
 
             // How the last set went, until dismissed.
@@ -2343,7 +2346,8 @@ namespace MusicWorld.UI
             _openBefore.AddRange(_openNow);
             float h = 52f + Mathf.Max(1, _openNow.Count) * OpenRowH + (_openButLocked > 0 ? 34f : 8f);
             float top = _topBarBottom + 10f;
-            h = Mathf.Min(h, map.yMax - 60f - top);
+            _bandPanel = _choice != null ? Rect.zero : BandPanelRect(map.xMax - 16f, map.yMax - 56f, 440f);
+            h = Mathf.Min(h, (_bandPanel.width > 0f ? _bandPanel.y - 10f : map.yMax - 60f) - top);
             _openList = _session.ShowLastSetSummary || _choice != null ? Rect.zero : new Rect(map.xMax - 16f - OpenListW, top, OpenListW, h);
             _openListHover = -1;
             var mouse = Event.current.mousePosition;
@@ -2494,7 +2498,7 @@ namespace MusicWorld.UI
             var (name, enter, shut) = PlaceHere();
             if (name == null) return Rect.zero;
             float w = Mathf.Max(260f, _text.CalcSize(new GUIContent(VisitLabel(name, shut))).x + 64f);
-            float left = MapLeft, right = _w - OpenListW - 40f;
+            float left = MapLeft, right = _w - Mathf.Max(OpenListW, _bandPanel.width) - 40f;
             float x = Mathf.Clamp((_w - w) / 2f, left, Mathf.Max(left, right - w));
             return new Rect(x, _h - 44f - 20f - VisitButtonH, w, VisitButtonH);
         }
@@ -2526,12 +2530,12 @@ namespace MusicWorld.UI
                 return 2;
             }
             if (e.button != 0) return 0;
-            if (_openListLocal.Contains(e.mousePosition) || _mapStrip.Contains(e.mousePosition) || _visitRect.Contains(e.mousePosition)) return 0; // the open-now list or the controls are on top here
+            if (_openListLocal.Contains(e.mousePosition) || _bandPanelLocal.Contains(e.mousePosition) || _mapStrip.Contains(e.mousePosition) || _visitRect.Contains(e.mousePosition)) return 0; // the open-now list or the controls are on top here
             return GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk ? 1 : 0;
         }
 
         /// <summary>Over one of the panels on top of the map (the open-now list, the controls, the visit button).</summary>
-        bool OnMapPanel(Vector2 mouse) => _openList.Contains(mouse) || _mapStrip.Contains(mouse) || _visitRect.Contains(mouse);
+        bool OnMapPanel(Vector2 mouse) => _openList.Contains(mouse) || _bandPanel.Contains(mouse) || _mapStrip.Contains(mouse) || _visitRect.Contains(mouse);
 
         void StartMapDrag(Vector2 mouse)
         {
