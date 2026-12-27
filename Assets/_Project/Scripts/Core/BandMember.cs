@@ -39,6 +39,13 @@ namespace MusicWorld.Core
         public int CutPercent;
         /// <summary>The player has told them to sit sets out.</summary>
         public bool SitsOut;
+        /// <summary>Sent somewhere by themself: they stay there till they're sent back or the hero turns up. The rest of the time they're
+        /// with the hero, wherever that is.</summary>
+        public bool Away;
+        public int AwayAt;
+        /// <summary>Where they are: a venue, home or a building, as the hero's.</summary>
+        public int Location => Away ? AwayAt : Career.Location;
+
         /// <summary>When they started feeling low (absolute game minutes), or -1.</summary>
         public int LowSince;
 
@@ -62,7 +69,7 @@ namespace MusicWorld.Core
             Happiness = Career.StartingHappiness;
             Health = Career.MaxHealth;
             Inspiration = Career.StartingInspiration;
-            Grumpy = SitsOut = false;
+            Grumpy = SitsOut = Away = false;
             InspirationDay = GameClock.DayIndex;
             LastSetDay = -1;
             CutPercent = Career.FairCut;
@@ -156,8 +163,8 @@ namespace MusicWorld.Core
         public bool TooIll => Health < Career.TooIllHealth;
         public float SleepyDrain => Sleepy ? Career.SleepyDrainFactor : 1f;
 
-        /// <summary>Why they can't play a set, or null if they can (the same things that stop the hero).</summary>
-        public string WhyCantPlay => TooIll ? "too ill" : Starving ? "starving" : Energy < Career.MinGigEnergy ? "too tired" : null;
+        /// <summary>Why they can't play a set, or null if they can (the same things that stop the hero, or being somewhere else).</summary>
+        public string WhyCantPlay => Away ? "not here" : TooIll ? "too ill" : Starving ? "starving" : Energy < Career.MinGigEnergy ? "too tired" : null;
         /// <summary>In the next set, if there was one now.</summary>
         public bool PlaysNext => !SitsOut && WhyCantPlay == null;
 
@@ -208,7 +215,7 @@ namespace MusicWorld.Core
         {
             float hours = (to - from) / 60f;
             GetHungry(Career.HungerPerHour * hours);
-            if (!OnStage) ChangeEnergy((resting ? Career.RestEnergyHere : Career.SpareTimeEnergy) * hours);
+            if (!OnStage) ChangeEnergy((resting ? Career.RestEnergyAt(Location) : Career.SpareTimeEnergy) * hours);
             SleepPressure = Mathf.Min(100f, SleepPressure + Career.PressurePerHourAwake * hours);
             if (to % 60 != 0) return;
             float drop = HappinessDrop(resting);

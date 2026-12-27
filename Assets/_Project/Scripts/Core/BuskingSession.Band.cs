@@ -36,6 +36,74 @@ namespace MusicWorld.Core
             TellSynth();
         }
 
+        // ---- Out on the map: the player can walk any of the band about, as they do the hero ----
+
+        BandMember _controlled;
+
+        /// <summary>Whoever the player is walking about the map (null: the hero). It lasts while they're on the map or running an
+        /// errand inside a building; everything else is the hero's to do.</summary>
+        public BandMember Controlled =>
+            _controlled != null && (CurrentPhase == Phase.Map || CurrentPhase == Phase.TownHall || CurrentPhase == Phase.MusicStore) &&
+            Career.Band.Contains(_controlled) ? _controlled : null;
+
+        public void Control(BandMember member) => _controlled = member;
+
+        /// <summary>Where whoever is being walked about is, and how long a walk it is from there.</summary>
+        public int ControlledLocation => Controlled != null ? Controlled.Location : Career.Location;
+        public int WalkTo(int location) => location == ControlledLocation ? 0 : TownMap.TravelMinutes(ControlledLocation, location);
+
+        /// <summary>A member gets somewhere by themself: the time passes for everyone, and only they are tired by it.</summary>
+        public void MemberArrives(BandMember member, int location, TrainTrip trip)
+        {
+            if (!Career.Band.Contains(member) || member.Location == location) return;
+            bool train = trip != null && Career.Cash >= trip.Fare;
+            if (train) Career.Cash -= trip.Fare;
+            int walk = TownMap.TravelMinutes(member.Location, location);
+            GameClock.Advance(train ? trip.Minutes : walk);
+            WalkedBy(member, train ? trip.WalkMinutes : walk);
+            member.Away = location != Career.Location;
+            member.AwayAt = location;
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+        }
+
+        static void WalkedBy(BandMember member, int minutes)
+        {
+            member.ChangeEnergy(-Career.WalkEnergyPerHour * minutes / 60f * member.SleepyDrain);
+            member.GetHungry(Career.WalkHunger(minutes));
+        }
+
+        /// <summary>A member on an errand goes in, with the hero still wherever they are. False if it's the hero who's going.</summary>
+        bool SentInside(int location, Phase phase)
+        {
+            if (Controlled == null) return false;
+            if (Controlled.Location == location) CurrentPhase = phase;
+            return true;
+        }
+
+        /// <summary>How long till everyone who's somewhere else could be here (0: they all are).</summary>
+        public int MinutesTillBandHere()
+        {
+            int longest = 0;
+            foreach (var m in Career.Band) if (m.Away) longest = Mathf.Max(longest, TownMap.TravelMinutes(m.AwayAt, Career.Location));
+            return longest;
+        }
+
+        /// <summary>Everyone comes over to where the hero is, who waits for the last of them.</summary>
+        public void CallBand()
+        {
+            var coming = Career.Band.FindAll(m => m.Away);
+            var walks = coming.ConvertAll(m => TownMap.TravelMinutes(m.AwayAt, Career.Location));
+            GameClock.Advance(MinutesTillBandHere());
+            for (int i = 0; i < coming.Count; i++)
+            {
+                WalkedBy(coming[i], walks[i]);
+                coming[i].Away = false;
+            }
+            DropExpiredPermits();
+            RefreshTimeOfDay();
+        }
+
         /// <summary>The backing has a part for everyone who's on stage and awake.</summary>
         void TellSynth()
         {

@@ -197,13 +197,17 @@ namespace MusicWorld.Core
 
         public static void BandAwake(int from, int to, bool resting)
         {
-            foreach (var m in Band) m.Awake(from, to, resting || (!m.OnStage && Band.Exists(b => b.OnStage)));
+            foreach (var m in Band) m.Awake(from, to, (m.Away ? m.AwayAt == Home : resting) || (!m.OnStage && Band.Exists(b => b.OnStage)));
             BandMoods();
         }
 
         public static void BandSleeps(int minutes)
         {
-            foreach (var m in Band) m.Sleep(minutes);
+            foreach (var m in Band)
+            {
+                m.Sleep(minutes);
+                m.Away = false; // nobody's left out overnight: they're back with the hero by the morning
+            }
             BandMoods();
         }
 

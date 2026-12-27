@@ -45,7 +45,7 @@ namespace MusicWorld.UI
             AddVenueTipLines(i);
         }
 
-        string WalkText(int place) => place == Career.Location ? "you're here" : $"{_session.TravelTo(place)} min walk";
+        string WalkText(int place) => place == _session.ControlledLocation ? (_session.Controlled != null ? $"{_session.Controlled.FirstName}'s here" : "you're here") : $"{_session.WalkTo(place)} min walk";
 
         /// <summary>A venue in a few short lines: when it's open or at its peak and how far; what's stopping you or what it
         /// costs; the crowd and tips; and what they like there.</summary>
@@ -105,7 +105,7 @@ namespace MusicWorld.UI
             if (!over || Time.unscaledTime - _placeTipSince < MapTipDelay) return;
 
             // Pointing at the hero there: a click on them does something else.
-            if (!_placeTipFromList && _placeTip == Career.Location && OverHero(mouse - _mapOrigin)) _placeTipLines.Add("Click for your profile");
+            if (!_placeTipFromList && _placeTip == Career.Location && OverHero(mouse - _mapOrigin)) _placeTipLines.Add(_session.Controlled != null ? $"Click to walk {Career.BuskerName} again" : "Click for your profile");
 
             const float padX = 20f, padY = 12f, nameH = 30f, lineH = 25f;
             string name = $"<b>{_placeTipName}</b>";

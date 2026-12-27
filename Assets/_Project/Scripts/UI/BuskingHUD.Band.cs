@@ -125,7 +125,7 @@ namespace MusicWorld.UI
             GUI.Label(new Rect(r.x + 16, r.y + 8, r.width - 32, 34), $"<b>{m.Name}</b>", _text);
             GUI.Label(new Rect(r.x + 16, r.y + 40, r.width - 32, 28), $"{Capital(Instruments.PlayerOf(m.Instrument))}, level {m.Level}", _small);
             string trouble = BandTrouble(m);
-            string state = trouble != null ? $"<color={WorseColour}><b>{Capital(trouble)}</b></color>" : m.SitsOut ? "Sitting out" : "In the next set";
+            string state = trouble != null ? $"<color={WorseColour}><b>{Capital(trouble)}</b></color>" : m.SitsOut ? "Sitting out" : m.Away ? $"At {BuskingSession.NameOf(m.AwayAt)}" : "In the next set";
             GUI.Label(new Rect(r.x + 16, r.y + 68, r.width - 32, 28), state, _small);
             if (m.Points > 0)
             {

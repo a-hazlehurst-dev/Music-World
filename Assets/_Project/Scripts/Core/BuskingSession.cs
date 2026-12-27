@@ -289,7 +289,7 @@ namespace MusicWorld.Core
         /// </summary>
         public bool TakeStoreLesson(Genre genre)
         {
-            if (CurrentPhase != Phase.MusicStore) return false;
+            if (CurrentPhase != Phase.MusicStore || Controlled != null) return false;
             bool ok = Career.Knows(genre) ? Career.TryTakeLesson(genre) : Career.TryLearn(GenreLesson.For(genre));
             if (!ok) return false;
             GameClock.Advance(60);
@@ -303,7 +303,7 @@ namespace MusicWorld.Core
         /// </summary>
         public bool TakePowerLesson(UpgradeDef def, Genre genre)
         {
-            if (CurrentPhase != Phase.MusicStore) return false;
+            if (CurrentPhase != Phase.MusicStore || Controlled != null) return false;
             int price = Career.PowerLessonPrice(def, genre);
             if (Career.Cash < price || !Career.TryUnlock(def, genre)) return false;
             Career.Cash -= price;
@@ -434,12 +434,13 @@ namespace MusicWorld.Core
         }
 
         public Venue CurrentVenue => Venue.All[Mathf.Clamp(Career.VenueIndex, 0, Venue.All.Length - 1)];
-        public string LocationName => Career.Location == Career.Home ? "Home"
-            : Career.Location == Career.AtTownHall ? TownHall.Name
-            : Career.Location == Career.AtJobCentre ? JobCentre.Name
-            : Career.Location == Career.AtMusicStore ? World.MusicStore.Name
-            : Career.IsWorkplace(Career.Location) ? JobCentre.ByLocation(Career.Location).Workplace
-            : CurrentVenue.Name;
+        public string LocationName => NameOf(Career.Location);
+        public static string NameOf(int location) => location == Career.Home ? "Home"
+            : location == Career.AtTownHall ? TownHall.Name
+            : location == Career.AtJobCentre ? JobCentre.Name
+            : location == Career.AtMusicStore ? World.MusicStore.Name
+            : Career.IsWorkplace(location) ? JobCentre.ByLocation(location).Workplace
+            : Venue.All[Mathf.Clamp(location, 0, Venue.All.Length - 1)].Name;
         /// <summary>Dusk look from 6pm, following the in-game clock.</summary>
         public bool IsEvening => GameClock.IsEvening;
 
@@ -566,14 +567,12 @@ namespace MusicWorld.Core
 
         /// <summary>Is the Town Hall open when we'd get there?</summary>
         public bool CanVisitTownHall() =>
-            Career.Location == Career.AtTownHall
-                ? TownHall.IsOpenAt(GameClock.Minutes)
-                : TownHall.IsOpenAt(GameClock.Minutes + TravelTo(Career.AtTownHall));
+            TownHall.IsOpenAt(GameClock.Minutes + WalkTo(Career.AtTownHall));
 
         /// <summary>Go to the Town Hall to buy permits.</summary>
         public void VisitTownHall()
         {
-            if (!CanVisitTownHall()) return;
+            if (!CanVisitTownHall() || SentInside(Career.AtTownHall, Phase.TownHall)) return;
             Walk(Career.AtTownHall);
             Career.Location = Career.AtTownHall;
             RefreshTimeOfDay();
@@ -582,7 +581,7 @@ namespace MusicWorld.Core
 
         /// <summary>Is the Job Centre open when we'd get there?</summary>
         public bool CanVisitJobCentre() =>
-            JobCentre.IsOpenAt(GameClock.Minutes + TravelTo(Career.AtJobCentre));
+            JobCentre.IsOpenAt(GameClock.Minutes + WalkTo(Career.AtJobCentre));
 
         /// <summary>Go to the Job Centre to find a job.</summary>
         public void VisitJobCentre()
@@ -596,12 +595,12 @@ namespace MusicWorld.Core
 
         /// <summary>Is the music store open when we'd get there?</summary>
         public bool CanVisitMusicStore() =>
-            World.MusicStore.IsOpenAt(GameClock.Minutes + TravelTo(Career.AtMusicStore));
+            World.MusicStore.IsOpenAt(GameClock.Minutes + WalkTo(Career.AtMusicStore));
 
         /// <summary>Go to the music store.</summary>
         public void VisitMusicStore()
         {
-            if (!CanVisitMusicStore()) return;
+            if (!CanVisitMusicStore() || SentInside(Career.AtMusicStore, Phase.MusicStore)) return;
             Walk(Career.AtMusicStore);
             Career.Location = Career.AtMusicStore;
             RefreshTimeOfDay();

@@ -187,7 +187,16 @@ namespace MusicWorld.Core
         public static readonly Dictionary<int, int> ShiftWorkedDay = new Dictionary<int, int>();
         public static bool HasJob(int jobId) => Jobs.Contains(jobId);
         public static bool WorkedShiftToday(int jobId) => ShiftWorkedDay.TryGetValue(jobId, out int d) && d == GameClock.DayIndex;
-        public static int Location = Home;
+        static int _location = Home;
+        public static int Location
+        {
+            get => _location;
+            set
+            {
+                _location = value;
+                foreach (var m in Band) if (m.AwayAt == value) m.Away = false; // the band members who are there join them
+            }
+        }
 
         /// <summary>Permits bought at the Town Hall and not used yet.</summary>
         /// <summary>A fine ticket from the police: pay it at the Town Hall within FineDays.</summary>
@@ -287,7 +296,8 @@ namespace MusicWorld.Core
         /// <summary>Resting for an hour anywhere but home (a bench, a doorway) gets back less energy than at home.</summary>
         public const float RestAwayEnergy = 20f;
         /// <summary>Energy an hour's rest gets back where you are now.</summary>
-        public static float RestEnergyHere => Location == Home ? NapEnergy : RestAwayEnergy;
+        public static float RestEnergyHere => RestEnergyAt(Location);
+        public static float RestEnergyAt(int location) => location == Home ? NapEnergy : RestAwayEnergy;
         /// <summary>Below this the busker is worn out and strums more slowly.</summary>
         public const float TiredThreshold = 40f;
         public static bool LowEnergy => Energy < TiredThreshold;
@@ -382,9 +392,9 @@ namespace MusicWorld.Core
             // The food first, then the time it takes, sitting down: the meal's never lost to going hungry while eating it.
             Fullness = UnityEngine.Mathf.Min(MaxFullness, Fullness + food.Fills);
             bool everyone = food == Sandwich || food == HotMeal; // at home there's enough for the band too
-            if (everyone) foreach (var m in Band) m.Eat(food);
+            if (everyone) foreach (var m in Band) if (!m.Away) m.Eat(food);
             if (food.Minutes > 0) GameClock.Advance(food.Minutes, true);
-            if (everyone) foreach (var m in Band) m.Enjoyed(food);
+            if (everyone) foreach (var m in Band) if (!m.Away) m.Enjoyed(food);
             ChangeHappiness(food.Hot ? 6f : 2f); // a hot meal cheers you up more than a sandwich
             if (food.Hot) ChangeHealth(HealthPerHotMeal);
             return true;

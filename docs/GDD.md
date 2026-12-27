@@ -345,6 +345,12 @@ the damage and speed that style levels gave. **[Prototype]**
   hears from better players. In test mode everyone answers at once. **[Prototype]**
 - **Joining:** answers show on the band page, opened from the map's band button (with a count of new ones), and can be accepted from anywhere. The band is
   the hero and up to 3 others, one for each instrument. The one playing the hero's own instrument adds hits but no extra backing part.
+- **On the map** each member has their own character, in a row under the hero's pin, and they follow the hero about. Clicking someone's card (bottom right)
+  or their character takes them over: clicks on places then send them there, on foot or by train (the hero's fare), and the time passes as it does for
+  the hero. A second click opens their page; the hero's card or character gives control back to the hero. **[Prototype]**
+- **Sent somewhere alone** a member stays there until they're sent back, the hero turns up, or the hero sleeps (everyone's home by morning). They can go
+  into the Town Hall and the music store and spend the hero's money, but can't take the hero's lessons. At home they rest better; they miss meals the hero has at home.
+  A set starts without anyone who isn't there. The briefing says who's missing and can call them over, which takes as long as the furthest one's walk.
 - **Setting up:** the player places the hero, then each member playing the set, one after another (their cards sit above the tray; click one to move
   them). They stand within 3.5 units of the hero, off the paths, props and queues, and move with the hero. Anyone not placed when the set starts finds a
   spot beside the hero. Each venue remembers where they stood. Members add no setting-up time. **[Prototype]**
