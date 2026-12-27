@@ -217,7 +217,8 @@ namespace MusicWorld.UI
 
             // What the player decides.
             const float gap = 14f, h = 96f;
-            float cw = (w - gap * 3f) / 4f;
+            int cards = _session.OrdersOn ? 5 : 4;
+            float cw = (w - gap * (cards - 1)) / cards;
             y = bottom - h; // (always in the same place, whoever it is)
             var cut = new Rect(x, y, cw, h);
             Pill(cut, Card);
@@ -235,12 +236,20 @@ namespace MusicWorld.UI
 
             var lunch = new Rect(x + (cw + gap) * 2f, y, cw, h);
             Pill(lunch, Card);
-            GUI.Label(new Rect(lunch.x, lunch.y + 8, cw, 28), $"Food +{Career.BandLunch.Fills:0}, from their cash", Centred(_small));
+            GUI.Label(new Rect(lunch.x, lunch.y + 8, cw, 28), _session.OrdersOn ? $"Food +{Career.BandLunch.Fills:0}, their cash" : $"Food +{Career.BandLunch.Fills:0}, from their cash", Centred(_small));
             bool canFeed = Career.CanBuyLunch(m);
             if (Button(new Rect(lunch.x + 16, lunch.y + 38, cw - 32, 42), $"<size=20>{(canFeed || m.Fullness >= Career.MaxFullness - 0.5f ? $"Buy lunch  £{Career.BandLunch.Price}" : "Can't afford lunch")}</size>",
                     canFeed ? Palette.Butter : Disabled, canFeed)) Career.BuyLunch(m);
 
-            var leave = new Rect(x + (cw + gap) * 3f, y, cw, h);
+            if (_session.OrdersOn)
+            {
+                var habit = new Rect(x + (cw + gap) * 3f, y, cw, h);
+                Pill(habit, Card);
+                GUI.Label(new Rect(habit.x, habit.y + 8, cw, 28), "Habit, with no orders", Centred(_small));
+                if (Button(new Rect(habit.x + 10, habit.y + 38, cw - 20, 42), $"<size=17>{RoutineText(m.Routine)}</size>", Palette.Lavender, true)) NextRoutine(m);
+            }
+
+            var leave = new Rect(x + (cw + gap) * (cards - 1), y, cw, h);
             Pill(leave, Card);
             GUI.Label(new Rect(leave.x, leave.y + 8, cw, 28), "Leave the band", Centred(_small));
             bool sure = _leaving == m;
@@ -252,7 +261,7 @@ namespace MusicWorld.UI
         }
 
         /// <summary>One line on how they are: the most pressing thing first.</summary>
-        static string MemberText(BandMember m)
+        string MemberText(BandMember m)
         {
             var parts = new List<string>();
             if (m.TooIll) parts.Add("too ill to play");
@@ -268,6 +277,11 @@ namespace MusicWorld.UI
                 return $"<color={WorseColour}><b>Unhappy.</b> {m.FirstName} will leave in {(hours > 24 ? $"{Mathf.CeilToInt(hours / 24f)} days" : hours == 1 ? "an hour" : $"{hours} hours")} unless happiness gets to {Career.StaysAt:0}.{(parts.Count > 0 ? $" Right now: {string.Join(", ", parts)}." : "")}</color>";
             }
             string how = parts.Count > 0 ? $"<b>{m.FirstName} is {string.Join(", ", parts)}</b> and plays worse for it. " : "";
+            if (_session.OrdersOn)
+                return how + (m.Order.Given ? $"<b>Orders:</b> {OrdersText(m)}." : m.Routine == BandRoutine.WithHero
+                    ? $"With no orders, {m.FirstName} goes where {Career.BuskerName} goes, and eats and rests when {Career.BuskerName} does."
+                    : $"With no orders, {m.FirstName} goes home, and sees to food and rest there. They'll need calling over for a set.") +
+                    (m.CutPercent < Career.FairCut ? $" <color={WorseColour}>{m.FirstName} expects {Career.FairCut}% and won't be happy on {m.CutPercent}%.</color>" : "");
             return how + $"The band eats when {Career.BuskerName} eats at home, and rests and sleeps when {Career.BuskerName} does." +
                 (m.CutPercent < Career.FairCut ? $" <color={WorseColour}>{m.FirstName} expects {Career.FairCut}% and won't be happy on {m.CutPercent}%.</color>" : "");
         }
@@ -289,6 +303,13 @@ namespace MusicWorld.UI
                 var button = new Rect(card.x + 10, card.y + 118, card.width - 20, 54);
                 if (value >= Career.MaxAttribute) Button(button, "<size=18>Mastered</size>", Disabled, false);
                 else if (m.TooTiredToPractise) Button(button, "<size=18>Too tired</size>\n<size=15>rest first</size>", Disabled, false);
+                else if (_session.OrdersOn)
+                {
+                    // It takes them time now, so it's an order like any other: each press adds a point to it.
+                    int told = m.Order.Given && m.Order.Task == BandTask.Practise && m.Order.Attribute == def.Id ? m.Order.Points : 0;
+                    if (Button(button, $"<size=18>Practise{(told > 0 ? $" x{told}" : "")}</size>\n<size=14>{Mathf.Max(1, told) * Career.MinutesPerAttributePoint} min, -{m.PractiseEnergy * Mathf.Max(1, told):0.#} energy</size>", def.Color, true))
+                        _session.OrderDo(m, BandTask.Practise, def.Id);
+                }
                 else if (Button(button, $"<size=18>Practise</size>\n<size=14>-{m.PractiseEnergy:0.#} energy</size>", def.Color, true)) m.Practise(def.Id);
             }
             return y + cardH;

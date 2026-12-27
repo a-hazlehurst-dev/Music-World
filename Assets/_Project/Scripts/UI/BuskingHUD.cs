@@ -352,6 +352,7 @@ namespace MusicWorld.UI
         void PassTime(int minutes, string label, System.Action done, string stopLabel = null, System.Action<int> stopEarly = null)
         {
             if (Passing || Travelling) return;
+            if (Career.HeroWalk.On) return; // on the road: they get there first (press Play)
             if (minutes <= 0) { done(); return; }
             _passDone = done;
             _passStop = stopEarly;
@@ -367,8 +368,9 @@ namespace MusicWorld.UI
 
         /// <summary>Game minutes still to be added to the clock by a walk or time passing that's being shown.</summary>
         float PendingMinutes =>
-            Travelling ? MinuteAtProgress(EaseInOut(Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration)))
+            OneJourney ? MinuteAtProgress(EaseInOut(Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration)))
             : Passing ? EaseInOut(PassProgress) * _passMinutes
+            : _session.Running ? _runMinute
             : 0f;
 
         static float EaseInOut(float t) => t * t * (3f - 2f * t);
@@ -2091,8 +2093,11 @@ namespace MusicWorld.UI
             x += MapIconSize + MapIconGap;
             // Resting here is waiting with a bit of energy back (less than at home).
             if (MapIconButton(new Rect(x, tray.y + MapIconPad, MapIconSize, MapIconSize), PlaceholderArt.RestIcon, ButtonTeal,
-                    Career.Energy >= Career.MaxEnergy ? "Rest here for an hour" : $"Rest here for an hour (+{Career.RestEnergyHere:0} energy)"))
-                PassTime(60, "Resting", _session.RestHere);
+                    _session.OrdersOn ? $"Tell {ControlledName} to rest" : Career.Energy >= Career.MaxEnergy ? "Rest here for an hour" : $"Rest here for an hour (+{Career.RestEnergyHere:0} energy)"))
+            {
+                if (_session.OrdersOn) _session.OrderDo(_session.Controlled, BandTask.Rest);
+                else PassTime(60, "Resting", _session.RestHere);
+            }
             x += MapIconSize + MapIconGap;
             DrawBandTile(new Rect(x, tray.y + MapIconPad, MapIconSize, MapIconSize));
             x += MapIconSize + MapIconGap;
@@ -2166,6 +2171,8 @@ namespace MusicWorld.UI
 
             // Cards on the map keep inside this: below the strip, clear of the hint along the bottom.
             _mapContent = Rect.MinMaxRect(MapLeft, strip.yMax + 12f, _w - 16f, _h - 60f);
+            UpdateOrders();
+            _ordersRect = OrdersRect();
             _visitRect = VisitButtonRect();
             _placeTip = int.MinValue;
             _mapButtonTip = null;
@@ -2274,6 +2281,7 @@ namespace MusicWorld.UI
             GUI.Label(hintRect, "Left-click and drag (or scroll) to explore the town", Centred(_small));
             DrawBandPanel(_bandPanel, true);
             if (!_session.ShowLastSetSummary) DrawVisitButton();
+            DrawOrders();
 
             // How the last set went, until dismissed.
             if (_session.ShowLastSetSummary)
@@ -2490,6 +2498,7 @@ namespace MusicWorld.UI
         /// <summary>The place you're standing at, how to go in, and why you can't (null if you can).</summary>
         (string name, System.Action enter, string shut) PlaceHere()
         {
+            if (_session.ControlledOnTheRoad) return (null, null, null);
             int at = _session.ControlledLocation;
             // A member can go in where there's an errand to run.
             if (_session.Controlled != null && at != Career.AtTownHall && at != Career.AtMusicStore) return (null, null, null);
@@ -2526,7 +2535,7 @@ namespace MusicWorld.UI
             float w = Mathf.Max(260f, _text.CalcSize(new GUIContent(VisitLabel(name, shut))).x + 64f);
             float left = MapLeft, right = _w - Mathf.Max(OpenListW, _bandPanel.width) - 40f;
             float x = Mathf.Clamp((_w - w) / 2f, left, Mathf.Max(left, right - w));
-            return new Rect(x, _h - 44f - 20f - VisitButtonH, w, VisitButtonH);
+            return new Rect(x, (_ordersRect.width > 0f ? _ordersRect.y - 12f : _h - 44f - 20f) - VisitButtonH, w, VisitButtonH);
         }
 
         void DrawVisitButton()
@@ -2556,12 +2565,12 @@ namespace MusicWorld.UI
                 return 2;
             }
             if (e.button != 0) return 0;
-            if (_openListLocal.Contains(e.mousePosition) || _bandPanelLocal.Contains(e.mousePosition) || _mapStrip.Contains(e.mousePosition) || _visitRect.Contains(e.mousePosition)) return 0; // the open-now list or the controls are on top here
+            if (_openListLocal.Contains(e.mousePosition) || _bandPanelLocal.Contains(e.mousePosition) || _mapStrip.Contains(e.mousePosition) || _visitRect.Contains(e.mousePosition) || _ordersRect.Contains(e.mousePosition)) return 0; // the open-now list or the controls are on top here
             return GUI.Button(hit, GUIContent.none, GUIStyle.none) && MapClickOk ? 1 : 0;
         }
 
         /// <summary>Over one of the panels on top of the map (the open-now list, the controls, the visit button).</summary>
-        bool OnMapPanel(Vector2 mouse) => _openList.Contains(mouse) || _bandPanel.Contains(mouse) || _mapStrip.Contains(mouse) || _visitRect.Contains(mouse);
+        bool OnMapPanel(Vector2 mouse) => _openList.Contains(mouse) || _bandPanel.Contains(mouse) || _mapStrip.Contains(mouse) || _visitRect.Contains(mouse) || _ordersRect.Contains(mouse);
 
         void StartMapDrag(Vector2 mouse)
         {
@@ -4521,7 +4530,9 @@ namespace MusicWorld.UI
 
         static Vector2 MapPositionOf(int location) => TownMap.PositionOf(location);
 
-        bool Travelling => _travelArrive != null;
+        bool Travelling => _travelArrive != null || _session.Running;
+        /// <summary>One journey being shown by itself: how everyone gets about without the trial's orders.</summary>
+        bool OneJourney => _travelArrive != null;
         float _travelStart, _travelDuration;
         int _travelMinutes;
         System.Action _travelArrive;
@@ -4534,7 +4545,7 @@ namespace MusicWorld.UI
         void TravelThen(int location, System.Action arrive, bool choose = false)
         {
             if (Travelling) return;
-            if (location == _session.ControlledLocation)
+            if (location == _session.ControlledLocation && !_session.ControlledOnTheRoad)
             {
                 // (Just the places with an errand for them: anywhere else is the hero's to go into.)
                 if (_session.Controlled == null || location == Career.AtTownHall || location == Career.AtMusicStore) arrive();
@@ -4554,9 +4565,9 @@ namespace MusicWorld.UI
         (int location, System.Action arrive, TrainTrip trip)? _choice;
 
         // The journey being animated: points on the map, the in-game minute each is reached, and whether that stretch is by train.
-        readonly List<Vector2> _legPoints = new List<Vector2>();
-        readonly List<float> _legMinutes = new List<float>();
-        readonly List<bool> _legTrain = new List<bool>();
+        List<Vector2> _legPoints = new List<Vector2>();
+        List<float> _legMinutes = new List<float>();
+        List<bool> _legTrain = new List<bool>();
 
         void AddWalk(int from, int to)
         {
@@ -4620,6 +4631,11 @@ namespace MusicWorld.UI
         void StartTravel(int location, System.Action arrive, TrainTrip trip)
         {
             _choice = null;
+            if (_session.OrdersOn)
+            {
+                OrderTrip(location, arrive, trip);
+                return;
+            }
             _legPoints.Clear(); _legMinutes.Clear(); _legTrain.Clear();
             _walker = _session.Controlled;
             int from = _session.ControlledLocation;
@@ -4856,7 +4872,7 @@ namespace MusicWorld.UI
         /// <summary>The railway runs under the town, so its track between the stations only shows while a train trip is being taken or chosen.</summary>
         void DrawRailway(Rect town)
         {
-            if (!(_choice != null && _choice.Value.trip != null) && !(Travelling && _legTrain.Contains(true))) return;
+            if (!(_choice != null && _choice.Value.trip != null) && !(OneJourney && _legTrain.Contains(true)) && !AnyoneOnTrain()) return;
             foreach (var (a, b) in Rail.Tracks)
             {
                 var pa = TownMap.PositionOf(a); var pb = TownMap.PositionOf(b);
@@ -5177,7 +5193,8 @@ namespace MusicWorld.UI
         /// <summary>Hovering a place shows the way there along the roads, as a dotted line.</summary>
         void DrawRoutePreview(Rect town)
         {
-            if (Travelling || _choice != null || _hoverPlace == int.MinValue || _hoverPlace == _session.ControlledLocation) return;
+            DrawOrderedRoutes(town);
+            if (Travelling || _session.ControlledOnTheRoad || _choice != null || _hoverPlace == int.MinValue || _hoverPlace == _session.ControlledLocation) return;
             var way = TownMap.Route(_session.ControlledLocation, _hoverPlace);
             // The same way the hero will go, round the curve of the bandstand's path.
             var route = new List<Vector2> { way[0] };
@@ -5267,7 +5284,13 @@ namespace MusicWorld.UI
             Vector2 at;
             float bob = 0f, lift = OverPin, minute = 0f;
             bool arrived = false, onTrain = false;
-            if (HeroTravelling)
+            if (HeroTravelling && !OneJourney)
+            {
+                at = Follow(Career.HeroWalk, null, out minute, out float left, out onTrain);
+                bob = onTrain || !_session.Running ? 0f : Mathf.Abs(Mathf.Sin(Time.unscaledTime * 16f)) * 6f;
+                lift = Mathf.Lerp(OverPin, 12f, Mathf.Clamp01(Mathf.Min(minute, left) / 4f));
+            }
+            else if (HeroTravelling)
             {
                 float t = Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration);
                 float eased = t * t * (3f - 2f * t);

@@ -55,7 +55,8 @@ namespace MusicWorld.UI
             DrawFace(new Rect(r.x + 8f, r.y + 8f, 42f, 42f), (Palette.BuskerShirt, Palette.Skin[0], Palette.Hair[0]), false);
             float x = r.x + 56f, w = r.xMax - x - 6f;
             GUI.Label(new Rect(x, r.y + 6f, w, 24f), $"<size={(Career.BuskerName.Length > 8 ? 14 : 17)}><b>{Career.BuskerName}</b></size>", _small);
-            GUI.Label(new Rect(x, r.y + 28f, w, 22f), $"<size=14>{AttributeDef.For(Career.Instrument).Name}</size>", _small);
+            string busy = _session.OrdersOn ? DoingText(null) : null;
+            GUI.Label(new Rect(x, r.y + 28f, w, 22f), $"<size=14>{busy ?? AttributeDef.For(Career.Instrument).Name}</size>", _small);
             float y = r.y + 58f;
             BandCardMeter(r, ref y, "Energy", Career.Energy / Career.MaxEnergy, Career.LowEnergy ? Palette.Coral : Palette.Leaf);
             BandCardMeter(r, ref y, "Food", Career.Fullness / Career.MaxFullness, Career.Hungry ? Palette.Coral : Palette.Butter);
@@ -75,7 +76,7 @@ namespace MusicWorld.UI
 
             float x = r.x + 56f, w = r.xMax - x - 6f;
             GUI.Label(new Rect(x, r.y + 6f, w, 24f), $"<size={(m.FirstName.Length > 8 ? 14 : 17)}><b>{m.FirstName}</b></size>", _small);
-            string doing = onMap ? (m.Away ? "elsewhere" : m.SitsOut ? "sitting out" : AttributeDef.For(m.Instrument).Name) : player == null ? (m.Away ? "elsewhere" : "sitting out") : player.Asleep ? "asleep" : "playing";
+            string doing = onMap ? _session.OrdersOn && DoingText(m) is string busy ? busy : (m.Away ? "elsewhere" : m.SitsOut ? "sitting out" : AttributeDef.For(m.Instrument).Name) : player == null ? (m.Away ? "elsewhere" : "sitting out") : player.Asleep ? "asleep" : "playing";
             GUI.Label(new Rect(x, r.y + 28f, w, 22f), $"<size=14>{doing}</size>", _small);
 
             float y = r.y + 58f;

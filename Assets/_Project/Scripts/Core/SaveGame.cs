@@ -56,6 +56,7 @@ namespace MusicWorld.Core
         public List<float> Skills = new List<float>(); // by HeroSkill number; empty in a save from before skills
         public List<int> SkillsTold = new List<int>();
         public List<BandMember> Band = new List<BandMember>(); // empty in a save from before bands
+        public Walk HeroWalk; // on the way somewhere, with the band's orders on
         public List<BandAd> Ads = new List<BandAd>();
         public int BandPence, BandShare = Career.StartingBandShare; // (the share is this in a save from before the band had cash)
     }

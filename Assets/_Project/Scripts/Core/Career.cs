@@ -193,8 +193,10 @@ namespace MusicWorld.Core
             get => _location;
             set
             {
+                if (value != _location && !HeroWalk.On) HeroLeaves();
                 _location = value;
-                foreach (var m in Band) if (m.AwayAt == value) m.Away = false; // the band members who are there join them
+                HeroWalk = default;
+                foreach (var m in Band) if (m.AwayAt == value && !m.Walk.On) m.Away = false; // the band members who are there join them
             }
         }
 

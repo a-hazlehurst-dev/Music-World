@@ -12,7 +12,7 @@ namespace MusicWorld.UI
     {
         BandMember _walker;        // whose journey is being shown (null: the hero's, and whoever's with them)
         BandMember _pressedMember; // the press on the map was on them
-        bool HeroTravelling => Travelling && _walker == null;
+        bool HeroTravelling => OneJourney ? _walker == null : Career.HeroWalk.On;
 
         /// <summary>Everyone's place on the map this frame, inside the map's group, for clicks and tips.</summary>
         readonly List<(BandMember member, Rect r)> _bandOnMap = new List<(BandMember, Rect)>();
@@ -61,6 +61,11 @@ namespace MusicWorld.UI
         void DrawBandOnMap(Rect town)
         {
             if (Event.current.type == EventType.Repaint) _bandOnMap.Clear();
+            if (_session.OrdersOn && !OneJourney)
+            {
+                DrawEveryone(town);
+                return;
+            }
             Vector2 OnScreen(Vector2 p) => new Vector2(town.x + p.x * town.width, town.y + RY(p.y) * town.height);
             float t = Travelling ? Mathf.Clamp01((Time.unscaledTime - _travelStart) / _travelDuration) : 0f;
             float minute = Travelling ? MinuteAtProgress(EaseInOut(t)) : 0f;
@@ -107,6 +112,7 @@ namespace MusicWorld.UI
             int n = 0, at = 0;
             foreach (var m in Career.Band)
             {
+                if (m.Walk.On && m != who) continue; // off on a journey of their own
                 if (location == null ? (_walker != null ? m != _walker : m.Away) : m.Location != location) continue;
                 if (m == who) at = n;
                 n++;
@@ -133,7 +139,8 @@ namespace MusicWorld.UI
             DrawMapMusician(feet.x, feet.y + 3f, m.Instrument, look.shirt, look.skin, look.hair, m.Gender == (int)Gender.Female);
             if (!hover && _session.Controlled != m) return;
             var style = Centred(_small);
-            string name = $"<size=16><b>{m.FirstName}</b></size>";
+            string busy = _session.OrdersOn ? DoingText(m) : null;
+            string name = $"<size=16><b>{m.FirstName}</b>{(busy != null ? $", {busy}" : "")}</size>";
             float w = style.CalcSize(new GUIContent(name)).x + 20f;
             var tag = new Rect(feet.x - w / 2f, feet.y + bob + 2f, w, 26f);
             Pill(tag, Palette.Cream);
@@ -145,8 +152,9 @@ namespace MusicWorld.UI
         {
             string name = m != null ? m.FirstName : Career.BuskerName;
             string where = BuskingSession.NameOf(m != null ? m.Location : Career.Location);
-            string text = $"{Money.Text(m != null ? m.Cash : Career.Cash)}   ·   {(where == "Home" ? "At home" : $"At {where}")}   ·   " +
-                (_session.Controlled != m ? $"Click to walk {name} about" : m != null ? $"Click again for {name}'s page" : "Click for your profile");
+            bool walking = m != null ? m.OnTheRoad : Career.HeroWalk.On;
+            string text = $"{Money.Text(m != null ? m.Cash : Career.Cash)}   ·   {(walking ? $"On the way to {Career.PlaceName(m != null && m.Walk.On ? m.Walk.To : Career.HeroWalk.To)}" : where == "Home" ? "At home" : $"At {where}")}   ·   " +
+                (_session.Controlled != m ? (_session.OrdersOn ? $"Click to give {name} orders" : $"Click to walk {name} about") : m != null ? $"Click again for {name}'s page" : "Click for your profile");
             float w = _small.CalcSize(new GUIContent(text)).x + 40f;
             var box = new Rect(Mathf.Min(card.center.x - w / 2f, _w - w - 10f), _bandPanel.y - 52f, w, 44f);
             TipBox(box);

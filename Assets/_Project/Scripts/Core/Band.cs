@@ -247,7 +247,8 @@ namespace MusicWorld.Core
 
         public static void BandAwake(int from, int to, bool resting)
         {
-            foreach (var m in Band) m.Awake(from, to, (m.Away ? m.AwayAt == Home : resting) || (!m.OnStage && Band.Exists(b => b.OnStage)));
+            if (BandOrders) BandActs(from, to, resting);
+            else foreach (var m in Band) m.Awake(from, to, (m.Away ? m.AwayAt == Home : resting) || (!m.OnStage && Band.Exists(b => b.OnStage)));
             BandMoods();
         }
 
@@ -256,7 +257,7 @@ namespace MusicWorld.Core
             foreach (var m in Band)
             {
                 m.Sleep(minutes);
-                m.Away = false; // nobody's left out overnight: they're back with the hero by the morning
+                m.BackWithHero(); // nobody's left out overnight: they're back with the hero by the morning
             }
             BandMoods();
         }
@@ -298,6 +299,7 @@ namespace MusicWorld.Core
         {
             foreach (var m in Band)
             {
+                m.Called = false;
                 if (!played.Contains(m))
                 {
                     if (m.WhyCantPlay == null && !m.LowEnergy && !m.Unwell) m.ChangeHappiness(SatOutHappiness);
@@ -340,6 +342,8 @@ namespace MusicWorld.Core
             PostedAds.Clear();
             BandCash = 0m;
             BandShare = StartingBandShare;
+            HeroWalk = default;
+            OrderNews.Clear();
         }
 
         static void SaveBand(SaveData d)
@@ -348,6 +352,7 @@ namespace MusicWorld.Core
             d.Ads.AddRange(Ads);
             d.BandPence = (int)(BandCash * 100m);
             d.BandShare = BandShare;
+            d.HeroWalk = HeroWalk;
         }
 
         static void LoadBand(SaveData d)
@@ -357,6 +362,7 @@ namespace MusicWorld.Core
             if (d.Ads != null) PostedAds.AddRange(d.Ads);
             BandCash = d.BandPence / 100m;
             BandShare = d.BandShare;
+            HeroWalk = d.HeroWalk;
             foreach (var m in Band) m.Ready();
             foreach (var ad in PostedAds)
                 foreach (var m in ad.Replies) m.Ready();

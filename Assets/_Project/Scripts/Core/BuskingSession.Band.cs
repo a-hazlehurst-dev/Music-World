@@ -61,17 +61,11 @@ namespace MusicWorld.Core
             bool train = trip != null && Career.PayFare(member, trip.Fare);
             int walk = TownMap.TravelMinutes(member.Location, location);
             GameClock.Advance(train ? trip.Minutes : walk);
-            WalkedBy(member, train ? trip.WalkMinutes : walk);
+            member.Walked(train ? trip.WalkMinutes : walk);
             member.Away = location != Career.Location;
             member.AwayAt = location;
             DropExpiredPermits();
             RefreshTimeOfDay();
-        }
-
-        static void WalkedBy(BandMember member, int minutes)
-        {
-            member.ChangeEnergy(-Career.WalkEnergyPerHour * minutes / 60f * member.SleepyDrain);
-            member.GetHungry(Career.WalkHunger(minutes));
         }
 
         /// <summary>A member on an errand goes in, with the hero still wherever they are. False if it's the hero who's going.</summary>
@@ -86,7 +80,9 @@ namespace MusicWorld.Core
         public int MinutesTillBandHere()
         {
             int longest = 0;
-            foreach (var m in Career.Band) if (m.Away) longest = Mathf.Max(longest, TownMap.TravelMinutes(m.AwayAt, Career.Location));
+            foreach (var m in Career.Band) if (m.Away)
+                longest = Mathf.Max(longest, !m.Walk.On ? TownMap.TravelMinutes(m.AwayAt, Career.Location)
+                    : m.Walk.ArrivesAt - GameClock.Minutes + TownMap.TravelMinutes(m.Walk.To, Career.Location)); // (they get to where they're going first)
             return longest;
         }
 
@@ -95,11 +91,19 @@ namespace MusicWorld.Core
         {
             var coming = Career.Band.FindAll(m => m.Away);
             var walks = coming.ConvertAll(m => TownMap.TravelMinutes(m.AwayAt, Career.Location));
-            GameClock.Advance(MinutesTillBandHere());
+            int wait = MinutesTillBandHere();
+            if (Career.BandOrders)
+                foreach (var m in coming)
+                {
+                    m.CancelOrder();
+                    m.Called = true; // they walk over as the time passes
+                }
+            GameClock.Advance(wait);
             for (int i = 0; i < coming.Count; i++)
             {
-                WalkedBy(coming[i], walks[i]);
+                if (!Career.BandOrders) coming[i].Walked(walks[i]);
                 coming[i].Away = false;
+                coming[i].Walk = default;
             }
             DropExpiredPermits();
             RefreshTimeOfDay();

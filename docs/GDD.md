@@ -351,6 +351,16 @@ the damage and speed that style levels gave. **[Prototype]**
 - **Sent somewhere alone** a member stays there until they're sent back, the hero turns up, or the hero sleeps (everyone's home by morning). They can go
   into the Town Hall and the music store and spend the hero's money, but can't take the hero's lessons. At home they rest better; they miss meals the hero has at home.
   A set starts without anyone who isn't there. The briefing says who's missing and can call them over, which takes as long as the furthest one's walk.
+- **Trial: pause and give orders.** With a band, the clock stands still on the map while the player tells the hero and each member what to do, in the
+  card at the bottom: click a person, then a place to go (a right click still offers the train), and what to do there or here (rest till fresh, eat, practise,
+  wait). Each one's way is dotted in their own colour. **Play** runs the clock and everyone gets on with it at once, 10 game minutes a second while anyone's
+  walking and 40 when nobody is. It stops when an order's done, when someone gets hungry, tired, ill or unhappy, when it's time to set off for a permit, or on
+  Pause. Someone on the road gets to where they're going before starting on a new order. Members act whenever time passes, so they carry on while the hero
+  plays, works or practises. Practising takes them 30 minutes a point, lunch in town 30 minutes and £2 of their own, a hot meal at home an hour. **[Prototype]**
+- **Trial: habits.** A member with no orders follows their habit, changed on the same card or their page: *stay with the hero* (the default: they come back to the
+  hero after an order), *practise, then rest* (at home, spending points on their own instrument first) or *rest and eat* (at home). Those at home feed themselves
+  and need calling over for a set; once called, they stay till it's been played or the hero moves on. **[Prototype]**
+- The trial is `Core/BandOrders.cs`, `Core/BuskingSession.Orders.cs` and `UI/BuskingHUD.Orders.cs`; `Career.BandOrders = false` puts back one journey at a time.
 - **Setting up:** the player places the hero, then each member playing the set, one after another (their cards sit above the tray; click one to move
   them). They stand within 3.5 units of the hero, off the paths, props and queues, and move with the hero. Anyone not placed when the set starts finds a
   spot beside the hero. Each venue remembers where they stood. Members add no setting-up time. **[Prototype]**

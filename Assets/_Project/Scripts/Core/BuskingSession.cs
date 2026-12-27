@@ -767,8 +767,8 @@ namespace MusicWorld.Core
         {
             if (!CanRest) return;
             Walk(Career.Home);
-            GameClock.Advance(60, true);
             Career.Location = Career.Home;
+            GameClock.Advance(60, true);
             Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Career.NapEnergy);
             Career.ChangeHealth(Career.HealthPerRest);
             DropExpiredPermits();
@@ -793,8 +793,8 @@ namespace MusicWorld.Core
         public void SleepFor(int minutes)
         {
             Walk(Career.Home);
-            GameClock.Sleep(minutes);
             Career.Location = Career.Home;
+            GameClock.Sleep(minutes);
             Career.Energy = Mathf.Min(Career.MaxEnergy, Career.Energy + Career.SleepEnergyPerHour * minutes / 60f);
             DropExpiredPermits();
             RefreshTimeOfDay();
@@ -878,6 +878,7 @@ namespace MusicWorld.Core
             LoadVenue(venue);
             RestoreSpot(); // where they set up here last time, or the usual pitch
             SnapCamera();
+            foreach (var m in Career.Band) if (!m.Away) m.Called = true; // whoever's here stays for the set
             CurrentPhase = Phase.Briefing;
         }
 
@@ -941,6 +942,7 @@ namespace MusicWorld.Core
             CurrentSong = null;
             ShowLastSetSummary = false;
             Career.Reset();
+            ForgetOrders();
             _busker.RebuildLook();
             _busker.SetPitch(_buskerPosition);
             LoadVenue(CurrentVenue);
@@ -955,6 +957,7 @@ namespace MusicWorld.Core
         {
             var genre = Career.Load();
             if (genre == null) return false;
+            ForgetOrders();
             if (GuitarSynth.Instance != null) GuitarSynth.Instance.SetPlaying(false);
             _busker.RebuildLook();
             _busker.SetGenre(genre.Value);
@@ -964,7 +967,7 @@ namespace MusicWorld.Core
             UnloadVenue(); // back to the map (or home): the venue is built when you go to it
             DropExpiredPermits();
             RefreshTimeOfDay();
-            CurrentPhase = Career.Location == Career.Home ? Phase.Home : Phase.Map;
+            CurrentPhase = Career.Location == Career.Home && !Career.HeroWalk.On ? Phase.Home : Phase.Map;
             return true;
         }
 
