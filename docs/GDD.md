@@ -346,7 +346,8 @@ the damage and speed that style levels gave. **[Prototype]**
 - **Joining:** answers show on the band page, opened from the map's band button (with a count of new ones), and can be accepted from anywhere. The band is
   the hero and up to 3 others, one for each instrument. The one playing the hero's own instrument adds hits but no extra backing part.
 - **In a set** they set up round the hero and stay there, each with their instrument's own attack (notes, a cone, chain lightning or bombs), aimed at whoever
-  the player clicked on, or the nearest person. The backing music gains each member's part. Hits they land give the hero no experience;
+  the player clicked on, or the nearest person. The backing music gains each member's part. The parts are balanced so every
+  instrument can be heard, and the drummer's Drum Roll sounds on the drums. Hits they land give the hero no experience;
   people they win over count as the band's.
 - **Tips:** each member takes a cut at the end of the set, shown on the set's summary. In simulated sets a guitarist with one member alongside wins over about 1.6
   times as many people as alone, and 3 to 3.5 times with a full band.
