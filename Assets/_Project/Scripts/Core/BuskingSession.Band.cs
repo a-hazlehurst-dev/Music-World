@@ -25,13 +25,14 @@ namespace MusicWorld.Core
         /// <summary>How far apart they and the chair are kept (the ground is seen at an angle, so less up and down).</summary>
         const float BandGapX = 1f, BandGapY = 0.6f;
 
-        /// <summary>Brings the band on, round where the hero is set up. Call again when anything has moved.</summary>
-        void ShowBand()
+        /// <summary>Brings the band on, round where the hero is set up.</summary>
+        /// <param name="everyone">The set's starting: anyone who hasn't been placed finds a place by themself.</param>
+        void ShowBand(bool everyone)
         {
             HideBand();
             foreach (var member in Career.Band)
                 if (member.PlaysNext) _band.Add(BandPlayer.Create(member, _busker, this));
-            ArrangeBand();
+            ArrangeBand(everyone);
             TellSynth();
         }
 
@@ -45,15 +46,139 @@ namespace MusicWorld.Core
             GuitarSynth.Instance.SetBand(instruments);
         }
 
-        void ArrangeBand()
+        /// <summary>Where each member has been placed, from where the hero is, so they keep their places when the hero moves.</summary>
+        readonly Dictionary<BandMember, Vector3> _bandAt = new Dictionary<BandMember, Vector3>();
+        public bool IsPlaced(BandMember member) => _bandAt.ContainsKey(member);
+
+        /// <summary>Stands everyone who's been placed in their place, or the nearest usual one if they can't be there any more.
+        /// The rest wait out of sight while setting up; anyone still waiting when the set starts finds a place by themself.</summary>
+        void ArrangeBand(bool everyone = false)
         {
             var taken = new List<Vector3>();
             if (ChairPlaced) taken.Add(_busker.ChairPosition);
+            _toFit.Clear();
             foreach (var player in _band)
+            {
+                bool placed = _bandAt.TryGetValue(player.Member, out var from);
+                var at = _busker.Pitch + from;
+                if (placed && WhyNotForMember(player.Member, at, taken) == null)
+                {
+                    taken.Add(at);
+                    player.StandAt(at);
+                }
+                else if (placed || everyone) _toFit.Add(player);
+                player.gameObject.SetActive(placed || everyone);
+            }
+            foreach (var player in _toFit)
             {
                 var at = BandSpot(taken);
                 taken.Add(at);
                 player.StandAt(at);
+                _bandAt[player.Member] = at - _busker.Pitch;
+            }
+        }
+        readonly List<BandPlayer> _toFit = new List<BandPlayer>();
+
+        // ---- Setting up: a place each, one after another ----
+
+        /// <summary>The member the next click on the ground places (null when it's something else's turn).</summary>
+        public BandMember PlacingMember { get; private set; }
+
+        public void ChooseMember(BandMember member)
+        {
+            if (CurrentPhase != Phase.Prep || !_band.Exists(p => p.Member == member)) return;
+            Placing = PrepItem.Member;
+            PlacingMember = member;
+        }
+
+        /// <summary>Something's just been placed: on to the next member still waiting. Once they all have a place, a click does nothing till
+        /// the player picks someone to move. (With nobody in the band, the hero can be moved again straight away.)</summary>
+        void NextToPlace()
+        {
+            if (_band.Count == 0) return;
+            var next = _band.Find(p => !IsPlaced(p.Member));
+            PlacingMember = next != null ? next.Member : null;
+            Placing = next != null ? PrepItem.Member : PrepItem.Nothing;
+        }
+
+        /// <summary>How far the music of whoever is being placed reaches.</summary>
+        public float PlacingRange
+        {
+            get
+            {
+                var player = Placing == PrepItem.Member ? _band.Find(p => p.Member == PlacingMember) : null;
+                return player != null ? player.Range : _busker.Range;
+            }
+        }
+
+        /// <summary>A member stands this close to the hero or nearer.</summary>
+        const float BandFarthest = 3.5f;
+        /// <summary>The crowd's room between a member and a path. (Less than the hero's, as they stand round them.)</summary>
+        const float BandCrowdRoom = 0.4f;
+
+        static bool TooClose(Vector3 a, Vector3 b) => Mathf.Abs(a.x - b.x) < BandGapX && Mathf.Abs(a.y - b.y) < BandGapY;
+
+        /// <summary>Why this member can't stand here, in a few words for the player, or null if they can.</summary>
+        string WhyNotForMember(BandMember member, Vector3 at)
+        {
+            if (ChairPlaced && TooClose(_busker.ChairPosition, at)) return "That's where the chair is";
+            foreach (var other in _band)
+                if (other.Member != member && IsPlaced(other.Member) && TooClose(other.transform.position, at)) return $"{other.Member.FirstName} is there";
+            return WhyNotForMember(member, at, null);
+        }
+
+        string WhyNotForMember(BandMember member, Vector3 at, List<Vector3> taken)
+        {
+            if (taken != null && taken.Exists(t => TooClose(t, at))) return "Someone's there";
+            if (TooClose(_busker.Pitch, at)) return $"Too close to {Career.BuskerName}";
+            if (VenueScene.Indoors)
+            {
+                if (!OnStageHere(at)) return "You play on the stage here";
+            }
+            else
+            {
+                var area = Busker.MoveArea;
+                if (at.x < area.xMin || at.x > area.xMax || at.y < area.yMin || at.y > area.yMax) return "Can't set up there";
+                if (OnWalkway(at.y - ItemHalfDepth, at.y)) return "Keep the path clear for people";
+                if (OnWalkway(at.y - ItemHalfDepth, at.y + BandCrowdRoom)) return "Leave room for a crowd by the path";
+                if (BehindGates(at)) return "Nobody could get to them behind the gates";
+                if (InTicketQueue(at)) return "People queue for tickets there";
+            }
+            if (Obstacles.Blocks(at, ItemHalfWidth, ItemHalfDepth)) return "Something's in the way";
+            if ((at - _busker.Pitch).magnitude > BandFarthest) return $"Too far from {Career.BuskerName}";
+            var fromCase = at - _busker.CasePosition;
+            return Mathf.Abs(fromCase.x) < CaseHalfWidth + ItemHalfWidth && Mathf.Abs(fromCase.y) < CaseHalfDepth + ItemHalfDepth ? "That's where the case is" : null;
+        }
+
+        bool OnStageHere(Vector3 at)
+        {
+            var d = at - _buskerPosition;
+            return Mathf.Abs(d.x) <= StageChairHalfWidth && Mathf.Abs(d.y) <= StageChairHalfDepth;
+        }
+
+        void RestoreBandSpots(VenueSpot spot)
+        {
+            _bandAt.Clear();
+            PlacingMember = null;
+            if (spot == null || spot.Band == null) return;
+            foreach (var m in Career.Band)
+            {
+                int i = spot.Band.FindIndex(b => b.Member == m.Seed);
+                if (i >= 0) _bandAt[m] = new Vector3(spot.Band[i].X, spot.Band[i].Y, 0f);
+            }
+        }
+
+        /// <summary>Once everyone's in place for the set. (Someone sitting this one out keeps their old place for next time.)</summary>
+        void RememberBandSpots()
+        {
+            var spot = Career.Spots.Find(s => s.Venue == Career.VenueIndex);
+            if (spot == null) return;
+            spot.Band ??= new List<BandSpotData>();
+            spot.Band.RemoveAll(b => !Career.Band.Exists(m => m.Seed == b.Member) || _band.Exists(p => p.Member.Seed == b.Member));
+            foreach (var player in _band)
+            {
+                var from = _bandAt[player.Member];
+                spot.Band.Add(new BandSpotData { Member = player.Member.Seed, X = from.x, Y = from.y });
             }
         }
 
@@ -64,7 +189,7 @@ namespace MusicWorld.Core
             foreach (var offset in BandSpots)
             {
                 var at = _busker.Pitch + offset;
-                if (taken.Exists(t => Mathf.Abs(t.x - at.x) < BandGapX && Mathf.Abs(t.y - at.y) < BandGapY)) continue;
+                if (taken.Exists(t => TooClose(t, at))) continue;
                 if (!any) { fallback = at; any = true; }
                 if (BandCanStand(at)) return at;
             }
@@ -74,11 +199,7 @@ namespace MusicWorld.Core
         bool BandCanStand(Vector3 at)
         {
             if (Obstacles.Blocks(at, ItemHalfWidth, ItemHalfDepth)) return false;
-            if (VenueScene.Indoors)
-            {
-                var d = at - _buskerPosition;
-                return Mathf.Abs(d.x) <= StageChairHalfWidth && Mathf.Abs(d.y) <= StageChairHalfDepth;
-            }
+            if (VenueScene.Indoors) return OnStageHere(at);
             var area = Busker.MoveArea;
             return at.x >= area.xMin && at.x <= area.xMax && at.y >= area.yMin && at.y <= area.yMax &&
                 !OnWalkway(at.y - ItemHalfDepth, at.y) && !BehindGates(at) && !InTicketQueue(at);

@@ -34,9 +34,10 @@ namespace MusicWorld.World
         /// <summary>Show the spot under the mouse (null: nowhere), and whether the item being placed fits there.</summary>
         public void Aim(Vector3? at, string whyNot)
         {
-            bool busker = _session.Placing == PrepItem.Busker;
+            bool busker = _session.Placing == PrepItem.Busker, member = _session.Placing == PrepItem.Member;
+            if (_session.Placing == PrepItem.Nothing) at = null;
             _spot.enabled = at.HasValue;
-            _reach.enabled = at.HasValue && whyNot == null && busker && !VenueScene.Indoors;
+            _reach.enabled = at.HasValue && whyNot == null && (busker || member) && !VenueScene.Indoors;
             if (!at.HasValue) return;
             var c = whyNot == null ? Fits : Blocked;
             _spot.color = new Color(c.r, c.g, c.b, 0.55f);
@@ -44,7 +45,7 @@ namespace MusicWorld.World
             _spot.transform.localScale = busker ? new Vector3(1.1f, 0.45f, 1f) : new Vector3(0.7f, 0.3f, 1f);
             _reach.color = new Color(c.r, c.g, c.b, 0.45f);
             _reach.transform.position = at.Value;
-            _reach.transform.localScale = Vector3.one * _busker.Range * 2f;
+            _reach.transform.localScale = Vector3.one * _session.PlacingRange * 2f;
         }
 
         void Update()

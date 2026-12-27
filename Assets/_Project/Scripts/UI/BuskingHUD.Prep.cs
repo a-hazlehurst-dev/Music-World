@@ -22,10 +22,11 @@ namespace MusicWorld.UI
             Pill(tray, Palette.Cream);
 
             var choice = InstrumentChoice(tray);
+            var band = BandToPlace(tray, choice);
 
             // What there is to place: the busker always, and the chair once they own one.
             float x = tray.x + 28f, y = tray.y + 22f;
-            if (PrepCard(new Rect(x, y, 210f, 84f), name, $"{BuskingSession.PrepMinutesPerItem} min", !placingChair))
+            if (PrepCard(new Rect(x, y, 210f, 84f), name, $"{BuskingSession.PrepMinutesPerItem} min", _session.Placing == PrepItem.Busker))
                 _session.ChooseItem(PrepItem.Busker);
             if (Button(new Rect(x, y + 98f, 210f, 42f), "<size=18>Usual pitch</size>", _session.AtUsualPitch ? Disabled : Card, !_session.AtUsualPitch))
                 _session.UseUsualPitch();
@@ -70,9 +71,9 @@ namespace MusicWorld.UI
 
             // Where the mouse is, on the ground: the marker there, and a click to place.
             var mouse = Event.current.mousePosition;
-            bool onGround = !Passing && !tray.Contains(mouse) && !choice.Contains(mouse) && mouse.y > _topBarBottom + 64f;
+            bool onGround = !Passing && !tray.Contains(mouse) && !choice.Contains(mouse) && !band.Contains(mouse) && mouse.y > _topBarBottom + 64f;
             Vector3 at = GroundAt(mouse);
-            string whyNot = onGround ? _session.WhyNotHere(_session.Placing, at) : null;
+            string whyNot = onGround && _session.Placing != PrepItem.Nothing ? _session.WhyNotHere(_session.Placing, at) : null;
             if (_session.Markers != null) _session.Markers.Aim(onGround ? at : (Vector3?)null, whyNot);
             if (onGround && Event.current.type == EventType.MouseDown && Event.current.button == 0)
             {
@@ -82,6 +83,8 @@ namespace MusicWorld.UI
 
             if (Passing) return;
             PrepNote(new Vector2(_w / 2f, _topBarBottom + 40f), (placingChair ? $"Click beside {name} to place the chair"
+                : _session.Placing == PrepItem.Member ? $"Now click where {_session.PlacingMember.FirstName} will stand, near {name}"
+                : _session.Placing == PrepItem.Nothing ? "Everyone's in place. Click a card to move someone"
                 : venue.Indoors ? $"Click on the stage to choose where {name} plays" : $"Click where {name} will play. The ring shows how far the music reaches")
                 + "   ·   WASD or right-drag: look around   ·   Wheel: zoom", Palette.Cream);
             if (whyNot != null) PrepNote(mouse + new Vector2(0f, -34f), $"<b>{whyNot}</b>", Palette.ReadableFill(Palette.Peach, Palette.UiText));
@@ -105,6 +108,31 @@ namespace MusicWorld.UI
                 if (on) Pill(new Rect(b.x - 4f, b.y - 4f, b.width + 8f, b.height + 8f), Palette.Ink);
                 if (Button(b, $"<size=20>{Instruments.ItemOf(owned[i])}</size>", on ? Palette.Butter : Card, true) && !on)
                     _session.SwitchInstrument(owned[i]);
+            }
+            return r;
+        }
+
+        /// <summary>The band members playing this set, above the tray on the right (or above the instruments if there's no room beside them):
+        /// each is placed in turn, and a click on a card picks someone to move. Returns the ground it covers.</summary>
+        Rect BandToPlace(Rect tray, Rect choice)
+        {
+            int n = _session.BandOnStage.Count;
+            if (n == 0) return default;
+            const float cw = 190f, ch = 58f, gap = 10f, pad = 12f;
+            float w = n * (cw + gap) - gap + pad * 2f, h = ch + pad * 2f;
+            var r = new Rect(tray.xMax - w, tray.y - h - 10f, w, h);
+            if (choice.width > 0f && choice.xMax + 10f > r.x) r.y = choice.y - h - 10f;
+            Pill(new Rect(r.x + 5f, r.y + 7f, r.width, r.height), PanelShadow);
+            Pill(r, Palette.Cream);
+            for (int i = 0; i < n; i++)
+            {
+                var m = _session.BandOnStage[i].Member;
+                var card = new Rect(r.x + pad + i * (cw + gap), r.y + pad, cw, ch);
+                if (_session.PlacingMember == m) Pill(new Rect(card.x - 5f, card.y - 5f, card.width + 10f, card.height + 10f), Palette.Ink);
+                if (Button(card, "", Color.Lerp(AttributeDef.For(m.Instrument).Color, Palette.Cream, 0.62f), true)) _session.ChooseMember(m);
+                DrawBandFace(new Rect(card.x + 8f, card.y + 8f, 42f, 42f), m);
+                GUI.Label(new Rect(card.x + 58f, card.y + 6f, cw - 62f, 24f), $"<size=17><b>{m.FirstName}</b></size>", _small);
+                GUI.Label(new Rect(card.x + 58f, card.y + 30f, cw - 62f, 22f), $"<size=14>{AttributeDef.For(m.Instrument).Name}, {(_session.IsPlaced(m) ? "in place" : "waiting")}</size>", _small);
             }
             return r;
         }

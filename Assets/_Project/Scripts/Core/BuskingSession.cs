@@ -1083,7 +1083,8 @@ namespace MusicWorld.Core
             _busker.ShowPermitTicket(permit != null);
             _busker.ShowFineTicket(false);
             _busker.SetChairOut(ChairPlaced); // (only if you own one, and set it out)
-            ShowBand();
+            ShowBand(true);
+            RememberBandSpots();
             BandStartsSet();
             if (venue.Indoors) SeatRegulars();
             else PopulateStreet();

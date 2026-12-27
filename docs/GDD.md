@@ -345,7 +345,10 @@ the damage and speed that style levels gave. **[Prototype]**
   hears from better players. In test mode everyone answers at once. **[Prototype]**
 - **Joining:** answers show on the band page, opened from the map's band button (with a count of new ones), and can be accepted from anywhere. The band is
   the hero and up to 3 others, one for each instrument. The one playing the hero's own instrument adds hits but no extra backing part.
-- **In a set** they set up round the hero and stay there, each with their instrument's own attack (notes, a cone, chain lightning or bombs), aimed at whoever
+- **Setting up:** the player places the hero, then each member playing the set, one after another (their cards sit above the tray; click one to move
+  them). They stand within 3.5 units of the hero, off the paths, props and queues, and move with the hero. Anyone not placed when the set starts finds a
+  spot beside the hero. Each venue remembers where they stood. Members add no setting-up time. **[Prototype]**
+- **In a set** they stay where they were set up, each with their instrument's own attack (notes, a cone, chain lightning or bombs), aimed at whoever
   the player clicked on, or the nearest person. The backing music gains each member's part. The parts are balanced so every
   instrument can be heard, and the drummer's Drum Roll sounds on the drums. Hits they land give the hero no experience;
   people they win over count as the band's.

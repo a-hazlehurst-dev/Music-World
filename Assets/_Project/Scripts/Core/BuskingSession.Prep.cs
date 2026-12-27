@@ -6,8 +6,8 @@ using UnityEngine;
 
 namespace MusicWorld.Core
 {
-    /// <summary>Things that can be placed before a set. The busker always is; the rest only if you own them.</summary>
-    public enum PrepItem { Busker, Chair }
+    /// <summary>Things that can be placed before a set. The busker always is; the rest only if you have them. (Nothing: everyone's in place.)</summary>
+    public enum PrepItem { Busker, Chair, Member, Nothing }
 
     /// <summary>Where the busker last set up at a venue, so the next set there starts from the same layout.</summary>
     [Serializable]
@@ -18,7 +18,12 @@ namespace MusicWorld.Core
         public float ChairX, ChairY;
         /// <summary>They own a chair and chose to leave it packed.</summary>
         public bool ChairPacked;
+        public List<BandSpotData> Band = new List<BandSpotData>();
     }
+
+    /// <summary>Where a band member stood at a venue, from where the busker was. They're known by their Seed.</summary>
+    [Serializable]
+    public struct BandSpotData { public int Member; public float X, Y; }
 
     public static partial class Career
     {
@@ -66,7 +71,7 @@ namespace MusicWorld.Core
             _busker.SetChairOut(ChairPlaced);
             SnapCamera();
             CurrentPhase = Phase.Prep;
-            ShowBand();
+            ShowBand(false);
             Markers = PrepMarkers.Create(this, _busker);
         }
 
@@ -87,8 +92,9 @@ namespace MusicWorld.Core
         /// <summary>Choose what the next click places. A packed chair comes out beside the busker, ready to be moved.</summary>
         public void ChooseItem(PrepItem item)
         {
-            if (CurrentPhase != Phase.Prep || (item == PrepItem.Chair && !_busker.HasChair)) return;
+            if (CurrentPhase != Phase.Prep || item > PrepItem.Chair || (item == PrepItem.Chair && !_busker.HasChair)) return;
             Placing = item;
+            PlacingMember = null;
             if (item == PrepItem.Chair && !ChairPlaced) ShowChair(FitChair(Busker.UsualChairSpot(_busker.Pitch)));
         }
 
@@ -101,9 +107,18 @@ namespace MusicWorld.Core
             {
                 _busker.MoveChair(at);
                 ShowChair(true);
+                NextToPlace();
+                return true;
+            }
+            if (Placing == PrepItem.Member)
+            {
+                _bandAt[PlacingMember] = at - _busker.Pitch;
+                ArrangeBand();
+                NextToPlace();
                 return true;
             }
             MoveBusker(at);
+            NextToPlace();
             return true;
         }
 
@@ -172,6 +187,8 @@ namespace MusicWorld.Core
         /// <summary>Why this item can't go here, in a few words for the player, or null if it can.</summary>
         public string WhyNotHere(PrepItem item, Vector3 at)
         {
+            if (item == PrepItem.Nothing) return "Pick someone below to move them";
+            if (item == PrepItem.Member) return WhyNotForMember(PlacingMember, at);
             bool chair = item == PrepItem.Chair;
             if (VenueScene.Indoors)
             {
@@ -196,6 +213,8 @@ namespace MusicWorld.Core
             float away = (at - _busker.Pitch).magnitude;
             if (away > ChairFarthest) return $"Too far from {Career.BuskerName}";
             if (away < ChairNearest) return $"Too close to {Career.BuskerName}";
+            foreach (var player in _band)
+                if (IsPlaced(player.Member) && TooClose(player.transform.position, at) && Placing == PrepItem.Chair) return $"{player.Member.FirstName} is there";
             var fromCase = at - _busker.CasePosition;
             return Mathf.Abs(fromCase.x) < CaseHalfWidth + ItemHalfWidth && Mathf.Abs(fromCase.y) < CaseHalfDepth + ItemHalfDepth ? "That's where the case is" : null;
         }
@@ -230,7 +249,7 @@ namespace MusicWorld.Core
 
         // ---- The last spot at each venue ----
 
-        /// <summary>Put the busker (and the chair) where they set up here last time, or at the usual pitch.</summary>
+        /// <summary>Put the busker (and the chair and band) where they set up here last time, or at the usual pitch.</summary>
         void RestoreSpot()
         {
             var spot = Career.Spots.Find(s => s.Venue == Career.VenueIndex);
@@ -240,6 +259,7 @@ namespace MusicWorld.Core
             bool remembered = spot != null && (spot.ChairX != 0f || spot.ChairY != 0f);
             ChairPlaced = _busker.HasChair && !(spot != null && spot.ChairPacked) &&
                 FitChair(remembered ? new Vector3(spot.ChairX, spot.ChairY, 0f) : Busker.UsualChairSpot(at));
+            RestoreBandSpots(spot);
         }
 
         void RememberSpot()
