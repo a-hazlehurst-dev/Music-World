@@ -57,7 +57,7 @@ namespace MusicWorld.UI
         {
             EnsureStyles();
             if (_session.CurrentPhase != BuskingSession.Phase.Home) _songsOpen = false;
-            Busker.TypingName = _songsOpen || _session.CurrentPhase == BuskingSession.Phase.ChooseStyle;
+            Busker.TypingName = _songsOpen || _bandOpen || _session.CurrentPhase == BuskingSession.Phase.ChooseStyle;
 
             _scale = Screen.height / RefHeight;
             GUI.matrix = Matrix4x4.identity;

@@ -178,6 +178,10 @@ namespace MusicWorld.Core
         public static void ChangeCut(BandMember member, int steps) =>
             member.CutPercent = Mathf.Clamp(member.CutPercent + steps * CutStep, LowestCut, HighestCut);
 
+        /// <summary>What the player has called the band, or empty.</summary>
+        public static string BandName = "";
+        public const int MaxBandNameLength = 24;
+
         // ---- Money: everyone has their own, and there's the band's ----
 
         /// <summary>The band's shared cash: a share of every set's tips goes in, and it pays for the band's costs (permits, and
@@ -340,6 +344,7 @@ namespace MusicWorld.Core
             Band.Clear();
             BandNews.Clear();
             PostedAds.Clear();
+            BandName = "";
             BandCash = 0m;
             BandShare = StartingBandShare;
             HeroWalk = default;
@@ -350,6 +355,7 @@ namespace MusicWorld.Core
         {
             d.Band.AddRange(Band);
             d.Ads.AddRange(Ads);
+            d.BandName = BandName.Trim();
             d.BandPence = (int)(BandCash * 100m);
             d.BandShare = BandShare;
             d.HeroWalk = HeroWalk;
@@ -360,6 +366,7 @@ namespace MusicWorld.Core
             ResetBand();
             if (d.Band != null) Band.AddRange(d.Band); // (none in a save from before bands)
             if (d.Ads != null) PostedAds.AddRange(d.Ads);
+            BandName = d.BandName ?? ""; // (none in a save from before bands had names)
             BandCash = d.BandPence / 100m;
             BandShare = d.BandShare;
             HeroWalk = d.HeroWalk;

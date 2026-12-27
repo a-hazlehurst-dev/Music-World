@@ -11,7 +11,8 @@ namespace MusicWorld.UI
     public partial class BuskingHUD
     {
         bool _bandOpen;
-        BandMember _bandShown; // whose page is open (null: the notice boards)
+        BandMember _bandShown; // whose page is open (null: the hero's, or the notice boards)
+        bool _heroShown;
         BandMember _leaving; // asked to let them go once: the next click does it
 
         /// <summary>The board the hero is standing at (at the store, or a venue that's open), or null.</summary>
@@ -36,6 +37,7 @@ namespace MusicWorld.UI
         {
             _bandOpen = true;
             _leaving = null;
+            _heroShown = false;
             // Straight to the boards from a place with one or when there are answers, otherwise to whoever needs something.
             _bandShown = BoardHere() != null || Career.NewAnswers > 0 || Career.Band.Count == 0 ? null
                 : Career.Band.Find(m => BandTrouble(m) != null) ?? Career.Band.Find(m => m.Points > 0) ?? Career.Band[0];
@@ -52,8 +54,8 @@ namespace MusicWorld.UI
             var member = Career.Band.Find(m => BandTrouble(m) != null);
             var learner = Career.Band.Find(m => m.Points > 0);
             string tip = answers > 0 ? $"{answers} new answer{(answers == 1 ? "" : "s")} to your ad"
-                : member != null ? $"Your band: {member.FirstName} is {BandTrouble(member).Replace("may leave", "unhappy and may leave")}"
-                : learner != null ? $"Your band: {learner.FirstName} has points to spend" : "Your band";
+                : member != null ? $"{BandTitle}: {member.FirstName} is {BandTrouble(member).Replace("may leave", "unhappy and may leave")}"
+                : learner != null ? $"{BandTitle}: {learner.FirstName} has points to spend" : BandTitle;
             if (MapIconButton(r, PlaceholderArt.BandIcon, Palette.Butter, tip)) OpenBand();
             string mark = answers > 0 ? $"{answers}" : member != null ? "!" : learner != null ? "+" : null;
             if (mark == null) return;
@@ -87,6 +89,12 @@ namespace MusicWorld.UI
             var panel = Panel(1300, 940);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 28;
             GUI.Label(new Rect(x, y, w, 56), "Your band", _title);
+            // Its name, typed straight in. (No angle brackets: they'd be taken for text styles.)
+            var field = new Rect(x + 262, y + 2, w - 262 - 224, 52);
+            Pill(field, Card);
+            var typing = new Rect(field.x + 20, field.y, field.width - 40, field.height);
+            Career.BandName = GUI.TextField(typing, Career.BandName, Career.MaxBandNameLength, _field).Replace("<", "").Replace(">", "");
+            if (Career.BandName.Length == 0) GUI.Label(typing, "<color=#5F6472>Type a name for the band</color>", _small);
             if (Button(new Rect(panel.xMax - 44 - 200, y + 2, 200, 52), "Close", ButtonTeal, true)) _bandOpen = false;
             y += 62;
             int cuts = 0;
@@ -99,13 +107,14 @@ namespace MusicWorld.UI
             y += 66;
 
             if (_bandShown != null && !Career.Band.Contains(_bandShown)) _bandShown = null;
-            const float gap = 14f, tileH = 108f;
-            int slots = Career.MaxBandMembers + 1;
+            const float gap = 14f, tileH = 132f;
+            int slots = Career.MaxBandMembers + 2; // the hero first, and the notice boards last
             float mw = (w - gap * (slots - 1)) / slots;
             for (int i = 0; i < slots; i++)
             {
                 var r = new Rect(x + i * (mw + gap), y, mw, tileH);
-                if (i < Career.Band.Count) DrawMemberTile(r, Career.Band[i]);
+                if (i == 0) DrawHeroTile(r);
+                else if (i <= Career.Band.Count) DrawMemberTile(r, Career.Band[i - 1]);
                 else if (i == slots - 1) DrawBoardsTile(r);
                 else
                 {
@@ -113,8 +122,9 @@ namespace MusicWorld.UI
                     GUI.Label(r, "<color=#5F6472>empty place</color>", Centred(_small));
                 }
             }
-            y += tileH + 24;
-            if (_bandShown != null) DrawMember(_bandShown, x, y, w, panel.yMax - 34);
+            y += tileH + 20;
+            if (_heroShown) DrawHeroInBand(x, y, w);
+            else if (_bandShown != null) DrawMember(_bandShown, x, y, w, panel.yMax - 34);
             else DrawBoards(x, y, w, panel.yMax - 34);
         }
 
@@ -141,40 +151,84 @@ namespace MusicWorld.UI
             if (Button(new Rect(x, y, 46, h), "-", Palette.Butter, Career.BandShare > 0)) Career.ChangeBandShare(-1);
         }
 
+        /// <summary>What the band's called, for a title or the start of a sentence.</summary>
+        static string BandTitle => string.IsNullOrWhiteSpace(Career.BandName) ? "Your band" : Career.BandName.Trim();
+
         /// <summary>Someone in the band, in a tile that opens their page.</summary>
         void DrawMemberTile(Rect r, BandMember m)
         {
-            if (_bandShown == m) Pill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), Palette.Ink);
-            var color = AttributeDef.For(m.Instrument).Color;
-            bool hover = r.Contains(Event.current.mousePosition);
-            Pill(r, Color.Lerp(color, Palette.Cream, hover ? 0.74f : 0.62f));
-            GUI.Label(new Rect(r.x + 16, r.y + 8, r.width - 32, 34), $"<b>{m.Name}</b>", _text);
-            GUI.Label(new Rect(r.x + 16, r.y + 40, r.width - 32, 28), $"{AttributeDef.For(m.Instrument).Name}, level {m.Level}   ·   {Money.Text(m.Cash)}", _small);
             string trouble = BandTrouble(m);
             string state = trouble != null ? $"<color={WorseColour}><b>{Capital(trouble)}</b></color>" : m.SitsOut ? "Sitting out" : m.Away ? $"At {BuskingSession.NameOf(m.AwayAt)}" : "In the next set";
-            GUI.Label(new Rect(r.x + 16, r.y + 68, r.width - 32, 28), state, _small);
-            if (m.Points > 0)
-            {
-                var badge = new Rect(r.xMax - 92, r.y + 68, 80, 28);
-                Pill(badge, Palette.Butter);
-                GUI.Label(badge, $"<size=15>{m.Points} point{(m.Points == 1 ? "" : "s")}</size>", Centred(_small));
-            }
-            if (GUI.Button(r, GUIContent.none, GUIStyle.none))
+            if (!DrawPersonTile(r, _bandShown == m && !_heroShown, m.FirstName, m.Instrument, m.Level, m.Cash, state, m.Points)) DrawBandFace(TileFace(r), m);
+            else
             {
                 _bandShown = m;
+                _heroShown = false;
                 _leaving = null;
             }
         }
 
+        /// <summary>The hero comes first, in a tile like everyone else's.</summary>
+        void DrawHeroTile(Rect r)
+        {
+            string trouble = Career.TooIll ? "too ill to play" : Career.Starving ? "starving" : Career.Energy < Career.MinGigEnergy ? "too tired to play"
+                : Career.Hungry ? "hungry" : Career.LowEnergy ? "low energy" : null;
+            string state = trouble != null ? $"<color={WorseColour}><b>{Capital(trouble)}</b></color>" : "Leads the band";
+            if (DrawPersonTile(r, _heroShown, Career.BuskerName, Career.Instrument, Career.HeroLevel, Career.Cash, state, Career.AttributePoints)) _heroShown = true;
+            DrawFace(TileFace(r), (Palette.BuskerShirt, Palette.Skin[0], Palette.Hair[0]), false);
+        }
+
+        static Rect TileFace(Rect tile) => new Rect(tile.x + 12, tile.y + 10, 50, 50);
+
+        /// <summary>The tile itself, all but the face. True when it's clicked.</summary>
+        bool DrawPersonTile(Rect r, bool shown, string name, Instrument plays, int level, decimal cash, string state, int points)
+        {
+            if (shown) Pill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), Palette.Ink);
+            bool hover = r.Contains(Event.current.mousePosition);
+            Pill(r, Color.Lerp(AttributeDef.For(plays).Color, Palette.Cream, hover ? 0.74f : 0.62f));
+            float textW = r.width - 78;
+            GUI.Label(new Rect(r.x + 72, r.y + 8, textW, 30), $"<size={(name.Length > 12 ? 16 : 21)}><b>{name}</b></size>", _text);
+            GUI.Label(new Rect(r.x + 72, r.y + 36, textW, 26), AttributeDef.For(plays).Name, _small);
+            GUI.Label(new Rect(r.x + 14, r.y + 68, r.width - 28, 26), $"Level {level}   ·   {Money.Text(cash)}", _small);
+            GUI.Label(new Rect(r.x + 14, r.y + 96, r.width - 28, 28), $"<size=17>{state}</size>", _small);
+            if (points > 0)
+            {
+                // On the corner, clear of the text.
+                var badge = new Rect(r.xMax - 78, r.y - 16, 84, 26);
+                Pill(badge, Palette.Butter);
+                GUI.Label(badge, $"<size=15>{points} point{(points == 1 ? "" : "s")}</size>", Centred(_small));
+            }
+            return GUI.Button(r, GUIContent.none, GUIStyle.none);
+        }
+
+        /// <summary>The hero's page: how they're doing, their attributes and skills. The rest is on their profile.</summary>
+        void DrawHeroInBand(float x, float y, float w)
+        {
+            GUI.Label(new Rect(x, y, w - 224, 44), $"<b>{Career.BuskerName}</b>, {Career.BuskerAge}   ·   {Career.Fans} fan{(Career.Fans == 1 ? "" : "s")}   ·   {Career.SetsPlayed} set{(Career.SetsPlayed == 1 ? "" : "s")} played", _text);
+            if (Button(new Rect(x + w - 200, y, 200, 44), "<size=19>Full profile</size>", Palette.Butter, true))
+            {
+                _bandOpen = false;
+                _profileOpen = true;
+            }
+            y += 58;
+            DrawNeedMeters(new Rect(x, y, w, 44));
+            y += 62;
+            y = DrawHeroLevel(x, y, w);
+            y = DrawAttributeCards(x, y, w) + 16;
+            DrawProfileSkills(x, y, w);
+        }
+
         void DrawBoardsTile(Rect r)
         {
-            if (_bandShown == null) Pill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), Palette.Ink);
+            if (_bandShown == null && !_heroShown) Pill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), Palette.Ink);
             int answers = Career.NewAnswers;
             Pill(r, r.Contains(Event.current.mousePosition) ? Palette.Cream : Card);
             GUI.Label(new Rect(r.x + 16, r.y + 8, r.width - 32, 34), "<b>Notice boards</b>", _text);
             GUI.Label(new Rect(r.x + 16, r.y + 40, r.width - 32, 56), Career.BandFull ? "The band is full" :
                 answers > 0 ? $"<b>{answers} new answer{(answers == 1 ? "" : "s")}</b>" : Career.Ads.Count > 0 ? $"{Career.Ads.Count} ad{(Career.Ads.Count == 1 ? "" : "s")} up" : "Look for players", _small);
-            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) _bandShown = null;
+            if (!GUI.Button(r, GUIContent.none, GUIStyle.none)) return;
+            _bandShown = null;
+            _heroShown = false;
         }
 
         /// <summary>One member's page: level, meters, attributes and skills, and what the player can do for (or about) them.</summary>
@@ -188,7 +242,7 @@ namespace MusicWorld.UI
             Pill(bar, Card);
             FillBar(bar, top ? 1f : m.Xp / need, Palette.Butter);
             GUI.Label(new Rect(bar.xMax + 16, y, 150, 40), top ? "top level" : $"{Mathf.FloorToInt(m.Xp)}/{need:0} xp", _small);
-            GUI.Label(new Rect(x + w - 300, y, 300, 40), m.Points > 0 ? $"<b>{m.Points} point{(m.Points == 1 ? "" : "s")} to spend</b>" : $"{m.Name}, {m.Age}", right);
+            GUI.Label(new Rect(x + w - 300, y, 300, 40), $"{m.Name}, {m.Age}{(m.Points > 0 ? $"   ·   <b>{m.Points} to spend</b>" : "")}", right);
             y += 58;
 
             DrawNeedMeters(new Rect(x, y, w, 44), m);
@@ -422,7 +476,7 @@ namespace MusicWorld.UI
         void DrawSummaryBand(float x, float y, float w)
         {
             if (_session.SetBandSize == 0) return;
-            GUI.Label(new Rect(x, y, w, 34), $"<b>The band</b> got {Money.Text(_session.SetBandPay)}   ·   {Career.BuskerName} keeps {Money.Text(_session.SetTips - _session.SetBandPay - _session.SetBandCash)}", _small);
+            GUI.Label(new Rect(x, y, w, 34), $"<b>{(string.IsNullOrWhiteSpace(Career.BandName) ? "The band" : BandTitle)}</b> got {Money.Text(_session.SetBandPay)}   ·   {Career.BuskerName} keeps {Money.Text(_session.SetTips - _session.SetBandPay - _session.SetBandCash)}", _small);
             if (_session.SetBandCash > 0m) GUI.Label(new Rect(x, y + 34f, w, 34), $"<b>Band cash</b> gets {Money.Text(_session.SetBandCash)}   ·   {Money.Text(Career.BandCash)} now", _small);
             if (_session.SetBandLevels.Count > 0)
                 GUI.Label(new Rect(x, y + (_session.SetBandCash > 0m ? 68f : 34f), w, 34), string.Join("   ·   ", _session.SetBandLevels.ConvertAll(m => $"<b>{m.FirstName}</b> reached level {m.Level}")), _small);

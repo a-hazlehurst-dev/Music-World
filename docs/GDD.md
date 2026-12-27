@@ -345,6 +345,10 @@ the damage and speed that style levels gave. **[Prototype]**
   hears from better players. In test mode everyone answers at once. **[Prototype]**
 - **Joining:** answers show on the band page, opened from the map's band button (with a count of new ones), and can be accepted from anywhere. The band is
   the hero and up to 3 others, one for each instrument. The one playing the hero's own instrument adds hits but no extra backing part.
+- **The Your band screen** has a tile for the hero first, then one for each member, then the notice boards. The hero's opens their level, meters, attributes and
+  skills, where points can be spent, with a button to the full profile.
+- **The band's name** is typed at the top of that screen (up to 24 characters) and can be changed any time. It's saved with the game and used in the band
+  button's tooltip and the set summary. Until there's one they're just "your band".
 - **On the map** each member has their own character, in a row under the hero's pin, and they follow the hero about. Clicking someone's card (bottom right)
   or their character takes them over: clicks on places then send them there, on foot or by train (their own fare), and the time passes as it does for
   the hero. A second click opens their page; the hero's card or character gives control back to the hero. **[Prototype]**

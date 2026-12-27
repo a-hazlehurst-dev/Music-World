@@ -58,6 +58,7 @@ namespace MusicWorld.Core
         public List<BandMember> Band = new List<BandMember>(); // empty in a save from before bands
         public Walk HeroWalk; // on the way somewhere, with the band's orders on
         public List<BandAd> Ads = new List<BandAd>();
+        public string BandName;
         public int BandPence, BandShare = Career.StartingBandShare; // (the share is this in a save from before the band had cash)
     }
 
