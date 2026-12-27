@@ -99,7 +99,10 @@ namespace MusicWorld.World
             var target = _owner.position + new Vector3(-_facing * HeelDistance, -0.12f, 0f);
             float dist = Vector3.Distance(transform.position, target);
             float speed = Mathf.Max(1.2f, dist * 5f);
-            transform.position = Vector3.MoveTowards(transform.position, target, speed * dt);
+            target = Obstacles.OutOfTheWay(target); // (beside the bench its owner is on, not under it)
+            var step = Vector3.MoveTowards(transform.position, target, speed * dt);
+            // Round benches and bins like its owner (unless it's fallen well behind: then straight to them).
+            transform.position = dist < 1.5f ? Obstacles.Steer(transform.position, step, true, target) : step;
             bool trotting = ownerMoving || dist > 0.05f;
 
             // Shrink with the owner when they go through a door.

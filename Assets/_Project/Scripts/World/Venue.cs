@@ -47,8 +47,12 @@ namespace MusicWorld.World
         /// <summary>Busking here needs a Town Hall permit (everywhere outdoors).</summary>
         public bool NeedsPermit => !Indoors;
 
-        /// <summary>Opening hours for Monday..Sunday as (open, close) hours; close 24 = midnight, and past
-        /// 24 runs on into the small hours of the next day (25 = 1am). A day with open == close is closed all day.</summary>
+        /// <summary>Outdoor and public places never close: you can play at any hour, but there are few people about off peak.</summary>
+        public bool AlwaysOpen => !Indoors;
+
+        /// <summary>Hours for Monday..Sunday as (open, close): the opening hours indoors, and the peak hours of places that never
+        /// close. close 24 = midnight, and past 24 runs on into the small hours of the next day (25 = 1am). A day with
+        /// open == close is closed (or off peak) all day.</summary>
         public (int open, int close)[] Hours;
 
         public static readonly Venue[] All =
@@ -125,8 +129,8 @@ namespace MusicWorld.World
             new Venue
             {
                 Name = "Neon Row", Theme = VenueTheme.NightStrip, FansNeeded = 20,
-                Blurb = "Bars and clubs, busy late. A rowdy crowd that tips well. Likes Rock and Pop.",
-                MapPosition = new Vector2(-0.03f, 0.56f), PermitPrice = 12, // its club, in the block beside the park
+                Blurb = "An alley of bars and clubs, busy late. A rowdy crowd that tips well. Likes Rock and Pop.",
+                MapPosition = new Vector2(-0.037f, 0.56f), PermitPrice = 12, // in the alley between the buildings beside the park
                 Hours = new[] { (18, 25), (18, 25), (18, 25), (18, 25), (18, 25), (18, 25), (18, 25) },
                 SpawnMultiplier = 1.2f, SpeedMultiplier = 0.95f, TipMultiplier = 1.4f,
                 FavouredGenres = new[] { Genre.Rock, Genre.Pop }
@@ -136,7 +140,7 @@ namespace MusicWorld.World
             {
                 Name = "The Local", Theme = VenueTheme.Pub, FansNeeded = 25, AlwaysNeedsFans = true, Indoors = true, EntryFee = 10,
                 Blurb = "Your local pub: open mic, 11am-11pm (till 1am on Saturdays, closed on Sundays), £10 to play. The regulars are already in, drinks in hand: the whole room hears you, but they are a tough crowd. Likes Folk and Rock.",
-                MapPosition = new Vector2(0.22f, 1.03f),
+                MapPosition = new Vector2(0.22f, 1.065f), // like Home beside it: clear of the promenade behind, its door on the south ring
                 // 11am-11pm, and till 1am on Saturday night. Closed means locked: you can't play.
                 Hours = new[] { (11, 23), (11, 23), (11, 23), (11, 23), (11, 23), (11, 25), (0, 0) }, // closed on Sunday (Saturday night still runs till 1am)
                 SpawnMultiplier = 0.9f, SpeedMultiplier = 0.8f, TipMultiplier = 1.4f,
@@ -194,7 +198,10 @@ namespace MusicWorld.World
         };
 
         /// <summary>Is it open at this moment (absolute game minutes)?</summary>
-        public bool IsOpenAt(int absoluteMinutes)
+        public bool IsOpenAt(int absoluteMinutes) => AlwaysOpen || IsPeakAt(absoluteMinutes);
+
+        /// <summary>Is this moment in its Hours: open (indoors), or peak time (places that never close)?</summary>
+        public bool IsPeakAt(int absoluteMinutes)
         {
             if (MusicWorld.Core.Career.TestMode) return true; // test mode: everywhere is open all the time
             int weekday = (absoluteMinutes / MusicWorld.Core.GameClock.MinutesPerDay) % 7;
@@ -206,10 +213,11 @@ namespace MusicWorld.World
             return lastClose > 24 && minute < (lastClose - 24) * 60;
         }
 
-        /// <summary>When it next closes, as an hour of the day (0-23), if it is open at this moment; -1 if not.</summary>
+        /// <summary>When it next closes (or its peak hours end), as an hour of the day (0-23), if it's in its Hours at this moment;
+        /// -1 if not.</summary>
         public int ClosingHour(int absoluteMinutes)
         {
-            if (!IsOpenAt(absoluteMinutes)) return -1;
+            if (!IsPeakAt(absoluteMinutes)) return -1;
             if (MusicWorld.Core.Career.TestMode) return 24;
             int weekday = (absoluteMinutes / MusicWorld.Core.GameClock.MinutesPerDay) % 7;
             int minute = absoluteMinutes % MusicWorld.Core.GameClock.MinutesPerDay;
@@ -218,31 +226,53 @@ namespace MusicWorld.World
             return Hours[(weekday + 6) % 7].close - 24; // still open from last night
         }
 
-        public bool IsClosedAllDay(int weekday) => !MusicWorld.Core.Career.TestMode && Hours[weekday].open == Hours[weekday].close;
+        public bool IsClosedAllDay(int weekday) => !AlwaysOpen && NoHours(weekday);
+        /// <summary>A place that never closes, on a day with no peak hours.</summary>
+        public bool IsOffPeakAllDay(int weekday) => AlwaysOpen && NoHours(weekday);
+        bool NoHours(int weekday) => !MusicWorld.Core.Career.TestMode && Hours[weekday].open == Hours[weekday].close;
 
         /// <summary>Can a set of the given length start at this weekday and minute of the day?</summary>
         public bool IsOpenFor(int weekday, int startMinuteOfDay, int lengthMinutes)
         {
+            if (AlwaysOpen) return startMinuteOfDay < MusicWorld.Core.GameClock.MinutesPerDay; // (it can run on past midnight)
             var (open, close) = OpenHours(weekday);
             if (open == close) return false;
             return startMinuteOfDay >= open * 60 && startMinuteOfDay + lengthMinutes <= close * 60;
         }
 
-        /// <summary>Opening hours for a weekday: in test mode, round the clock.</summary>
+        /// <summary>Opening (or peak) hours for a weekday: in test mode, round the clock.</summary>
         public (int open, int close) OpenHours(int weekday) => MusicWorld.Core.Career.TestMode ? (0, 24) : Hours[weekday];
 
         public string HoursText(int weekday)
         {
             if (MusicWorld.Core.Career.TestMode) return "Open 24h (test)";
             var (open, close) = Hours[weekday];
-            return open == close ? "Closed" : MusicWorld.Core.GameClock.FormatHours(open, close);
+            return open == close ? AlwaysOpen ? "Off peak" : "Closed" : MusicWorld.Core.GameClock.FormatHours(open, close);
         }
 
-        /// <summary>How busy it is at this hour compared to normal (rush hours, lunchtime, evenings).</summary>
+        /// <summary>The same, saying what they are for a place that never closes: "Peak 8am-6pm" or "Off peak all day".</summary>
+        public string HoursLabel(int weekday) =>
+            !AlwaysOpen || MusicWorld.Core.Career.TestMode ? HoursText(weekday)
+            : IsOffPeakAllDay(weekday) ? "Off peak all day" : $"Peak {HoursText(weekday)}";
+
+        /// <summary>Off peak, a place that never closes has this much of its ordinary crowd; from midnight to 5am, far less.</summary>
+        public const float OffPeakCrowd = 0.3f, OvernightCrowd = 0.12f;
+        const float LeastCrowd = 0.1f; // always somebody
+        const int OvernightEnds = 5;
+
+        /// <summary>How busy it is at this hour compared to normal (rush hours, lunchtime, evenings, off peak).</summary>
         /// <param name="weekday">0 = Monday; -1 for today.</param>
         public float CrowdAt(int hour, int weekday = -1)
         {
             if (weekday < 0) weekday = MusicWorld.Core.GameClock.Weekday;
+            float crowd = BusyTimes(hour, weekday);
+            if (!AlwaysOpen || IsPeakAt((weekday * 24 + hour) * 60)) return crowd;
+            // (No rush hour or evening crowd off peak: those count as an ordinary hour.)
+            return Mathf.Max(LeastCrowd, Mathf.Min(1f, crowd) * (hour < OvernightEnds ? OvernightCrowd : OffPeakCrowd));
+        }
+
+        float BusyTimes(int hour, int weekday)
+        {
             switch (Theme)
             {
                 case VenueTheme.StationUnderpass:
@@ -295,7 +325,7 @@ namespace MusicWorld.World
 
         public bool IsOpen(int fans) => (UnlockAll && !AlwaysNeedsFans) || fans >= FansNeeded;
 
-        /// <summary>Pick a passer-by's hidden favourite: favoured styles are twice as likely.</summary>
+        /// <summary>Pick the style a passer-by leans towards (see Taste.Roll): favoured styles are twice as likely.</summary>
         public Genre RollPreferredGenre()
         {
             int total = Genres.All.Length + FavouredGenres.Length;

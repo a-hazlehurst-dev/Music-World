@@ -58,7 +58,8 @@ The design is in [docs/GDD.md](docs/GDD.md).
    `GameBootstrap` component) and adds it to the build settings.
 3. Press **Play**, pick the style your busker knows (click a card to hear it), then click a
    **Town Hall** on the town map (open Mon-Fri 09-17, Sat 10-13) and buy a permit for a venue and
-   hour. Back on the map, click that venue, read the permit and click **Start set**. When the set
+   hour. Back on the map, click that venue, read the permit and click **Set up**. Click the ground where
+   you want to play (or keep the usual pitch), then click **Start the set**. When the set
    ends you're straight back on the map with a summary.
 4. Go home to buy lessons and upgrades to learn the other styles, then switch style with the
    buttons at the bottom or keys **1-4**.

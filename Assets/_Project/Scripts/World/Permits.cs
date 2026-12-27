@@ -26,7 +26,7 @@ namespace MusicWorld.World
         public int SetMinutesAt(int absoluteMinutes) => System.Math.Min(GameClock.SetMinutes, EndMinutes - System.Math.Max(absoluteMinutes, StartMinutes));
         public Venue Venue => Venue.All[VenueIndex];
         public string SlotText => GameClock.FormatHours(StartHour, StartHour + Hours);
-        public string LengthText => AllDay ? "all day" : Hours == 1 ? "1 hour" : $"{Hours} hours";
+        public string LengthText => AllDay ? "peak hours" : Hours == 1 ? "1 hour" : $"{Hours} hours";
         public string DayText => Day == GameClock.DayIndex ? "Today"
             : Day == GameClock.DayIndex + 1 ? "Tomorrow"
             : GameClock.DayNames[Day % 7];
@@ -89,7 +89,7 @@ namespace MusicWorld.World
             return hours;
         }
 
-        /// <summary>The all-day window for a venue on a day: from opening (or the next whole hour, today) to closing.</summary>
+        /// <summary>The all-day window for a venue on a day: its peak hours (from the next whole hour, today).</summary>
         public static bool AllDayWindow(int venueIndex, int day, out int startHour, out int hours)
         {
             var venue = Venue.All[venueIndex];

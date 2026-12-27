@@ -6,7 +6,9 @@ namespace MusicWorld.Music
     public enum Instrument
     {
         Guitar,
-        Drums
+        Drums,
+        Bass, // (new ones go on the end, so the numbers in old saves still mean the same)
+        Keyboard
     }
 
     /// <summary>The drum sounds, all made in code (no samples).</summary>

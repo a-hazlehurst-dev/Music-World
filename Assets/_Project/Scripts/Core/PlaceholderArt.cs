@@ -16,10 +16,10 @@ namespace MusicWorld.Core
         static Sprite _ring;
         static Sprite _thickRing;
         static Sprite _halfCircle;
-        static Sprite _heart, _walker;
-        static Texture2D _briefcase, _townHall, _car, _calendarIcon, _homeIcon, _restIcon;
+        static Sprite _heart, _walker, _beard, _sideHair;
+        static Texture2D _briefcase, _townHall, _calendarIcon, _homeIcon, _restIcon, _bandIcon;
         static Sprite _wedgeUpper, _wedgeLower;
-        static Sprite _triangle;
+        static Sprite _triangle, _coneFill, _coneWave;
         static Texture2D _white;
         static Material _unlit;
         static readonly Dictionary<float, Sprite> RoundedByRadius = new Dictionary<float, Sprite>();
@@ -37,7 +37,29 @@ namespace MusicWorld.Core
         public static Sprite HalfCircle => _halfCircle != null ? _halfCircle
             : (_halfCircle = MakeShape(Res, Res / 2, (x, y) => Disc(x, y * 0.5f + 0.5f, 0f), new Vector2(0.5f, 0f)));
 
+        /// <summary>A bass note's cone of sound pointing right, its tip in the middle of the picture and its reach half the width:
+        /// solid along the middle, fading out to either side as the hit does.</summary>
+        public static Sprite ConeFill => _coneFill != null ? _coneFill : (_coneFill = MakeShape(256, 256, (x, y) => Cone(x, y, 0f)));
+        /// <summary>One wave of that sound: the curved strip at the front of the cone.</summary>
+        public static Sprite ConeWave => _coneWave != null ? _coneWave : (_coneWave = MakeShape(256, 256, (x, y) => Cone(x, y, 0.94f)));
+
+        static float Cone(float x, float y, float inner)
+        {
+            if (x <= 0f) return 0f;
+            float off = Mathf.Atan2(Mathf.Abs(y), x) * Mathf.Rad2Deg / Music.SoundCone.HalfAngle;
+            return off >= 1f ? 0f : Disc(x, y, inner) * Mathf.Lerp(1f, 0.25f, off) * Mathf.Clamp01((1f - off) * 12f);
+        }
+
         public static Sprite Heart => _heart != null ? _heart : (_heart = MakeShape(Res, Res, HeartShape));
+
+        /// <summary>How many head widths across the beard and side hair pictures are: draw them that much bigger, centred on the head.</summary>
+        public const float HeadPictureScale = 1.25f;
+
+        /// <summary>A beard that follows the jaw: sideburns down from the hair, joining under the mouth, with the face left clear.</summary>
+        public static Sprite Beard => _beard != null ? _beard : (_beard = MakeShape(Res, Res, BeardShape));
+
+        /// <summary>The hair left round the sides of a bald head, close to it, tapering up to the temples.</summary>
+        public static Sprite SideHair => _sideHair != null ? _sideHair : (_sideHair = MakeShape(Res, Res, SideHairShape));
 
         /// <summary>A person walking, side on, mid-stride (the walk choice when travelling on the map).</summary>
         public static Sprite Walker => _walker != null ? _walker : (_walker = MakeShape(Res, Res, WalkerShape));
@@ -54,6 +76,9 @@ namespace MusicWorld.Core
         /// <summary>A crescent moon with a star and a sleepy "z" (the map's Rest button).</summary>
         public static Texture2D RestIcon => _restIcon != null ? _restIcon : (_restIcon = MakePicture(Res, Res, RestPixel));
 
+        /// <summary>Three people side by side, the middle one in front (the map's band button).</summary>
+        public static Texture2D BandIcon => _bandIcon != null ? _bandIcon : (_bandIcon = MakePicture(Res, Res, BandPixel));
+
         /// <summary>A columned town hall with a clock tower, a flag and steps, in full colour (the Town Hall's map pin).</summary>
         public static Texture2D TownHall => _townHall != null ? _townHall : (_townHall = MakePicture(Res, Res, TownHallPixel));
 
@@ -69,35 +94,6 @@ namespace MusicWorld.Core
             float u = (x + 1f) * 0.5f, v = (1f - y) * 0.5f;
             float d = (upper ? u - v : v - u) * 64f * 0.7071f;
             return Mathf.Clamp01(d + 0.5f);
-        }
-
-        /// <summary>A car seen from above, nose at the top: white body (tint it with GUI.color), dark outline,
-        /// glass, wheels, headlights and tail lights.</summary>
-        public static Texture2D Car => _car != null ? _car : (_car = MakePicture(32, 64, CarPixel));
-
-        static readonly Color CarTyre = new Color(0.18f, 0.18f, 0.22f), CarOutline = new Color(0.35f, 0.35f, 0.4f),
-            CarRoof = new Color(0.88f, 0.88f, 0.9f), CarGlass = new Color(0.22f, 0.27f, 0.36f),
-            CarLamp = new Color(1f, 0.97f, 0.8f), CarTail = new Color(0.9f, 0.35f, 0.3f);
-
-        static Color CarPixel(float u, float v)
-        {
-            const float px = 1f / 32f;
-            var c = new Color(0f, 0f, 0f, 0f);
-            foreach (float wu in new[] { 0.1f, 0.9f })
-                foreach (float wv in new[] { 0.24f, 0.76f })
-                    c = Over(c, CarTyre, Cover(RoundBox(u, v, wu, wv, 0.09f, 0.1f, 0.04f), px));
-            float body = RoundBox(u, v, 0.5f, 0.5f, 0.4f, 0.47f, 0.2f);
-            c = Over(c, CarOutline, Cover(body, px));
-            c = Over(c, Color.white, Cover(body + 0.045f, px));
-            c = Over(c, CarGlass, Cover(RoundBox(u, v, 0.5f, 0.34f, 0.31f, 0.085f, 0.06f), px));   // windscreen
-            c = Over(c, CarRoof, Cover(RoundBox(u, v, 0.5f, 0.53f, 0.3f, 0.12f, 0.05f), px));      // roof
-            c = Over(c, CarGlass, Cover(RoundBox(u, v, 0.5f, 0.75f, 0.28f, 0.055f, 0.04f), px));   // rear window
-            foreach (float lu in new[] { 0.24f, 0.76f })
-            {
-                c = Over(c, CarLamp, Cover(RoundBox(u, v, lu, 0.07f, 0.07f, 0.025f, 0.02f), px));
-                c = Over(c, CarTail, Cover(RoundBox(u, v, lu, 0.935f, 0.07f, 0.02f, 0.015f), px));
-            }
-            return c;
         }
 
         /// <summary>Downward-pointing triangle (bubble tails, note flags).</summary>
@@ -215,6 +211,30 @@ namespace MusicWorld.Core
             float outer = Mathf.Clamp01((1f - d) * edge);
             float hole = inner > 0f ? Mathf.Clamp01((d - inner) * edge * 2f) : 1f;
             return outer * hole;
+        }
+
+        // In these two the head is a circle of radius 1 round the middle.
+
+        /// <summary>1 inside an oval, 0 outside, with a soft edge about a pixel wide.</summary>
+        static float Oval(float x, float y, float cy, float rx, float ry)
+        {
+            float d = (1f - Mathf.Sqrt(x * x / (rx * rx) + (y - cy) * (y - cy) / (ry * ry))) * Mathf.Min(rx, ry);
+            return Mathf.Clamp01(d * Res * 0.5f / HeadPictureScale + 0.5f);
+        }
+
+        static float BeardShape(float x, float y)
+        {
+            x *= HeadPictureScale; y *= HeadPictureScale;
+            float jaw = Oval(x, y, -0.1f, 1.03f, 1.05f), face = Oval(x, y, 0.26f, 0.88f, 0.84f);
+            // Fades out at the top, where it meets the hair.
+            return jaw * (1f - face) * Mathf.Clamp01((0.2f - y) * 12f);
+        }
+
+        static float SideHairShape(float x, float y)
+        {
+            x *= HeadPictureScale; y *= HeadPictureScale;
+            float head = Oval(x, y, 0f, 1.03f, 1.03f), crown = Oval(x, y, 0.3f, 0.88f, 1.2f);
+            return head * (1f - crown) * Mathf.Clamp01((y + 0.22f) * 12f);
         }
 
         static float HeartShape(float x, float y)
@@ -433,6 +453,28 @@ namespace MusicWorld.Core
             return c;
         }
 
+        static Color BandPixel(float u, float v)
+        {
+            float px = 1f / Res;
+            var c = new Color(0f, 0f, 0f, 0f);
+            void Person(float x, float top, float size, Color shirt, Color skin, Color hair)
+            {
+                const float line = 0.03f;
+                float body = Mathf.Max(CircleDist(u, v, x, top + 0.5f * size, 0.27f * size), v - 0.88f);
+                body = Mathf.Min(body, RoundBox(u, v, x, (top + 0.5f * size + 0.88f) / 2f, 0.27f * size, (0.88f - top - 0.5f * size) / 2f, 0.02f));
+                c = Over(c, IconInk, Cover(body - line, px));
+                c = Over(c, shirt, Cover(body, px));
+                float head = CircleDist(u, v, x, top, 0.18f * size);
+                c = Over(c, IconInk, Cover(head - line, px));
+                c = Over(c, skin, Cover(head, px));
+                c = Over(c, hair, Cover(Mathf.Max(head, v - top + 0.03f * size), px));
+            }
+            Person(0.25f, 0.36f, 0.75f, Palette.Bass, Palette.Skin[2], Palette.Hair[1]);
+            Person(0.75f, 0.36f, 0.75f, Palette.AwningRed, Palette.Skin[0], Palette.Hair[3]);
+            Person(0.5f, 0.36f, 1f, Palette.BuskerShirt, Palette.Skin[0], Palette.Hair[0]);
+            return c;
+        }
+
         static Color RestPixel(float u, float v)
         {
             float px = 1f / Res;
@@ -464,17 +506,17 @@ namespace MusicWorld.Core
         }
 
         /// <summary>Signed distance to a rounded box centred on (cx, cy) with half-size (hx, hy), corner radius r.</summary>
-        static float RoundBox(float u, float v, float cx, float cy, float hx, float hy, float r)
+        internal static float RoundBox(float u, float v, float cx, float cy, float hx, float hy, float r)
         {
             float qx = Mathf.Abs(u - cx) - hx + r, qy = Mathf.Abs(v - cy) - hy + r;
             float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f);
             return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
         }
 
-        static float Cover(float d, float pixel) => Mathf.Clamp01(0.5f - d / pixel);
+        internal static float Cover(float d, float pixel) => Mathf.Clamp01(0.5f - d / pixel);
 
         /// <summary>Paint `col` at coverage `a` over `c` (straight alpha).</summary>
-        static Color Over(Color c, Color col, float a)
+        internal static Color Over(Color c, Color col, float a)
         {
             float outA = a + c.a * (1f - a);
             if (outA <= 0f) return new Color(0f, 0f, 0f, 0f);
@@ -483,7 +525,7 @@ namespace MusicWorld.Core
         }
 
         /// <summary>A full-colour picture from fn(u, v): u across from the left, v down from the top, both 0..1.</summary>
-        static Texture2D MakePicture(int width, int height, System.Func<float, float, Color> fn)
+        internal static Texture2D MakePicture(int width, int height, System.Func<float, float, Color> fn)
         {
             var tex = Keep(new Texture2D(width, height) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp });
             var pixels = new Color[width * height];

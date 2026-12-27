@@ -112,7 +112,9 @@ namespace MusicWorld.World
                     if (!IsStation(b) || a == b) continue;
                     var line = Line(a, b, out int ride);
                     if (line == null) continue;
-                    int walk = TownMap.TravelMinutes(from, a) + TownMap.TravelMinutes(b, to);
+                    // (The walk at the far end starts when the train gets there: the drawbridge may be up by then, or down again.)
+                    int toStation = TownMap.TravelMinutes(from, a);
+                    int walk = toStation + TownMap.TravelMinutes(b, to, toStation + WaitMinutes + ride);
                     int total = walk + WaitMinutes + ride;
                     if (best == null || total < best.Minutes)
                         best = new TrainTrip
