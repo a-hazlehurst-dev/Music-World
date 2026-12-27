@@ -146,7 +146,7 @@ namespace MusicWorld.UI
             if (Career.TooIll) return "Too ill";
             if (Career.Energy + rested < Career.MinGigEnergy) return "Too tired";
             if (!venue.Indoors) return null;
-            if (Career.Cash < venue.EntryFee) return $"Need £{venue.EntryFee}";
+            if (Career.CashForGigs < venue.EntryFee) return $"Need £{venue.EntryFee}";
             return venue.IsOpenAt(_session.PrepReadyAt) ? null : "Closing: no time";
         }
 

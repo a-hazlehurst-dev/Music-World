@@ -84,16 +84,19 @@ namespace MusicWorld.UI
 
         void DrawBand()
         {
-            var panel = Panel(1300, 880);
+            var panel = Panel(1300, 940);
             float x = panel.x + 44, w = panel.width - 88, y = panel.y + 28;
             GUI.Label(new Rect(x, y, w, 56), "Your band", _title);
             if (Button(new Rect(panel.xMax - 44 - 200, y + 2, 200, 52), "Close", ButtonTeal, true)) _bandOpen = false;
             y += 62;
             int cuts = 0;
             foreach (var m in Career.Band) if (m.PlaysNext) cuts += m.CutPercent;
+            int share = Career.BandShareAfter(cuts);
             GUI.Label(new Rect(x, y, w, 30), cuts == 0 ? $"Members play beside {Career.BuskerName} in sets, for a cut of the tips."
-                : $"Of the next set's tips, {Career.BuskerName} keeps {100 - cuts}% and the band shares {cuts}%.", _small);
-            y += 44;
+                : $"Of the next set's tips, {Career.BuskerName} keeps {100 - cuts - share}%, {cuts}% goes to the members and {share}% to the band's cash.", _small);
+            y += 40;
+            if (HasBandCash) DrawBandCash(new Rect(x, y, w, 52));
+            y += 66;
 
             if (_bandShown != null && !Career.Band.Contains(_bandShown)) _bandShown = null;
             const float gap = 14f, tileH = 108f;
@@ -115,6 +118,29 @@ namespace MusicWorld.UI
             else DrawBoards(x, y, w, panel.yMax - 34);
         }
 
+        /// <summary>The band's cash is worth showing: there's a band, or something left from one.</summary>
+        static bool HasBandCash => Career.Band.Count > 0 || Career.BandCash > 0m;
+        /// <summary>What there is for a permit or to play indoors: "£12.00, and £8.50 in the band's cash".</summary>
+        static string CashText => Money.Text(Career.Cash) + (Career.BandCash > 0m ? $", and {Money.Text(Career.BandCash)} in the band's cash" : "");
+
+        /// <summary>The shared cash: how much there is, what goes in from each set, and moving some by hand.</summary>
+        void DrawBandCash(Rect r)
+        {
+            Pill(r, Card);
+            GUI.Label(new Rect(r.x + 18, r.y, 250, r.height), $"<b>Band cash {Money.Text(Career.BandCash)}</b>", _text);
+            GUI.Label(new Rect(r.x + 262, r.y, 330, r.height), "pays for permits and entry fees first", _small);
+            float x = r.xMax - 6 - 126, y = r.y + 6, h = r.height - 12;
+            if (Button(new Rect(x, y, 126, h), $"<size=18>Take £{Career.BandCashStep}</size>", Palette.Butter, Career.BandCash > 0m)) Career.MoveBandCash(-1);
+            x -= 134;
+            if (Button(new Rect(x, y, 126, h), $"<size=18>Put in £{Career.BandCashStep}</size>", Palette.Butter, Career.Cash > 0m)) Career.MoveBandCash(1);
+            x -= 62;
+            if (Button(new Rect(x, y, 46, h), "+", Palette.Butter, Career.BandShare < Career.HighestBandShare)) Career.ChangeBandShare(1);
+            x -= 146;
+            GUI.Label(new Rect(x, y, 146, h), $"<b>{Career.BandShare}%</b> of tips", Centred(_small));
+            x -= 46;
+            if (Button(new Rect(x, y, 46, h), "-", Palette.Butter, Career.BandShare > 0)) Career.ChangeBandShare(-1);
+        }
+
         /// <summary>Someone in the band, in a tile that opens their page.</summary>
         void DrawMemberTile(Rect r, BandMember m)
         {
@@ -123,7 +149,7 @@ namespace MusicWorld.UI
             bool hover = r.Contains(Event.current.mousePosition);
             Pill(r, Color.Lerp(color, Palette.Cream, hover ? 0.74f : 0.62f));
             GUI.Label(new Rect(r.x + 16, r.y + 8, r.width - 32, 34), $"<b>{m.Name}</b>", _text);
-            GUI.Label(new Rect(r.x + 16, r.y + 40, r.width - 32, 28), $"{Capital(Instruments.PlayerOf(m.Instrument))}, level {m.Level}", _small);
+            GUI.Label(new Rect(r.x + 16, r.y + 40, r.width - 32, 28), $"{AttributeDef.For(m.Instrument).Name}, level {m.Level}   ·   {Money.Text(m.Cash)}", _small);
             string trouble = BandTrouble(m);
             string state = trouble != null ? $"<color={WorseColour}><b>{Capital(trouble)}</b></color>" : m.SitsOut ? "Sitting out" : m.Away ? $"At {BuskingSession.NameOf(m.AwayAt)}" : "In the next set";
             GUI.Label(new Rect(r.x + 16, r.y + 68, r.width - 32, 28), state, _small);
@@ -209,7 +235,7 @@ namespace MusicWorld.UI
 
             var lunch = new Rect(x + (cw + gap) * 2f, y, cw, h);
             Pill(lunch, Card);
-            GUI.Label(new Rect(lunch.x, lunch.y + 8, cw, 28), $"Food +{Career.BandLunch.Fills:0}", Centred(_small));
+            GUI.Label(new Rect(lunch.x, lunch.y + 8, cw, 28), $"Food +{Career.BandLunch.Fills:0}, from their cash", Centred(_small));
             bool canFeed = Career.CanBuyLunch(m);
             if (Button(new Rect(lunch.x + 16, lunch.y + 38, cw - 32, 42), $"<size=20>{(canFeed || m.Fullness >= Career.MaxFullness - 0.5f ? $"Buy lunch  £{Career.BandLunch.Price}" : "Can't afford lunch")}</size>",
                     canFeed ? Palette.Butter : Disabled, canFeed)) Career.BuyLunch(m);
@@ -370,14 +396,15 @@ namespace MusicWorld.UI
 
         // ---- The set summary ----
 
-        float SummaryBandHeight => (_session.SetBandSize > 0 ? 34f : 0f) + (_session.SetBandLevels.Count > 0 ? 34f : 0f);
+        float SummaryBandHeight => (_session.SetBandSize > 0 ? 34f : 0f) + (_session.SetBandCash > 0m ? 34f : 0f) + (_session.SetBandLevels.Count > 0 ? 34f : 0f);
 
         void DrawSummaryBand(float x, float y, float w)
         {
             if (_session.SetBandSize == 0) return;
-            GUI.Label(new Rect(x, y, w, 34), $"<b>Your band</b> took {Money.Text(_session.SetBandPay)}   ·   {Career.BuskerName} keeps {Money.Text(_session.SetTips - _session.SetBandPay)}", _small);
+            GUI.Label(new Rect(x, y, w, 34), $"<b>The band</b> got {Money.Text(_session.SetBandPay)}   ·   {Career.BuskerName} keeps {Money.Text(_session.SetTips - _session.SetBandPay - _session.SetBandCash)}", _small);
+            if (_session.SetBandCash > 0m) GUI.Label(new Rect(x, y + 34f, w, 34), $"<b>Band cash</b> gets {Money.Text(_session.SetBandCash)}   ·   {Money.Text(Career.BandCash)} now", _small);
             if (_session.SetBandLevels.Count > 0)
-                GUI.Label(new Rect(x, y + 34f, w, 34), string.Join("   ·   ", _session.SetBandLevels.ConvertAll(m => $"<b>{m.FirstName}</b> reached level {m.Level}")), _small);
+                GUI.Label(new Rect(x, y + (_session.SetBandCash > 0m ? 68f : 34f), w, 34), string.Join("   ·   ", _session.SetBandLevels.ConvertAll(m => $"<b>{m.FirstName}</b> reached level {m.Level}")), _small);
         }
     }
 }

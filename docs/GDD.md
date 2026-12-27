@@ -346,7 +346,7 @@ the damage and speed that style levels gave. **[Prototype]**
 - **Joining:** answers show on the band page, opened from the map's band button (with a count of new ones), and can be accepted from anywhere. The band is
   the hero and up to 3 others, one for each instrument. The one playing the hero's own instrument adds hits but no extra backing part.
 - **On the map** each member has their own character, in a row under the hero's pin, and they follow the hero about. Clicking someone's card (bottom right)
-  or their character takes them over: clicks on places then send them there, on foot or by train (the hero's fare), and the time passes as it does for
+  or their character takes them over: clicks on places then send them there, on foot or by train (their own fare), and the time passes as it does for
   the hero. A second click opens their page; the hero's card or character gives control back to the hero. **[Prototype]**
 - **Sent somewhere alone** a member stays there until they're sent back, the hero turns up, or the hero sleeps (everyone's home by morning). They can go
   into the Town Hall and the music store and spend the hero's money, but can't take the hero's lessons. At home they rest better; they miss meals the hero has at home.
@@ -358,6 +358,9 @@ the damage and speed that style levels gave. **[Prototype]**
   the player clicked on, or the nearest person. The backing music gains each member's part. The parts are balanced so every
   instrument can be heard, and the drummer's Drum Roll sounds on the drums. Hits they land give the hero no experience;
   people they win over count as the band's.
+- **Money:** each member has their own cash. Their cut goes in, and their lunches and their own train fares come out (the hero makes up any shortfall).
+  The band also has shared cash: a share of every set's tips goes in (10% at first, 0 to 50% on the band page, never more than the cuts leave), and it pays
+  for permits and entry fees before the hero's own cash does. The hero can put £5 in or take £5 out. The hero's cash stays separate. **[Prototype]**
 - **Tips:** each member takes a cut at the end of the set, shown on the set's summary. In simulated sets a guitarist with one member alongside wins over about 1.6
   times as many people as alone, and 3 to 3.5 times with a full band.
 - **Members are like the hero:** each has the same meters (energy, food, sleepiness, happiness, health, inspiration), attributes (the general ones and their own

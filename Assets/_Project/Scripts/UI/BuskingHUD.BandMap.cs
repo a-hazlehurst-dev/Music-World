@@ -145,7 +145,7 @@ namespace MusicWorld.UI
         {
             string name = m != null ? m.FirstName : Career.BuskerName;
             string where = BuskingSession.NameOf(m != null ? m.Location : Career.Location);
-            string text = $"{(where == "Home" ? "At home" : $"At {where}")}. " +
+            string text = $"{Money.Text(m != null ? m.Cash : Career.Cash)}   ·   {(where == "Home" ? "At home" : $"At {where}")}   ·   " +
                 (_session.Controlled != m ? $"Click to walk {name} about" : m != null ? $"Click again for {name}'s page" : "Click for your profile");
             float w = _small.CalcSize(new GUIContent(text)).x + 40f;
             var box = new Rect(Mathf.Min(card.center.x - w / 2f, _w - w - 10f), _bandPanel.y - 52f, w, 44f);

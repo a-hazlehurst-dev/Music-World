@@ -14,6 +14,8 @@ namespace MusicWorld.Core
 
         /// <summary>What the band took from the last set's tips, all together, and how many of them there were.</summary>
         public decimal SetBandPay { get; private set; }
+        /// <summary>What went into the band's shared cash.</summary>
+        public decimal SetBandCash { get; private set; }
         public int SetBandSize { get; private set; }
 
         /// <summary>Places round the hero, best first: a little back on either side, then further out, by the case, and behind.</summary>
@@ -56,8 +58,7 @@ namespace MusicWorld.Core
         public void MemberArrives(BandMember member, int location, TrainTrip trip)
         {
             if (!Career.Band.Contains(member) || member.Location == location) return;
-            bool train = trip != null && Career.Cash >= trip.Fare;
-            if (train) Career.Cash -= trip.Fare;
+            bool train = trip != null && Career.PayFare(member, trip.Fare);
             int walk = TownMap.TravelMinutes(member.Location, location);
             GameClock.Advance(train ? trip.Minutes : walk);
             WalkedBy(member, train ? trip.WalkMinutes : walk);
@@ -285,9 +286,19 @@ namespace MusicWorld.Core
         void PayBand()
         {
             SetBandSize = _band.Count;
-            SetBandPay = 0m;
-            foreach (var player in _band) SetBandPay += Career.BandCutOf(SetTips, player.Member);
-            Career.Cash -= SetBandPay;
+            SetBandPay = SetBandCash = 0m;
+            if (_band.Count == 0) return;
+            int cuts = 0;
+            foreach (var player in _band)
+            {
+                decimal cut = Career.BandCutOf(SetTips, player.Member);
+                player.Member.Pence += (int)(cut * 100m);
+                SetBandPay += cut;
+                cuts += player.Member.CutPercent;
+            }
+            SetBandCash = System.Math.Round(SetTips * Career.BandShareAfter(cuts) / 100m, 2, System.MidpointRounding.AwayFromZero);
+            Career.BandCash += SetBandCash;
+            Career.Cash -= SetBandPay + SetBandCash;
         }
 
         // ---- What a set does to them ----

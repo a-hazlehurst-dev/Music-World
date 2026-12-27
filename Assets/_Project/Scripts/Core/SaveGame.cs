@@ -57,6 +57,7 @@ namespace MusicWorld.Core
         public List<int> SkillsTold = new List<int>();
         public List<BandMember> Band = new List<BandMember>(); // empty in a save from before bands
         public List<BandAd> Ads = new List<BandAd>();
+        public int BandPence, BandShare = Career.StartingBandShare; // (the share is this in a save from before the band had cash)
     }
 
     /// <summary>One save slot on disk: write the game from the options, load it from the start screen.</summary>

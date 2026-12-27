@@ -178,13 +178,63 @@ namespace MusicWorld.Core
         public static void ChangeCut(BandMember member, int steps) =>
             member.CutPercent = Mathf.Clamp(member.CutPercent + steps * CutStep, LowestCut, HighestCut);
 
-        /// <summary>Lunch, on the hero: for one of the band who's getting hungry.</summary>
+        // ---- Money: everyone has their own, and there's the band's ----
+
+        /// <summary>The band's shared cash: a share of every set's tips goes in, and it pays for the band's costs (permits, and
+        /// playing indoors) before the hero's own does.</summary>
+        public static decimal BandCash;
+        /// <summary>What goes in from a set's tips, in percent (the player's choice).</summary>
+        public static int BandShare = StartingBandShare;
+        public const int StartingBandShare = 10, HighestBandShare = 50, BandShareStep = 5;
+        /// <summary>How much the player puts in or takes out at a time.</summary>
+        public const int BandCashStep = 5;
+
+        /// <summary>The share for these players: never more than what's left after their cuts.</summary>
+        public static int BandShareAfter(int cuts) => Mathf.Clamp(BandShare, 0, Mathf.Max(0, 100 - cuts));
+        public static void ChangeBandShare(int steps) => BandShare = Mathf.Clamp(BandShare + steps * BandShareStep, 0, HighestBandShare);
+
+        /// <summary>What there is to spend on the band's costs: the band's cash and the hero's.</summary>
+        public static decimal CashForGigs => Cash + BandCash;
+        /// <summary>Pays for one of the band's costs: from the band's cash as far as it goes, and the rest from the hero's.</summary>
+        public static void PayForGig(int price)
+        {
+            decimal fromBand = Math.Min(BandCash, price);
+            BandCash -= fromBand;
+            Cash -= price - fromBand;
+        }
+
+        /// <summary>Moves money between the hero's cash and the band's: up to a step in (or out, if minus), or whatever there is.</summary>
+        public static void MoveBandCash(int sign)
+        {
+            decimal amount = sign > 0 ? Math.Min(BandCashStep, Cash) : -Math.Min(BandCashStep, BandCash);
+            Cash -= amount;
+            BandCash += amount;
+        }
+
+        /// <summary>A member's own cost comes out of their own cash, and the hero helps out if they haven't enough.</summary>
+        static void PayForMember(BandMember member, int price)
+        {
+            int own = Mathf.Min(member.Pence, price * 100);
+            member.Pence -= own;
+            Cash -= price - own / 100m;
+        }
+        public static bool CanPayForMember(BandMember member, int price) => Cash + member.Cash >= price;
+
+        /// <summary>A train fare, for a member travelling by themself.</summary>
+        public static bool PayFare(BandMember member, int fare)
+        {
+            if (!CanPayForMember(member, fare)) return false;
+            PayForMember(member, fare);
+            return true;
+        }
+
+        /// <summary>Lunch, for one of the band who's getting hungry.</summary>
         public static readonly Food BandLunch = new Food { Name = "Lunch", Price = 2, Fills = 25f, Minutes = 0 };
-        public static bool CanBuyLunch(BandMember member) => Cash >= BandLunch.Price && member.Fullness < MaxFullness;
+        public static bool CanBuyLunch(BandMember member) => CanPayForMember(member, BandLunch.Price) && member.Fullness < MaxFullness;
         public static bool BuyLunch(BandMember member)
         {
             if (!CanBuyLunch(member)) return false;
-            Cash -= BandLunch.Price;
+            PayForMember(member, BandLunch.Price);
             member.Eat(BandLunch);
             member.Enjoyed(BandLunch);
             return true;
@@ -288,12 +338,16 @@ namespace MusicWorld.Core
             Band.Clear();
             BandNews.Clear();
             PostedAds.Clear();
+            BandCash = 0m;
+            BandShare = StartingBandShare;
         }
 
         static void SaveBand(SaveData d)
         {
             d.Band.AddRange(Band);
             d.Ads.AddRange(Ads);
+            d.BandPence = (int)(BandCash * 100m);
+            d.BandShare = BandShare;
         }
 
         static void LoadBand(SaveData d)
@@ -301,6 +355,8 @@ namespace MusicWorld.Core
             ResetBand();
             if (d.Band != null) Band.AddRange(d.Band); // (none in a save from before bands)
             if (d.Ads != null) PostedAds.AddRange(d.Ads);
+            BandCash = d.BandPence / 100m;
+            BandShare = d.BandShare;
             foreach (var m in Band) m.Ready();
             foreach (var ad in PostedAds)
                 foreach (var m in ad.Replies) m.Ready();

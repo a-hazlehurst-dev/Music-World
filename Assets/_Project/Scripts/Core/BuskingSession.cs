@@ -713,8 +713,8 @@ namespace MusicWorld.Core
             if (Overlaps(venueIndex, day, hour, hours)) return false;
             if (Career.HasOverdueFine) return false; // no new permits until overdue fines are paid
             int price = TownHall.PriceFor(venue, hours, allDay);
-            if (Career.Cash < price) return false;
-            Career.Cash -= price;
+            if (Career.CashForGigs < price) return false;
+            Career.PayForGig(price);
             Career.Permits.Add(new Permit { VenueIndex = venueIndex, Day = day, StartHour = hour, Hours = hours, AllDay = allDay });
             return true;
         }
@@ -1034,8 +1034,8 @@ namespace MusicWorld.Core
             if (!venue.IsOpen(Career.Fans)) return; // not unlocked yet
             if (venue.Indoors)
             {
-                if (Career.Cash < venue.EntryFee || !venue.IsOpenAt(readyAt)) return; // (closed: the door's locked)
-                Career.Cash -= venue.EntryFee;
+                if (Career.CashForGigs < venue.EntryFee || !venue.IsOpenAt(readyAt)) return; // (closed: the door's locked)
+                Career.PayForGig(venue.EntryFee);
                 usePermit = false;
             }
             SetEntryFee = venue.Indoors ? venue.EntryFee : 0;

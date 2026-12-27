@@ -244,7 +244,7 @@ namespace MusicWorld.UI
                 SetOptionsOpen(!_optionsOpen);
             x = optionsRect.x - 12;
 
-            string money = _session.IsPlaying ? $"Tips {Money.Text(_session.SetTips)}   ·   Cash {Money.Text(Career.Cash)}   ·   " : $"Cash {Money.Text(Career.Cash)}   ·   ";
+            string money = _session.IsPlaying ? $"Tips {Money.Text(_session.SetTips)}   ·   Cash {Money.Text(Career.Cash)}   ·   " : $"Cash {Money.Text(Career.Cash)}   ·   " + (HasBandCash ? $"Band {Money.Text(Career.BandCash)}   ·   " : "");
             // Mid-set, energy, food and sleepiness sit in a small pill under the left one. Off stage they're shown
             // as meters on the profile (and at home) instead, so the map stays clear.
             if (_session.IsPlaying)
@@ -4688,7 +4688,7 @@ namespace MusicWorld.UI
                 return;
             }
             // No train worth taking (no station near both ends, or it wouldn't be quicker): greyed out.
-            bool afford = trip != null && Career.Cash >= trip.Fare;
+            bool afford = trip != null && (_session.Controlled != null ? Career.CanPayForMember(_session.Controlled, trip.Fare) : Career.Cash >= trip.Fare);
             var trainRect = new Rect(card.x + 20 + bw + 12, card.y + 50, bw, 72);
             bool trainClicked = Button(trainRect, "", afford ? Palette.Teal : Disabled, afford);
             DrawTrainIcon(new Rect(trainRect.x + 16, trainRect.y + 10, 52, 52));
@@ -6206,7 +6206,7 @@ namespace MusicWorld.UI
             bool allDay = length == 0;
             var hours = allDay ? new System.Collections.Generic.List<int>() : TownHall.AvailableHours(_deskVenue, chosenDay, length);
             GUI.Label(new Rect(x, y, w, 34),
-                $"<b>{venue.Name}</b>, {GameClock.DayNames[chosenDay % 7]}: {venue.HoursLabel(chosenDay % 7).ToLower()}   ·   you have {Money.Text(Career.Cash)}", _text);
+                $"<b>{venue.Name}</b>, {GameClock.DayNames[chosenDay % 7]}: {venue.HoursLabel(chosenDay % 7).ToLower()}   ·   you have {CashText}", _text);
             y += 44;
             if (allDay)
             {
@@ -6219,7 +6219,7 @@ namespace MusicWorld.UI
                 {
                     int price = TownHall.PriceFor(venue, allDayHours, true);
                     bool taken = BuskingSession.Overlaps(_deskVenue, chosenDay, allDayStart, allDayHours);
-                    bool affordable = !taken && Career.Cash >= price && !Career.HasOverdueFine;
+                    bool affordable = !taken && Career.CashForGigs >= price && !Career.HasOverdueFine;
                     string label = taken ? "You already have a permit in that window" :
                         $"Buy the peak hours: {GameClock.FormatHours(allDayStart, allDayStart + allDayHours)} ({allDayHours} hours)  £{price}";
                     if (Button(new Rect(x, y, Mathf.Min(w, 760), 56), label, affordable ? ButtonTeal : Disabled, affordable))
@@ -6243,7 +6243,7 @@ namespace MusicWorld.UI
                     int h = hours[k];
                     var r = new Rect(x + (k % perRow) * (sw + sg), y + (k / perRow) * (sh + sg), sw, sh);
                     bool owned = BuskingSession.Overlaps(_deskVenue, chosenDay, h, length);
-                    bool affordable = !owned && Career.Cash >= TownHall.PriceFor(venue, length, false) && !Career.HasOverdueFine;
+                    bool affordable = !owned && Career.CashForGigs >= TownHall.PriceFor(venue, length, false) && !Career.HasOverdueFine;
                     bool peak = venue.IsPeakAt(chosenDay * GameClock.MinutesPerDay + h * 60);
                     Color c = owned ? Palette.Coral : !affordable ? Disabled : peak ? ButtonTeal : Color.Lerp(ButtonTeal, Palette.Cream, 0.65f); // (off peak: paler)
                     string slotLabel = length == 1 ? GameClock.FormatHour(h) : GameClock.FormatHours(h, h + length);
@@ -6671,14 +6671,14 @@ namespace MusicWorld.UI
                 y += 54;
             }
             bool early = permit != null && GameClock.Minutes < permit.StartMinutes;
-            bool cantPay = pub && Career.Cash < venueHere.EntryFee;
+            bool cantPay = pub && Career.CashForGigs < venueHere.EntryFee;
             bool pubClosed = pub && !venueHere.IsOpenAt(GameClock.Minutes);
             if (pub)
             {
                 GUI.Label(new Rect(x, y, w, 30), pubClosed
                     ? $"<color=#B03A2E><b>{venueHere.Name} is closed.</b></color> Today it's open {venueHere.HoursText(GameClock.Weekday)}: come back then."
                     : cantPay
-                    ? $"<color=#B03A2E><b>It's £{venueHere.EntryFee} to play</b></color> and you have {Money.Text(Career.Cash)}. Earn some busking outside first."
+                    ? $"<color=#B03A2E><b>It's £{venueHere.EntryFee} to play</b></color> and you have {CashText}. Earn some busking outside first."
                     : $"Pay <b>£{venueHere.EntryFee}</b> at the bar to play a set. No permit needed indoors, and no police. The regulars are in already.", _small);
                 y += 34;
             }

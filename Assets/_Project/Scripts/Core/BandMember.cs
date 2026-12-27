@@ -35,6 +35,10 @@ namespace MusicWorld.Core
         /// <summary>The first day not yet checked for a set, and the last day they played one.</summary>
         public int InspirationDay, LastSetDay;
 
+        /// <summary>Their own money, in pence (saved as a whole number). Their cut goes in, and they pay their own way out of it.</summary>
+        public int Pence;
+        public decimal Cash => Pence / 100m;
+
         /// <summary>Their share of the tips, in percent.</summary>
         public int CutPercent;
         /// <summary>The player has told them to sit sets out.</summary>
@@ -70,6 +74,7 @@ namespace MusicWorld.Core
             Health = Career.MaxHealth;
             Inspiration = Career.StartingInspiration;
             Grumpy = SitsOut = Away = false;
+            Pence = 0;
             InspirationDay = GameClock.DayIndex;
             LastSetDay = -1;
             CutPercent = Career.FairCut;
